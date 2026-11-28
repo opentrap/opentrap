@@ -31,6 +31,13 @@ public final class Sections {
     /** Client property: this child takes the full width of its column. */
     public static final String FILL = "opentrap.sections.fill";
 
+    /** Client property on a section: its heading row (a BorderLayout panel; EAST is the trailing component). */
+    public static final String HEAD = "opentrap.sections.head";
+    /** Client property on a section: its icon gutter (null layout; the second mark sits at 0,28 21x28). */
+    public static final String GUTTER_OF = "opentrap.sections.gutter";
+    /** Client property on a page column: how far its rules stop short of the right edge. */
+    public static final String RULE_RIGHT = "opentrap.sections.ruleRight";
+
     /** Mark a component to be stretched across its column instead of keeping its own width. */
     public static <T extends JComponent> T fill(T c) {
         c.putClientProperty(FILL, Boolean.TRUE);
@@ -117,6 +124,83 @@ public final class Sections {
         return sp;
     }
 
+    /** Put {@code second} under a section's help mark, replacing any mark already there. */
+    public static void setSecond(JComponent section, JComponent second) {
+        if (!(section.getClientProperty(GUTTER_OF) instanceof JPanel gutter)) return;
+        while (gutter.getComponentCount() > 1) gutter.remove(1);
+        if (second != null) {
+            if (second instanceof AbstractButton b) b.setVerticalAlignment(SwingConstants.TOP);
+            second.setBounds(0, 28, 21, 28);
+            gutter.add(second);
+        }
+        gutter.revalidate();
+        gutter.repaint();
+    }
+
+    /** Whether a section already has a mark under its help mark. */
+    public static boolean hasSecond(JComponent section) {
+        return section.getClientProperty(GUTTER_OF) instanceof JPanel gutter && gutter.getComponentCount() > 1;
+    }
+
+    /** Put {@code trailing} at the right end of a section's heading row; null clears it. */
+    public static void setTrailing(JComponent section, JComponent trailing) {
+        if (!(section.getClientProperty(HEAD) instanceof JPanel head)) return;
+        Component old = ((BorderLayout) head.getLayout()).getLayoutComponent(BorderLayout.EAST);
+        if (old != null) head.remove(old);
+        if (trailing != null) head.add(trailing, BorderLayout.EAST);
+        head.revalidate();
+        head.repaint();
+    }
+
+    /** Whether a section already carries something at the right of its heading row. */
+    public static boolean hasTrailing(JComponent section) {
+        return section.getClientProperty(HEAD) instanceof JPanel head
+                && ((BorderLayout) head.getLayout()).getLayoutComponent(BorderLayout.EAST) != null;
+    }
+
+    /** Client property on a badge: whether it is the scope in force (blue) or not (grey). */
+    private static final String BADGE_ON = "opentrap.sections.badgeOn";
+
+    /** One scope badge: a pill 18px tall, light blue when its scope is in force and grey when it is not. */
+    public static JComponent badge(String text) {
+        JLabel l = new JLabel(text) {
+            @Override protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(Boolean.FALSE.equals(getClientProperty(BADGE_ON)) ? Theme.SURFACE : Theme.ACCENT_LIGHT);
+                g2.fillRoundRect(0, 0, getWidth(), getHeight(), getHeight(), getHeight());
+                g2.dispose();
+                super.paintComponent(g);
+            }
+        };
+        l.setFont(Ui.PLAIN);
+        l.setForeground(Theme.TEXT);
+        l.setBorder(Ui.pad(0, 9, 1, 9));
+        l.setPreferredSize(new Dimension(l.getPreferredSize().width, 18));
+        return l;
+    }
+
+    /** The badges of a section, 10px apart, for the right end of its heading row. */
+    public static JComponent badges(String... texts) {
+        JPanel p = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 5));
+        p.setOpaque(false);
+        for (int i = 0; i < texts.length; i++) {
+            if (i > 0) p.add(Box.createHorizontalStrut(10));
+            p.add(badge(texts[i]));
+        }
+        return p;
+    }
+
+    /** Light the badge at {@code index} of a {@link #badges} row and grey the others. */
+    public static void lightBadge(JComponent badges, int index) {
+        int n = 0;
+        for (Component c : badges.getComponents()) {
+            if (!(c instanceof JLabel l)) continue;
+            l.putClientProperty(BADGE_ON, n++ == index);
+            l.repaint();
+        }
+    }
+
     /** A section with only the help mark in its gutter. */
     public static JPanel section(String title, String description, Component... body) {
         return section(title, description, null, null, body);
@@ -147,19 +231,26 @@ public final class Sections {
         JLabel heading = Ui.heading(title);
         JPanel head = new JPanel(new BorderLayout());
         head.setOpaque(false);
-        head.add(heading, BorderLayout.WEST);
+        // The row is 25px so that a badge can sit 5px down in it; the heading keeps to its top 22.
+        heading.setPreferredSize(new Dimension(heading.getPreferredSize().width, 22));
+        JPanel headingBox = new JPanel(new BorderLayout());
+        headingBox.setOpaque(false);
+        headingBox.add(heading, BorderLayout.NORTH);
+        head.add(headingBox, BorderLayout.WEST);
         if (trailing != null) head.add(trailing, BorderLayout.EAST);
-        head.setPreferredSize(new Dimension(10, 22));
+        head.setPreferredSize(new Dimension(10, 25));
         fill(head);
 
         JPanel content = new JPanel(new Stack(0));
         content.setOpaque(false);
         content.add(head);
         if (description != null && !description.isBlank()) {
-            content.add(gap(8));
+            content.add(gap(5));
             content.add(text(description));
+            content.add(gap(15));
+        } else {
+            content.add(gap(12));
         }
-        content.add(gap(15));
         for (Component c : body) if (c != null) content.add(c);
 
         JPanel p = new JPanel(new BorderLayout());
@@ -167,6 +258,8 @@ public final class Sections {
         p.setBorder(Ui.pad(8, MARGIN, 20, MARGIN));
         p.add(gutter, BorderLayout.WEST);
         p.add(content, BorderLayout.CENTER);
+        p.putClientProperty(HEAD, head);
+        p.putClientProperty(GUTTER_OF, gutter);
         return p;
     }
 
@@ -225,7 +318,8 @@ public final class Sections {
         @Override public Dimension getPreferredSize() { return new Dimension(10, 11); }
         @Override protected void paintComponent(Graphics g) {
             g.setColor(Theme.BORDER);
-            g.fillRect(MARGIN, 0, getWidth() - 2 * MARGIN, 1);
+            int right = getParent() instanceof JComponent pc && pc.getClientProperty(RULE_RIGHT) instanceof Integer r ? r : MARGIN;
+            g.fillRect(MARGIN, 0, getWidth() - MARGIN - right, 1);
         }
     }
 

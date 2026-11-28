@@ -78,7 +78,12 @@ public class SuiteFrame extends JFrame {
         // including ones restored from a project.
         ctx.store().setAuditCapBytes(opentrap.core.ProjectOptions.auditMemoryBytes(ctx.settings()));
         ctx.wsStore().setCapBytes(opentrap.core.ProjectOptions.wsMemoryBytes(ctx.settings()));
+        // New connections take their timeouts from the Timeouts setting.
+        Runnable timeouts = () -> opentrap.core.HttpClient.setDefaultTimeouts(
+                ctx.settings().getInt("timeout.connect", 120), ctx.settings().getInt("timeout.read", 120));
+        timeouts.run();
         ctx.settings().addListener(key -> {
+            if (key.startsWith("timeout.")) timeouts.run();
             if (opentrap.core.ProjectOptions.AUDIT_MEMORY_MB.equals(key))
                 ctx.store().setAuditCapBytes(opentrap.core.ProjectOptions.auditMemoryBytes(ctx.settings()));
             if (opentrap.core.ProjectOptions.WS_MEMORY_MB.equals(key))

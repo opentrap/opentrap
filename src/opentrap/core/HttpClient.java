@@ -16,9 +16,19 @@ import java.util.zip.InflaterInputStream;
  */
 public class HttpClient {
 
+    /** What new options start with; the suite sets these from Settings > Network > Connections > Timeouts. */
+    public static volatile int defaultConnectTimeoutMs = 15000;
+    public static volatile int defaultReadTimeoutMs = 30000;
+
+    /** Apply the timeouts setting, given in seconds; zero or less means wait without limit. */
+    public static void setDefaultTimeouts(int connectSeconds, int readSeconds) {
+        defaultConnectTimeoutMs = connectSeconds <= 0 ? Integer.MAX_VALUE : (int) Math.min(Integer.MAX_VALUE, connectSeconds * 1000L);
+        defaultReadTimeoutMs = readSeconds <= 0 ? Integer.MAX_VALUE : (int) Math.min(Integer.MAX_VALUE, readSeconds * 1000L);
+    }
+
     public static class Options {
-        public int connectTimeoutMs = 15000;
-        public int readTimeoutMs = 30000;
+        public int connectTimeoutMs = defaultConnectTimeoutMs;
+        public int readTimeoutMs = defaultReadTimeoutMs;
         public boolean updateContentLength = false;
         public boolean unpackGzip = true;
         public boolean followRedirects = false;

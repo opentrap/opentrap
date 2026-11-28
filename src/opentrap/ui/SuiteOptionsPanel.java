@@ -13,10 +13,10 @@ public class SuiteOptionsPanel extends JPanel {
         super(new BorderLayout());
         OptionsPage page = new OptionsPage();
 
-        JTextField connect = Ui.shortField(String.valueOf(ctx.settings().getInt("timeout.connect", 15)));
-        JTextField read    = Ui.shortField(String.valueOf(ctx.settings().getInt("timeout.read", 30)));
-        connect.addActionListener(e -> ctx.settings().setInt("timeout.connect", parse(connect, 15)));
-        read.addActionListener(e -> ctx.settings().setInt("timeout.read", parse(read, 30)));
+        JTextField connect = Ui.shortField(String.valueOf(ctx.settings().getInt("timeout.connect", 120)));
+        JTextField read    = Ui.shortField(String.valueOf(ctx.settings().getInt("timeout.read", 120)));
+        connect.addActionListener(e -> ctx.settings().setInt("timeout.connect", parse(connect, 120)));
+        read.addActionListener(e -> ctx.settings().setInt("timeout.read", parse(read, 120)));
         page.section("timeouts (seconds)",
                 OptionsPage.fieldRow("connect", connect, ""),
                 OptionsPage.fieldRow("read", read, ""));

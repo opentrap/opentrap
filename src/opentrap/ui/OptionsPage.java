@@ -39,9 +39,16 @@ public class OptionsPage extends JPanel {
      * wrapping note becomes the section's description.
      */
     public JPanel section(String title, Component... parts) {
+        return section(title, null, secondMark(title), null, parts);
+    }
+
+    /**
+     * The full form: the description given outright, a mark for under the help
+     * mark and a component for the right end of the heading row (either may be null).
+     */
+    public JPanel section(String title, String description, JComponent second, JComponent trailing, Component... parts) {
         title = Ui.sentence(title);
         List<Component> body = new ArrayList<>();
-        String description = null;
         int labelWidth = 0;
         for (Component c : parts) {
             if (c == null) continue;
@@ -73,10 +80,26 @@ public class OptionsPage extends JPanel {
             Sections.append(page, raw);
             return raw;
         }
-        JPanel s = Sections.section(title, description, secondMark(title), null, body.toArray(new Component[0]));
+        JPanel s = Sections.section(title, description, second, trailing, body.toArray(new Component[0]));
         s.setBorder(Ui.pad(8, Sections.MARGIN, 15, Sections.MARGIN));
         Sections.append(page, s);
+        sections.add(s);
         return s;
+    }
+
+    private final List<JPanel> sections = new ArrayList<>();
+
+    /** The titled sections of this page, in order. */
+    public List<JPanel> sections() { return sections; }
+
+    /**
+     * Extra space above and beside the page, inside its scroll pane: the
+     * settings window sets a page 10px in on each of those sides.
+     */
+    public void setPageInsets(int top, int left, int right) {
+        page.setBorder(top == 0 && left == 0 && right == 0 ? null : Ui.pad(top, left, 0, right));
+        page.revalidate();
+        page.repaint();
     }
 
     /** Add an already-built component as its own section. */

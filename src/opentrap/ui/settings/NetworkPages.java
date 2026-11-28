@@ -23,9 +23,9 @@ public final class NetworkPages {
                 SettingsPage.check(s, "auth.prompt", false, "Prompt for credentials on platform authentication failure"));
         p.block("Timeouts", SettingsPage.Kind.PROJECT,
                 "How long the tools wait, in seconds, before giving up on a connection or a response. 0 or blank means never time out.",
-                () -> { s.setInt("timeout.connect", 15); s.setInt("timeout.read", 30); s.setInt("timeout.openEnded", 10); s.setInt("timeout.dns", 300); s.setInt("timeout.dnsFailed", 60); },
-                OptionsPage.fieldRow("Connect:", SettingsPage.number(s, "timeout.connect", 15, 6), ""),
-                OptionsPage.fieldRow("Normal:", SettingsPage.number(s, "timeout.read", 30, 6), ""),
+                () -> { s.setInt("timeout.connect", 120); s.setInt("timeout.read", 120); s.setInt("timeout.openEnded", 10); s.setInt("timeout.dns", 300); s.setInt("timeout.dnsFailed", 60); },
+                OptionsPage.fieldRow("Connect:", SettingsPage.number(s, "timeout.connect", 120, 6), ""),
+                OptionsPage.fieldRow("Normal:", SettingsPage.number(s, "timeout.read", 120, 6), ""),
                 OptionsPage.fieldRow("Open-ended responses:", SettingsPage.number(s, "timeout.openEnded", 10, 6), ""),
                 OptionsPage.fieldRow("Domain name resolution:", SettingsPage.number(s, "timeout.dns", 300, 6), ""),
                 OptionsPage.fieldRow("Failed domain name resolution:", SettingsPage.number(s, "timeout.dnsFailed", 60, 6), ""));

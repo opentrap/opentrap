@@ -142,37 +142,63 @@ public final class SettingsDialog {
 
     public static void open(Window owner, SuiteContext ctx) { open(owner, ctx, null); }
 
-    /** Open the dialog, showing {@code category} (a tool name or a "Section > Page" path) if given. */
+    /** The one Settings window; opening it again brings it forward at the page asked for. */
+    private static JFrame openWindow;
+    private static java.util.function.Consumer<String> openGoto;
+
+    /** Open the window, showing {@code category} (a tool name or a "Section > Page" path) if given. */
     public static void open(Window owner, SuiteContext ctx, String category) {
-        final JDialog d = new JDialog(owner, "Settings", Dialog.ModalityType.APPLICATION_MODAL);
+        if (openWindow != null && openWindow.isDisplayable()) {
+            if (category != null && openGoto != null) openGoto.accept(category);
+            openWindow.setExtendedState(openWindow.getExtendedState() & ~Frame.ICONIFIED);
+            openWindow.toFront();
+            return;
+        }
+        // A window of its own, as the reference's is: titled, resizable, and
+        // not modal, so the tools stay usable while it is open.
+        final JFrame d = new JFrame("Settings");
+        d.setIconImages(AppIcon.images());
+        boolean ownBar = ctx.settings().getBool("ui.mergeTitleBar", true);
+        if (ownBar) TitleBar.install(d);
         List<Page> pages = pages(ctx);
 
         // ---- right: breadcrumb + manage menu, then the page cards ----
         CardLayout cards = new CardLayout();
         final JPanel right = new JPanel(cards);
-        right.setOpaque(false);
+        right.setBackground(Theme.BG);
         Map<String, JComponent> built = new LinkedHashMap<>();
         Map<String, Page> byPath = new LinkedHashMap<>();
         for (Page p : pages) byPath.put(p.path(), p);
-        final JLabel crumb = Ui.heading("");
-        JPanel manage = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
-        manage.setOpaque(false);
+        // What the window added to hosted pages, undone when it closes.
+        List<Runnable> undo = new ArrayList<>();
+
+        final JPanel crumb = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        crumb.setOpaque(false);
         JLabel manageLabel = new JLabel("Manage global settings");
         manageLabel.setFont(Ui.PLAIN);
-        manageLabel.setForeground(Theme.MUTED);
+        manageLabel.setForeground(Theme.TEXT);
+        JButton kebab = Glyphs.menuButton("Manage global settings", () -> manageMenu(d, ctx, built));
+        kebab.setIcon(kebabIcon());
+        kebab.setBorder(null);
+        kebab.setPreferredSize(new Dimension(11, 22));
+        JPanel manage = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        manage.setOpaque(false);
         manage.add(manageLabel);
-        manage.add(Glyphs.menuButton("Manage global settings", () -> manageMenu(d, ctx, built)));
+        manage.add(Box.createHorizontalStrut(13));
+        manage.add(kebab);
         JPanel head = new JPanel(new BorderLayout());
-        head.setOpaque(false);
-        head.setBorder(Ui.pad(10, 14, 6, 10));
+        head.setBackground(Theme.CONTENT);
+        head.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER), Ui.pad(10, 20, 10, 18)));
+        head.setPreferredSize(new Dimension(10, 43));
         head.add(crumb, BorderLayout.WEST);
         head.add(manage, BorderLayout.EAST);
         JPanel rightWrap = new JPanel(new BorderLayout());
-        rightWrap.setOpaque(false);
+        rightWrap.setBackground(Theme.BG);
         rightWrap.add(head, BorderLayout.NORTH);
         rightWrap.add(right, BorderLayout.CENTER);
 
-        // The Configuration library is a page too, reached from the footer link.
+        // The Configuration library is a page too, reached from the menu.
         Supplier<JComponent> library = registered("Configuration library");
 
         java.util.function.Consumer<String> show = path -> {
@@ -180,32 +206,72 @@ public final class SettingsDialog {
             if (pane == null) {
                 Page p = byPath.get(path);
                 pane = "Configuration library".equals(path) ? library.get() : (p == null ? new JPanel() : p.pane().get());
-                if (!(pane instanceof OptionsPage)) {
+                List<OptionsPage> inside = new ArrayList<>();
+                collectPages(pane, inside);
+                for (OptionsPage op : inside) {
+                    // 10px in from the top and the sides,
+                    // and every section with its scope badge and its settings mark.
+                    op.setPageInsets(10, 10, 10);
+                    undo.add(() -> op.setPageInsets(0, 0, 0));
+                    boolean userPage = path.startsWith("User interface") || path.startsWith("Suite") || path.startsWith("Extensions");
+                    for (JPanel sec : op.sections()) {
+                        if (!Sections.hasTrailing(sec)) {
+                            Sections.setTrailing(sec, Sections.badges(userPage ? "User setting" : "Project setting"));
+                            undo.add(() -> Sections.setTrailing(sec, null));
+                        }
+                        if (!Sections.hasSecond(sec)) {
+                            Sections.setSecond(sec, sectionGear(d, ctx, built, path));
+                            undo.add(() -> Sections.setSecond(sec, null));
+                        }
+                    }
+                }
+                if (inside.isEmpty()) {
                     JPanel wrap = new JPanel(new BorderLayout());
-                    wrap.setOpaque(false);
-                    wrap.setBorder(Ui.pad(8, 10, 8, 10));
+                    wrap.setBackground(Theme.BG);
+                    wrap.setBorder(Ui.pad(18, 20, 8, 10));
                     wrap.add(pane, BorderLayout.CENTER);
                     pane = wrap;
                 }
                 built.put(path, pane);
                 right.add(pane, path);
             }
-            crumb.setText(path.replace(" > ", "  ›  "));
+            // Tools > Proxy, in ordinary weight with a chevron between.
+            crumb.removeAll();
+            String[] parts = path.split(" > ");
+            for (int k = 0; k < parts.length; k++) {
+                if (k > 0) {
+                    JLabel sep = new JLabel(crumbChevron());
+                    sep.setBorder(Ui.pad(1, 14, 0, 14));
+                    crumb.add(sep);
+                }
+                JLabel part = new JLabel(parts[k]);
+                part.setFont(Ui.PLAIN);
+                part.setForeground(Theme.TEXT);
+                part.setPreferredSize(new Dimension(part.getPreferredSize().width, 22));
+                crumb.add(part);
+            }
+            crumb.revalidate();
+            crumb.repaint();
             cards.show(right, path);
         };
 
-        // ---- left: search, pills, tree, library link ----
-        JTextField search = Ui.field("");
-        search.putClientProperty("JTextField.placeholderText", "Search settings");
-        JToggleButton all = pill("All", true), user = pill("User", false), project = pill("Project", false);
+        // ---- left: search, pills, tree ----
+        JTextField search = Ui.searchField(12);
+        search.setColumns(0);
+        search.setPreferredSize(new Dimension(302, 22));
+        JToggleButton all = pill("All", true, 72), user = pill("User", false, 72), project = pill("Project", false, 82);
         ButtonGroup pills = new ButtonGroup();
         pills.add(all); pills.add(user); pills.add(project);
         DefaultMutableTreeNode root = new DefaultMutableTreeNode("settings");
-        JTree tree = new JTree(new DefaultTreeModel(root));
+        RowTree tree = new RowTree(new DefaultTreeModel(root));
         tree.setRootVisible(false);
         tree.setShowsRootHandles(true);
-        tree.setFont(Ui.PLAIN);
         tree.setRowHeight(26);
+        tree.setOpaque(false);
+        tree.setBackground(Theme.CONTENT);
+        tree.setBorder(Ui.pad(11, TREE_LEFT, 11, 0));
+        tree.setIndents(TREE_INDENT_L, TREE_INDENT_R);
+        tree.setBand(11, 10);
         tree.getSelectionModel().setSelectionMode(TreeSelectionModel.SINGLE_TREE_SELECTION);
         Runnable rebuild = () -> {
             root.removeAllChildren();
@@ -222,45 +288,20 @@ public final class SettingsDialog {
             ((DefaultTreeModel) tree.getModel()).reload();
             for (int i = 0; i < tree.getRowCount(); i++) tree.expandRow(i);
         };
-        // The chosen page is marked by a bar across the whole pane, not a
-        // highlight hugging the word. A tree renderer is only as wide as its
-        // text, so the width is widened to the pane and the fill is painted
-        // here rather than left to the renderer's selection colour.
-        tree.setCellRenderer(new javax.swing.tree.DefaultTreeCellRenderer() {
-            private boolean chosen;
-            {
-                setOpaque(false);
-                setBackgroundSelectionColor(new Color(0, 0, 0, 0));
-                setBorderSelectionColor(null);
-            }
+        // Plain names, no icons; the tree paints the band behind the chosen row.
+        javax.swing.tree.DefaultTreeCellRenderer cell = new javax.swing.tree.DefaultTreeCellRenderer() {
             @Override public Component getTreeCellRendererComponent(JTree t, Object v, boolean sel, boolean exp, boolean leaf, int row, boolean focus) {
-                super.getTreeCellRendererComponent(t, v, sel, exp, leaf, row, focus);
+                super.getTreeCellRendererComponent(t, v, sel, exp, leaf, row, false);
                 Object o = ((DefaultMutableTreeNode) v).getUserObject();
                 setText(o instanceof Page p ? p.name() : String.valueOf(o));
-                setIcon(o instanceof Page ? null : sectionIcon(String.valueOf(o)));
-                setFont(leaf ? Ui.PLAIN : Ui.BOLD);
+                setIcon(null);
+                setFont(Ui.PLAIN);
                 setForeground(Theme.TEXT);
-                chosen = sel;
-                // The indent is taken from the node's depth, never from the
-                // tree's layout: asking a tree for a row's bounds while it is
-                // building that very row recurses until the stack gives out.
-                int depth = v instanceof DefaultMutableTreeNode n ? n.getLevel() : 1;
-                widthHint = Math.max(0, t.getWidth() - depth * INDENT_PER_LEVEL);
+                setOpaque(false);
                 return this;
             }
-            private int widthHint;
-            @Override public Dimension getPreferredSize() {
-                Dimension d = super.getPreferredSize();
-                return new Dimension(Math.max(d.width, widthHint), d.height);
-            }
-            @Override protected void paintComponent(Graphics g) {
-                if (chosen) {
-                    g.setColor(Theme.CONTROL_TINT);
-                    g.fillRect(0, 0, getWidth(), getHeight());
-                }
-                super.paintComponent(g);
-            }
-        });
+        };
+        tree.setCellRenderer(cell);
         tree.addTreeSelectionListener(e -> {
             Object o = tree.getLastSelectedPathComponent();
             if (o instanceof DefaultMutableTreeNode n && n.getUserObject() instanceof Page p) show.accept(p.path());
@@ -271,77 +312,170 @@ public final class SettingsDialog {
             public void removeUpdate(javax.swing.event.DocumentEvent e) { rebuild.run(); }
             public void changedUpdate(javax.swing.event.DocumentEvent e) { rebuild.run(); }
         });
-        JPanel pillRow = new JPanel(new BorderLayout());
+
+        JPanel searchRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        searchRow.setOpaque(false);
+        searchRow.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER), Ui.pad(10, 20, 10, 0)));
+        searchRow.setPreferredSize(new Dimension(10, 43));
+        searchRow.add(search);
+
+        JButton expand = Glyphs.button(foldIcon(true), "Expand all", () -> { for (int i = 0; i < tree.getRowCount(); i++) tree.expandRow(i); });
+        JButton collapse = Glyphs.button(foldIcon(false), "Collapse all", () -> { for (int i = tree.getRowCount() - 1; i >= 0; i--) tree.collapseRow(i); });
+        expand.setBorder(null);
+        collapse.setBorder(null);
+        // Pills at 20, 98 and 176; the two marks at 280 and 307.
+        JPanel pillRow = new JPanel(null);
         pillRow.setOpaque(false);
-        JPanel pillsPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
-        pillsPanel.setOpaque(false);
-        pillsPanel.add(all); pillsPanel.add(user); pillsPanel.add(project);
-        pillRow.add(pillsPanel, BorderLayout.WEST);
-        JPanel expandIcons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 2, 0));
-        expandIcons.setOpaque(false);
-        expandIcons.add(Glyphs.button(Glyphs.chevron(14, Theme.ICON, 1), "Expand all", () -> { for (int i = 0; i < tree.getRowCount(); i++) tree.expandRow(i); }));
-        expandIcons.add(Glyphs.button(Glyphs.chevron(14, Theme.ICON, 2), "Collapse all", () -> { for (int i = tree.getRowCount() - 1; i >= 0; i--) tree.collapseRow(i); }));
-        pillRow.add(expandIcons, BorderLayout.EAST);
+        pillRow.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER));
+        pillRow.setPreferredSize(new Dimension(10, 43));
+        all.setBounds(20, 10, 72, 22);
+        user.setBounds(98, 10, 72, 22);
+        project.setBounds(176, 10, 82, 22);
+        expand.setBounds(280, 14, 13, 15);
+        collapse.setBounds(307, 14, 13, 15);
+        for (JComponent c : new JComponent[] { all, user, project, expand, collapse }) pillRow.add(c);
         rebuild.run();
 
-        JLabel libLink = new JLabel("Configuration library", Glyphs.book(16, Theme.ICON), SwingConstants.LEADING);
-        libLink.setFont(Ui.PLAIN);
-        libLink.setBorder(Ui.pad(8, 6, 8, 6));
-        libLink.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        libLink.addMouseListener(new java.awt.event.MouseAdapter() {
-            @Override public void mouseClicked(java.awt.event.MouseEvent e) { tree.clearSelection(); show.accept("Configuration library"); }
-        });
-        JPanel left = new JPanel(new BorderLayout(0, 6));
-        left.setOpaque(false);
-        left.setBorder(Ui.pad(10, 10, 6, 6));
-        left.add(Ui.vbox(search, Box.createVerticalStrut(6), pillRow), BorderLayout.NORTH);
-        JScrollPane ts = Ui.scroll(tree);
-        ts.setPreferredSize(new Dimension(290, 10));
+        JPanel left = new JPanel(new BorderLayout());
+        left.setBackground(Theme.CONTENT);
+        JPanel leftTop = new JPanel(new BorderLayout());
+        leftTop.setOpaque(false);
+        leftTop.add(searchRow, BorderLayout.NORTH);
+        leftTop.add(pillRow, BorderLayout.SOUTH);
+        left.add(leftTop, BorderLayout.NORTH);
+        JScrollPane ts = new JScrollPane(tree);
+        ts.setBorder(null);
+        ts.setOpaque(false);
+        ts.getViewport().setBackground(Theme.CONTENT);
+        ts.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_ALWAYS);
+        ts.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        ts.getVerticalScrollBar().setUnitIncrement(16);
         left.add(ts, BorderLayout.CENTER);
-        JPanel foot = new JPanel(new BorderLayout());
-        foot.setOpaque(false);
-        foot.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(1, 0, 0, 0, Ui.GRID), Ui.pad(6, 10, 6, 10)));
-        foot.add(libLink, BorderLayout.WEST);
+        left.setMinimumSize(new Dimension(342, 100));
 
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, left, rightWrap);
         split.setDividerSize(1);
         split.setBorder(null);
-        split.setDividerLocation(310);
+        split.setDividerLocation(342);
 
-        // One footer across the whole window, as the reference draws it: the
-        // configuration library link at the left, Close at the right.
-        JButton close = Ui.button("Close");
-        close.addActionListener(e -> d.dispose());
-        JPanel closeBox = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        closeBox.setOpaque(false);
-        closeBox.add(close);
-        foot.add(closeBox, BorderLayout.EAST);
-        JPanel rootPanel = new JPanel(new BorderLayout());
-        rootPanel.add(split, BorderLayout.CENTER);
-        rootPanel.add(foot, BorderLayout.SOUTH);
+        // Open at the requested page, now and whenever the window is asked for again.
+        java.util.function.Consumer<String> go = cat -> {
+            String path = "Configuration library".equals(cat) ? "Configuration library" : pathFor(cat);
+            if ("Configuration library".equals(path)) { tree.clearSelection(); show.accept(path); }
+            else if (byPath.containsKey(path)) { selectPath(tree, path); show.accept(path); }
+        };
+        go.accept(category);
+        openGoto = go;
 
-        // Open at the requested page.
-        String path = "Configuration library".equals(category) ? "Configuration library" : pathFor(category);
-        if (byPath.containsKey(path) || "Configuration library".equals(path)) {
-            selectPath(tree, path);
-            show.accept(path);
-        }
-
-        // Release the hosted panes when the dialog goes, so a tool's pane can be
+        // Release the hosted panes when the window goes, so a tool's pane can be
         // hosted again next time (and shown by the tool meanwhile if it wants).
-        // DISPOSE_ON_CLOSE makes this run for the window-manager close too, not
-        // only the Close button: without it a dialog closed with the X is only
-        // hidden and is retained, with every pane it hosted, until exit.
         d.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         d.addWindowListener(new java.awt.event.WindowAdapter() {
-            @Override public void windowClosed(java.awt.event.WindowEvent e) { right.removeAll(); }
+            @Override public void windowClosed(java.awt.event.WindowEvent e) {
+                for (Runnable r : undo) r.run();
+                undo.clear();
+                right.removeAll();
+                if (openWindow == d) { openWindow = null; openGoto = null; }
+            }
         });
-        d.setContentPane(rootPanel);
-        d.setSize(1300, 820);
+        d.getRootPane().registerKeyboardAction(e -> d.dispose(),
+                KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
+        d.getContentPane().add(split, BorderLayout.CENTER);
+        d.setSize(1231, 800);
         d.setMinimumSize(new Dimension(900, 600));
         d.setLocationRelativeTo(owner);
+        openWindow = d;
         d.setVisible(true);
+    }
+
+    /** Every options page in {@code c}: the pane itself, or pages it nests (but not pages inside pages). */
+    private static void collectPages(Component c, List<OptionsPage> out) {
+        if (c instanceof OptionsPage op) { out.add(op); return; }
+        if (c instanceof Container k) for (Component child : k.getComponents()) collectPages(child, out);
+    }
+
+    private static final int TREE_LEFT = 25, TREE_INDENT_L = 1, TREE_INDENT_R = 11;
+
+    /** The mark under a section's help mark: a gear whose menu restores, loads or saves settings. */
+    private static JButton sectionGear(Window d, SuiteContext ctx, Map<String, JComponent> built, String path) {
+        JButton b = Glyphs.button(Glyphs.gear(21, Theme.TEXT), "Settings for this section", null);
+        b.setBorder(null);
+        b.addActionListener(e -> {
+            JPopupMenu m = new JPopupMenu();
+            m.add(item("Restore defaults", () -> restoreDefaults(ctx, built, path)));
+            m.add(item("Load settings", () -> load(d, ctx)));
+            m.add(item("Save settings", () -> save(d, ctx, "project")));
+            m.show(b, 0, b.getHeight());
+        });
+        return b;
+    }
+
+    /** The three dots beside "Manage global settings": 3px, 5px apart. */
+    private static Icon kebabIcon() {
+        return new Icon() {
+            @Override public int getIconWidth() { return 3; }
+            @Override public int getIconHeight() { return 13; }
+            @Override public void paintIcon(Component c, Graphics g, int x, int y) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(Theme.TEXT);
+                for (int k = 0; k < 3; k++) g2.fill(new java.awt.geom.Ellipse2D.Double(x, y + k * 5, 3, 3));
+                g2.dispose();
+            }
+        };
+    }
+
+    /** The chevron between the parts of the breadcrumb. */
+    private static Icon crumbChevron() {
+        return new Icon() {
+            @Override public int getIconWidth() { return 6; }
+            @Override public int getIconHeight() { return 10; }
+            @Override public void paintIcon(Component c, Graphics g, int x, int y) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+                g2.setColor(Theme.TEXT);
+                g2.setStroke(new BasicStroke(1.3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                java.awt.geom.Path2D p = new java.awt.geom.Path2D.Double();
+                p.moveTo(x + 0.8, y + 0.8); p.lineTo(x + 5.2, y + 5); p.lineTo(x + 0.8, y + 9.2);
+                g2.draw(p);
+                g2.dispose();
+            }
+        };
+    }
+
+    /**
+     * Expand all: two bars with arrowheads pushing them apart. Collapse all:
+     * one bar with arrowheads closing on it. 13 by 15.
+     */
+    private static Icon foldIcon(boolean expand) {
+        return new Icon() {
+            @Override public int getIconWidth() { return 13; }
+            @Override public int getIconHeight() { return 15; }
+            private void head(Graphics2D g2, double cx, double tip, double base) {
+                java.awt.geom.Path2D p = new java.awt.geom.Path2D.Double();
+                p.moveTo(cx, tip); p.lineTo(cx - 3, base); p.lineTo(cx + 3, base); p.closePath();
+                g2.fill(p);
+            }
+            @Override public void paintIcon(Component c, Graphics g, int x, int y) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(Theme.TEXT);
+                double cx = x + 6.5;
+                if (expand) {
+                    g2.fill(new java.awt.geom.Rectangle2D.Double(x, y, 13, 1.5));
+                    g2.fill(new java.awt.geom.Rectangle2D.Double(x, y + 13.5, 13, 1.5));
+                    head(g2, cx, y + 3, y + 6.5);
+                    head(g2, cx, y + 12, y + 8.5);
+                } else {
+                    g2.fill(new java.awt.geom.Rectangle2D.Double(x, y + 6.75, 13, 1.5));
+                    head(g2, cx, y + 4, y + 0.5);
+                    head(g2, cx, y + 11, y + 14.5);
+                }
+                g2.dispose();
+            }
+        };
     }
 
     private static boolean matchesKind(Page p, SettingsPage.Kind want, Map<String, JComponent> built) {
@@ -365,39 +499,50 @@ public final class SettingsDialog {
             Object o = tree.getPathForRow(i).getLastPathComponent();
             if (o instanceof DefaultMutableTreeNode n && n.getUserObject() instanceof Page p && p.path().equals(path)) {
                 tree.setSelectionRow(i);
-                tree.scrollRowToVisible(i);
+                final int row = i;
+                // Keep the top of the tree in view when the row is near it, so
+                // the row's group heading is not scrolled away.
+                SwingUtilities.invokeLater(() -> {
+                    Rectangle r = tree.getRowBounds(row);
+                    if (r == null) return;
+                    int room = tree.getParent() == null ? 0 : tree.getParent().getHeight();
+                    if (r.y + r.height <= room) tree.scrollRectToVisible(new Rectangle(0, 0, 1, 1));
+                    else tree.scrollRowToVisible(row);
+                });
                 return;
             }
         }
     }
 
     /**
-     * One of the All / User / Project filter pills. The chosen pill is filled
-     * with the control colour, which is what every switched-on control in the
-     * suite uses; the accent is reserved for the one button that starts an
-     * action on a panel.
+     * One of the All / User / Project filter pills: fully rounded, 22px tall,
+     * bold. The chosen pill is filled with the control colour.
      */
-    private static JToggleButton pill(String text, boolean on) {
+    private static JToggleButton pill(String text, boolean on, int width) {
         JToggleButton b = new JToggleButton(text, on) {
             @Override protected void paintComponent(java.awt.Graphics g) {
                 java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
                 g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(isSelected() ? Theme.CONTROL : Theme.SURFACE);
-                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 12, 12);
+                g2.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING, java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+                int w = getWidth(), h = getHeight();
                 g2.setColor(isSelected() ? Theme.CONTROL : Theme.BORDER);
-                g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 12, 12);
+                g2.fillRoundRect(0, 0, w, h, h, h);
+                if (!isSelected()) {
+                    g2.setColor(Theme.SURFACE);
+                    g2.fillRoundRect(1, 1, w - 2, h - 2, h - 2, h - 2);
+                }
                 g2.setColor(isSelected() ? java.awt.Color.WHITE : Theme.TEXT);
                 g2.setFont(getFont());
                 java.awt.FontMetrics fm = g2.getFontMetrics();
-                g2.drawString(getText(), (getWidth() - fm.stringWidth(getText())) / 2f,
-                        (getHeight() + fm.getAscent() - fm.getDescent()) / 2f);
+                g2.drawString(getText(), (w - fm.stringWidth(getText())) / 2f, (h + fm.getAscent() - fm.getDescent()) / 2f);
                 g2.dispose();
             }
         };
-        b.setFont(Ui.PLAIN);
+        b.setFont(Ui.BOLD);
         b.setFocusable(false);
         b.setContentAreaFilled(false);
-        b.setBorder(BorderFactory.createEmptyBorder(4, 12, 4, 12));
+        b.setBorder(null);
+        b.setPreferredSize(new Dimension(width, 22));
         b.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
         return b;
     }
@@ -421,7 +566,7 @@ public final class SettingsDialog {
     }
 
     /** User settings > Restore defaults / Load / Save; Project settings > Restore defaults > ... / Load / Save. */
-    private static JPopupMenu manageMenu(JDialog d, SuiteContext ctx, Map<String, JComponent> built) {
+    private static JPopupMenu manageMenu(Window d, SuiteContext ctx, Map<String, JComponent> built) {
         JPopupMenu m = new JPopupMenu();
         JMenu userMenu = new JMenu("User settings");
         userMenu.setFont(Ui.PLAIN);
@@ -467,7 +612,7 @@ public final class SettingsDialog {
                 : "Restored the defaults of " + n + " page(s).", "Restore defaults", JOptionPane.INFORMATION_MESSAGE);
     }
 
-    private static void save(JDialog d, SuiteContext ctx, String kind) {
+    private static void save(Window d, SuiteContext ctx, String kind) {
         JFileChooser fc = new JFileChooser();
         fc.setSelectedFile(new java.io.File("opentrap-" + kind + "-settings.properties"));
         if (fc.showSaveDialog(d) != JFileChooser.APPROVE_OPTION) return;
@@ -477,7 +622,7 @@ public final class SettingsDialog {
         catch (java.io.IOException e) { JOptionPane.showMessageDialog(d, "Could not save: " + e.getMessage(), "Save settings", JOptionPane.ERROR_MESSAGE); }
     }
 
-    private static void load(JDialog d, SuiteContext ctx) {
+    private static void load(Window d, SuiteContext ctx) {
         JFileChooser fc = new JFileChooser();
         if (fc.showOpenDialog(d) != JFileChooser.APPROVE_OPTION) return;
         java.util.Properties p = new java.util.Properties();

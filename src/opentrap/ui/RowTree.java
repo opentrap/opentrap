@@ -19,6 +19,16 @@ import java.awt.geom.RoundRectangle2D;
  */
 public class RowTree extends JTree {
 
+    private int bandLeft = 5, bandRight = 5;
+
+    /** How far the selection band stops short of each side of the tree. */
+    public void setBand(int left, int right) { bandLeft = left; bandRight = right; repaint(); }
+
+    /** The distance from a level to its handle, and from the handle to the label. */
+    public void setIndents(int left, int right) {
+        if (getUI() instanceof BasicTreeUI ui) { ui.setLeftChildIndent(left); ui.setRightChildIndent(right); }
+    }
+
     public RowTree(TreeModel model) {
         super(model);
         setOpaque(false);
@@ -85,7 +95,7 @@ public class RowTree extends JTree {
         int[] rows = getSelectionRows();
         if (rows != null) for (int row : rows) {
             Rectangle r = getRowBounds(row);
-            if (r != null) g2.fill(new RoundRectangle2D.Float(5, r.y, getWidth() - 10, r.height, 10, 10));
+            if (r != null) g2.fill(new RoundRectangle2D.Float(bandLeft, r.y, getWidth() - bandLeft - bandRight, r.height, 10, 10));
         }
         g2.dispose();
         super.paintComponent(g);

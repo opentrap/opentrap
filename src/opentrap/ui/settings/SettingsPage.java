@@ -42,66 +42,37 @@ public class SettingsPage extends OptionsPage {
         blockTitles.add(title);
         if (restore != null) restorers.add(restore);
 
-        JPanel head = new JPanel(new BorderLayout(8, 0));
-        head.setOpaque(false);
-        JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        left.setOpaque(false);
-        left.add(new JLabel(Glyphs.help(18, Theme.MUTED)));
-        JLabel h = Ui.heading(title);
-        h.setFont(opentrap.ui.Ui.HEADING);
-        h.setForeground(opentrap.ui.Theme.TAB_TEXT_ON);
-        left.add(h);
-        head.add(left, BorderLayout.WEST);
-        JPanel pills = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
-        pills.setOpaque(false);
-        if (kind == Kind.USER || kind == Kind.BOTH) pills.add(pill("User setting"));
-        if (kind == Kind.PROJECT || kind == Kind.BOTH) pills.add(pill("Project setting"));
-        head.add(pills, BorderLayout.EAST);
-
-        JPanel descRow = new JPanel(new BorderLayout(8, 0));
-        descRow.setOpaque(false);
-        Icon mark = restore == null ? Glyphs.gear(18, Theme.MUTED) : Glyphs.arrow(18, Theme.MUTED, 3);
-        JButton markBtn = Glyphs.button(mark, restore == null ? "This block's controls apply as you change them" : "Restore this block's defaults", restore);
-        JPanel markWrap = new JPanel(new BorderLayout());
-        markWrap.setOpaque(false);
-        markWrap.add(markBtn, BorderLayout.NORTH);
-        descRow.add(markWrap, BorderLayout.WEST);
-        JTextArea desc = Ui.note(description == null ? "" : description);
-        Ui.sizeNote(desc, 640);
-        descRow.add(desc, BorderLayout.CENTER);
-
-        List<Component> all = new ArrayList<>();
-        all.add(head);
-        all.add(descRow);
-        all.add(Box.createVerticalStrut(4));
-        JPanel body = new JPanel();
-        body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
-        body.setOpaque(false);
-        body.setBorder(Ui.pad(0, 34, 0, 0));
-        for (Component c : parts) {
-            if (c instanceof JTextArea ta && ta.getLineWrap()) { Ui.sizeNote(ta, 600); ta.setAlignmentX(Component.LEFT_ALIGNMENT); }
-            else if (c instanceof JComponent jc) {
-                jc.setAlignmentX(Component.LEFT_ALIGNMENT);
-                Dimension pref = jc.getPreferredSize();
-                jc.setMaximumSize(new Dimension(Math.max(620, pref.width), pref.height));
+        // The gear under the help mark opens the section's own menu.
+        JButton mark = Glyphs.button(Glyphs.gear(21, Theme.TEXT), "Settings for this section", null);
+        mark.setBorder(null);
+        mark.addActionListener(e -> {
+            JPopupMenu m = new JPopupMenu();
+            JMenuItem reset = new JMenuItem("Restore defaults");
+            reset.setFont(Ui.PLAIN);
+            reset.setEnabled(restore != null);
+            if (restore != null) reset.addActionListener(ev -> restore.run());
+            m.add(reset);
+            m.show(mark, 0, mark.getHeight());
+        });
+        JComponent badges = kind == Kind.BOTH ? opentrap.ui.Sections.badges("User setting", "Project setting")
+                : opentrap.ui.Sections.badges(kind == Kind.USER ? "User setting" : "Project setting");
+        // Where a block can be overridden for the project, the badge of the scope in force is lit.
+        if (kind == Kind.BOTH) {
+            opentrap.ui.SmallSwitch sw = null;
+            for (Component c : parts) {
+                if (c instanceof JComponent jc && jc.getClientProperty(OVERRIDE) instanceof opentrap.ui.SmallSwitch x) sw = x;
             }
-            body.add(c);
-            body.add(Box.createVerticalStrut(4));
+            final opentrap.ui.SmallSwitch found = sw;
+            opentrap.ui.Sections.lightBadge(badges, found != null && found.isOn() ? 1 : 0);
+            if (found != null) {
+                Runnable was = (Runnable) found.getClientProperty("opentrap.switch.bound");
+                found.setOnToggle(() -> {
+                    if (was != null) was.run();
+                    opentrap.ui.Sections.lightBadge(badges, found.isOn() ? 1 : 0);
+                });
+            }
         }
-        all.add(body);
-        return section("", all.toArray(new Component[0]));
-    }
-
-    private static JLabel pill(String text) {
-        JLabel l = new JLabel(text);
-        l.setFont(Ui.PLAIN.deriveFont(11f));
-        l.setForeground(Theme.TEXT);
-        l.setOpaque(true);
-        l.setBackground(Theme.SURFACE_2);
-        l.setBorder(BorderFactory.createCompoundBorder(
-                new opentrap.ui.theme.RoundedBorder(Theme.BORDER, Theme.SURFACE_2, 10, new Insets(2, 8, 2, 8)),
-                Ui.pad(0, 0, 0, 0)));
-        return l;
+        return section(title, description == null ? "" : description, mark, badges, parts);
     }
 
     // ---- small binding helpers shared by the pages ----
@@ -172,14 +143,43 @@ public class SettingsPage extends OptionsPage {
         return Ui.row(f, pick);
     }
 
-    /** A boxed "Override options for this project only" toggle row, as the reference draws it. */
+    /** Client property on an override row: its switch. */
+    private static final String OVERRIDE = "opentrap.settings.override";
+
+    /**
+     * The "Override options for this project only" row, as the reference draws
+     * it: a white box across the section, 42px tall, with a small switch.
+     */
     public static JPanel overrideRow(Settings s, String key) {
-        JCheckBox c = check(s, key, false, "Override options for this project only");
-        JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
-        p.setOpaque(false);
+        opentrap.ui.SmallSwitch sw = new opentrap.ui.SmallSwitch(s.getBool(key, false));
+        Runnable store = () -> s.setBool(key, sw.isOn());
+        sw.putClientProperty("opentrap.switch.bound", store);
+        sw.setOnToggle(store);
+        s.addListener(k -> { if (k.equals(key)) SwingUtilities.invokeLater(() -> sw.setOn(s.getBool(key, false))); });
+        JLabel text = Ui.label("Override options for this project only");
+        text.setForeground(Theme.TEXT);
+        text.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override public void mousePressed(java.awt.event.MouseEvent e) { sw.dispatchEvent(SwingUtilities.convertMouseEvent(text, e, sw)); }
+        });
+        JPanel p = new JPanel(null) {
+            @Override public void doLayout() {
+                sw.setBounds(13, 14, 24, 14);
+                text.setBounds(47, 0, Math.max(0, getWidth() - 48), getHeight());
+            }
+        };
+        p.setBackground(Theme.CONTENT);
         p.setBorder(BorderFactory.createLineBorder(Theme.BORDER));
-        p.add(c);
-        return p;
+        p.setPreferredSize(new Dimension(300, 42));
+        p.add(sw);
+        p.add(text);
+        p.putClientProperty(OVERRIDE, sw);
+        // The row is followed by a little more air than an ordinary control.
+        JPanel wrap = new JPanel(new BorderLayout());
+        wrap.setOpaque(false);
+        wrap.setBorder(Ui.pad(0, 0, 10, 0));
+        wrap.add(p, BorderLayout.CENTER);
+        wrap.putClientProperty(OVERRIDE, sw);
+        return opentrap.ui.Sections.fill(wrap);
     }
 
     /** A flow row of items with a leading label. */

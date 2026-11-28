@@ -33,19 +33,33 @@ final class TitleBar extends JPanel {
         bar.installResizing();
     }
 
+    /** A secondary window's bar: the icon, the title beside it and the three buttons; 34px. */
+    static void install(JFrame frame) {
+        frame.setUndecorated(true);
+        frame.getRootPane().setBorder(BorderFactory.createLineBorder(new Color(0x2B, 0x2B, 0x2B)));
+        TitleBar bar = new TitleBar(frame, null);
+        frame.getContentPane().add(bar, BorderLayout.NORTH);
+        bar.installResizing();
+    }
+
+    private final boolean plain;
+
     private TitleBar(JFrame frame, JMenuBar menu) {
         super(null);
         this.frame = frame;
+        this.plain = menu == null;
         setBackground(Theme.BG);
 
         JLabel icon = new JLabel(new ImageIcon(AppIcon.images().get(0).getScaledInstance(16, 16, Image.SCALE_SMOOTH)));
         icon.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 5));
-        menu.setOpaque(false);
-        menu.setBorder(BorderFactory.createEmptyBorder());
         JPanel w = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         w.setOpaque(false);
         w.add(icon);
-        w.add(menu);
+        if (menu != null) {
+            menu.setOpaque(false);
+            menu.setBorder(BorderFactory.createEmptyBorder());
+            w.add(menu);
+        }
         west = centred(w);
 
         JPanel e = new JPanel(new GridLayout(1, 3));
@@ -92,17 +106,18 @@ final class TitleBar extends JPanel {
         return p;
     }
 
-    @Override public Dimension getPreferredSize() { return new Dimension(200, HEIGHT); }
+    @Override public Dimension getPreferredSize() { return new Dimension(200, plain ? HEIGHT - 1 : HEIGHT); }
 
     @Override public void doLayout() {
         int w = getWidth(), h = getHeight();
         Dimension dw = west.getPreferredSize();
         west.setBounds(0, 0, dw.width, h);
-        int ew = 3 * HEIGHT;
+        int ew = 3 * (plain ? HEIGHT - 1 : HEIGHT);
         east.setBounds(w - ew, 0, ew, h);
         // The title is centred on the window, and gives way to the menus and
         // the buttons only when the window is too narrow for that.
         Dimension dt = title.getPreferredSize();
+        if (plain) { title.setBounds(dw.width + 3, 0, Math.max(0, Math.min(dt.width, w - ew - dw.width - 11)), h); return; }
         int room = Math.max(0, w - ew - dw.width - 16);
         int tw = Math.min(dt.width, room);
         int x = Math.max(dw.width + 8, Math.min((w - tw) / 2, w - ew - 8 - tw));
@@ -154,7 +169,7 @@ final class TitleBar extends JPanel {
             g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
             g2.setColor(over && kind == 2 ? Color.WHITE : Theme.TEXT);
             g2.setStroke(new BasicStroke(1.2f));
-            double cx = getWidth() / 2.0, cy = getHeight() / 2.0, r = 4.5;
+            double cx = getWidth() / 2.0, cy = getHeight() / 2.0, r = plain ? 4 : 4.5;
             if (kind == 0) g2.draw(new Line2D.Double(cx - r, cy, cx + r, cy));
             else if (kind == 1) g2.draw(new Rectangle2D.Double(cx - r + 0.5, cy - r + 0.5, 2 * r - 1, 2 * r - 1));
             else {
