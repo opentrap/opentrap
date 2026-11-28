@@ -33,9 +33,65 @@ public final class TabStrip {
             @Override public void mousePressed(java.awt.event.MouseEvent e) {
                 int i = tabs.indexOfComponent(comp);
                 if (i >= 0) tabs.setSelectedIndex(i);
+                popup(e);
+            }
+            @Override public void mouseReleased(java.awt.event.MouseEvent e) { popup(e); }
+            @Override public void mouseClicked(java.awt.event.MouseEvent e) {
+                if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)) {
+                    Object r = tabs.getClientProperty(RENAME_KEY);
+                    if (r instanceof java.util.function.Consumer<?> c) accept(c, comp);
+                }
+            }
+            private void popup(java.awt.event.MouseEvent e) {
+                if (!e.isPopupTrigger()) return;
+                Object f = tabs.getClientProperty(MENU_KEY);
+                if (f instanceof java.util.function.Function<?, ?> fn) {
+                    Object m = apply(fn, comp);
+                    if (m instanceof JPopupMenu menu) menu.show(e.getComponent(), e.getX(), e.getY());
+                }
             }
         });
     }
+
+    private static final String MENU_KEY = "opentrap.tabMenu";
+    private static final String RENAME_KEY = "opentrap.tabRename";
+
+    @SuppressWarnings("unchecked")
+    private static Object apply(java.util.function.Function<?, ?> fn, Component comp) {
+        return ((java.util.function.Function<Component, Object>) fn).apply(comp);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void accept(java.util.function.Consumer<?> c, Component comp) {
+        ((java.util.function.Consumer<Component>) c).accept(comp);
+    }
+
+    /**
+     * Give every closable tab of a pane a right-click menu, built for the tab
+     * that was clicked, and an action for a double click on its title.
+     */
+    public static void tabMenu(JTabbedPane tabs, java.util.function.Function<Component, JPopupMenu> menu,
+                               java.util.function.Consumer<Component> onDoubleClick) {
+        tabs.putClientProperty(MENU_KEY, menu);
+        tabs.putClientProperty(RENAME_KEY, onDoubleClick);
+    }
+
+    /** Rename a closable tab: the title and the label drawn in its header. */
+    public static void rename(JTabbedPane tabs, int index, String title) {
+        if (index < 0 || index >= tabs.getTabCount()) return;
+        tabs.setTitleAt(index, title);
+        if (tabs.getTabComponentAt(index) instanceof JPanel head) {
+            for (Component c : head.getComponents()) {
+                if (c instanceof JLabel l) { l.setText(title); break; }
+            }
+            head.revalidate();
+        }
+        tabs.revalidate();
+        tabs.repaint();
+    }
+
+    /** The number of tabs, not counting the "+" tab. */
+    public static int count(JTabbedPane tabs) { return realTabCount(tabs); }
 
     private static int realTabCount(JTabbedPane tabs) {
         int n = 0;

@@ -25,6 +25,108 @@ public class RepeaterTool implements ToolModule {
         ctx.registerSink("repeater", (svc, req, resp, cap) ->
             SwingUtilities.invokeLater(() -> newTab(svc, req, cap)));
         SettingsDialog.register("Repeater", this::settingsPane);
+        opentrap.ui.TabStrip.tabMenu(tabs, this::tabMenu, c -> renameTab(tabs.indexOfComponent(c)));
+        // Remember a closed tab's request so it can be reopened.
+        tabs.addContainerListener(new java.awt.event.ContainerAdapter() {
+            @Override public void componentRemoved(java.awt.event.ContainerEvent e) {
+                if (restoring || !(e.getChild() instanceof RepeaterTab t)) return;
+                closed.push(new Closed(t.service(), t.reqEditor.bytes()));
+                while (closed.size() > 20) closed.removeLast();
+            }
+        });
+    }
+
+    /** A closed tab's target and request, kept so the tab can be reopened. */
+    private record Closed(HttpService svc, byte[] request) {}
+    private final java.util.ArrayDeque<Closed> closed = new java.util.ArrayDeque<>();
+    private boolean restoring;
+
+    private void renameTab(int i) {
+        if (i < 0) return;
+        String name = JOptionPane.showInputDialog(ctx.frame(), "enter the new tab name", tabs.getTitleAt(i));
+        if (name != null && !name.isBlank()) opentrap.ui.TabStrip.rename(tabs, i, name.trim());
+    }
+
+    private void reopenClosed() {
+        Closed c = closed.poll();
+        if (c != null) newTab(c.svc(), new HttpMessage(c.request()), null);
+    }
+
+    /** Every request tab, in order (the "+" tab is not one). */
+    private java.util.List<RepeaterTab> requestTabs() {
+        java.util.List<RepeaterTab> out = new java.util.ArrayList<>();
+        for (int i = 0; i < tabs.getTabCount(); i++) {
+            if (tabs.getComponentAt(i) instanceof RepeaterTab t) out.add(t);
+        }
+        return out;
+    }
+
+    private void closeTabs(java.util.function.Predicate<RepeaterTab> which) {
+        for (RepeaterTab t : requestTabs()) {
+            if (which.test(t) && opentrap.ui.TabStrip.count(tabs) > 1) tabs.remove(t);
+        }
+    }
+
+    /**
+     * Send every tab's request one after another, each on its own connection,
+     * waiting for a response before the next is sent. This is what a multi-step
+     * process (log in, then act) needs.
+     */
+    private void sendAllInSequence() {
+        java.util.List<RepeaterTab> all = requestTabs();
+        Thread t = new Thread(() -> {
+            for (RepeaterTab tab : all) {
+                try {
+                    SwingUtilities.invokeAndWait(tab::send);
+                    Thread w = tab.worker;
+                    if (w != null) w.join();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return;
+                } catch (Exception e) {
+                    Debug.log("repeater sequence: " + e);
+                }
+            }
+        }, "repeater-sequence");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    /** Send every tab's request at the same moment, each on its own connection. */
+    private void sendAllInParallel() {
+        for (RepeaterTab tab : requestTabs()) tab.send();
+    }
+
+    /** The right-click menu of one tab's header. */
+    private JPopupMenu tabMenu(Component c) {
+        JPopupMenu m = new JPopupMenu();
+        if (!(c instanceof RepeaterTab tab)) return m;
+        int index = tabs.indexOfComponent(tab);
+        add(m, "Rename tab", () -> renameTab(index));
+        add(m, "Duplicate tab", () -> newTab(tab.service(), new HttpMessage(tab.reqEditor.bytes()), null));
+        m.addSeparator();
+        add(m, "Send all tabs in sequence (separate connections)", this::sendAllInSequence);
+        add(m, "Send all tabs in parallel", this::sendAllInParallel);
+        m.addSeparator();
+        JMenuItem close = add(m, "Close tab", () -> closeTabs(t -> t == tab));
+        JMenuItem others = add(m, "Close other tabs", () -> closeTabs(t -> t != tab));
+        JMenuItem right = add(m, "Close tabs to the right",
+                () -> closeTabs(t -> tabs.indexOfComponent(t) > tabs.indexOfComponent(tab)));
+        JMenuItem reopen = add(m, "Reopen closed tab", this::reopenClosed);
+        boolean many = opentrap.ui.TabStrip.count(tabs) > 1;
+        close.setEnabled(many);
+        others.setEnabled(many);
+        right.setEnabled(index < requestTabs().size() - 1);
+        reopen.setEnabled(!closed.isEmpty());
+        return m;
+    }
+
+    private static JMenuItem add(JPopupMenu m, String text, Runnable action) {
+        JMenuItem mi = new JMenuItem(text);
+        mi.setFont(Ui.PLAIN);
+        mi.addActionListener(e -> action.run());
+        m.add(mi);
+        return mi;
     }
 
     @Override public Tab[] tabs() {
@@ -54,7 +156,8 @@ public class RepeaterTool implements ToolModule {
 
     @Override public void restoreState(java.io.Serializable state) {
         if (!(state instanceof java.util.List<?> list) || list.isEmpty()) return;
-        tabs.removeAll();
+        restoring = true;
+        try { tabs.removeAll(); } finally { restoring = false; }
         for (Object o : list) {
             if (!(o instanceof TabState s)) continue;
             HttpService svc = new HttpService(s.host == null ? "127.0.0.1" : s.host, s.port, s.secure);
@@ -81,17 +184,25 @@ public class RepeaterTool implements ToolModule {
         JMenuItem dt = new JMenuItem("Delete tab");
         dt.addActionListener(e -> { if (tabs.getTabCount() > 1) tabs.remove(tabs.getSelectedIndex()); });
         JMenuItem rt = new JMenuItem("Rename tab");
-        rt.addActionListener(e -> {
-            int i = tabs.getSelectedIndex();
-            if (i < 0) return;
-            String name = JOptionPane.showInputDialog(ctx.frame(), "enter the new tab name", tabs.getTitleAt(i));
-            if (name != null && !name.isBlank()) tabs.setTitleAt(i, name);
+        rt.addActionListener(e -> renameTab(tabs.getSelectedIndex()));
+        JMenuItem dup = new JMenuItem("Duplicate tab");
+        dup.addActionListener(e -> {
+            if (tabs.getSelectedComponent() instanceof RepeaterTab t)
+                newTab(t.service(), new HttpMessage(t.reqEditor.bytes()), null);
         });
+        JMenuItem reopen = new JMenuItem("Reopen closed tab");
+        reopen.addActionListener(e -> reopenClosed());
+        JMenuItem seq = new JMenuItem("Send all tabs in sequence (separate connections)");
+        seq.addActionListener(e -> sendAllInSequence());
+        JMenuItem par = new JMenuItem("Send all tabs in parallel");
+        par.addActionListener(e -> sendAllInParallel());
         JMenuItem st = new JMenuItem("Repeater settings");
         st.addActionListener(e -> SettingsDialog.open(
                 ctx.frame() instanceof Window w ? w : null, ctx, "Repeater"));
-        for (JMenuItem m : new JMenuItem[]{nt, dt, rt, st}) m.setFont(Ui.PLAIN);
-        menu.add(nt); menu.add(dt); menu.add(rt);
+        for (JMenuItem m : new JMenuItem[]{nt, dt, rt, dup, reopen, seq, par, st}) m.setFont(Ui.PLAIN);
+        menu.add(nt); menu.add(dt); menu.add(rt); menu.add(dup); menu.add(reopen);
+        menu.addSeparator();
+        menu.add(seq); menu.add(par);
         menu.addSeparator();
         menu.add(st);
         return new JMenu[]{ menu };
@@ -367,6 +478,14 @@ public class RepeaterTool implements ToolModule {
             JLabel l = Ui.bold(s);
             l.setBorder(Ui.pad(3, 2, 3, 2));
             return l;
+        }
+
+        /** The target as the tab currently has it; a bad port falls back to the scheme's default. */
+        HttpService service() {
+            int port;
+            try { port = Integer.parseInt(portField.getText().trim()); }
+            catch (NumberFormatException e) { port = sslBox.isSelected() ? 443 : 80; }
+            return new HttpService(hostField.getText().trim(), port, sslBox.isSelected());
         }
 
         private void send() {
