@@ -146,9 +146,8 @@ public class HistoryContextMenu {
 
         // Engagement tools.
         JMenu eng = sub("Engagement tools");
-        addK(eng, "Find references", null, () -> findReferences(first));
         for (String t : sinks) if (isEngagement(t)) {
-            String label = switch (t) { case "CSRF PoC" -> "Generate CSRF PoC"; case "content discovery" -> "Discover content"; default -> t; };
+            String label = opentrap.ui.Engagement.label(t);
             addK(eng, label, null, () -> ctx.sendTo(t, first.service(), first.request() == null ? null : first.request().copy(),
                     first.response() == null ? null : first.response().copy(), null));
         }
@@ -238,13 +237,6 @@ public class HistoryContextMenu {
         catch (Exception ex) { clip(e.url()); JOptionPane.showMessageDialog(table, "Could not open a browser; the URL is on the clipboard.", "Open in browser", JOptionPane.INFORMATION_MESSAGE); }
     }
 
-    private void findReferences(LogEntry first) {
-        String needle = first.url();
-        int n = 0;
-        for (LogEntry e : ctx.store().all()) if (e.response() != null && new String(e.response().body(), java.nio.charset.StandardCharsets.ISO_8859_1).contains(needle)) n++;
-        JOptionPane.showMessageDialog(table, n + " response(s) in the history refer to\n" + needle, "Find references", JOptionPane.INFORMATION_MESSAGE);
-    }
-
     private void newHistoryWindow() {
         JFrame f = new JFrame("Proxy history");
         JTable t = new JTable(model);
@@ -286,7 +278,7 @@ public class HistoryContextMenu {
 
     // ---- helpers ----
 
-    private static boolean isEngagement(String t) { return t.equals("CSRF PoC") || t.equals("content discovery"); }
+    private static boolean isEngagement(String t) { return opentrap.ui.Engagement.isEngagement(t); }
     private static String capitalise(String s) { return s.isEmpty() ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1); }
     private static void clip(String s) { java.awt.Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(s), null); }
 

@@ -9,7 +9,9 @@ public final class Engagement {
 
     /** True for a sink that belongs in the Engagement tools submenu. */
     public static boolean isEngagement(String t) {
-        return "CSRF PoC".equals(t) || "content discovery".equals(t);
+        return "CSRF PoC".equals(t) || "content discovery".equals(t)
+                || "find references".equals(t) || "find comments".equals(t)
+                || "find scripts".equals(t) || "analyse target".equals(t);
     }
 
     /**
@@ -26,6 +28,10 @@ public final class Engagement {
         return switch (t) {
             case "CSRF PoC" -> "Generate CSRF PoC";
             case "content discovery" -> "Discover content";
+            case "find references" -> "Find references";
+            case "find comments" -> "Find comments";
+            case "find scripts" -> "Find scripts";
+            case "analyse target" -> "Analyse target";
             default -> t;
         };
     }

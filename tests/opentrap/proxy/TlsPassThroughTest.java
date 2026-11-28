@@ -43,7 +43,11 @@ public final class TlsPassThroughTest {
         });
 
         Harness.test("the list is stored in settings, tidied and free of duplicates", () -> {
+            // Settings write through to the user's preferences, so the key is
+            // cleared before and after rather than left behind by the test.
             Settings s = new Settings();
+            s.remove(TlsPassThrough.LIST_KEY);
+            try {
             Expect.isTrue(TlsPassThrough.entries(s).isEmpty(), "empty by default");
             Expect.isTrue(TlsPassThrough.add(s, " https://Pinned.example.com:8443/path "), "added");
             Expect.isFalse(TlsPassThrough.add(s, "pinned.example.com:8443"), "duplicate ignored");
@@ -51,6 +55,7 @@ public final class TlsPassThroughTest {
             Expect.equal(TlsPassThrough.entries(s), List.of("Pinned.example.com:8443"), "URL reduced to host and port");
             Expect.isTrue(TlsPassThrough.matches(TlsPassThrough.entries(s), "pinned.example.com", 8443), "list match");
             Expect.isFalse(TlsPassThrough.matches(TlsPassThrough.entries(s), "other.example.com", 8443), "list miss");
+            } finally { s.remove(TlsPassThrough.LIST_KEY); }
         });
 
         Harness.test("a passed-through tunnel is relayed untouched and kept out of the history", () -> {
@@ -106,6 +111,7 @@ public final class TlsPassThroughTest {
                         new String(sent, StandardCharsets.ISO_8859_1), "bytes relayed both ways unchanged");
             } finally {
                 server.stopAll();
+                ctx.settings().remove(TlsPassThrough.LIST_KEY);
             }
             Expect.equal(ctx.store().size(), 0, "nothing recorded in the history");
         }

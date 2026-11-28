@@ -27,6 +27,7 @@ public final class RunTests {
         new opentrap.intruder.ResponseGrepTest().run();
         new opentrap.report.ExportTest().run();
         new opentrap.discovery.DiscoveryTest().run();
+        new opentrap.engagement.EngagementToolsTest().run();
         new opentrap.decoder.DecoderTransformsTest().run();
         new opentrap.ui.MessageEditorJsonTest().run();
         new opentrap.core.HttpMessageTitleTest().run();

@@ -36,6 +36,15 @@ public final class Bootstrap {
      * context menu rather than as main tabs.
      */
     private static void registerEngagementActions(SuiteContext ctx) {
+        // Registered in the order the submenu lists them.
+        ctx.registerSink("find references", (svc, req, resp, cap) -> SwingUtilities.invokeLater(() ->
+                new opentrap.engagement.FindWindow(ctx, opentrap.engagement.FindWindow.Kind.REFERENCES, svc, req).setVisible(true)));
+        ctx.registerSink("find comments", (svc, req, resp, cap) -> SwingUtilities.invokeLater(() ->
+                new opentrap.engagement.FindWindow(ctx, opentrap.engagement.FindWindow.Kind.COMMENTS, svc, req).setVisible(true)));
+        ctx.registerSink("find scripts", (svc, req, resp, cap) -> SwingUtilities.invokeLater(() ->
+                new opentrap.engagement.FindWindow(ctx, opentrap.engagement.FindWindow.Kind.SCRIPTS, svc, req).setVisible(true)));
+        ctx.registerSink("analyse target", (svc, req, resp, cap) -> SwingUtilities.invokeLater(() ->
+                new opentrap.engagement.AnalysisWindow(ctx, svc, req).setVisible(true)));
         ctx.registerSink("CSRF PoC", (svc, req, resp, cap) ->
                 SwingUtilities.invokeLater(() -> new opentrap.csrf.CsrfWindow(ctx, svc, req).setVisible(true)));
         ctx.registerSink("content discovery", (svc, req, resp, cap) ->
