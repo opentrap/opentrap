@@ -621,12 +621,20 @@ public final class Ui {
     public static void balance(javax.swing.JSplitPane sp, double weight) {
         sp.setResizeWeight(weight);
         sp.setContinuousLayout(true);
+        // Hold the proportion through every resize until the user drags the
+        // divider; from then on the split is theirs. Setting it only once went
+        // wrong when the first layout pass ran at a size the window never kept.
+        final boolean[] userMoved = {false};
+        if (sp.getUI() instanceof javax.swing.plaf.basic.BasicSplitPaneUI ui && ui.getDivider() != null) {
+            ui.getDivider().addMouseListener(new java.awt.event.MouseAdapter() {
+                @Override public void mousePressed(java.awt.event.MouseEvent e) { userMoved[0] = true; }
+            });
+        }
         sp.addComponentListener(new java.awt.event.ComponentAdapter() {
-            private boolean set = false;
             @Override public void componentResized(java.awt.event.ComponentEvent e) {
                 int dim = sp.getOrientation() == javax.swing.JSplitPane.VERTICAL_SPLIT
                         ? sp.getHeight() : sp.getWidth();
-                if (!set && dim > 0) { set = true; sp.setDividerLocation(weight); }
+                if (!userMoved[0] && dim > 0) sp.setDividerLocation(weight);
             }
         });
     }

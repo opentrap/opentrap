@@ -1058,9 +1058,9 @@ public class MessageEditor extends JPanel {
             HttpMessage resp = message.isRequest() ? null : message;
             if (req != null) {
                 addSection("Request attributes", attributeRows(req, true));
-                addSection("Query parameters", rows(req, Param.Type.URL));
-                addSection("Body parameters", rows(req, Param.Type.BODY, Param.Type.JSON, Param.Type.XML, Param.Type.MULTIPART));
-                addSection("Cookies", rows(req, Param.Type.COOKIE));
+                addSection("Request query parameters", rows(req, Param.Type.URL));
+                addSection("Request body parameters", rows(req, Param.Type.BODY, Param.Type.JSON, Param.Type.XML, Param.Type.MULTIPART));
+                addSection("Request cookies", rows(req, Param.Type.COOKIE));
                 addSection("Request headers", headerRows(req));
             }
             if (resp != null) {
@@ -1087,8 +1087,7 @@ public class MessageEditor extends JPanel {
             final JComponent body = buildTable(data, "Request attributes".equals(titleText));
             body.setVisible(false); // collapsed by default
 
-            JLabel chevron = new JLabel("▾");
-            chevron.setForeground(Theme.MUTED);
+            JLabel chevron = new JLabel(Glyphs.chevronDown());
             JLabel title = new JLabel(titleText);
             title.setFont(Ui.PLAIN);
             title.setForeground(Theme.TEXT);
@@ -1101,14 +1100,14 @@ public class MessageEditor extends JPanel {
             JPanel header = new JPanel(new BorderLayout());
             header.setBackground(Theme.BG);
             header.setBorder(BorderFactory.createCompoundBorder(
-                    BorderFactory.createMatteBorder(0, 0, 1, 0, Ui.GRID), Ui.pad(7, 10, 7, 6)));
+                    BorderFactory.createMatteBorder(0, 0, 1, 0, Ui.GRID), Ui.pad(10, 10, 10, 8)));
             header.add(title, BorderLayout.WEST);
             header.add(right, BorderLayout.EAST);
             header.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             Runnable toggle = () -> {
                 boolean show = !body.isVisible();
                 body.setVisible(show);
-                chevron.setText(show ? "▴" : "▾");
+                chevron.setIcon(show ? Glyphs.chevronUp() : Glyphs.chevronDown());
                 stack.revalidate();
             };
             toggles.add(toggle);

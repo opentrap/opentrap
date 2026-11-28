@@ -313,15 +313,15 @@ public class TargetTool implements ToolModule {
 
         final JSplitPane rightmost = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, center, issuesPanel);
         rightmost.setDividerSize(5);
-        Ui.balance(rightmost, 0.6);
+        Ui.balance(rightmost, 0.7);
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, Ui.scroll(tree), rightmost);
         split.setDividerSize(5);
-        Ui.balance(split, 0.22);
+        Ui.balance(split, 0.18);
 
         // Two layout marks at the right of the filter bar: the issues pane
         // beside the contents, or the contents alone across the full width.
         layoutMarks = Ui.segmented(i -> {
-            if (i == 0) { rightmost.setRightComponent(issuesPanel); rightmost.setDividerSize(5); Ui.balance(rightmost, 0.6); }
+            if (i == 0) { rightmost.setRightComponent(issuesPanel); rightmost.setDividerSize(5); Ui.balance(rightmost, 0.7); }
             else { rightmost.setRightComponent(null); rightmost.setDividerSize(0); }
         }, "Split", "Single");
 
