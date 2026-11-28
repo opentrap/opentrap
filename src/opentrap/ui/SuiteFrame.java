@@ -120,7 +120,7 @@ public class SuiteFrame extends JFrame {
 
     private JPanel buildStatusBar() {
         JPanel p = new JPanel(new BorderLayout());
-        p.setBackground(Theme.SURFACE);
+        p.setBackground(Theme.CHROME);
         p.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(1, 0, 0, 0, Ui.GRID), Ui.pad(2, 10, 2, 10)));
         statusLabel.setFont(Ui.PLAIN);

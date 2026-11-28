@@ -475,7 +475,7 @@ public final class InterfacePages {
     public static SettingsPage display(SuiteContext ctx, JComponent existingDisplay) {
         Settings s = ctx.settings();
         SettingsPage p = new SettingsPage();
-        JComboBox<String> fontSize = SettingsPage.combo(s, "ui.fontSize", new String[]{"10", "11", "12", "13", "14", "15", "16", "18", "20"}, "13");
+        JComboBox<String> fontSize = SettingsPage.combo(s, "ui.fontSize", new String[]{"10", "11", "12", "13", "14", "15", "16", "18", "20"}, String.valueOf(Theme.DEFAULT_FONT_SIZE));
         JRadioButton light = Ui.radio("Light", !Theme.darkPreferred());
         JRadioButton dark = Ui.radio("Dark", Theme.darkPreferred());
         ButtonGroup g = new ButtonGroup(); g.add(light); g.add(dark);
@@ -489,7 +489,7 @@ public final class InterfacePages {
         light.addItemListener(theme); dark.addItemListener(theme);
         p.block("Appearance", SettingsPage.Kind.USER,
                 "The interface font size and colour theme. Changing the theme restarts the app so every panel comes up consistent.",
-                () -> { s.set("ui.fontSize", "13"); },
+                () -> { s.set("ui.fontSize", String.valueOf(Theme.DEFAULT_FONT_SIZE)); },
                 SettingsPage.labelled("Font size:", fontSize),
                 SettingsPage.labelled("Theme:", light, dark));
         if (existingDisplay != null) p.addSection(existingDisplay);

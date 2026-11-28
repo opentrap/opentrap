@@ -34,8 +34,8 @@ public final class Theme {
     public static Color SURFACE_2  = new Color(0xE4, 0xE4, 0xE4);
     public static Color SURFACE_3  = new Color(0xD8, 0xD8, 0xD8);
     /** Hairlines and outlines. */
-    public static Color BORDER     = new Color(0xD4, 0xD4, 0xD4);
-    public static Color TEXT       = new Color(0x1A, 0x1A, 0x1A);
+    public static Color BORDER     = new Color(0xDF, 0xDF, 0xDF);
+    public static Color TEXT       = new Color(0x2B, 0x2B, 0x2B);
     public static Color MUTED      = new Color(0x6B, 0x6B, 0x6B);
     /** The accent: orange, used on primary buttons and the active tab. */
     public static Color ACCENT       = new Color(0xDB, 0x61, 0x2F);
@@ -59,13 +59,13 @@ public final class Theme {
      */
     public static Color TAB_TEXT     = new Color(0x2B, 0x2B, 0x2B);
     public static Color TAB_TEXT_ON  = new Color(0x00, 0x00, 0x00);
-    public static Color ACCENT_FAINT = new Color(0xF7, 0xF7, 0xF7);
+    public static Color ACCENT_FAINT = new Color(0xFA, 0xFA, 0xFA);
 
     // ---- the rest of the palette: everything a tool used to hard-code ----
     /** Cards and other raised panels that sit on the page. */
     public static Color CARD        = new Color(0xFF, 0xFF, 0xFF);
     /** Table headers. */
-    public static Color HEADER      = new Color(0xF2, 0xF2, 0xF2);
+    public static Color HEADER      = new Color(0xEE, 0xEE, 0xEE);
     /** Strokes of small drawn icons (play, pause, dots, section glyphs). */
     public static Color ICON        = new Color(0x55, 0x55, 0x55);
     /** The track of a switched-off toggle. */
@@ -89,6 +89,15 @@ public final class Theme {
     public static Color DIFF_DELETED  = new Color(0xF7, 0xC9, 0xC9);
     public static Color DIFF_ADDED    = new Color(0xCB, 0xE8, 0xCB);
     public static Color DIFF_MODIFIED = new Color(0xC7, 0xDC, 0xF5);
+
+    /** Fill of text inputs and combo boxes: a shade off the page, as in the reference. */
+    public static Color FIELD        = new Color(0xFB, 0xFB, 0xFB);
+    /** Outline of text inputs and combo boxes. */
+    public static Color FIELD_BORDER = new Color(0xC9, 0xC9, 0xC9);
+    /** Outline of an ordinary (grey) button. */
+    public static Color BUTTON_BORDER = new Color(0xDF, 0xDF, 0xDF);
+    /** Window chrome: the menu bar, the status bar and secondary panels. */
+    public static Color CHROME       = new Color(0xFB, 0xFB, 0xFB);
 
     /** Whether the dark palette is active (set by {@link #configure}). */
     public static boolean dark = false;
@@ -148,15 +157,15 @@ public final class Theme {
             SURFACE      = new Color(0xEE, 0xEE, 0xEE);
             SURFACE_2    = new Color(0xE4, 0xE4, 0xE4);
             SURFACE_3    = new Color(0xD8, 0xD8, 0xD8);
-            BORDER       = new Color(0xD4, 0xD4, 0xD4);
-            TEXT         = new Color(0x1A, 0x1A, 0x1A);
+            BORDER       = new Color(0xDF, 0xDF, 0xDF);
+            TEXT         = new Color(0x2B, 0x2B, 0x2B);
             MUTED        = new Color(0x6B, 0x6B, 0x6B);
             ACCENT       = new Color(0xDB, 0x61, 0x2F);
             ACCENT_DARK  = new Color(0xC0, 0x4E, 0x20);
             ACCENT_LIGHT = new Color(0xCA, 0xDA, 0xF0);
-            ACCENT_FAINT = new Color(0xF7, 0xF7, 0xF7);
+            ACCENT_FAINT = new Color(0xFA, 0xFA, 0xFA);
             CARD         = new Color(0xFF, 0xFF, 0xFF);
-            HEADER       = new Color(0xF2, 0xF2, 0xF2);
+            HEADER       = new Color(0xEE, 0xEE, 0xEE);
             ICON         = new Color(0x55, 0x55, 0x55);
             TOGGLE_OFF   = new Color(0xB8, 0xBC, 0xC2);
             SCROLL_THUMB       = new Color(0xC9, 0xCF, 0xD6);
@@ -179,13 +188,36 @@ public final class Theme {
             TAB_TEXT      = new Color(0x2B, 0x2B, 0x2B);
             TAB_TEXT_ON   = new Color(0x00, 0x00, 0x00);
         }
+        FIELD         = darkMode ? new Color(0x2B, 0x2B, 0x2B) : new Color(0xFB, 0xFB, 0xFB);
+        FIELD_BORDER  = darkMode ? new Color(0x55, 0x55, 0x55) : new Color(0xC9, 0xC9, 0xC9);
+        BUTTON_BORDER = darkMode ? new Color(0x4A, 0x4A, 0x4A) : new Color(0xDF, 0xDF, 0xDF);
+        CHROME        = darkMode ? new Color(0x2B, 0x2B, 0x2B) : new Color(0xFB, 0xFB, 0xFB);
     }
 
-    public static final Font FONT      = new Font("Dialog", Font.PLAIN, 12);
-    public static final Font FONT_BOLD = new Font("Dialog", Font.BOLD, 12);
+    /** The reference's default interface font size. */
+    public static final int DEFAULT_FONT_SIZE = 11;
+
+    /**
+     * The interface font size: Settings > User interface > Display > Font size,
+     * read once at startup (a change takes effect on the next launch, as a
+     * scale or theme change does).
+     */
+    public static int baseFontSize() {
+        String flag = System.getProperty("opentrap.fontSize");
+        try {
+            String v = flag != null ? flag
+                    : java.util.prefs.Preferences.userRoot().node("opentrap.v1").get("ui.fontSize", null);
+            if (v != null) return Math.max(9, Math.min(24, Integer.parseInt(v.trim())));
+        } catch (Exception ignored) {}
+        return DEFAULT_FONT_SIZE;
+    }
+
+    public static final int FONT_SIZE = baseFontSize();
+    public static final Font FONT      = new Font("Dialog", Font.PLAIN, FONT_SIZE);
+    public static final Font FONT_BOLD = new Font("Dialog", Font.BOLD, FONT_SIZE);
 
     /** Corner radius shared by buttons, fields and cards. */
-    public static final int RADIUS = 6;
+    public static final int RADIUS = 4;
 
     /** Client property that marks a button as the primary action of its panel. */
     public static final String PRIMARY = "opentrap.primary";
@@ -226,8 +258,8 @@ public final class Theme {
         d.put("TabbedPaneUI", FlatTabbedPaneUI.class.getName());
         d.put("TabbedPane.foreground", muted);
         d.put("TabbedPane.selectedForeground", text);
-        d.put("TabbedPane.tabInsets", new Insets(7, 11, 7, 11));
-        d.put("TabbedPane.tabAreaInsets", new Insets(0, 6, 0, 6));
+        d.put("TabbedPane.tabInsets", new Insets(8, 16, 7, 16));
+        d.put("TabbedPane.tabAreaInsets", new Insets(0, 0, 0, 0));
         d.put("TabbedPane.contentBorderInsets", new Insets(1, 0, 0, 0));
         d.put("TabbedPane.selectedTabPadInsets", new Insets(0, 0, 0, 0));
         d.put("TabbedPane.tabRunOverlay", 0);
@@ -240,17 +272,18 @@ public final class Theme {
         d.put("Button.disabledText", muted);
         d.put("ToggleButton.disabledText", muted);
         // The padding lives in the border so the flat shape keeps its size.
-        d.put("Button.border", new javax.swing.plaf.BorderUIResource.EmptyBorderUIResource(5, 12, 5, 12));
-        d.put("ToggleButton.border", new javax.swing.plaf.BorderUIResource.EmptyBorderUIResource(5, 12, 5, 12));
+        d.put("Button.border", new javax.swing.plaf.BorderUIResource.EmptyBorderUIResource(3, 14, 4, 14));
+        d.put("ToggleButton.border", new javax.swing.plaf.BorderUIResource.EmptyBorderUIResource(3, 14, 4, 14));
+        d.put("Button.font", new FontUIResource(FONT_BOLD));
+        d.put("ToggleButton.font", new FontUIResource(FONT_BOLD));
         d.put("Button.margin", new Insets(0, 0, 0, 0));
         d.put("ToggleButton.margin", new Insets(0, 0, 0, 0));
 
         // Inputs
-        Border fieldBorder = new RoundedBorder(BORDER, ACCENT, RADIUS, new Insets(4, 7, 4, 7));
+        Border fieldBorder = new RoundedBorder(FIELD_BORDER, CONTROL, RADIUS * 2, new Insets(3, 6, 4, 6));
         d.put("TextField.border", fieldBorder);
         d.put("PasswordField.border", fieldBorder);
         d.put("FormattedTextField.border", fieldBorder);
-        d.put("TextField.background", bg);
         d.put("TextArea.background", bg);
         d.put("TextField.selectionBackground", sel);
         d.put("TextArea.selectionBackground", sel);
@@ -275,6 +308,10 @@ public final class Theme {
             d.put(k + ".inactiveForeground", text);
             d.put(k + ".disabledBackground", surface);
         }
+        for (String k : new String[]{"TextField", "PasswordField", "FormattedTextField"}) {
+            d.put(k + ".background", new ColorUIResource(FIELD));
+            d.put(k + ".inactiveBackground", new ColorUIResource(FIELD));
+        }
         d.put("List.background", bg);
         d.put("List.foreground", text);
         d.put("Tree.foreground", text);
@@ -286,11 +323,11 @@ public final class Theme {
         d.put("Label.disabledForeground", muted);
         d.put("ComboBox.disabledForeground", muted);
         d.put("ComboBoxUI", FlatComboBoxUI.class.getName());
-        d.put("ComboBox.background", bg);
+        d.put("ComboBox.background", new ColorUIResource(FIELD));
         d.put("ComboBox.foreground", text);
         d.put("ComboBox.selectionBackground", sel);
         d.put("ComboBox.selectionForeground", text);
-        d.put("ComboBox.border", new RoundedBorder(BORDER, ACCENT, RADIUS, new Insets(2, 6, 2, 2)));
+        d.put("ComboBox.border", new RoundedBorder(FIELD_BORDER, CONTROL, RADIUS * 2, new Insets(1, 6, 1, 2)));
         d.put("ComboBox.squareButton", Boolean.FALSE);
         d.put("ComboBox.padding", new Insets(0, 2, 0, 6));
         d.put("CheckBox.icon", new CheckIcon(false));
@@ -320,7 +357,7 @@ public final class Theme {
         d.put("Tree.selectionBackground", sel);
         d.put("Tree.selectionForeground", text);
         d.put("Tree.selectionBorderColor", sel);
-        d.put("Tree.rowHeight", 22);
+        d.put("Tree.rowHeight", 20);
         d.put("Tree.expandedIcon", Glyphs.chevron(12, MUTED, 1));
         d.put("Tree.collapsedIcon", Glyphs.chevron(12, MUTED, 0));
         d.put("Tree.leftChildIndent", 10);
@@ -331,17 +368,17 @@ public final class Theme {
         d.put("List.selectionForeground", text);
 
         // Split panes: a plain hairline divider.
-        d.put("SplitPaneUI", "javax.swing.plaf.basic.BasicSplitPaneUI");
-        d.put("SplitPane.dividerSize", 6);
+        d.put("SplitPaneUI", FlatSplitPaneUI.class.getName());
+        d.put("SplitPane.dividerSize", 5);
         d.put("SplitPaneDivider.border", BorderFactory.createEmptyBorder());
         d.put("SplitPane.border", BorderFactory.createEmptyBorder());
-        d.put("SplitPane.background", surface);
+        d.put("SplitPane.background", bg);
 
         // Menus
         d.put("MenuBar.gradient", null);
-        d.put("MenuBar.background", bg);
+        d.put("MenuBar.background", new ColorUIResource(CHROME));
         d.put("MenuBar.border", BorderFactory.createMatteBorder(0, 0, 1, 0, BORDER));
-        d.put("Menu.background", bg);
+        d.put("Menu.background", new ColorUIResource(CHROME));
         d.put("Menu.foreground", text);
         d.put("Menu.selectionBackground", sel);
         d.put("Menu.selectionForeground", text);

@@ -51,7 +51,7 @@ public class FlatButtonUI extends BasicButtonUI {
             g2.setColor(fill);
             g2.fill(new RoundRectangle2D.Float(0, 0, c.getWidth(), c.getHeight(), Theme.RADIUS * 2, Theme.RADIUS * 2));
             if (!primary && !custom) {
-                g2.setColor(m.isEnabled() ? Theme.SURFACE_3 : Theme.BORDER);
+                g2.setColor(Theme.BUTTON_BORDER);
                 g2.draw(new RoundRectangle2D.Float(0.5f, 0.5f, c.getWidth() - 1, c.getHeight() - 1,
                         Theme.RADIUS * 2, Theme.RADIUS * 2));
             }

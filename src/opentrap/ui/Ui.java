@@ -11,10 +11,10 @@ public final class Ui {
 
     // Base sizes; actual fonts derive from these through UiScale so the whole
     // interface scales from one factor.
-    public static final Font PLAIN   = new Font("Dialog", Font.PLAIN, 12);
-    public static final Font BOLD    = new Font("Dialog", Font.BOLD, 12);
-    public static final Font MONO    = new Font(Font.MONOSPACED, Font.PLAIN, 12);
-    public static final Font HEADING = new Font("Dialog", Font.BOLD, 13);
+    public static final Font PLAIN   = new Font("Dialog", Font.PLAIN, Theme.FONT_SIZE);
+    public static final Font BOLD    = new Font("Dialog", Font.BOLD, Theme.FONT_SIZE);
+    public static final Font MONO    = new Font(Font.MONOSPACED, Font.PLAIN, Theme.FONT_SIZE);
+    public static final Font HEADING = new Font("Dialog", Font.BOLD, Theme.FONT_SIZE + 2);
 
     public static final Color ACCENT      = Theme.ACCENT;
     public static final Color PANEL_BG    = Theme.SURFACE;
@@ -224,7 +224,7 @@ public final class Ui {
 
     public static JButton button(String text) {
         JButton b = new JButton(sentence(text));
-        b.setFont(PLAIN);
+        b.setFont(BOLD);   // the reference sets every button label in bold
         return b;
     }
 
@@ -459,7 +459,7 @@ public final class Ui {
     /** Configure a table with the conventions used throughout the suite. */
     public static void styleTable(JTable t) {
         t.setFont(PLAIN);
-        t.setRowHeight(22);
+        t.setRowHeight(Theme.FONT_SIZE + 7);   // 18px rows at the default size, as the reference
         t.getTableHeader().setFont(PLAIN);
         t.setDefaultRenderer(Boolean.class, new TickRenderer());
         // Column titles read with a leading capital, as in the reference.
