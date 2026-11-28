@@ -90,6 +90,9 @@ public class FlatTabbedPaneUI extends BasicTabbedPaneUI {
         super.paintTabArea(g, tabPlacement, selectedIndex);
     }
 
+    /** How far into its tab a plain label starts. */
+    protected int labelInset() { return 15; }
+
     /** Whether the selected tab is filled with the page colour on a strip of another colour. */
     protected boolean fillsSelectedTab() { return true; }
 
@@ -105,7 +108,7 @@ public class FlatTabbedPaneUI extends BasicTabbedPaneUI {
         }
         if (tabPane.getIconAt(i) instanceof Divided) {
             g.setColor(Theme.BORDER);
-            g.fillRect(x + 8, y + 5, 1, 24);
+            g.fillRect(x + 5, y + 5, 1, 24);
         }
         Color custom = tabPane.getBackgroundAt(i);
         if (custom != null && !custom.equals(tabPane.getBackground())) {
@@ -137,8 +140,11 @@ public class FlatTabbedPaneUI extends BasicTabbedPaneUI {
         else if (sel) fg = Theme.TAB_TEXT_ON;
         else if (fg == null || fg instanceof javax.swing.plaf.UIResource) fg = Theme.TAB_TEXT;
         g2.setColor(fg);
-        int tw = fm.stringWidth(shown);
-        g2.drawString(shown, r.x + (r.width - tw) / 2, r.y + fm.getAscent());
+        // A plain label starts a fixed distance into its tab rather than being
+        // centred, so a row of tabs keeps one pitch whatever the label widths.
+        int x = tabPane.getIconAt(i) == null && tabPane.getTabComponentAt(i) == null && i < rects.length
+                ? rects[i].x + labelInset() : r.x + (r.width - fm.stringWidth(shown)) / 2;
+        g2.drawString(shown, x, r.y + fm.getAscent());
         g2.dispose();
     }
 

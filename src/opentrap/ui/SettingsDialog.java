@@ -554,10 +554,10 @@ public final class SettingsDialog {
      */
     private static final class LauncherIcon implements Icon, opentrap.ui.theme.FlatTabbedPaneUI.Divided {
         private final Icon cog = Glyphs.gear(18, Theme.TEXT);
-        @Override public int getIconWidth() { return 10 + 18 + 6; }
+        @Override public int getIconWidth() { return 9 + 18 + 4; }
         @Override public int getIconHeight() { return 18; }
         @Override public void paintIcon(Component c, Graphics g, int x, int y) {
-            cog.paintIcon(c, g, x + 10, y);
+            cog.paintIcon(c, g, x + 9, y);
         }
     }
 }

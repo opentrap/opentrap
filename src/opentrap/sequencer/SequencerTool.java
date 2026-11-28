@@ -180,53 +180,63 @@ public class SequencerTool implements ToolModule {
     // ================================================================
 
     private JComponent buildManualLoad() {
-        JPanel panel = new JPanel(new BorderLayout());
-        panel.setBorder(Ui.pad(10, 10, 10, 10));
+        JButton analyse = Ui.primaryButton("Analyze now", "run the statistical analysis on the loaded tokens");
+        JButton paste = Ui.button("Paste", "add tokens from the clipboard, one per line");
+        JButton load  = Ui.button("Load ...", "add tokens from a file, one per line");
+        JButton clear = Ui.button("Clear", "remove every loaded token");
 
-        // --- top: buttons + counters ---
-        JButton load  = Ui.button("load");
-        JButton paste = Ui.button("paste");
-        JButton clear = Ui.button("clear");
+        // The three counts: names in one column, values in the next.
+        manualLoaded   = Ui.label("0");
+        manualShortest = Ui.label("");
+        manualLongest  = Ui.label("");
+        JPanel counters = new JPanel(new GridBagLayout());
+        counters.setOpaque(false);
+        GridBagConstraints gc = new GridBagConstraints();
+        gc.anchor = GridBagConstraints.LINE_START;
+        String[] names = { "Tokens loaded:", "Shortest:", "Longest:" };
+        JLabel[] values = { manualLoaded, manualShortest, manualLongest };
+        for (int r = 0; r < 3; r++) {
+            gc.gridy = r;
+            gc.gridx = 0; gc.insets = new Insets(0, 0, r < 2 ? 5 : 0, 12);
+            counters.add(Ui.label(names[r]), gc);
+            gc.gridx = 1; gc.insets = new Insets(0, 0, r < 2 ? 5 : 0, 0);
+            counters.add(values[r], gc);
+        }
 
-        JPanel buttons = new JPanel(new GridLayout(1, 3, 5, 5));
-        buttons.setOpaque(false);
-        buttons.add(load);
-        buttons.add(paste);
-        buttons.add(clear);
-
-        manualLoaded   = Ui.label("tokens loaded: 0");
-        manualShortest = Ui.label("shortest: 0");
-        manualLongest  = Ui.label("longest: 0");
-        JPanel counters = Ui.vbox(manualLoaded, manualShortest, manualLongest);
-        counters.setBorder(Ui.pad(10, 0, 10, 10));
-
-        JPanel north = new JPanel(new BorderLayout());
-        north.setOpaque(false);
-        JPanel bwrap = new JPanel(new BorderLayout());
-        bwrap.setOpaque(false);
-        bwrap.add(buttons, BorderLayout.WEST);
-        north.add(bwrap, BorderLayout.NORTH);
-        north.add(counters, BorderLayout.CENTER);
-        panel.add(north, BorderLayout.NORTH);
-
-        // --- centre: token table ---
         manualModel = new TokenTableModel(manualTokens);
         JTable table = new JTable(manualModel);
         Ui.styleTable(table);
         table.setTableHeader(null);
         table.setFont(Ui.MONO);
-        panel.add(Ui.scroll(table), BorderLayout.CENTER);
+        JScrollPane list = Ui.scroll(table);
+        list.setPreferredSize(new Dimension(240, 100));
 
-        // --- south: analyse now ---
-        JButton analyse = Ui.button("analyse now");
-        analyse.setFont(Ui.BOLD);
-        JPanel south = new JPanel(new BorderLayout());
-        south.setOpaque(false);
-        south.setBorder(Ui.pad(10, 0, 0, 0));
-        south.add(analyse, BorderLayout.EAST);
-        panel.add(south, BorderLayout.SOUTH);
+        JPanel head = opentrap.ui.Sections.section("Manual load",
+                "This function allows you to load Sequencer with a sample of tokens that you have already obtained, "
+                + "and then perform the statistical analysis on the sample.",
+                analyse, opentrap.ui.Sections.gap(10), counters);
+        head.setBorder(Ui.pad(8, opentrap.ui.Sections.MARGIN, 15, opentrap.ui.Sections.MARGIN));
 
-        // --- behaviour ---
+        // The list runs to the foot of the page, with its buttons beside it.
+        JLabel arrow = new JLabel(opentrap.ui.Glyphs.play(9, opentrap.ui.Theme.TAB_TEXT_ON));
+        JPanel listRow = new JPanel(new BorderLayout(2, 0));
+        listRow.setOpaque(false);
+        listRow.add(list, BorderLayout.CENTER);
+        listRow.add(arrow, BorderLayout.EAST);
+        JPanel row = new JPanel(new BorderLayout(opentrap.ui.Sections.ROW_GAP, 0));
+        row.setOpaque(false);
+        row.add(Ui.buttonColumn(paste, load, clear), BorderLayout.WEST);
+        row.add(listRow, BorderLayout.CENTER);
+        JPanel rowWrap = new JPanel(new BorderLayout());
+        rowWrap.setOpaque(false);
+        rowWrap.setBorder(Ui.pad(0, opentrap.ui.Sections.MARGIN + opentrap.ui.Sections.GUTTER, 10, 0));
+        rowWrap.add(row, BorderLayout.WEST);
+
+        JPanel panel = new JPanel(new BorderLayout());
+        panel.setBackground(opentrap.ui.Theme.BG);
+        panel.add(head, BorderLayout.NORTH);
+        panel.add(rowWrap, BorderLayout.CENTER);
+
         load.addActionListener(e -> loadFromFile());
         paste.addActionListener(e -> pasteTokens());
         clear.addActionListener(e -> { manualTokens.clear(); refreshManual(); });
@@ -270,9 +280,10 @@ public class SequencerTool implements ToolModule {
 
     private void refreshManual() {
         manualModel.fireTableDataChanged();
-        manualLoaded.setText("tokens loaded: " + manualTokens.size());
-        manualShortest.setText("shortest: " + shortest(manualTokens));
-        manualLongest.setText("longest: " + longest(manualTokens));
+        // The lengths are blank until there is a token to measure, as the reference.
+        manualLoaded.setText(String.valueOf(manualTokens.size()));
+        manualShortest.setText(manualTokens.isEmpty() ? "" : String.valueOf(shortest(manualTokens)));
+        manualLongest.setText(manualTokens.isEmpty() ? "" : String.valueOf(longest(manualTokens)));
     }
 
     private void analyseManual() {
@@ -304,7 +315,7 @@ public class SequencerTool implements ToolModule {
         requestModel = new RequestListModel();
         requestTable = new JTable(requestModel);
         Ui.styleTable(requestTable);
-        Ui.distributeWidths(requestTable, 76, 75, 267);
+        Ui.distributeWidths(requestTable, 74, 75, 269);
         requestTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         requestTable.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) selectReceived(requestTable.getSelectedRow());
@@ -352,6 +363,7 @@ public class SequencerTool implements ToolModule {
         ButtonGroup g = new ButtonGroup();
         g.add(rCookie); g.add(rForm); g.add(rManual);
         rCookie.setEnabled(false);
+        rManual.setEnabled(false);
         rForm.setEnabled(false);
 
         cookieCombo = Ui.combo(new String[0]);
@@ -436,6 +448,8 @@ public class SequencerTool implements ToolModule {
         cookieCombo.setEnabled(hasCookies);
         rForm.setEnabled(hasForms);
         formCombo.setEnabled(hasForms);
+        // The custom location is offered once there is a request to take it from.
+        if (rManual != null) rManual.setEnabled(baseRequest != null);
     }
 
     private static final Pattern INPUT_PATTERN = Pattern.compile(

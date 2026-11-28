@@ -12,7 +12,7 @@ import java.awt.geom.Path2D;
  * built from these pieces lines up with it without any per-page nudging:
  *
  * <pre>
- *   11px margin | 31px gutter (20px icons) | content from x = 42
+ *   10px margin (11 with the window edge) | 31px gutter (20px icons) | content from x = 42
  *   heading row 22px, its centre 20px below the top of the page
  *   paragraph 27px below the heading, controls 15px below the paragraph
  *   20px under the last control, a hairline, 10px, then the next section
@@ -22,7 +22,7 @@ public final class Sections {
     private Sections() {}
 
     /** Space between the page edge and the gutter, and at the right of a rule. */
-    public static final int MARGIN = 11;
+    public static final int MARGIN = 10;
     /** Width of the icon gutter; content starts at MARGIN + GUTTER. */
     public static final int GUTTER = 31;
     /** The pitch of stacked controls: a 22px control and a 5px gap. */

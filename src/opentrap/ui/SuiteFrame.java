@@ -130,7 +130,7 @@ public class SuiteFrame extends JFrame {
         JPanel p = new JPanel(new BorderLayout());
         p.setBackground(Theme.CHROME);
         p.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.BORDER), Ui.pad(0, 14, 0, 14)));
+                BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.BORDER), Ui.pad(0, 13, 0, 14)));
         // 40px in all, as the reference: a hairline, the strip, and the
         // window's own 1px edge beneath it when the title bar is merged.
         p.setPreferredSize(new Dimension(10, ctx.settings().getBool("ui.mergeTitleBar", true) ? 39 : 40));
@@ -144,7 +144,7 @@ public class SuiteFrame extends JFrame {
         JPanel west = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         west.setOpaque(false);
         west.add(eventLogLabel);
-        west.add(Box.createHorizontalStrut(27));
+        west.add(Box.createHorizontalStrut(26));
         west.add(issuesLabel);
         p.add(centred(west), BorderLayout.WEST);
 

@@ -17,7 +17,7 @@ public class PillTabbedPaneUI extends FlatTabbedPaneUI {
 
     @Override protected void installDefaults() {
         super.installDefaults();
-        tabAreaInsets = new Insets(10, 11, 10, 11);
+        tabAreaInsets = new Insets(10, 10, 10, 11);
         tabInsets = new Insets(0, 0, 0, GAP);
         selectedTabPadInsets = new Insets(0, 0, 0, 0);
     }

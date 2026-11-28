@@ -100,6 +100,7 @@ public class MessageEditor extends JPanel {
         }
 
         @Override protected boolean fillsSelectedTab() { return false; }
+        @Override protected int labelInset() { return 15; }
 
         void setReserve(int r) {
             if (r == reserve) return;
