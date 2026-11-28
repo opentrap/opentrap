@@ -313,7 +313,10 @@ public class SequencerTool implements ToolModule {
         requestTable.setToolTipText("find a request within the application which returns a token "
             + "whose randomness you want to analyse, and send it here");
         JScrollPane reqScroll = Ui.scroll(requestTable);
-        reqScroll.setPreferredSize(new Dimension(10, 120));
+        // The reference holds this list to a fixed, narrow width with the start
+        // arrow beside it, rather than stretching it across the whole tab.
+        reqScroll.setPreferredSize(new Dimension(420, 120));
+        reqScroll.setMaximumSize(new Dimension(420, 130));
         JButton remove = Ui.button("Remove", "remove the selected request");
         JButton clearReq = Ui.button("Clear", "remove every request");
         remove.addActionListener(e -> {
@@ -322,10 +325,15 @@ public class SequencerTool implements ToolModule {
             selectReceived(requestTable.getSelectedRow());
         });
         clearReq.addActionListener(e -> { requestModel.clear(); selectReceived(-1); });
-        JPanel reqRow = new JPanel(new BorderLayout(8, 0));
+        // A right-pointing arrow beside the list, as the reference draws it.
+        JLabel captureArrow = new JLabel(opentrap.ui.Glyphs.play(14, opentrap.ui.Theme.MUTED));
+        captureArrow.setBorder(opentrap.ui.Ui.pad(0, 6, 0, 0));
+        JPanel reqRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         reqRow.setOpaque(false);
-        reqRow.add(Ui.buttonColumn(remove, clearReq), BorderLayout.WEST);
-        reqRow.add(reqScroll, BorderLayout.CENTER);
+        reqRow.add(Ui.buttonColumn(remove, clearReq));
+        reqRow.add(reqScroll);
+        reqRow.add(captureArrow);
+        reqRow.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
         reqRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 130));
 
         startCaptureButton = Ui.primaryButton("Start live capture", "start sampling tokens from the selected request");
