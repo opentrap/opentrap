@@ -30,7 +30,18 @@ public class PositionsPanel extends JPanel {
             + "\r\n"
             + "p3=" + MARK + "p3val" + MARK + "&p4=" + MARK + "p4val" + MARK + "\r\n";
 
-    private final JTextArea area = new JTextArea(DEFAULT_REQUEST);
+    /**
+     * The request editor. Payload positions are drawn the way the reference
+     * draws them: dark red text on a grey block, or on the selection colour when
+     * the position is selected. A plain text area cannot colour ranges of text,
+     * so the positions are painted over after the text itself.
+     */
+    private final JTextArea area = new JTextArea(DEFAULT_REQUEST) {
+        @Override protected void paintComponent(Graphics g) {
+            super.paintComponent(g);
+            paintMarkerText((Graphics2D) g);
+        }
+    };
     private final JComboBox<AttackType> attackCombo = Ui.combo(AttackType.ordered());
     private final JLabel highlightLabel = Ui.label("0 highlights");
     private final JLabel posLabel = Ui.label("0 payload positions");
@@ -52,7 +63,6 @@ public class PositionsPanel extends JPanel {
 
     public PositionsPanel() {
         super(new BorderLayout());
-        setBorder(Ui.pad(10, 5, 10, 10));
 
         area.setFont(Ui.MONO);
         area.setLineWrap(false);
@@ -64,24 +74,24 @@ public class PositionsPanel extends JPanel {
             public void changedUpdate(DocumentEvent e) { counts(); }
         });
 
-        // Header, as in the reference: a help mark, the attack type and the
-        // orange Start attack together on one left-aligned row, the target row
-        // beneath it, then the Positions row with its marker buttons directly
-        // above the request editor.
+        // Header, as in the reference: three ruled rows. A help mark, the attack
+        // type stretched across the row and the orange Start attack at its right
+        // end; the target row; then the Positions row with its marker buttons
+        // directly above the request editor.
         attackCombo.setToolTipText("the attack type determines the way in which payloads are "
                 + "assigned to payload positions");
         attackCombo.addActionListener(e -> fire());
-        attackCombo.setPreferredSize(new Dimension(190, attackCombo.getPreferredSize().height));
         start.setIcon(opentrap.ui.Glyphs.play(12, Color.WHITE));
         start.setIconTextGap(6);
         JButton attackHelp = Ui.helpButton("Intruder",
                 "Choose an attack type, mark the payload positions in the request below, "
                 + "then configure the payloads on the right and start the attack.");
-        JPanel attackRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        JPanel attackRow = new JPanel(new BorderLayout(10, 0));
         attackRow.setOpaque(false);
-        attackRow.add(attackHelp);
-        attackRow.add(attackCombo);
-        attackRow.add(start);
+        attackRow.setBorder(Ui.pad(ROW_PAD, 14, ROW_PAD, 16));
+        attackRow.add(attackHelp, BorderLayout.WEST);
+        attackRow.add(attackCombo, BorderLayout.CENTER);
+        attackRow.add(start, BorderLayout.EAST);
 
         JButton addMark   = Ui.button("Add §", "insert a payload marker");
         JButton clearMark = Ui.button("Clear §", "clear all payload markers");
@@ -90,16 +100,26 @@ public class PositionsPanel extends JPanel {
         addMark.addActionListener(e -> addMarker());
         clearMark.addActionListener(e -> clearMarkers());
         autoMark.addActionListener(e -> autoPlace());
-        JPanel posRow = Ui.row(Ui.bold("Positions"), addMark, clearMark, autoMark);
+        JPanel posRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        posRow.setOpaque(false);
+        posRow.setBorder(Ui.pad(ROW_PAD, 10, ROW_PAD, 16));
+        JLabel posLabelHead = Ui.label("Positions");
+        posLabelHead.setBorder(Ui.pad(0, 0, 0, 6));
+        posRow.add(posLabelHead);
+        posRow.add(addMark);
+        posRow.add(clearMark);
+        posRow.add(autoMark);
 
         targetSlot.setOpaque(false);
-        JPanel header = Ui.vbox(attackRow, Box.createVerticalStrut(6), targetSlot,
-                Box.createVerticalStrut(2), posRow, Box.createVerticalStrut(4));
+        targetSlot.setBorder(Ui.pad(ROW_PAD, 16, ROW_PAD, 16));
+        JPanel header = Ui.vbox(attackRow, rule(), targetSlot, rule(), posRow, rule());
 
         // The editor footer, as in the reference: help, settings, the match
         // steppers and search, then the three counts at the right.
-        JPanel south = new JPanel(new BorderLayout());
+        JPanel south = new JPanel(new BorderLayout(8, 0));
         south.setOpaque(false);
+        south.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(1, 0, 0, 0, Ui.GRID), Ui.pad(8, 6, 8, 10)));
         JPanel footLeft = new JPanel(new FlowLayout(FlowLayout.LEFT, 2, 0));
         footLeft.setOpaque(false);
         footLeft.add(Ui.helpButton("Payload positions",
@@ -110,7 +130,6 @@ public class PositionsPanel extends JPanel {
                 "Previous match", () -> step(-1)));
         footLeft.add(opentrap.ui.Glyphs.button(opentrap.ui.Glyphs.chevron(12, opentrap.ui.Theme.ICON, 0),
                 "Next match", () -> step(1)));
-        footLeft.add(editorSearch);
         JPanel footRight = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
         footRight.setOpaque(false);
         highlightLabel.setForeground(opentrap.ui.Theme.MUTED);
@@ -120,6 +139,7 @@ public class PositionsPanel extends JPanel {
         footRight.add(posLabel);
         footRight.add(lenLabel);
         south.add(footLeft, BorderLayout.WEST);
+        south.add(editorSearch, BorderLayout.CENTER);   // the search box takes the spare width
         south.add(footRight, BorderLayout.EAST);
 
         editorSearch.getDocument().addDocumentListener(new DocumentListener() {
@@ -129,7 +149,9 @@ public class PositionsPanel extends JPanel {
         });
 
         JScrollPane sp = Ui.scroll(area);
+        sp.setBorder(BorderFactory.createEmptyBorder());
         sp.setRowHeaderView(new opentrap.ui.LineGutter(area));
+        area.addCaretListener(e -> area.repaint());   // a selected position changes colour
         add(header, BorderLayout.NORTH);
         add(sp, BorderLayout.CENTER);
         add(south, BorderLayout.SOUTH);
@@ -267,8 +289,68 @@ public class PositionsPanel extends JPanel {
         highlightLabel.setText(searchHits + (searchHits == 1 ? " highlight" : " highlights"));
     }
 
+    /** Padding above and below each header row, so the rules sit where the reference's do. */
+    private static final int ROW_PAD = 15;
+
+    /** A full-width hairline between the header rows. */
+    private static JComponent rule() {
+        JPanel r = new JPanel();
+        r.setBackground(Ui.GRID);
+        r.setPreferredSize(new Dimension(1, 1));
+        r.setMaximumSize(new Dimension(Integer.MAX_VALUE, 1));
+        r.setAlignmentX(Component.LEFT_ALIGNMENT);
+        return r;
+    }
+
+    /** The reference's payload position colours: dark red text on a grey block. */
+    private static Color markerFill() {
+        return opentrap.ui.Theme.dark ? new Color(0x4A, 0x4A, 0x4A) : new Color(0xDE, 0xDE, 0xDE);
+    }
+    private static Color markerText() {
+        return opentrap.ui.Theme.dark ? new Color(0xFF, 0x8A, 0x80) : new Color(0xA0, 0x10, 0x10);
+    }
+
+    /**
+     * Repaint each marked position over the text the area has already drawn:
+     * its block (the selection colour where the selection covers it) and then
+     * its text in the marker colour. Only positions that sit on one line are
+     * repainted; one that spans lines keeps the highlighter's plain block.
+     */
+    private void paintMarkerText(Graphics2D g) {
+        String s = area.getText();
+        int selFrom = area.getSelectionStart(), selTo = area.getSelectionEnd();
+        Rectangle clip = g.getClipBounds();
+        Graphics2D g2 = (Graphics2D) g.create();
+        Object hints = Toolkit.getDefaultToolkit().getDesktopProperty("awt.font.desktophints");
+        if (hints instanceof java.util.Map<?, ?> m) g2.addRenderingHints(m);
+        else g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        g2.setFont(area.getFont());
+        FontMetrics fm = g2.getFontMetrics();
+        int from = s.indexOf(MARK);
+        while (from >= 0) {
+            int to = s.indexOf(MARK, from + 1);
+            if (to < 0) break;
+            try {
+                java.awt.geom.Rectangle2D a = area.modelToView2D(from);
+                java.awt.geom.Rectangle2D b = area.modelToView2D(to + 1);
+                if (a != null && b != null && a.getY() == b.getY()
+                        && (clip == null || clip.intersects(a.getX(), a.getY(), b.getX() - a.getX(), a.getHeight()))) {
+                    boolean selected = selFrom < selTo && selFrom <= from && selTo >= to + 1;
+                    g2.setColor(selected ? area.getSelectionColor() : markerFill());
+                    g2.fill(new java.awt.geom.Rectangle2D.Double(a.getX(), a.getY(), b.getX() - a.getX(), a.getHeight()));
+                    g2.setColor(markerText());
+                    g2.drawString(s.substring(from, to + 1), (float) a.getX(), (float) (a.getY() + fm.getAscent()));
+                }
+            } catch (javax.swing.text.BadLocationException ignored) {
+                // The text changed under the paint; the next repaint is correct.
+            }
+            from = s.indexOf(MARK, to + 1);
+        }
+        g2.dispose();
+    }
+
     private static final javax.swing.text.DefaultHighlighter.DefaultHighlightPainter MARKER_PAINT =
-            new javax.swing.text.DefaultHighlighter.DefaultHighlightPainter(new Color(0xFF, 0xE2, 0xB3));
+            new javax.swing.text.DefaultHighlighter.DefaultHighlightPainter(markerFill());
     private static final javax.swing.text.DefaultHighlighter.DefaultHighlightPainter SEARCH_PAINT =
             new javax.swing.text.DefaultHighlighter.DefaultHighlightPainter(opentrap.ui.Theme.CONTROL_TINT);
 

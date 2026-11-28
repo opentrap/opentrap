@@ -72,7 +72,8 @@ public class PayloadsPanel extends JPanel {
                 Box.createVerticalStrut(2));
 
         add(top, BorderLayout.NORTH);
-        add(cards, BorderLayout.CENTER);
+        // The sections scroll as one column, as the reference's side panel does.
+        add(Ui.scrollColumn(cards), BorderLayout.CENTER);
 
         setAttack(AttackType.SNIPER, 0);
     }
@@ -94,7 +95,10 @@ public class PayloadsPanel extends JPanel {
             // Nothing is marked yet, so say so rather than offering set 1.
             setCombo.addItem("No payload positions configured");
         } else {
-            for (int i = 1; i <= activeSetCount; i++) setCombo.addItem(String.valueOf(i));
+            // One set shared by every position (sniper, battering ram) is named
+            // for what it does, as in the reference; otherwise the sets are numbered.
+            if (activeSetCount == 1) setCombo.addItem("All payload positions");
+            else for (int i = 1; i <= activeSetCount; i++) setCombo.addItem(String.valueOf(i));
             setCombo.setSelectedIndex(keep);
         }
         refreshCounts();

@@ -13,127 +13,246 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * The Intruder tool: automated customised attacks over a single shared attack
- * configuration. A request is loaded into the target and positions tabs, payload
- * sets are configured on the payloads tab, and starting an attack opens a
- * results window that fills in as responses arrive.
+ * The Intruder tool: automated customised attacks. Each numbered tab is one
+ * attack configuration with its own target, payload positions, payload sets,
+ * resource pool and settings, as in the reference; sending a request to
+ * Intruder opens it in a new tab. Starting an attack opens a results window
+ * that fills in as responses arrive.
  */
 public class IntruderTool implements ToolModule {
 
     private final SuiteContext ctx;
-    private final TargetPanel target = new TargetPanel();
-    private final PositionsPanel positions = new PositionsPanel();
-    private final PayloadsPanel payloads = new PayloadsPanel();
-    private final OptionsPanel options = new OptionsPanel();
+    private final JTabbedPane tabs = new JTabbedPane();
+    private final AtomicInteger tabCounter = new AtomicInteger(0);
     private final AtomicInteger attackCounter = new AtomicInteger(0);
 
     public IntruderTool(SuiteContext ctx) {
         this.ctx = ctx;
-        positions.onChange(() ->
-                payloads.setAttack(positions.attackType(), positions.positionCount()));
-        positions.setStartAction(this::startAttack);
-        payloads.setStartAction(this::startAttack);
-        payloads.setAttack(positions.attackType(), positions.positionCount());
+    }
+
+    /** One attack configuration: everything a numbered tab holds. */
+    private final class AttackTab extends JPanel {
+        final TargetPanel target = new TargetPanel();
+        final PositionsPanel positions = new PositionsPanel();
+        final PayloadsPanel payloads = new PayloadsPanel();
+        final OptionsPanel options = new OptionsPanel();
+        final ResourcePoolPanel resourcePool = new ResourcePoolPanel();
+
+        AttackTab() {
+            super(new BorderLayout());
+            positions.onChange(() ->
+                    payloads.setAttack(positions.attackType(), positions.positionCount()));
+            positions.setStartAction(() -> startAttack(this));
+            payloads.setStartAction(() -> startAttack(this));
+            payloads.setAttack(positions.attackType(), positions.positionCount());
+            if (ctx != null) options.applyDefaults(ctx.settings());
+
+            // Single-view layout, as in the reference: the attack header, target row
+            // and positions editor on the left; on the right the Payloads, Resource
+            // pool and Settings panes, switched by a vertical tab strip on the edge.
+            positions.setTargetRow(target);
+
+            final CardLayout cards = new CardLayout();
+            final JPanel panes = new JPanel(cards);
+            panes.setOpaque(false);
+            JPanel strip = new JPanel();
+            strip.setLayout(new BoxLayout(strip, BoxLayout.Y_AXIS));
+            strip.setOpaque(true);
+            strip.setBackground(opentrap.ui.Theme.CHROME);
+            strip.setBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, Ui.GRID));
+            ButtonGroup group = new ButtonGroup();
+            Object[][] items = {
+                {"Payloads", payloads, opentrap.ui.Glyphs.section(18, opentrap.ui.Theme.ICON)},
+                {"Resource pool", resourcePool, opentrap.ui.Glyphs.clock(18, opentrap.ui.Theme.ICON)},
+                {"Settings", options, opentrap.ui.Glyphs.gear(18, opentrap.ui.Theme.ICON)},
+            };
+            for (Object[] it : items) {
+                final String name = (String) it[0];
+                panes.add((Component) it[1], name);
+                opentrap.ui.VerticalTab t = new opentrap.ui.VerticalTab(name, (javax.swing.Icon) it[2]);
+                t.addActionListener(e -> cards.show(panes, name));
+                group.add(t);
+                strip.add(t);
+            }
+            ((AbstractButton) strip.getComponent(0)).setSelected(true);
+            strip.add(Box.createVerticalGlue());
+
+            JPanel right = new JPanel(new BorderLayout());
+            right.add(panes, BorderLayout.CENTER);
+            right.add(strip, BorderLayout.EAST);
+
+            JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, positions, right);
+            split.setDividerSize(5);
+            Ui.balance(split, 0.69);
+            add(split, BorderLayout.CENTER);
+        }
+
+        /** Concurrency from the chosen resource pool, capped by the Settings pane's thread count when it is lower. */
+        int poolThreads() {
+            opentrap.core.ResourcePool p = resourcePool.selected();
+            return Math.max(1, Math.min(options.threads(), p.effectiveConcurrent()));
+        }
+
+        /** Pacing: the pool's delay when it has one, else the Settings pane's throttle. */
+        long poolThrottle() {
+            opentrap.core.ResourcePool p = resourcePool.selected();
+            return p.delayOn() ? p.delayMs() : options.throttleMs();
+        }
     }
 
     @Override public String name() { return "intruder"; }
 
-    private final ResourcePoolPanel resourcePool = new ResourcePoolPanel();
-
     @Override public boolean alwaysTabbed() { return false; }
 
     @Override public void init(SuiteContext ctx) {
-        // Settings > Intruder holds the defaults a new attack starts with; the
-        // per-attack values stay on this tab's Settings pane.
-        options.applyDefaults(ctx.settings());
+        // Settings > Intruder holds the defaults a new attack tab starts with;
+        // the per-attack values stay on each tab's Settings pane.
         opentrap.ui.SettingsDialog.register("Intruder", () -> new IntruderSettingsPanel(ctx.settings()));
         ctx.registerSink("intruder", (svc, req, resp, cap) ->
                 SwingUtilities.invokeLater(() -> {
-                    target.set(svc);
-                    positions.setRequest(svc, req);
-                    payloads.setAttack(positions.attackType(), positions.positionCount());
+                    AttackTab t = newTab(null);
+                    t.target.set(svc);
+                    t.positions.setRequest(svc, req);
+                    t.payloads.setAttack(t.positions.attackType(), t.positions.positionCount());
                 }));
+        opentrap.ui.TabStrip.tabMenu(tabs, this::tabMenu, c -> renameTab(tabs.indexOfComponent(c)));
+    }
+
+    /** Open a new attack tab holding the example request, and select it. */
+    private AttackTab newTab(String title) {
+        AttackTab t = new AttackTab();
+        String name = title != null && !title.isBlank() ? title : String.valueOf(tabCounter.incrementAndGet());
+        tabs.addTab(name, t);
+        opentrap.ui.TabStrip.closable(tabs, tabs.indexOfComponent(t));
+        tabs.setSelectedComponent(t);
+        return t;
+    }
+
+    /** The tab in front, or null when only the "+" tab is showing. */
+    private AttackTab current() {
+        return tabs.getSelectedComponent() instanceof AttackTab t ? t : null;
+    }
+
+    /** Every attack tab, in order (the "+" tab is not one). */
+    private List<AttackTab> attackTabs() {
+        List<AttackTab> out = new ArrayList<>();
+        for (int i = 0; i < tabs.getTabCount(); i++) {
+            if (tabs.getComponentAt(i) instanceof AttackTab t) out.add(t);
+        }
+        return out;
+    }
+
+    private void renameTab(int i) {
+        if (i < 0) return;
+        String name = JOptionPane.showInputDialog(ctx.frame(), "enter the new tab name", tabs.getTitleAt(i));
+        if (name != null && !name.isBlank()) opentrap.ui.TabStrip.rename(tabs, i, name.trim());
+    }
+
+    private void closeTabs(java.util.function.Predicate<AttackTab> which) {
+        for (AttackTab t : attackTabs()) {
+            if (which.test(t) && opentrap.ui.TabStrip.count(tabs) > 1) tabs.remove(t);
+        }
+    }
+
+    /** A copy of a tab: the same target and marked request in a new tab. */
+    private void duplicate(AttackTab from) {
+        AttackTab t = newTab(null);
+        t.target.setText(from.target.text());
+        t.target.setUpdateHostHeader(from.target.updateHostHeader());
+        t.positions.setMarkedText(from.positions.markedText());
+        t.payloads.setAttack(t.positions.attackType(), t.positions.positionCount());
+    }
+
+    /** The right-click menu of one tab's header, as the reference offers it. */
+    private JPopupMenu tabMenu(Component c) {
+        JPopupMenu m = new JPopupMenu();
+        if (!(c instanceof AttackTab tab)) return m;
+        int index = tabs.indexOfComponent(tab);
+        item(m, "Rename tab", () -> renameTab(index));
+        item(m, "Duplicate tab", () -> duplicate(tab));
+        m.addSeparator();
+        JMenuItem close = item(m, "Close tab", () -> closeTabs(t -> t == tab));
+        JMenuItem others = item(m, "Close other tabs", () -> closeTabs(t -> t != tab));
+        JMenuItem left = item(m, "Close tabs to the left",
+                () -> closeTabs(t -> tabs.indexOfComponent(t) < tabs.indexOfComponent(tab)));
+        JMenuItem right = item(m, "Close tabs to the right",
+                () -> closeTabs(t -> tabs.indexOfComponent(t) > tabs.indexOfComponent(tab)));
+        boolean many = opentrap.ui.TabStrip.count(tabs) > 1;
+        close.setEnabled(many);
+        others.setEnabled(many);
+        left.setEnabled(index > 0);
+        right.setEnabled(index < attackTabs().size() - 1);
+        return m;
+    }
+
+    private static JMenuItem item(JPopupMenu m, String text, Runnable action) {
+        JMenuItem mi = new JMenuItem(text);
+        mi.setFont(Ui.PLAIN);
+        mi.addActionListener(e -> action.run());
+        m.add(mi);
+        return mi;
     }
 
     @Override public Tab[] tabs() {
-        // Single-view layout, as in the reference: the attack header, target row
-        // and positions editor on the left; on the right the Payloads, Resource
-        // pool and Settings panes, switched by a vertical tab strip on the edge.
-        positions.setTargetRow(target);
-
-        final CardLayout cards = new CardLayout();
-        final JPanel panes = new JPanel(cards);
-        panes.setOpaque(false);
-        JPanel strip = new JPanel();
-        strip.setLayout(new BoxLayout(strip, BoxLayout.Y_AXIS));
-        strip.setOpaque(false);
-        strip.setBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, Ui.GRID));
-        ButtonGroup group = new ButtonGroup();
-        Object[][] items = {
-            {"Payloads", payloads, opentrap.ui.Glyphs.section(14, opentrap.ui.Theme.ICON)},
-            {"Resource pool", resourcePool, opentrap.ui.Glyphs.clock(14, opentrap.ui.Theme.ICON)},
-            {"Settings", options, opentrap.ui.Glyphs.gear(14, opentrap.ui.Theme.ICON)},
-        };
-        for (Object[] it : items) {
-            final String name = (String) it[0];
-            panes.add((Component) it[1], name);
-            opentrap.ui.VerticalTab t = new opentrap.ui.VerticalTab(name, (javax.swing.Icon) it[2]);
-            t.addActionListener(e -> cards.show(panes, name));
-            group.add(t);
-            strip.add(t);
-            strip.add(Box.createVerticalStrut(6));
-        }
-        ((AbstractButton) strip.getComponent(0)).setSelected(true);
-        strip.add(Box.createVerticalGlue());
-
-        JPanel right = new JPanel(new BorderLayout());
-        right.add(panes, BorderLayout.CENTER);
-        right.add(strip, BorderLayout.EAST);
-
-        JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, positions, right);
-        split.setDividerSize(5);
-        Ui.balance(split, 0.62);
-        return new Tab[]{ new Tab("intruder", split) };
+        if (tabs.getTabCount() == 0) newTab(null);
+        return new Tab[]{ new Tab("intruder", opentrap.ui.TabStrip.wrap(tabs, () -> newTab(null))) };
     }
 
-    /** Concurrency from the chosen resource pool, capped by the Settings pane's thread count when it is lower. */
-    private int poolThreads() {
-        opentrap.core.ResourcePool p = resourcePool.selected();
-        return Math.max(1, Math.min(options.threads(), p.effectiveConcurrent()));
-    }
-
-    /** Pacing: the pool's delay when it has one, else the Settings pane's throttle. */
-    private long poolThrottle() {
-        opentrap.core.ResourcePool p = resourcePool.selected();
-        return p.delayOn() ? p.delayMs() : options.throttleMs();
-    }
+    /** One saved tab: its title, target, marked request and the Host-header tick. */
+    private static final int S_TITLE = 0, S_TARGET = 1, S_MARKED = 2, S_HOST = 3;
 
     @Override public java.io.Serializable saveState() {
-        String marked = positions.markedText();
-        return (marked == null || marked.isEmpty()) ? null : marked;
+        ArrayList<String[]> out = new ArrayList<>();
+        for (AttackTab t : attackTabs()) {
+            out.add(new String[]{ tabs.getTitleAt(tabs.indexOfComponent(t)), t.target.text(),
+                    t.positions.markedText(), String.valueOf(t.target.updateHostHeader()) });
+        }
+        return out.isEmpty() ? null : out;
     }
 
     @Override public void restoreState(java.io.Serializable state) {
-        if (state instanceof String s) {
-            positions.setMarkedText(s);
-            payloads.setAttack(positions.attackType(), positions.positionCount());
+        if (state instanceof String marked) {
+            // A project saved before Intruder had tabs holds one marked request.
+            AttackTab t = current() != null ? current() : newTab(null);
+            t.positions.setMarkedText(marked);
+            t.payloads.setAttack(t.positions.attackType(), t.positions.positionCount());
+            return;
+        }
+        if (!(state instanceof List<?> saved) || saved.isEmpty()) return;
+        for (AttackTab t : attackTabs()) tabs.remove(t);
+        for (Object o : saved) {
+            if (!(o instanceof String[] row) || row.length <= S_MARKED) continue;
+            AttackTab t = newTab(row[S_TITLE]);
+            t.target.setText(row[S_TARGET]);
+            if (row.length > S_HOST) t.target.setUpdateHostHeader(Boolean.parseBoolean(row[S_HOST]));
+            t.positions.setMarkedText(row[S_MARKED]);
+            t.payloads.setAttack(t.positions.attackType(), t.positions.positionCount());
+        }
+        if (attackTabs().isEmpty()) newTab(null);
+        // Keep the tab numbering above any restored numeric title.
+        for (int i = 0; i < tabs.getTabCount(); i++) {
+            try { tabCounter.accumulateAndGet(Integer.parseInt(tabs.getTitleAt(i).trim()), Math::max); }
+            catch (NumberFormatException ignored) { /* a renamed tab */ }
         }
     }
 
     @Override public JMenu[] menus() {
         JMenu menu = new JMenu("intruder");
         JMenuItem start = new JMenuItem("Start attack");
-        start.addActionListener(e -> startAttack());
+        start.addActionListener(e -> { if (current() != null) startAttack(current()); });
         JMenuItem clear = new JMenuItem("Clear positions");
-        clear.addActionListener(e -> positions.clearPositions());
-        start.setFont(Ui.PLAIN);
-        clear.setFont(Ui.PLAIN);
-        menu.add(start);
-        menu.add(clear);
+        clear.addActionListener(e -> { if (current() != null) current().positions.clearPositions(); });
+        JMenuItem nt = new JMenuItem("New tab");
+        nt.addActionListener(e -> newTab(null));
+        for (JMenuItem mi : new JMenuItem[]{ start, clear, nt }) { mi.setFont(Ui.PLAIN); menu.add(mi); }
         return new JMenu[]{ menu };
     }
 
-    private void startAttack() {
+    private void startAttack(AttackTab tab) {
+        final TargetPanel target = tab.target;
+        final PositionsPanel positions = tab.positions;
+        final PayloadsPanel payloads = tab.payloads;
+        final OptionsPanel options = tab.options;
         int positionCount = positions.positionCount();
         if (positionCount == 0) {
             JOptionPane.showMessageDialog(ctx.frame(),
@@ -175,7 +294,7 @@ public class IntruderTool implements ToolModule {
         if (target.updateHostHeader()) marked = withHost(marked, svc);
         AttackEngine engine = new AttackEngine(ctx, svc, marked,
                 positions.attackType(), positionCount, materialised, grep,
-                poolThreads(), options.followRedirects(), poolThrottle(), options.mode(), window,
+                tab.poolThreads(), options.followRedirects(), tab.poolThrottle(), options.mode(), window,
                 options.engineOptions());
         window.setOnClose(engine::stop);
         window.setPauseControl(engine::setPaused);

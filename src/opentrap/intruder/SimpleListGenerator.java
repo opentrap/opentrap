@@ -44,11 +44,11 @@ class SimpleListGenerator extends AbstractGenerator {
         clear.addActionListener(e -> { model.setRowCount(0); changed(); });
         dedupe.addActionListener(e -> deduplicate());
 
-        // As in the reference: the button column to the left of the list, the
-        // entry field with its Add button beneath, and a built-in list chooser
-        // under that.
+        // As in the reference: the button column to the left of a plain list
+        // (no header), then Add with its entry field across the row, and the
+        // built-in list chooser across the full width under that.
+        table.setTableHeader(null);
         JPanel buttons = Ui.buttonColumn(paste, load, delete, clear, dedupe);
-        JPanel addRow = Ui.row(entry, add);
         JComboBox<String> fromList = Ui.combo(new String[]{
                 "Add from list ...", "Short words", "Common directories", "Common filenames",
                 "HTTP methods", "Fuzzing - quick", "Numbers 0-99", "User agents"});
@@ -56,24 +56,31 @@ class SimpleListGenerator extends AbstractGenerator {
             int i = fromList.getSelectedIndex();
             if (i > 0) { addAll(BUILT_IN[i - 1]); fromList.setSelectedIndex(0); }
         });
-        JPanel below = new JPanel(new BorderLayout());
-        below.setOpaque(false);
-        below.add(addRow, BorderLayout.NORTH);
-        below.add(Ui.row(fromList), BorderLayout.SOUTH);
 
-        panel = new JPanel(new BorderLayout(8, 4));
+        // Add sits under the button column at the same width, so the entry
+        // field starts exactly where the list does.
+        int colWidth = buttons.getPreferredSize().width;
+        add.setPreferredSize(new Dimension(colWidth, add.getPreferredSize().height));
+        JPanel addRow = new JPanel(new BorderLayout(8, 0));
+        addRow.setOpaque(false);
+        addRow.add(add, BorderLayout.WEST);
+        addRow.add(entry, BorderLayout.CENTER);
+
+        JPanel upper = new JPanel(new BorderLayout(8, 0));
+        upper.setOpaque(false);
+        upper.add(buttons, BorderLayout.WEST);
+        upper.add(sp, BorderLayout.CENTER);
+
+        JPanel lower = new JPanel(new BorderLayout(0, 6));
+        lower.setOpaque(false);
+        lower.setBorder(Ui.pad(6, 0, 0, 0));
+        lower.add(addRow, BorderLayout.NORTH);
+        lower.add(fromList, BorderLayout.SOUTH);
+
+        panel = new JPanel(new BorderLayout());
         panel.setOpaque(false);
-        JPanel list = new JPanel(new BorderLayout());
-        list.setOpaque(false);
-        list.add(sp, BorderLayout.CENTER);
-        list.add(below, BorderLayout.SOUTH);
-        panel.add(list, BorderLayout.CENTER);
-        panel.add(buttons, BorderLayout.WEST);
-        JPanel head = new JPanel(new java.awt.BorderLayout());
-        head.setOpaque(false);
-        head.setBorder(Ui.pad(0, 0, 4, 0));
-        head.add(countLabel, java.awt.BorderLayout.EAST);
-        panel.add(head, BorderLayout.NORTH);
+        panel.add(upper, BorderLayout.CENTER);
+        panel.add(lower, BorderLayout.SOUTH);
     }
 
     /** The built-in lists the "Add from list ..." chooser offers. */

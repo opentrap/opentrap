@@ -456,6 +456,33 @@ public final class Ui {
         return wrap;
     }
 
+    /**
+     * A vertical scroller for a column of sections: the content keeps its
+     * natural height and scrolls when the pane is shorter, and always takes the
+     * pane's width so nothing scrolls sideways. Without this a tall column
+     * squeezed into a short pane collapses its lower sections to nothing.
+     */
+    public static JScrollPane scrollColumn(JComponent content) {
+        JPanel holder = new ColumnHolder();
+        holder.add(content, BorderLayout.NORTH);
+        JScrollPane sp = new JScrollPane(holder,
+                ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED, ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        sp.setBorder(BorderFactory.createEmptyBorder());
+        sp.setOpaque(false);
+        sp.getViewport().setOpaque(false);
+        sp.getVerticalScrollBar().setUnitIncrement(16);
+        return sp;
+    }
+
+    private static final class ColumnHolder extends JPanel implements Scrollable {
+        ColumnHolder() { super(new BorderLayout()); setOpaque(false); }
+        @Override public Dimension getPreferredScrollableViewportSize() { return getPreferredSize(); }
+        @Override public int getScrollableUnitIncrement(Rectangle r, int o, int d) { return 16; }
+        @Override public int getScrollableBlockIncrement(Rectangle r, int o, int d) { return Math.max(16, r.height - 32); }
+        @Override public boolean getScrollableTracksViewportWidth() { return true; }
+        @Override public boolean getScrollableTracksViewportHeight() { return false; }
+    }
+
     /** Configure a table with the conventions used throughout the suite. */
     public static void styleTable(JTable t) {
         t.setFont(PLAIN);

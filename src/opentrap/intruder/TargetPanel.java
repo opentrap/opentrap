@@ -18,15 +18,24 @@ public class TargetPanel extends JPanel {
     private final JCheckBox updateHost = Ui.check("Update Host header to match target", true);
 
     public TargetPanel() {
-        super(new FlowLayout(FlowLayout.LEFT, 8, 2));
+        super(new BorderLayout(12, 0));
         setOpaque(false);
         url.setToolTipText("the server the attack is sent to, as a URL");
         url.putClientProperty("JTextField.placeholderText", "https://host");
         updateHost.setToolTipText("rewrite the request's Host header so it matches the target URL");
-        add(Ui.bold("Target:"));
-        add(url);
-        add(updateHost);
+        // As in the reference: a plain label, the field across the row, the tick at its end.
+        add(Ui.label("Target"), BorderLayout.WEST);
+        add(url, BorderLayout.CENTER);
+        add(updateHost, BorderLayout.EAST);
     }
+
+    /** The target as typed, for saving with the project. */
+    public String text() { return url.getText(); }
+
+    /** Restore a saved target. */
+    public void setText(String s) { url.setText(s == null ? "" : s); }
+
+    public void setUpdateHostHeader(boolean on) { updateHost.setSelected(on); }
 
     public void set(HttpService svc) {
         if (svc == null) return;
