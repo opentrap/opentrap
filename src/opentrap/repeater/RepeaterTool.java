@@ -110,12 +110,15 @@ public class RepeaterTool implements ToolModule {
         m.addSeparator();
         JMenuItem close = add(m, "Close tab", () -> closeTabs(t -> t == tab));
         JMenuItem others = add(m, "Close other tabs", () -> closeTabs(t -> t != tab));
+        JMenuItem left = add(m, "Close tabs to the left",
+                () -> closeTabs(t -> tabs.indexOfComponent(t) < tabs.indexOfComponent(tab)));
         JMenuItem right = add(m, "Close tabs to the right",
                 () -> closeTabs(t -> tabs.indexOfComponent(t) > tabs.indexOfComponent(tab)));
         JMenuItem reopen = add(m, "Reopen closed tab", this::reopenClosed);
         boolean many = opentrap.ui.TabStrip.count(tabs) > 1;
         close.setEnabled(many);
         others.setEnabled(many);
+        left.setEnabled(index > 0);
         right.setEnabled(index < requestTabs().size() - 1);
         reopen.setEnabled(!closed.isEmpty());
         return m;
