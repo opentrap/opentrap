@@ -244,7 +244,9 @@ public class IntruderTool implements ToolModule {
         clear.addActionListener(e -> { if (current() != null) current().positions.clearPositions(); });
         JMenuItem nt = new JMenuItem("New tab");
         nt.addActionListener(e -> newTab(null));
-        for (JMenuItem mi : new JMenuItem[]{ start, clear, nt }) { mi.setFont(Ui.PLAIN); menu.add(mi); }
+        JMenuItem open = new JMenuItem("Open saved attack...");
+        open.addActionListener(e -> ResultsWindow.openSaved(ctx, ctx.frame()));
+        for (JMenuItem mi : new JMenuItem[]{ start, open, clear, nt }) { mi.setFont(Ui.PLAIN); menu.add(mi); }
         return new JMenu[]{ menu };
     }
 

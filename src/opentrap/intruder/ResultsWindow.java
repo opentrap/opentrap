@@ -35,8 +35,20 @@ public class ResultsWindow extends JFrame {
     private final JProgressBar progress = new JProgressBar();
     private java.util.function.Consumer<Boolean> pauseControl;
 
+    private final List<String> extraNames;
+    private final Class<?>[] extraClasses;
+    /** True for an attack opened from a file: nothing is running, so there is nothing to pause or stop. */
+    private final boolean saved;
+
     public ResultsWindow(SuiteContext ctx, int attackNumber, ResponseGrep grep) {
-        super("intruder attack " + attackNumber);
+        this(ctx, "intruder attack " + attackNumber, grep.columnNames(), grep.columnClasses(), false);
+    }
+
+    private ResultsWindow(SuiteContext ctx, String title, List<String> extraNames, Class<?>[] extraClasses, boolean saved) {
+        super(title);
+        this.extraNames = new ArrayList<>(extraNames);
+        this.extraClasses = extraClasses;
+        this.saved = saved;
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
         addWindowListener(new java.awt.event.WindowAdapter() {
             @Override public void windowClosing(java.awt.event.WindowEvent e) { confirmClose(); }
@@ -44,9 +56,8 @@ public class ResultsWindow extends JFrame {
 
         List<String> cols = new ArrayList<>(List.of(
                 "#", "Payload", "Status", "Length", "Time (ms)", "Error"));
-        cols.addAll(grep.columnNames());
+        cols.addAll(extraNames);
         fixedColumns = 6;
-        Class<?>[] extraClasses = grep.columnClasses();
 
         model = new DefaultTableModel(cols.toArray(), 0) {
             @Override public boolean isCellEditable(int r, int c) { return false; }
@@ -82,13 +93,7 @@ public class ResultsWindow extends JFrame {
 
         reqEditor = new MessageEditor(ctx, MessageEditor.REQUEST, false);
         respEditor = new MessageEditor(ctx, MessageEditor.RESPONSE, false);
-        JPanel reqPanel = new JPanel(new BorderLayout());
-        reqPanel.add(Ui.bold(" request"), BorderLayout.NORTH);
-        reqPanel.add(reqEditor, BorderLayout.CENTER);
-        JPanel respPanel = new JPanel(new BorderLayout());
-        respPanel.add(Ui.bold(" response"), BorderLayout.NORTH);
-        respPanel.add(respEditor, BorderLayout.CENTER);
-        JSplitPane viewers = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, reqPanel, respPanel);
+        JSplitPane viewers = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, reqEditor, respEditor);
         viewers.setDividerSize(8);
         Ui.balance(viewers, 0.5);
 
@@ -118,8 +123,11 @@ public class ResultsWindow extends JFrame {
             pause.setText(p ? "resume" : "pause");
             if (pauseControl != null) pauseControl.accept(p);
         });
+        pause.setVisible(!saved);
         JButton export = Ui.button("export CSV", "save the results table to a CSV file");
         export.addActionListener(e -> exportCsv());
+        JButton save = Ui.button("save attack", "save the results, with every request and response, to reopen later");
+        save.addActionListener(e -> saveAttack());
 
         JTextField filter = Ui.field("");
         filter.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
@@ -131,6 +139,7 @@ public class ResultsWindow extends JFrame {
         JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 3));
         bar.add(pause);
         bar.add(export);
+        bar.add(save);
         bar.add(new JSeparator(SwingConstants.VERTICAL));
         bar.add(Ui.label("filter:"));
         bar.add(filter);
@@ -180,7 +189,46 @@ public class ResultsWindow extends JFrame {
 
     public void setPauseControl(java.util.function.Consumer<Boolean> c) { this.pauseControl = c; }
 
+    /** Save this attack to a file that Intruder > Open saved attack reads back. */
+    private void saveAttack() {
+        JFileChooser fc = new JFileChooser();
+        fc.setDialogTitle("save attack");
+        fc.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("Saved attack (*." + AttackFile.EXTENSION + ")", AttackFile.EXTENSION));
+        if (fc.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        java.io.File f = fc.getSelectedFile();
+        if (!f.getName().contains(".")) f = new java.io.File(f.getParentFile(), f.getName() + "." + AttackFile.EXTENSION);
+        if (f.exists() && JOptionPane.showConfirmDialog(this, f.getName() + " already exists. Replace it?", "Save attack",
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE) != JOptionPane.OK_OPTION) return;
+        try (java.io.OutputStream out = new java.io.FileOutputStream(f)) {
+            AttackFile.write(out, getTitle(), extraNames, extraClasses, new ArrayList<>(rows));
+            status.setText("saved " + rows.size() + " results to " + f.getName());
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Could not save the attack: " + ex.getMessage(), "Save attack", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    /** Ask for a saved attack file and show it in a results window of its own. */
+    public static void openSaved(SuiteContext ctx, Component parent) {
+        JFileChooser fc = new JFileChooser();
+        fc.setDialogTitle("open saved attack");
+        fc.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("Saved attack (*." + AttackFile.EXTENSION + ")", AttackFile.EXTENSION));
+        if (fc.showOpenDialog(parent) != JFileChooser.APPROVE_OPTION) return;
+        java.io.File f = fc.getSelectedFile();
+        try (java.io.InputStream in = new java.io.FileInputStream(f)) {
+            AttackFile.Saved s = AttackFile.read(in);
+            String title = (s.title() == null || s.title().isBlank() ? "intruder attack" : s.title()) + " (saved: " + f.getName() + ")";
+            ResultsWindow w = new ResultsWindow(ctx, title, s.extraColumns(), s.extraClasses(), true);
+            w.setTotal(s.results().size());
+            for (Result r : s.results()) w.addResult(r);
+            w.finished();
+            w.setVisible(true);
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(parent, "Could not open the attack: " + ex.getMessage(), "Open saved attack", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
     private void confirmClose() {
+        if (saved) { dispose(); return; }
         int choice = JOptionPane.showConfirmDialog(this,
                 "This will exit the current attack", "Warning",
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
