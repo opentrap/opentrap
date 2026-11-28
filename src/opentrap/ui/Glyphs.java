@@ -34,18 +34,18 @@ public final class Glyphs {
     public static final int SIZE = 16;
 
     /** Three vertical dots: the "more actions" menu on tables and panes. */
-    public static Icon kebab() { return kebab(SIZE, null); }
+    public static Icon kebab() { return kebab(SIZE, Theme.TEXT); }
     public static Icon kebab(int size, Color c) {
         return make(size, c, (g, s) -> {
-            double r = Math.max(1.2, s / 9.0);
-            double cx = s / 2.0;
+            double r = Math.max(1.2, s / 10.6);
+            double cx = Math.floor(s / 2.0) - 0.5;
             for (double cy : new double[]{s * 0.2, s * 0.5, s * 0.8})
                 g.fill(new Ellipse2D.Double(cx - r, cy - r, 2 * r, 2 * r));
         });
     }
 
     /** A question mark in a ring: contextual help. */
-    public static Icon help() { return help(SIZE, null); }
+    public static Icon help() { return help(17, Theme.TEXT); }
     public static Icon help(int size, Color c) {
         return make(size, c, (g, s) -> {
             g.draw(new Ellipse2D.Double(1, 1, s - 2.5, s - 2.5));

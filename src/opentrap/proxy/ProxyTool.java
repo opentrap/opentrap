@@ -145,7 +145,7 @@ public class ProxyTool implements ToolModule {
             new Tab("Intercept", interceptPanel),
             new Tab("HTTP history", historyPanel),
             new Tab("WebSockets history", new opentrap.websocket.WebSocketsPanel(ctx)),
-            new Tab("Match and replace", topAligned(new MatchReplacePanel(server))),
+            new Tab("Match and replace", new MatchReplacePanel(server)),
             new Tab("Proxy settings", SettingsDialog.launcher(ctx, "Proxy", "Proxy settings",
                     "Listeners, interception, response modification and the upstream proxy "
                     + "are set under Settings > Proxy. The testing browser has its own "
@@ -170,42 +170,41 @@ public class ProxyTool implements ToolModule {
      * is held, the message editor.
      */
     static class InterceptPanel extends JPanel implements InterceptQueue.Presenter {
-        /** The idle card's illustration: a tilted blue signal head with a lit lamp, drawn in the reference's style. */
+        /** The idle card's illustration: our own signal head with its lower lamp lit, 109 by 77. */
         private static Icon trafficLights() {
-            int w = 180, h = 150;
+            int w = 109, h = 77;
             java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_ARGB);
             Graphics2D g = img.createGraphics();
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            // Grey "beam" lines behind the head.
-            g.setColor(new Color(0xD0, 0xD4, 0xDA));
-            g.setStroke(new BasicStroke(4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            g.drawLine(20, 20, 50, 42); g.drawLine(130, 20, 160, 42); g.drawLine(20, 110, 50, 92); g.drawLine(130, 110, 160, 92);
-            g.rotate(Math.toRadians(-12), 90, 75);
-            // Body: a rounded dark-blue slab with a lighter face.
-            g.setColor(new Color(0x2D, 0x5B, 0xA6));
-            g.fillRoundRect(62, 10, 56, 120, 16, 16);
-            g.setColor(new Color(0xBF, 0xD4, 0xEE));
-            g.fillRoundRect(70, 16, 40, 108, 12, 12);
-            // Lamps: two off, the bottom one lit green.
-            g.setColor(new Color(0x8E, 0xA6, 0xC8)); g.fillOval(78, 26, 24, 24);
-            g.setColor(new Color(0x8E, 0xA6, 0xC8)); g.fillOval(78, 58, 24, 24);
-            g.setColor(new Color(0x3F, 0xB0, 0x4E)); g.fillOval(78, 90, 24, 24);
+            // Soft grey strokes around the head.
+            g.setColor(new Color(0xE2, 0xE2, 0xE2));
+            g.setStroke(new BasicStroke(3.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.drawLine(2, 6, 24, 22); g.drawLine(84, 6, 107, 22); g.drawLine(2, 62, 24, 50); g.drawLine(84, 62, 107, 50);
             // Pole.
-            g.setColor(new Color(0x2D, 0x5B, 0xA6));
-            g.fillRect(86, 128, 8, 20);
+            g.setColor(new Color(0xCF, 0xCF, 0xCF));
+            g.fillRoundRect(52, 56, 5, 20, 4, 4);
+            // Body: a control-blue slab with a lighter face, tilted a little.
+            g.rotate(Math.toRadians(-8), 54, 34);
+            g.setColor(Theme.CONTROL);
+            g.fillRoundRect(37, 2, 34, 60, 12, 12);
+            g.setColor(Theme.ACCENT_LIGHT);
+            g.fillRoundRect(42, 6, 25, 52, 9, 9);
+            g.setColor(new Color(0x9F, 0xB4, 0xCC)); g.fillOval(47, 12, 15, 15);
+            g.setColor(new Color(0x3F, 0xB0, 0x4E)); g.fillOval(47, 36, 15, 15);
             g.dispose();
             return new ImageIcon(img);
         }
 
-        private static Icon eyeIcon() {
-            java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(18, 14, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        /** The mark on the intercept button: a small switch, its knob left when off and right when on. */
+        private static Icon switchIcon(boolean on) {
+            java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(16, 12, java.awt.image.BufferedImage.TYPE_INT_ARGB);
             Graphics2D g = img.createGraphics();
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g.setColor(Theme.ICON);
-            g.setStroke(new BasicStroke(1.4f));
-            g.draw(new java.awt.geom.Arc2D.Double(1, 1, 16, 12, 20, 140, java.awt.geom.Arc2D.OPEN));
-            g.draw(new java.awt.geom.Arc2D.Double(1, 1, 16, 12, 200, 140, java.awt.geom.Arc2D.OPEN));
-            g.draw(new java.awt.geom.Ellipse2D.Double(6.5, 4.5, 5, 5));
+            g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+            g.setColor(Theme.TEXT);
+            g.setStroke(new BasicStroke(1.3f));
+            g.draw(new java.awt.geom.RoundRectangle2D.Double(1, 1.5, 14, 9, 9, 9));
+            g.draw(new java.awt.geom.Ellipse2D.Double(on ? 8.6 : 3.4, 3.9, 4.2, 4.2));
             g.dispose();
             return new ImageIcon(img);
         }
@@ -239,7 +238,7 @@ public class ProxyTool implements ToolModule {
                     Graphics2D g2 = (Graphics2D) g.create();
                     g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                     int w = getWidth(), h = getHeight(), arc = Theme.RADIUS;
-                    g2.setColor(filled ? Theme.SEGMENT_OFF : Theme.CARD);
+                    g2.setColor(filled ? Theme.BORDER : Theme.CARD);
                     g2.fillRoundRect(0, 0, w - 1, h - 1, arc, arc);
                     if (!filled) {
                         g2.setColor(Theme.BORDER);
@@ -265,7 +264,7 @@ public class ProxyTool implements ToolModule {
         }
 
         /** Toolbar button height, measured from the reference frames. */
-        private static final int BUTTON_HEIGHT = 26;
+        private static final int BUTTON_HEIGHT = 22;
         private final ProxyServer server;
         private final MessageEditor editor;
         private final JToggleButton toggle;
@@ -273,9 +272,6 @@ public class ProxyTool implements ToolModule {
         private final JLabel status = Ui.label(" ");
         private final CardLayout cards = new CardLayout();
         private final JPanel body = new JPanel(cards);
-        private final JLabel idleTitle = Ui.heading("Intercept is off");
-        private final JTextArea idleText = Ui.note("");
-        private final JLabel idleListener = Ui.label(" ");
         private InterceptQueue.Pending current;
 
         InterceptPanel(SuiteContext ctx, ProxyServer server) {
@@ -298,10 +294,11 @@ public class ProxyTool implements ToolModule {
             // Toolbar.
             toggle = new JToggleButton("Intercept off", false);
             toggle.setFont(Ui.BOLD);
-            toggle.setIcon(eyeIcon());
+            toggle.setIcon(switchIcon(false));
+            toggle.setSelectedIcon(switchIcon(true));
             toggle.setIconTextGap(8);
             toggle.setToolTipText("toggle message interception");
-            toggle.setPreferredSize(new Dimension(180, BUTTON_HEIGHT));
+            toggle.setPreferredSize(new Dimension(158, BUTTON_HEIGHT));
             forward = Ui.button("Forward", "forward the displayed message");
             forward.setFont(Ui.BOLD);
             forward.setIcon(opentrap.ui.Glyphs.arrow(14, Theme.ICON, 0));
@@ -311,7 +308,7 @@ public class ProxyTool implements ToolModule {
             action = Ui.button("Action", "perform additional actions");
             forward.setEnabled(false); drop.setEnabled(false); action.setEnabled(false);
             status.setForeground(Theme.MUTED);
-            JButton forwardMenu = opentrap.ui.Glyphs.button(opentrap.ui.Glyphs.chevron(12, Theme.ICON, 1), "Forward options", null);
+            JButton forwardMenu = opentrap.ui.Glyphs.button(opentrap.ui.Glyphs.chevron(14, Theme.MUTED, 1, 1.2f), "Forward options", null);
             forwardMenu.addActionListener(ev -> {
                 JPopupMenu m = new JPopupMenu();
                 JMenuItem all = new JMenuItem("Forward all");
@@ -320,7 +317,7 @@ public class ProxyTool implements ToolModule {
                 m.add(all);
                 m.show(forwardMenu, 0, forwardMenu.getHeight());
             });
-            JButton dropMenu = opentrap.ui.Glyphs.button(opentrap.ui.Glyphs.chevron(12, Theme.ICON, 1), "Drop options", null);
+            JButton dropMenu = opentrap.ui.Glyphs.button(opentrap.ui.Glyphs.chevron(14, Theme.MUTED, 1, 1.2f), "Drop options", null);
             dropMenu.addActionListener(ev -> {
                 JPopupMenu m = new JPopupMenu();
                 JMenuItem all = new JMenuItem("Drop all");
@@ -330,13 +327,15 @@ public class ProxyTool implements ToolModule {
                 m.show(dropMenu, 0, dropMenu.getHeight());
             });
 
+            forwardMenu.setPreferredSize(new Dimension(28, BUTTON_HEIGHT));
+            dropMenu.setPreferredSize(new Dimension(28, BUTTON_HEIGHT));
             JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
             left.setOpaque(false);
             left.add(toggle);
             left.add(Box.createHorizontalStrut(10));
-            left.add(splitButton(forward, forwardMenu, 180, true));
-            left.add(Box.createHorizontalStrut(14));
-            left.add(splitButton(drop, dropMenu, 172, false));
+            left.add(splitButton(forward, forwardMenu, 158, true));
+            left.add(Box.createHorizontalStrut(10));
+            left.add(splitButton(drop, dropMenu, 158, false));
             left.add(Box.createHorizontalStrut(10));
             left.add(status);
             JButton openBrowser = Ui.button("Open browser",
@@ -344,14 +343,13 @@ public class ProxyTool implements ToolModule {
             openBrowser.setFont(Ui.BOLD);
             openBrowser.setIcon(globeIcon());
             openBrowser.setIconTextGap(8);
+            openBrowser.setPreferredSize(new Dimension(134, BUTTON_HEIGHT));
             openBrowser.addActionListener(ev -> launchBrowser.run());
-            JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-            right.setOpaque(false);
-            right.add(openBrowser);
-            right.add(opentrap.ui.Glyphs.button(opentrap.ui.Glyphs.help(), "About interception", () -> JOptionPane.showMessageDialog(this,
+            JButton help = opentrap.ui.Glyphs.button(opentrap.ui.Glyphs.help(20, Theme.TEXT), "About interception", () -> JOptionPane.showMessageDialog(this,
                     "With interception on, each request and response from the browser is held here until you forward or drop it.\n"
-                  + "The rules under Settings > Tools > Proxy decide which messages are held.", "Intercept", JOptionPane.INFORMATION_MESSAGE)));
-            right.add(opentrap.ui.Glyphs.menuButton("More", () -> {
+                  + "The rules under Settings > Tools > Proxy decide which messages are held.", "Intercept", JOptionPane.INFORMATION_MESSAGE));
+            help.setPreferredSize(new Dimension(20, BUTTON_HEIGHT));
+            JButton more = opentrap.ui.Glyphs.menuButton("More", () -> {
                 JPopupMenu m = current == null ? new JPopupMenu() : editor.buildMenu();
                 if (m.getComponentCount() > 0) m.addSeparator();
                 JMenuItem settings = new JMenuItem("Proxy settings");
@@ -359,53 +357,35 @@ public class ProxyTool implements ToolModule {
                 settings.addActionListener(ev -> SettingsDialog.open(SwingUtilities.getWindowAncestor(this), ctx, "Proxy"));
                 m.add(settings);
                 return m;
-            }));
+            });
+            more.setPreferredSize(new Dimension(20, BUTTON_HEIGHT));
+            JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+            right.setOpaque(false);
+            right.add(openBrowser);
+            right.add(Box.createHorizontalStrut(18));
+            right.add(help);
+            right.add(Box.createHorizontalStrut(9));
+            right.add(more);
             JPanel bar = new JPanel(new BorderLayout());
             bar.setOpaque(false);
-            bar.setBorder(Ui.pad(6, 8, 6, 8));
+            bar.setBorder(Ui.pad(20, 20, 14, 20));
             bar.add(left, BorderLayout.WEST);
             bar.add(right, BorderLayout.EAST);
 
-            // Idle card: centred column.
-            JPanel column = new JPanel();
-            column.setLayout(new BoxLayout(column, BoxLayout.Y_AXIS));
-            column.setOpaque(false);
-            idleTitle.setFont(new Font("Dialog", Font.BOLD, 15));
-            idleTitle.setAlignmentX(Component.CENTER_ALIGNMENT);
-            idleText.setAlignmentX(Component.CENTER_ALIGNMENT);
-            idleText.setMaximumSize(new Dimension(520, Integer.MAX_VALUE));
-            idleListener.setForeground(Theme.MUTED);
-            idleListener.setAlignmentX(Component.CENTER_ALIGNMENT);
-            JButton idleBrowser = Ui.primaryButton("Open browser",
-                    "launch a browser routed through the proxy, with the CA already trusted");
-            idleBrowser.addActionListener(ev -> launchBrowser.run());
-            idleBrowser.setAlignmentX(Component.CENTER_ALIGNMENT);
-            JLabel lights = new JLabel(trafficLights());
-            lights.setAlignmentX(Component.CENTER_ALIGNMENT);
-            JButton learn = Ui.button("Learn more", "open the project documentation");
-            learn.setFont(Ui.BOLD);
-            learn.addActionListener(ev -> opentrap.ui.Unbuilt.openProject(this));
-            idleBrowser.setFont(Ui.BOLD);
-            JPanel idleButtons = new JPanel(new FlowLayout(FlowLayout.CENTER, 14, 0));
-            idleButtons.setOpaque(false);
-            idleButtons.add(learn);
-            idleButtons.add(idleBrowser);
-            idleButtons.setAlignmentX(Component.CENTER_ALIGNMENT);
-            idleTitle.setFont(new Font("Dialog", Font.BOLD, 20));
-            idleListener.setVisible(false);
-            column.add(lights);
-            column.add(Box.createVerticalStrut(40));
-            column.add(idleTitle);
-            column.add(Box.createVerticalStrut(28));
-            column.add(idleText);
-            column.add(Box.createVerticalStrut(28));
-            column.add(idleButtons);
-            JPanel idle = new JPanel(new GridBagLayout());
-            idle.setOpaque(false);
-            idle.add(column, new GridBagConstraints());
+            // Idle cards, one for each state of the switch.
+            for (boolean on : new boolean[] { false, true }) {
+                JButton idleBrowser = Ui.primaryButton("Open browser",
+                        "launch a browser routed through the proxy, with the CA already trusted");
+                idleBrowser.addActionListener(ev -> launchBrowser.run());
+                body.add(opentrap.ui.EmptyState.of(trafficLights(), 34, on ? "Intercept is on" : "Intercept is off",
+                        on ? "Waiting for a message. Requests and responses passing through the proxy "
+                             + "are held here for you to review, edit, forward or drop."
+                           : "If you turn Intercept on, messages between OpenTRAP's browser and your target servers are held "
+                             + "here. This enables you to analyze and modify these messages, before you forward them.",
+                        520, Theme.BG, opentrap.ui.EmptyState.learnMore(), idleBrowser), on ? "idleOn" : "idleOff");
+            }
 
             body.setOpaque(false);
-            body.add(idle, "idle");
             body.add(editor, "message");
 
             add(bar, BorderLayout.NORTH);
@@ -460,20 +440,10 @@ public class ProxyTool implements ToolModule {
             SwingUtilities.invokeLater(() -> {
                 current = null;
                 boolean on = toggle.isSelected();
-                idleTitle.setText(on ? "Intercept is on" : "Intercept is off");
-                idleText.setText(on
-                        ? "Waiting for a message. Requests and responses passing through the "
-                          + "proxy will be held here for you to review, edit, forward or drop."
-                        : "If you turn Intercept on, messages between OpenTRAP's browser and your "
-                          + "target servers are held here. This enables you to analyze and modify "
-                          + "these messages, before you forward them.");
-                idleText.setAlignmentX(Component.CENTER_ALIGNMENT);
-                Ui.sizeNote(idleText, 760);
-                idleListener.setText(server.listeningSummary());
                 status.setText(" ");
                 editor.setMessage(null, new HttpMessage(new byte[0]));
                 forward.setEnabled(false); drop.setEnabled(false); action.setEnabled(false);
-                cards.show(body, "idle");
+                cards.show(body, on ? "idleOn" : "idleOff");
             });
         }
 
@@ -524,8 +494,11 @@ public class ProxyTool implements ToolModule {
             this.respView = new MessageEditor(ctx, MessageEditor.RESPONSE, false);
 
             Ui.styleTable(table);
-            // #, host, method, URL, params, edited, status, length, MIME, ext, title, notes, TLS, IP, time, cookies, duration
-            Ui.distributeWidths(table, 40, 170, 55, 300, 55, 55, 70, 70, 90, 75, 150, 110, 45, 110, 120, 120, 70);
+            // Shown in the reference's order: cookies before the time, the listener port before the timer.
+            table.moveColumn(15, 14);
+            table.moveColumn(17, 16);
+            // #, host, method, URL, params, edited, status, length, MIME, ext, title, notes, TLS, IP, cookies, time, port, timer
+            Ui.exactWidths(table, 40, 172, 54, 206, 54, 54, 82, 56, 68, 68, 137, 103, 40, 109, 109, 82, 82, 82);
             Ui.centerCells(table);
             TableRowSorter<HistoryModel> sorter = new TableRowSorter<>(model);
             table.setRowSorter(sorter);
@@ -540,9 +513,11 @@ public class ProxyTool implements ToolModule {
 
             opentrap.ui.MessagePair detail = new opentrap.ui.MessagePair(reqView, respView);
         this.pair = detail;
-            JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, Ui.scrollPlain(table), detail);
+            JScrollPane tableScroll = Ui.scrollPlain(table);
+            tableScroll.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.BORDER));
+            JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, tableScroll, detail);
             split.setDividerSize(1);
-            Ui.balance(split, 0.45);
+            Ui.balance(split, 0.3125);
             add(split, BorderLayout.CENTER);
 
             table.getSelectionModel().addListSelectionListener(e -> showSelected());

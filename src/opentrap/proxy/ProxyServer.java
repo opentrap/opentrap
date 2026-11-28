@@ -53,6 +53,14 @@ public class ProxyServer {
     public final List<ProxyRule> responseRules = new ArrayList<>();
     public final List<MatchReplaceRule> matchReplace = new ArrayList<>(MatchReplaceRule.defaults());
     public final List<MatchReplaceRule> wsMatchReplace = new java.util.concurrent.CopyOnWriteArrayList<>();
+    /** Apply the HTTP / WebSocket rules only to traffic that is in the target scope. */
+    public volatile boolean matchReplaceInScopeOnly, wsMatchReplaceInScopeOnly;
+
+    /** Whether the rules of one kind apply to a message for this service and path. */
+    private boolean rulesApply(boolean inScopeOnly, HttpService svc, HttpMessage request) {
+        if (!inScopeOnly) return true;
+        try { return ctx.scope().isInScope(svc, request.path()); } catch (RuntimeException e) { return true; }
+    }
 
     // Response modification toggles.
     public volatile boolean unhideHiddenFields = false;
@@ -475,7 +483,8 @@ public class ProxyServer {
             }
 
             HttpMessage original = request.copy();
-            MatchReplaceRule.applyAll(matchReplace, request, true);
+            final boolean rulesOn = rulesApply(matchReplaceInScopeOnly, svc, request);
+            if (rulesOn) MatchReplaceRule.applyAll(matchReplace, request, true);
 
             boolean wasIntercepted = false;
             boolean wasModified = !Arrays.equals(original.raw(), request.raw());
@@ -501,11 +510,12 @@ public class ProxyServer {
             // A WebSocket upgrade leaves HTTP behind: hand the connection to the
             // relay, which streams and records frames both ways until it closes.
             if (isWebSocketUpgrade(request)) {
-                handleWebSocket(request, in, out, svc);
+                handleWebSocket(request, in, out, svc, client.getLocalPort());
                 return false;
             }
 
             LogEntry entry = new LogEntry("proxy", svc, request);
+            entry.setListenerPort(client.getLocalPort());
             // The pre-edit request is kept only when something changed it, as
             // the response side does below: an unmodified original would just
             // duplicate the bytes the entry already holds, for every entry.
@@ -537,7 +547,7 @@ public class ProxyServer {
             // the real headers even when response modification or security-header
             // stripping changes what the browser is handed.
             HttpMessage serverResponse = response.copy();
-            MatchReplaceRule.applyAll(matchReplace, response, false);
+            if (rulesOn) MatchReplaceRule.applyAll(matchReplace, response, false);
             applyResponseModification(response);
             stripSecurityResponseHeaders(response);
             if (!Arrays.equals(serverResponse.raw(), response.raw())) {
@@ -746,7 +756,7 @@ public class ProxyServer {
      * return its 101 to the browser, then stream frames both ways through the
      * {@link WebSocketConnection} relay until either side closes.
      */
-    private void handleWebSocket(HttpMessage request, InputStream clientIn, OutputStream clientOut, HttpService svc) {
+    private void handleWebSocket(HttpMessage request, InputStream clientIn, OutputStream clientOut, HttpService svc, int listenerPort) {
         java.net.Socket up = null;
         try {
             up = HttpClient.openSocket(svc, 15000, 0); // no read timeout: WebSockets idle between frames
@@ -762,12 +772,14 @@ public class ProxyServer {
             clientOut.flush();
 
             LogEntry entry = new LogEntry("proxy", svc, request);
+            entry.setListenerPort(listenerPort);
             entry.setResponse(resp);
             logEntry(entry, svc, request);   // same scope rule as every other exchange
 
             if (resp.statusCode() != 101) return; // server declined the upgrade
             ctx.alert("proxy", "WebSocket connected to " + svc.host());
-            new WebSocketConnection(ctx, svc, clientOut, upOut, wsMatchReplace).run(clientIn, upIn);
+            new WebSocketConnection(ctx, svc, clientOut, upOut,
+                    rulesApply(wsMatchReplaceInScopeOnly, svc, request) ? wsMatchReplace : List.of()).run(clientIn, upIn);
         } catch (Exception e) {
             ctx.alert("proxy", "WebSocket relay error: " + e.getMessage());
         } finally {

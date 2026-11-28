@@ -13,7 +13,7 @@ public class HistoryModel extends AbstractTableModel {
     private static final String[] COLS = {
         "#", "Host", "Method", "URL", "Params", "Edited", "Status code",
         "Length", "MIME type", "Extension", "Title", "Notes", "TLS", "IP", "Time",
-        "Cookies", "Duration"
+        "Cookies", "Start response timer", "Listener port"
     };
 
     private final List<LogEntry> all = new ArrayList<>();
@@ -97,7 +97,8 @@ public class HistoryModel extends AbstractTableModel {
             case 13 -> e.remoteIp();
             case 14 -> fmt.format(e.time());
             case 15 -> e.cookies() == null ? "" : e.cookies();
-            case 16 -> e.durationMillis() == 0 ? null : e.durationMillis();
+            case 16 -> e.durationMillis() <= 0 ? null : e.durationMillis();
+            case 17 -> e.listenerPort() == 0 ? "" : String.valueOf(e.listenerPort());
             default -> "";
         };
     }

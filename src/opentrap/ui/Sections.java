@@ -110,11 +110,11 @@ public final class Sections {
         JPanel gutter = new JPanel(null);
         gutter.setOpaque(false);
         gutter.setPreferredSize(new Dimension(GUTTER, 49));
-        JLabel help = new JLabel(Glyphs.help(20, Theme.TEXT));
-        help.setBounds(0, 1, 20, 20);
+        JLabel help = new JLabel(Glyphs.help(21, Theme.TEXT));
+        help.setBounds(0, 2, 21, 21);
         gutter.add(help);
         if (second != null) {
-            second.setBounds(0, 28, 20, 20);
+            second.setBounds(0, 28, 21, 21);
             gutter.add(second);
         }
 

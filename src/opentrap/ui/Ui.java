@@ -222,22 +222,22 @@ public final class Ui {
     public static JCheckBox switchBox(String text, boolean selected) {
         JCheckBox c = check(text, selected);
         Icon icon = new Icon() {
-            @Override public int getIconWidth() { return 26; }
-            @Override public int getIconHeight() { return 14; }
+            @Override public int getIconWidth() { return 24; }
+            @Override public int getIconHeight() { return 13; }
             @Override public void paintIcon(Component comp, Graphics g, int x, int y) {
                 boolean on = ((AbstractButton) comp).isSelected();
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                 g2.setColor(on ? Theme.CONTROL : Theme.TOGGLE_OFF);
-                g2.fillRoundRect(x, y, 26, 14, 14, 14);
+                g2.fillRoundRect(x, y, 24, 13, 13, 13);
                 g2.setColor(Color.WHITE);
-                g2.fillOval(on ? x + 14 : x + 2, y + 2, 10, 10);
+                g2.fillOval(on ? x + 14 : x + 3, y + 3, 7, 7);
                 g2.dispose();
             }
         };
         c.setIcon(icon);
         c.setSelectedIcon(icon);
-        c.setIconTextGap(8);
+        c.setIconTextGap(10);
         return c;
     }
 
@@ -543,16 +543,45 @@ public final class Ui {
      * right-aligns numbers by default, which looks untidy, so override both.
      */
     public static void leftAlign(JTable t) {
-        javax.swing.table.DefaultTableCellRenderer left = new javax.swing.table.DefaultTableCellRenderer();
+        // Text sits 4px inside its column, and 8px inside the table's first one,
+        // as the reference spaces both its header and its rows.
+        javax.swing.table.DefaultTableCellRenderer left = new javax.swing.table.DefaultTableCellRenderer() {
+            @Override public Component getTableCellRendererComponent(JTable tb, Object v, boolean sel, boolean focus, int row, int column) {
+                super.getTableCellRendererComponent(tb, v, sel, focus, row, column);
+                if (column == 0) setBorder(FIRST_CELL);
+                return this;
+            }
+        };
         left.setHorizontalAlignment(SwingConstants.LEADING);
+        final javax.swing.table.TableCellRenderer stock = t.getTableHeader().getDefaultRenderer();
+        if (!(stock instanceof FirstColumnHeader)) t.getTableHeader().setDefaultRenderer(new FirstColumnHeader(stock));
         t.setDefaultRenderer(Object.class, left);
         t.setDefaultRenderer(Number.class, left);
         t.setDefaultRenderer(Integer.class, left);
         t.setDefaultRenderer(Long.class, left);
         t.setDefaultRenderer(String.class, left);
-        if (t.getTableHeader().getDefaultRenderer()
-                instanceof javax.swing.table.DefaultTableCellRenderer h) {
+        if (stock instanceof javax.swing.table.DefaultTableCellRenderer h) {
             h.setHorizontalAlignment(SwingConstants.LEADING);
+            h.setHorizontalTextPosition(SwingConstants.LEADING);
+        }
+    }
+
+    private static final javax.swing.border.Border FIRST_CELL = BorderFactory.createEmptyBorder(1, 8, 1, 4);
+
+    /** The stock header renderer, with the first column's title set 8px in and the sort mark beside the title. */
+    private static final class FirstColumnHeader implements javax.swing.table.TableCellRenderer {
+        private final javax.swing.table.TableCellRenderer inner;
+        FirstColumnHeader(javax.swing.table.TableCellRenderer inner) { this.inner = inner; }
+        @Override public Component getTableCellRendererComponent(JTable t, Object v, boolean sel, boolean focus, int row, int column) {
+            Component c = inner.getTableCellRendererComponent(t, v, sel, focus, row, column);
+            if (c instanceof JLabel l) {
+                l.setHorizontalAlignment(SwingConstants.LEADING);
+                l.setHorizontalTextPosition(SwingConstants.LEADING);
+                l.setIconTextGap(1);
+                if (column == 0) l.setBorder(BorderFactory.createCompoundBorder(
+                        BorderFactory.createMatteBorder(0, 0, 1, 1, Theme.BORDER), BorderFactory.createEmptyBorder(4, 8, 4, 0)));
+            }
+            return c;
         }
     }
 
@@ -563,6 +592,16 @@ public final class Ui {
      * space; a horizontal scrollbar appears only when the window is too narrow
      * for the minimum widths. Call after the model is set.
      */
+    /** As {@link #distributeWidths}, but a title may truncate: the widths are kept in exactly these proportions. */
+    public static void exactWidths(JTable t, int... weights) {
+        distributeWidths(t, weights);
+        for (int i = 0; i < weights.length && i < t.getColumnModel().getColumnCount(); i++) {
+            javax.swing.table.TableColumn c = t.getColumnModel().getColumn(i);
+            c.setMinWidth(24);
+            c.setPreferredWidth(weights[i]);
+        }
+    }
+
     public static void distributeWidths(JTable t, int... weights) {
         t.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
         t.getTableHeader().setResizingAllowed(true);
@@ -574,7 +613,7 @@ public final class Ui {
         for (int i = 0; i < weights.length && i < cols; i++) {
             javax.swing.table.TableColumn c = t.getColumnModel().getColumn(i);
             String name = String.valueOf(c.getHeaderValue());
-            int headerMin = fm.stringWidth(name) + 18;
+            int headerMin = fm.stringWidth(name) + 10;
             c.setPreferredWidth(Math.max(weights[i], headerMin));
             c.setMinWidth(Math.max(Math.max(24, weights[i] / 3), headerMin));
         }
@@ -736,11 +775,11 @@ public final class Ui {
         b.setHorizontalAlignment(SwingConstants.LEFT);
         b.setFocusable(false);
         b.setIcon(funnelIcon());
-        b.setIconTextGap(8);
+        b.setIconTextGap(4);
         b.setBackground(Theme.SURFACE);
         b.setOpaque(true);
         b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        b.setBorder(new opentrap.ui.theme.RoundedBorder(GRID, null, Theme.RADIUS, new Insets(5, 8, 5, 8)));
+        b.setBorder(new opentrap.ui.theme.RoundedBorder(GRID, null, Theme.RADIUS, new Insets(5, 9, 5, 8)));
         b.setToolTipText("click to open the filter and full-text search");
         return b;
     }
@@ -871,7 +910,7 @@ public final class Ui {
     public static JPanel filterBar(JButton filterButton, JComponent... right) {
         JPanel bar = new JPanel(new GridBagLayout());
         bar.setOpaque(false);
-        bar.setBorder(pad(4, 4, 4, 4));
+        bar.setBorder(pad(5, 10, 5, 3));
 
         // The field's natural height is the common height; shrink the button to it
         // so the two are the same size rather than the button standing taller.
@@ -891,7 +930,10 @@ public final class Ui {
         c.weightx = 0; c.fill = GridBagConstraints.NONE;
         for (JComponent p : right) {
             c.gridx++;
-            c.insets = new Insets(0, 6, 0, 2);
+            boolean field = p instanceof JTextField;
+            if (p instanceof JTextField f) { f.setColumns(0); f.setPreferredSize(new Dimension(233, f.getPreferredSize().height)); }
+            boolean last = p == right[right.length - 1];
+            c.insets = new Insets(0, field || p instanceof JCheckBox ? 10 : p instanceof JButton ? (last ? -1 : 5) : 8, 0, 2);
             bar.add(p, c);
         }
         return bar;
@@ -1014,9 +1056,12 @@ public final class Ui {
         BufferedImage img = new BufferedImage(14, 14, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = img.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g.setColor(Theme.ICON);
-        Polygon funnel = new Polygon(new int[]{1, 13, 8, 8, 6, 6}, new int[]{2, 2, 7, 12, 12, 7}, 6);
-        g.fill(funnel);
+        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+        g.setColor(Theme.TEXT);
+        g.setStroke(new BasicStroke(1.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        java.awt.geom.Path2D f = new java.awt.geom.Path2D.Double();
+        f.moveTo(1.5, 2); f.lineTo(12.5, 2); f.lineTo(8.3, 7.2); f.lineTo(8.3, 12.5); f.lineTo(5.7, 11); f.lineTo(5.7, 7.2); f.closePath();
+        g.draw(f);
         g.dispose();
         return new ImageIcon(img);
     }

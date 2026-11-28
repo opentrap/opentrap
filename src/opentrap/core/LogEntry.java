@@ -36,6 +36,7 @@ public class LogEntry implements Serializable {
     private String notes = "";
     private String highlight = "";
     private long durationMillis = -1;
+    private int listenerPort;
     private String error = "";
 
     // Set on an entry written to a project with its response body left out or
@@ -100,6 +101,7 @@ public class LogEntry implements Serializable {
         this.notes = src.notes;
         this.highlight = src.highlight;
         this.durationMillis = src.durationMillis;
+        this.listenerPort = src.listenerPort;
         this.error = src.error;
         this.bodyDropped = src.bodyDropped;
         this.bodyTruncated = src.bodyTruncated;
@@ -264,6 +266,9 @@ public class LogEntry implements Serializable {
     public void setNotes(String s)         { this.notes = s == null ? "" : s; }
     public void setHighlight(String s)     { this.highlight = s == null ? "" : s; }
     public void setDurationMillis(long v)  { this.durationMillis = v; }
+    /** The local port of the proxy listener the request arrived on; 0 when it did not come through one. */
+    public int listenerPort()              { return listenerPort; }
+    public void setListenerPort(int p)     { this.listenerPort = p; }
     public void setError(String s)         { this.error = s == null ? "" : s; }
 
     /** True when the stored response is headers only. */

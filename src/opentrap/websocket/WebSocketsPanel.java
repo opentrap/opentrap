@@ -57,9 +57,25 @@ public class WebSocketsPanel extends JPanel implements WsInterceptor {
 
         JTabbedPane inner = new JTabbedPane();
         inner.setFont(Ui.PLAIN);
-        inner.addTab("history", buildHistory());
-        inner.addTab("intercept", buildIntercept());
-        add(inner, BorderLayout.CENTER);
+        inner.addTab("History", buildHistory());
+        inner.addTab("Intercept", buildIntercept());
+
+        // Until a frame has been seen the page says so, as the reference does.
+        JButton open = Ui.primaryButton("Open browser", "launch a browser routed through the proxy");
+        open.addActionListener(e -> {
+            for (Frame f : Frame.getFrames()) if (f instanceof SuiteFrame sf) { sf.launchBrowserPublic(); break; }
+        });
+        CardLayout cards = new CardLayout();
+        JPanel body = new JPanel(cards);
+        body.add(EmptyState.of(EmptyState.art(0.77), 33, "WebSockets history is empty",
+                "This displays the history of all WebSocket traffic sent between OpenTRAP's browser and your target "
+                + "applications. WebSockets provide long-lived connections for streaming data and other asynchronous traffic.",
+                325, Theme.BG, EmptyState.learnMore(), open), "empty");
+        body.add(inner, "content");
+        Runnable sync = () -> cards.show(body, model.getRowCount() == 0 && !WebSocketConnection.intercepting ? "empty" : "content");
+        model.addTableModelListener(e -> sync.run());
+        sync.run();
+        add(body, BorderLayout.CENTER);
     }
 
     // ---------------- history + replay ----------------

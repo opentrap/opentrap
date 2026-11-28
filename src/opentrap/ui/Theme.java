@@ -391,16 +391,16 @@ public final class Theme {
         catch (Exception ignored) {}
         if (zebra) d.put("Table.alternateRowColor", new ColorUIResource(ACCENT_FAINT));
         // Cells share the header's left padding, so a column's title and values line up.
-        d.put("Table.focusCellHighlightBorder", BorderFactory.createEmptyBorder(1, 8, 1, 6));
-        d.put("Table.cellNoFocusBorder", BorderFactory.createEmptyBorder(1, 8, 1, 6));
-        d.put("Table.focusSelectedCellHighlightBorder", BorderFactory.createEmptyBorder(1, 8, 1, 6));
+        d.put("Table.focusCellHighlightBorder", BorderFactory.createEmptyBorder(1, 4, 1, 4));
+        d.put("Table.cellNoFocusBorder", BorderFactory.createEmptyBorder(1, 4, 1, 4));
+        d.put("Table.focusSelectedCellHighlightBorder", BorderFactory.createEmptyBorder(1, 4, 1, 4));
         // The sort mark is a thin chevron beside the title, not a filled triangle.
-        d.put("Table.ascendingSortIcon", Glyphs.chevron(14, TEXT, 2));
-        d.put("Table.descendingSortIcon", Glyphs.chevron(14, TEXT, 1));
+        d.put("Table.ascendingSortIcon", Glyphs.chevron(12, TEXT, 2, 1.2f));
+        d.put("Table.descendingSortIcon", Glyphs.chevron(12, TEXT, 1, 1.2f));
         d.put("TableHeader.background", new ColorUIResource(HEADER));
         d.put("TableHeader.foreground", text);
         d.put("TableHeader.cellBorder", BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 1, 1, BORDER), BorderFactory.createEmptyBorder(4, 8, 4, 6)));
+                BorderFactory.createMatteBorder(0, 0, 1, 1, BORDER), BorderFactory.createEmptyBorder(4, 3, 4, 2)));
         d.put("TableHeader.font", font);
         d.put("Tree.background", content);
         d.put("Tree.selectionBackground", sel);

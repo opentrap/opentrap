@@ -44,13 +44,15 @@ public class CheckIcon implements Icon, UIResource {
                 g2.fill(new Ellipse2D.Float(x + 3.5f, y + 3.5f, SIZE - 7, SIZE - 7));
             }
         } else {
-            Color fill = on ? (enabled ? Theme.CONTROL : Theme.SURFACE_3) : Theme.CONTENT;
-            Color edge = on ? fill : (enabled ? Theme.SURFACE_3 : Theme.BORDER);
+            // An empty box is a crisp 1px outline with nothing inside it, so the
+            // surface behind shows through; a ticked one is filled.
+            box = new RoundRectangle2D.Float(x + 0.5f, y + 0.5f, SIZE - 1, SIZE - 1, 6, 6);
+            Color fill = enabled ? Theme.CONTROL : Theme.SURFACE_3;
+            Color edge = on ? fill : !enabled ? Theme.BORDER : Theme.dark ? Theme.SURFACE_3 : new Color(0xB5, 0xB5, 0xB5);
             if (m.isRollover() && enabled && !on) edge = Theme.CONTROL;
-            g2.setColor(fill);
-            g2.fill(box);
+            if (on) { g2.setColor(fill); g2.fill(box); }
             g2.setColor(edge);
-            g2.setStroke(new BasicStroke(1.2f));
+            g2.setStroke(new BasicStroke(1f));
             g2.draw(box);
             if (on) {
                 g2.setColor(Color.WHITE);

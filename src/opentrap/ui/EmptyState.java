@@ -17,12 +17,42 @@ public final class EmptyState {
     public static JPanel of(String title, String text, Runnable learnMore) { return of(art(), title, text, learnMore); }
 
     public static JPanel of(Icon art, String title, String text, Runnable learnMore) {
+        JButton more = null;
+        if (learnMore != null) {
+            more = Ui.button("Learn more");
+            more.addActionListener(e -> learnMore.run());
+        }
+        return build(0, 26, art, 43, title, text, 300, Theme.CONTENT, more);
+    }
+
+    /** A "Learn more" button that opens the project's documentation. */
+    public static JButton learnMore() {
+        JButton more = Ui.button("Learn more", "open the project documentation");
+        more.addActionListener(e -> openDocs());
+        return more;
+    }
+
+    /**
+     * The general form.
+     *
+     * @param artGap    the space between the illustration and the title
+     * @param textWidth how wide the paragraph wraps, in pixels
+     * @param bg        the pane's fill
+     * @param buttons   the row under the paragraph, 20px apart; nulls are skipped
+     */
+    public static JPanel of(Icon art, int artGap, String title, String text, int textWidth, Color bg, JButton... buttons) {
+        return build(11, 30, art, artGap, title, text, textWidth, bg, buttons);
+    }
+
+    private static JPanel build(int drop, int buttonGap, Icon art, int artGap, String title, String text, int textWidth,
+                                Color bg, JButton... buttons) {
         JLabel pic = new JLabel(art);
         JLabel head = new JLabel(title);
         head.setFont(Ui.HEADING.deriveFont(16f));
         head.setForeground(Theme.TAB_TEXT_ON);
-        // HTML gives a centred, wrapping paragraph at a fixed width.
-        JLabel body = new JLabel("<html><div style='width:230px; text-align:center'>"
+        // HTML gives a centred, wrapping paragraph at a fixed width; its "px"
+        // are points, so the figure is scaled to land on screen pixels.
+        JLabel body = new JLabel("<html><div style='width:" + Math.round(textWidth * 230 / 300f) + "px; text-align:center'>"
                 + escape(text) + "</div></html>");
         body.setFont(Ui.PLAIN);
         body.setForeground(Theme.TEXT);
@@ -30,22 +60,28 @@ public final class EmptyState {
         JPanel col = new JPanel();
         col.setLayout(new BoxLayout(col, BoxLayout.Y_AXIS));
         col.setOpaque(false);
+        col.setBorder(Ui.pad(drop, 0, 0, 0));
         for (JComponent c : new JComponent[] { pic, head, body }) c.setAlignmentX(Component.CENTER_ALIGNMENT);
         col.add(pic);
-        col.add(Box.createVerticalStrut(43));
+        col.add(Box.createVerticalStrut(artGap));
         col.add(head);
         col.add(Box.createVerticalStrut(30));
         col.add(body);
-        if (learnMore != null) {
-            JButton more = Ui.button("Learn more");
-            more.setAlignmentX(Component.CENTER_ALIGNMENT);
-            more.addActionListener(e -> learnMore.run());
-            col.add(Box.createVerticalStrut(26));
-            col.add(more);
+        JPanel row = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
+        row.setOpaque(false);
+        row.setAlignmentX(Component.CENTER_ALIGNMENT);
+        if (buttons != null) for (JButton b : buttons) {
+            if (b == null) continue;
+            if (row.getComponentCount() > 0) row.add(Box.createHorizontalStrut(20));
+            row.add(b);
+        }
+        if (row.getComponentCount() > 0) {
+            col.add(Box.createVerticalStrut(buttonGap));
+            col.add(row);
         }
         JPanel wrap = new JPanel(new GridBagLayout());
         wrap.setOpaque(true);
-        wrap.setBackground(Theme.CONTENT);
+        wrap.setBackground(bg);
         wrap.add(col, new GridBagConstraints());
         return wrap;
     }
@@ -64,14 +100,19 @@ public final class EmptyState {
      * soft shadow, in the control blue. Drawn here, so it needs no image file
      * and follows the theme.
      */
-    public static Icon art() {
+    public static Icon art() { return art(1.0); }
+
+    /** The illustration at a fraction of its full size, for the panes that show it smaller. */
+    public static Icon art(double scale) {
         return new Icon() {
-            @Override public int getIconWidth() { return 139; }
-            @Override public int getIconHeight() { return 94; }
+            @Override public int getIconWidth() { return (int) Math.round(139 * scale); }
+            @Override public int getIconHeight() { return (int) Math.round(94 * scale); }
             @Override public void paintIcon(Component c, Graphics g, int x, int y) {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.translate(x + 69.5, y + 44);
+                g2.translate(x, y);
+                g2.scale(scale, scale);
+                g2.translate(69.5, 44);
                 // Lay a flat sheet down as if seen from above and to one side.
                 AffineTransform iso = new AffineTransform(0.86, 0.38, -0.86, 0.38, 0, 0);
                 Shape sheet = iso.createTransformedShape(new RoundRectangle2D.Double(-44, -58, 88, 116, 10, 10));
