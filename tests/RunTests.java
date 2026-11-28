@@ -26,6 +26,7 @@ public final class RunTests {
         new opentrap.intruder.PayloadProcessorTest().run();
         new opentrap.intruder.ResponseGrepTest().run();
         new opentrap.intruder.PayloadGeneratorsTest().run();
+        new opentrap.intruder.IntruderOptionsTest().run();
         new opentrap.report.ExportTest().run();
         new opentrap.discovery.DiscoveryTest().run();
         new opentrap.engagement.EngagementToolsTest().run();

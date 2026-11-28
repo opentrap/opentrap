@@ -228,13 +228,19 @@ public class ResultsWindow extends JFrame {
                 status.setText("finished - " + model.getRowCount() + " requests"));
     }
 
+    /** The attack auto-paused on result {@code number}; tell the user why. */
+    public void autoPaused(int number) {
+        SwingUtilities.invokeLater(() ->
+                status.setText("auto-paused at request " + number + " - resume to continue"));
+    }
+
     private void showSelected() {
         int view = table.getSelectedRow();
         if (view < 0) return;
         int modelRow = table.convertRowIndexToModel(view);
         if (modelRow < 0 || modelRow >= rows.size()) return;
         Result r = rows.get(modelRow);
-        reqEditor.setMessage(r.svc(), r.request());
+        reqEditor.setMessage(r.svc(), r.request() == null ? new HttpMessage(new byte[0]) : r.request());
         if (r.response() != null) respEditor.setMessage(r.svc(), r.response(), r.request());
         else respEditor.setMessage(r.svc(), new HttpMessage(new byte[0]));
     }

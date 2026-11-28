@@ -34,14 +34,38 @@ public class AttackEngine {
     private final HttpMode mode;
     private final ResultsWindow window;
 
+    private final Options opts;
+
     private volatile ExecutorService pool;
     private volatile boolean stopped;
     private volatile boolean paused;
+
+    /** The reference's error-handling, header and result-capture options for an attack. */
+    public static class Options {
+        public boolean updateContentLength = true;
+        public boolean setConnectionHeader = true;
+        public int retries = 0;
+        public int retryPauseMs = 2000;
+        public boolean storeRequests = true;
+        public boolean storeResponses = true;
+        public boolean baselineRequest = false;
+        public boolean dosMode = false;
+        public boolean autoPause = false;
+        public boolean pauseOnMissing = false;   // else pause when a flag expression appears
+    }
 
     public AttackEngine(SuiteContext ctx, HttpService svc, String markedText, AttackType type,
                         int positions, List<List<String>> payloadsPerSet, ResponseGrep grep,
                         int threads, boolean followRedirects, long throttleMs, HttpMode mode,
                         ResultsWindow window) {
+        this(ctx, svc, markedText, type, positions, payloadsPerSet, grep, threads,
+                followRedirects, throttleMs, mode, window, new Options());
+    }
+
+    public AttackEngine(SuiteContext ctx, HttpService svc, String markedText, AttackType type,
+                        int positions, List<List<String>> payloadsPerSet, ResponseGrep grep,
+                        int threads, boolean followRedirects, long throttleMs, HttpMode mode,
+                        ResultsWindow window, Options opts) {
         this.ctx = ctx;
         this.svc = svc;
         this.markedText = markedText;
@@ -54,6 +78,7 @@ public class AttackEngine {
         this.throttleMs = Math.max(0, throttleMs);
         this.mode = mode == null ? HttpMode.HTTP_1 : mode;
         this.window = window;
+        this.opts = opts == null ? new Options() : opts;
     }
 
     /** Pause or resume the attack; running threads wait between requests while paused. */
@@ -65,6 +90,8 @@ public class AttackEngine {
 
     public void start() {
         List<Combo> combos = buildCombos();
+        // An unmodified baseline request goes first, so results can be compared to it.
+        if (opts.baselineRequest) combos.add(0, new Combo(new String[positions], "(baseline request)"));
         window.setTotal(combos.size());
 
         ThreadFactory tf = r -> {
@@ -116,7 +143,8 @@ public class AttackEngine {
 
         String substituted = substitute(markedText, combo.values());
         HttpMessage req = new HttpMessage(Bytes.bytes(substituted));
-        req.updateContentLength();
+        if (opts.setConnectionHeader) req.setHeader("Connection", "close");
+        if (opts.updateContentLength) req.updateContentLength();
 
         HttpClient.Options opt = new HttpClient.Options();
         opt.updateContentLength = false;   // already applied above
@@ -126,8 +154,16 @@ public class AttackEngine {
         opt.sessionTool = "intruder";
         opt.mode = mode;
 
+        // Retry a network failure the configured number of times, pausing between tries.
         long t0 = System.currentTimeMillis();
         HttpClient.Result r = new HttpClient().send(svc, req, opt);
+        for (int attempt = 0; attempt < opts.retries && !r.ok() && !stopped; attempt++) {
+            if (opts.retryPauseMs > 0) {
+                try { Thread.sleep(opts.retryPauseMs); }
+                catch (InterruptedException e) { Thread.currentThread().interrupt(); return; }
+            }
+            r = new HttpClient().send(svc, req, opt);
+        }
         long ms = System.currentTimeMillis() - t0;
 
         HttpMessage resp = r.ok() ? r.response : null;
@@ -136,9 +172,25 @@ public class AttackEngine {
         String error = r.ok() ? null : r.error;
         Object[] extra = grep.evaluate(resp, combo.values());
 
-        window.addResult(new ResultsWindow.Result(number, combo.label(), svc, req, resp,
-                status, length, ms, error, extra));
+        // Denial-of-service mode sends the request but keeps no result.
+        if (!opts.dosMode) {
+            HttpMessage storedResp = opts.storeResponses ? resp : null;
+            window.addResult(new ResultsWindow.Result(number, combo.label(), svc,
+                    opts.storeRequests ? req : null, storedResp, status, length, ms, error, extra));
+        }
+        if (opts.autoPause && !paused && grepFlagged(resp) == !opts.pauseOnMissing) {
+            setPaused(true);
+            window.autoPaused(number);
+        }
         record(req, resp, r.remoteIp, ms, error);
+    }
+
+    /** Whether any grep-match flag expression appears in the response, for auto-pause. */
+    private boolean grepFlagged(HttpMessage resp) {
+        if (resp == null) return false;
+        Object[] cols = grep.evaluate(resp, null);
+        for (Object c : cols) if (c instanceof Boolean b && b) return true;
+        return false;
     }
 
     private void record(HttpMessage req, HttpMessage resp, String remoteIp, long ms, String error) {

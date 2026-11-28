@@ -523,8 +523,8 @@ public class ProxyTool implements ToolModule {
             this.respView = new MessageEditor(ctx, MessageEditor.RESPONSE, false);
 
             Ui.styleTable(table);
-            // #, host, method, URL, params, edited, status, length, MIME, ext, title, SSL, IP, time
-            Ui.distributeWidths(table, 40, 170, 55, 300, 55, 55, 70, 70, 90, 75, 150, 110, 45, 110, 120);
+            // #, host, method, URL, params, edited, status, length, MIME, ext, title, notes, TLS, IP, time, cookies, duration
+            Ui.distributeWidths(table, 40, 170, 55, 300, 55, 55, 70, 70, 90, 75, 150, 110, 45, 110, 120, 120, 70);
             Ui.centerCells(table);
             TableRowSorter<HistoryModel> sorter = new TableRowSorter<>(model);
             table.setRowSorter(sorter);

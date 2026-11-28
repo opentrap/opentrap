@@ -12,7 +12,8 @@ public class HistoryModel extends AbstractTableModel {
 
     private static final String[] COLS = {
         "#", "Host", "Method", "URL", "Params", "Edited", "Status code",
-        "Length", "MIME type", "Extension", "Title", "Notes", "TLS", "IP", "Time"
+        "Length", "MIME type", "Extension", "Title", "Notes", "TLS", "IP", "Time",
+        "Cookies", "Duration"
     };
 
     private final List<LogEntry> all = new ArrayList<>();
@@ -71,8 +72,10 @@ public class HistoryModel extends AbstractTableModel {
     @Override public String getColumnName(int c) { return COLS[c]; }
 
     @Override public Class<?> getColumnClass(int c) {
-        return (c == 4 || c == 5 || c == 12) ? Boolean.class
-             : (c == 0) ? Integer.class : String.class;
+        if (c == 4 || c == 5 || c == 12) return Boolean.class;
+        if (c == 0) return Integer.class;
+        if (c == 16) return Long.class;              // Duration, sorted numerically
+        return String.class;
     }
 
     @Override public synchronized Object getValueAt(int row, int col) {
@@ -92,7 +95,10 @@ public class HistoryModel extends AbstractTableModel {
             case 11 -> e.notes() == null ? "" : e.notes();
             case 12 -> e.service().secure();
             case 13 -> e.remoteIp();
-            default -> fmt.format(e.time());
+            case 14 -> fmt.format(e.time());
+            case 15 -> e.cookies() == null ? "" : e.cookies();
+            case 16 -> e.durationMillis() == 0 ? null : e.durationMillis();
+            default -> "";
         };
     }
 }

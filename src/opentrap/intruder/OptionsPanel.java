@@ -19,12 +19,35 @@ import java.util.List;
  */
 public class OptionsPanel extends OptionsPage {
 
-    private static final String[] DEFAULT_GREP = {"error", "exception", "sql", "warning", "fail"};
+    // The reference's default flag list: common error, SQL and stack-trace markers.
+    private static final String[] DEFAULT_GREP = {
+        "error", "exception", "illegal", "invalid", "fail", "stack", "access",
+        "directory", "file", "not found", "unknown", "SQL", "ODBC", "syntax", "ORA-"
+    };
 
     private final JTextField threads = Ui.shortField("5");
     private final JTextField throttle = Ui.shortField("0");
     private final JComboBox<HttpMode> mode = Ui.combo(HttpMode.values());
     private final JCheckBox followRedirects = Ui.check("follow redirects", false);
+
+    // Request headers.
+    private final JCheckBox updateContentLength = Ui.check("update Content-Length header", true);
+    private final JCheckBox setConnectionHeader = Ui.check("set Connection: close header", true);
+
+    // Error handling.
+    private final JTextField retries = Ui.shortField("3");
+    private final JTextField retryPause = Ui.shortField("2000");
+
+    // Attack results.
+    private final JCheckBox storeRequests = Ui.check("store requests", true);
+    private final JCheckBox storeResponses = Ui.check("store responses", true);
+    private final JCheckBox baselineRequest = Ui.check("make unmodified baseline request", false);
+    private final JCheckBox dosMode = Ui.check("use denial-of-service mode (no results)", false);
+
+    // Auto-pause: pause the attack when a flag expression appears (or is missing).
+    private final JCheckBox autoPause = Ui.check("enable auto-pause", false);
+    private final JRadioButton pauseAppears = Ui.radio("pause if a flag expression appears in a response", true);
+    private final JRadioButton pauseMissing = Ui.radio("pause if a flag expression is missing from a response", false);
 
     private final DefaultTableModel grepModel =
             new DefaultTableModel(new Object[]{"Expression"}, 0) {
@@ -85,6 +108,30 @@ public class OptionsPanel extends OptionsPage {
         section("protocol",
                 Ui.note("HTTP/1 is raw and byte-exact; HTTP/2 and auto use the JDK transport."),
                 OptionsPage.labelRow("send requests over:", mode));
+        section("request headers",
+                Ui.note("Whether Intruder updates these headers on each request during the attack."),
+                updateContentLength, setConnectionHeader);
+        section("error handling",
+                Ui.note("How Intruder handles a network error while sending a request."),
+                OptionsPage.fieldRow("retries on failure:", retries, ""),
+                OptionsPage.fieldRow("retry pause (ms):", retryPause, ""));
+        section("attack results",
+                Ui.note("What is kept for each result. A baseline request sends the original, "
+                        + "unmarked request first so the results can be compared against it. "
+                        + "Denial-of-service mode sends the requests but stores no results."),
+                storeRequests, storeResponses, baselineRequest, dosMode);
+
+        ButtonGroup pauseGroup = new ButtonGroup();
+        pauseGroup.add(pauseAppears);
+        pauseGroup.add(pauseMissing);
+        autoPause.addActionListener(e -> syncAutoPause());
+        syncAutoPause();
+        section("auto-pause attack",
+                Ui.note("Automatically pause the attack when a grep-match flag expression "
+                        + "appears in, or is missing from, a response, so you can inspect it."),
+                autoPause,
+                OptionsPage.indent(pauseAppears, 20),
+                OptionsPage.indent(pauseMissing, 20));
         section("redirects", followRedirects);
         section("grep - match",
                 Ui.note("Flag result items whose response contains these expressions. Each "
@@ -104,6 +151,9 @@ public class OptionsPanel extends OptionsPage {
         JButton xAdd    = Ui.button("add");
         JButton xEdit   = Ui.button("edit");
         JButton xRemove = Ui.button("remove");
+        JButton xDup    = Ui.button("duplicate");
+        JButton xUp     = Ui.button("up");
+        JButton xDown   = Ui.button("down");
         JButton xClear  = Ui.button("clear");
         xAdd.addActionListener(e -> editExtract(-1));
         xEdit.addActionListener(e -> editExtract(extractTable.getSelectedRow()));
@@ -112,6 +162,12 @@ public class OptionsPanel extends OptionsPage {
             for (int i = rows.length - 1; i >= 0; i--) extracts.remove(rows[i]);
             refreshExtracts();
         });
+        xDup.addActionListener(e -> {
+            int r = extractTable.getSelectedRow();
+            if (r >= 0 && r < extracts.size()) { extracts.add(r + 1, extracts.get(r)); refreshExtracts(); selectExtract(r + 1); }
+        });
+        xUp.addActionListener(e -> moveExtract(extractTable.getSelectedRow(), -1));
+        xDown.addActionListener(e -> moveExtract(extractTable.getSelectedRow(), 1));
         xClear.addActionListener(e -> { extracts.clear(); refreshExtracts(); });
         extractTable.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override public void mouseClicked(java.awt.event.MouseEvent e) {
@@ -121,7 +177,7 @@ public class OptionsPanel extends OptionsPage {
         JPanel extractPanel = new JPanel(new BorderLayout(8, 4));
         extractPanel.setOpaque(false);
         extractPanel.add(xsp, BorderLayout.CENTER);
-        extractPanel.add(Ui.buttonColumn(xAdd, xEdit, xRemove, xClear), BorderLayout.EAST);
+        extractPanel.add(Ui.buttonColumn(xAdd, xEdit, xRemove, xDup, xUp, xDown, xClear), BorderLayout.EAST);
         section("grep - extract",
                 Ui.note("Extract useful information from each response into the results "
                         + "table, such as a token, an error message or a user name. Each "
@@ -137,6 +193,25 @@ public class OptionsPanel extends OptionsPage {
                 OptionsPage.indent(payloadCase, 20),
                 OptionsPage.indent(payloadNoHeaders, 20),
                 OptionsPage.indent(payloadEncoded, 20));
+    }
+
+    private void syncAutoPause() {
+        boolean on = autoPause.isSelected();
+        pauseAppears.setEnabled(on);
+        pauseMissing.setEnabled(on);
+    }
+
+    private void selectExtract(int row) {
+        if (row >= 0 && row < extractTable.getRowCount()) extractTable.setRowSelectionInterval(row, row);
+    }
+
+    private void moveExtract(int row, int delta) {
+        int to = row + delta;
+        if (row < 0 || to < 0 || to >= extracts.size()) return;
+        ResponseGrep.Extract moved = extracts.remove(row);
+        extracts.add(to, moved);
+        refreshExtracts();
+        selectExtract(to);
     }
 
     private void syncPayloadGrep() {
@@ -252,6 +327,26 @@ public class OptionsPanel extends OptionsPage {
     public HttpMode mode() {
         HttpMode m = (HttpMode) mode.getSelectedItem();
         return m == null ? HttpMode.HTTP_1 : m;
+    }
+
+    private static int intOf(JTextField f, int def) {
+        try { return Math.max(0, Integer.parseInt(f.getText().trim())); } catch (Exception e) { return def; }
+    }
+
+    /** The error-handling, header and result-capture options, bundled for the attack engine. */
+    public AttackEngine.Options engineOptions() {
+        AttackEngine.Options o = new AttackEngine.Options();
+        o.updateContentLength = updateContentLength.isSelected();
+        o.setConnectionHeader = setConnectionHeader.isSelected();
+        o.retries = intOf(retries, 3);
+        o.retryPauseMs = intOf(retryPause, 2000);
+        o.storeRequests = storeRequests.isSelected();
+        o.storeResponses = storeResponses.isSelected();
+        o.baselineRequest = baselineRequest.isSelected();
+        o.dosMode = dosMode.isSelected();
+        o.autoPause = autoPause.isSelected();
+        o.pauseOnMissing = autoPause.isSelected() && pauseMissing.isSelected();
+        return o;
     }
 
     /** The response analysis for the next attack, as configured on this tab. */

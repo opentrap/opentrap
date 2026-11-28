@@ -175,7 +175,8 @@ public class IntruderTool implements ToolModule {
         if (target.updateHostHeader()) marked = withHost(marked, svc);
         AttackEngine engine = new AttackEngine(ctx, svc, marked,
                 positions.attackType(), positionCount, materialised, grep,
-                poolThreads(), options.followRedirects(), poolThrottle(), options.mode(), window);
+                poolThreads(), options.followRedirects(), poolThrottle(), options.mode(), window,
+                options.engineOptions());
         window.setOnClose(engine::stop);
         window.setPauseControl(engine::setPaused);
         window.setVisible(true);
