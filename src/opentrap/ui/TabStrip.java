@@ -9,6 +9,23 @@ import java.awt.*;
  * sit at the right end of the row.
  */
 public final class TabStrip {
+
+    /** The shallow upward chevron that folds the strip away: 11 by 7. */
+    private static final Icon FOLD = new Icon() {
+        @Override public int getIconWidth() { return 11; }
+        @Override public int getIconHeight() { return 7; }
+        @Override public void paintIcon(Component c, Graphics g, int x, int y) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+            g2.setColor(Theme.TEXT);
+            g2.setStroke(new BasicStroke(1.3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            java.awt.geom.Path2D p = new java.awt.geom.Path2D.Double();
+            p.moveTo(x + 0.9, y + 6.1); p.lineTo(x + 5.5, y + 1.0); p.lineTo(x + 10.1, y + 6.1);
+            g2.draw(p);
+            g2.dispose();
+        }
+    };
     private TabStrip() {}
 
     /** Give the tab at {@code index} a title with a close mark. */
@@ -19,7 +36,7 @@ public final class TabStrip {
         JLabel l = new JLabel(title);
         l.setFont(Ui.PLAIN);
         l.setForeground(Theme.TAB_TEXT_ON);
-        JButton x = Glyphs.button(Glyphs.cross(14, Theme.TEXT), "Close tab", () -> {
+        JButton x = Glyphs.button(Glyphs.trimmed(Glyphs.cross(13, Theme.TEXT)), "Close tab", () -> {
             int i = tabs.indexOfComponent(comp);
             if (i >= 0 && realTabCount(tabs) > 1) tabs.remove(i);
         });
@@ -36,8 +53,9 @@ public final class TabStrip {
                 Dimension d = l.getPreferredSize();
                 int h = getHeight(), w = getWidth();
                 x.setVisible(sel);
-                l.setBounds(sel ? 7 : (w - d.width) / 2, (h - 3 - d.height) / 2 + 1, d.width, d.height);
-                x.setBounds(w - 20, (h - 3 - 14) / 2 + 1, 14, 14);
+                l.setBounds(sel ? 7 : (w - d.width) / 2 - 1, (h - 3 - d.height) / 2 + 2, d.width, d.height);
+                Dimension xd = x.getPreferredSize();
+                x.setBounds(w - 17, 9, xd.width, xd.height);
             }
         };
         head.setOpaque(false);
@@ -138,8 +156,8 @@ public final class TabStrip {
         tabs.addPropertyChangeListener("UI", e -> {
             if (!(tabs.getUI() instanceof opentrap.ui.theme.PillTabbedPaneUI)) tabs.setUI(new opentrap.ui.theme.PillTabbedPaneUI());
         });
-        JLabel plus = new JLabel(Glyphs.plus(14, Theme.TEXT));
-        plus.setBorder(BorderFactory.createEmptyBorder(0, 4, 3, 4));
+        JLabel plus = new JLabel(Glyphs.trimmed(Glyphs.plus(15, Theme.TEXT)));
+        plus.setBorder(BorderFactory.createEmptyBorder(0, 4, 0, 4));
         tabs.setTabComponentAt(tabs.getTabCount() - 1, plus);
         tabs.addChangeListener(e -> {
             int i = tabs.getSelectedIndex();
@@ -176,15 +194,16 @@ public final class TabStrip {
 
         final JPanel marks = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         marks.setOpaque(false);
-        JButton find = Glyphs.button(Glyphs.search(18, Theme.TEXT), "Search tabs", () -> {
+        JButton find = Glyphs.button(Glyphs.trimmed(Glyphs.searchLeft(16, Theme.TEXT)), "Search tabs", () -> {
             String q = JOptionPane.showInputDialog(tabs, "Tab name or number:");
             if (q == null || q.isBlank()) return;
             for (int i = 0; i < tabs.getTabCount(); i++) if (tabs.getTitleAt(i).toLowerCase().contains(q.toLowerCase())) { tabs.setSelectedIndex(i); return; }
         });
-        JButton fold = Glyphs.button(Glyphs.chevron(22, Theme.TEXT, 2), "Collapse the tab strip", () -> tabs.setTabPlacement(tabs.getTabPlacement() == JTabbedPane.TOP ? JTabbedPane.BOTTOM : JTabbedPane.TOP));
+        JButton fold = Glyphs.button(FOLD, "Collapse the tab strip", () -> tabs.setTabPlacement(tabs.getTabPlacement() == JTabbedPane.TOP ? JTabbedPane.BOTTOM : JTabbedPane.TOP));
         find.setBorder(BorderFactory.createEmptyBorder());
         fold.setBorder(BorderFactory.createEmptyBorder());
         marks.add(find);
+        marks.add(Box.createHorizontalStrut(9));
         marks.add(fold);
 
         final JLayeredPane layer = new JLayeredPane();
@@ -197,7 +216,7 @@ public final class TabStrip {
                 tabs.setBounds(0, 0, w, h);
                 tabs.doLayout();
                 Dimension d = marks.getPreferredSize();
-                marks.setBounds(w - d.width - 8, Math.max(0, (46 - d.height) / 2), d.width, d.height);
+                marks.setBounds(w - d.width - 13, Math.max(0, (46 - d.height) / 2), d.width, d.height);
             }
         });
         return layer;

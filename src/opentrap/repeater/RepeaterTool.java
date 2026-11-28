@@ -134,10 +134,8 @@ public class RepeaterTool implements ToolModule {
 
     @Override public Tab[] tabs() {
         tabs.setFont(Ui.PLAIN);
-        if (tabs.getTabCount() == 0) newTab(new HttpService("127.0.0.1", 80, false),
-                new HttpMessage(Bytes.bytes("GET / HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")), null);
-        return new Tab[]{ new Tab("repeater", opentrap.ui.TabStrip.wrap(tabs, () -> newTab(new HttpService("127.0.0.1", 80, false),
-                new HttpMessage(Bytes.bytes("GET / HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")), null))) };
+        if (tabs.getTabCount() == 0) newBlankTab();
+        return new Tab[]{ new Tab("repeater", opentrap.ui.TabStrip.wrap(tabs, () -> newBlankTab())) };
     }
 
     @Override public java.io.Serializable saveState() {
@@ -182,8 +180,7 @@ public class RepeaterTool implements ToolModule {
     @Override public JMenu[] menus() {
         JMenu menu = new JMenu("repeater");
         JMenuItem nt = new JMenuItem("New tab");
-        nt.addActionListener(e -> newTab(new HttpService("127.0.0.1", 80, false),
-                new HttpMessage(Bytes.bytes("GET / HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")), null));
+        nt.addActionListener(e -> newBlankTab());
         JMenuItem dt = new JMenuItem("Delete tab");
         dt.addActionListener(e -> { if (tabs.getTabCount() > 1) tabs.remove(tabs.getSelectedIndex()); });
         JMenuItem rt = new JMenuItem("Rename tab");
@@ -226,6 +223,11 @@ public class RepeaterTool implements ToolModule {
         return page;
     }
 
+    /** A tab as the "+" makes it: no request yet and no target, to be filled in or pasted into. */
+    private void newBlankTab() {
+        newTab(new HttpService("", 80, false), new HttpMessage(new byte[0]), null);
+    }
+
     private void newTab(HttpService svc, HttpMessage req, String caption) {
         if (svc == null) svc = new HttpService("127.0.0.1", 80, false);
         if (req == null) req = new HttpMessage(Bytes.bytes("GET / HTTP/1.1\r\nHost: " + svc.host() + "\r\n\r\n"));
@@ -244,28 +246,61 @@ public class RepeaterTool implements ToolModule {
         private final JCheckBox sslBox;
         private final JComboBox<HttpMode> modeCombo = Ui.combo(HttpMode.values());
         private final JLabel status = Ui.label("ready");
-        private final JLabel lengthLabel = Ui.label("length: 0");
+        private final JLabel lengthLabel = Ui.label("");
         private final JButton go = Ui.primaryButton("Send", "send the request");
         private final JButton cancel = Ui.button("Cancel");
-        private final JButton prev = Ui.button("<", "previous request/response in this tab");
-        private final JButton next = Ui.button(">", "next request/response in this tab");
+        private final opentrap.ui.SplitButton prev = new opentrap.ui.SplitButton(false, "Previous request and response in this tab");
+        private final opentrap.ui.SplitButton next = new opentrap.ui.SplitButton(true, "Next request and response in this tab");
         private final JLabel histLabel = Ui.label("");
         private JLabel targetLabel;
         private final JLabel versionChip = new JLabel("HTTP/1");
+        /** The hairline before the protocol and the gaps round it; all hidden until the tab has a target. */
+        private final JComponent versionBar = new JComponent() {
+            @Override public Dimension getPreferredSize() { return new Dimension(1, 23); }
+            @Override protected void paintComponent(Graphics g) { g.setColor(Theme.BORDER); g.fillRect(0, 0, 1, getHeight()); }
+        };
+        private final Component versionGap = Box.createHorizontalStrut(11), versionGap2 = Box.createHorizontalStrut(10),
+                tailGap = Box.createHorizontalStrut(1);
         private boolean overrideSni;
         private volatile Thread worker;
+
+        /** Show the protocol the tab is set to send with; a response over HTTP/2 corrects it. */
+        private void refreshVersion() {
+            Object m = modeCombo.getSelectedItem();
+            versionChip.setText(m == HttpMode.HTTP_2 || m == HttpMode.HTTP_2_IGNORE_ALPN ? "HTTP/2" : "HTTP/1");
+        }
 
         private void refreshTarget() {
             String host = hostField.getText().trim();
             String port = portField.getText().trim();
             boolean tls = sslBox.isSelected();
             boolean defPort = (tls && "443".equals(port)) || (!tls && "80".equals(port));
-            targetLabel.setText("Target: " + (tls ? "https://" : "http://") + host + (defPort ? "" : ":" + port));
+            boolean known = !host.isEmpty();
+            targetLabel.setText(known ? "Target: " + (tls ? "https://" : "http://") + host + (defPort ? "" : ":" + port)
+                    : "Target: Not specified");
+            versionChip.setVisible(known);
+            versionBar.setVisible(known);
+            versionGap.setVisible(known);
+            versionGap2.setVisible(known);
+            tailGap.setVisible(!known);
         }
 
         /** "Configure target details": host, SNI override, port, HTTPS. */
         private void configureTarget() {
-            JTextField host = Ui.field(hostField.getText());
+            // With no target yet, offer the request's own Host header.
+            String known = hostField.getText().trim();
+            if (known.isEmpty()) {
+                String h = new HttpMessage(reqEditor.bytes()).header("Host");
+                if (h != null) known = h.trim().replaceFirst(":\\d+$", "");
+            }
+            JTextField host = Ui.field(known);
+            host.addAncestorListener(new javax.swing.event.AncestorListener() {
+                @Override public void ancestorAdded(javax.swing.event.AncestorEvent e) {
+                    SwingUtilities.invokeLater(() -> { host.requestFocusInWindow(); host.selectAll(); });
+                }
+                @Override public void ancestorRemoved(javax.swing.event.AncestorEvent e) {}
+                @Override public void ancestorMoved(javax.swing.event.AncestorEvent e) {}
+            });
             JCheckBox sni = Ui.check("Override SNI", overrideSni);
             JTextField port = Ui.shortField(portField.getText());
             JCheckBox https = Ui.check("Use HTTPS", sslBox.isSelected());
@@ -274,7 +309,9 @@ public class RepeaterTool implements ToolModule {
                 if (p.equals("80") && https.isSelected()) port.setText("443");
                 else if (p.equals("443") && !https.isSelected()) port.setText("80");
             });
-            JPanel form = Ui.vbox(Ui.note("Specify the details of the server to which the request will be sent."),
+            JTextArea about = Ui.note("Specify the details of the server to which the request will be sent.");
+            Ui.sizeNote(about, 420);
+            JPanel form = Ui.vbox(about,
                     Ui.form("Host:", host), sni, Ui.form("Port:", port), https);
             form.setBorder(Ui.pad(10, 10, 10, 10));
             int ok = JOptionPane.showConfirmDialog(this, form, "Configure target details", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
@@ -353,7 +390,7 @@ public class RepeaterTool implements ToolModule {
         private String tabFollow;
 
         // Per-tab history of sends, with a browser-style position for back/forward.
-        private record Snapshot(HttpService svc, byte[] request, HttpMessage response, String status, int length) {}
+        private record Snapshot(HttpService svc, byte[] request, HttpMessage response, String status, String size) {}
         private final java.util.List<Snapshot> history = new java.util.ArrayList<>();
         private int historyPos = -1;
 
@@ -372,44 +409,88 @@ public class RepeaterTool implements ToolModule {
             sslBox = Ui.check("SSL", svc.secure());
             prev.setEnabled(false);
             next.setEnabled(false);
-            prev.setIcon(opentrap.ui.Glyphs.chevron(14, opentrap.ui.Theme.ICON, 3));
-            next.setIcon(opentrap.ui.Glyphs.chevron(14, opentrap.ui.Theme.ICON, 0));
-            prev.setText(""); next.setText("");
-            prev.addActionListener(e -> navigate(-1));
-            next.addActionListener(e -> navigate(1));
-            JButton prevMenu = opentrap.ui.Glyphs.button(opentrap.ui.Glyphs.chevron(12, opentrap.ui.Theme.ICON, 1), "Earlier requests in this tab", null);
-            JButton nextMenu = opentrap.ui.Glyphs.button(opentrap.ui.Glyphs.chevron(12, opentrap.ui.Theme.ICON, 1), "Later requests in this tab", null);
-            prevMenu.addActionListener(e -> historyMenu(prevMenu, -1));
-            nextMenu.addActionListener(e -> historyMenu(nextMenu, 1));
-            JButton gear = opentrap.ui.Glyphs.button(opentrap.ui.Glyphs.gear(), "Repeater settings for this tab", null);
+            prev.onAction(() -> navigate(-1));
+            next.onAction(() -> navigate(1));
+            prev.onMenu(() -> historyMenu(prev, -1));
+            next.onMenu(() -> historyMenu(next, 1));
+            // The gear sits in its own grey 23px square.
+            JButton gear = new JButton(opentrap.ui.Glyphs.gear(17, Theme.TEXT));
+            gear.setToolTipText("Repeater settings for this tab");
+            gear.setFocusable(false);
+            gear.setMargin(new Insets(0, 0, 0, 0));
+            gear.setBorder(Ui.pad(0, 0, 0, 0));
+            gear.setPreferredSize(new Dimension(23, 23));
             gear.addActionListener(e -> tabSettingsMenu().show(gear, 0, gear.getHeight()));
             modeCombo.setToolTipText("HTTP/1 is raw and byte-exact; HTTP/2 and auto use the JDK transport");
+            go.setBorder(Ui.pad(0, 0, 0, 0));
+            cancel.setBorder(Ui.pad(0, 0, 0, 0));
+            go.setPreferredSize(new Dimension(61, 23));
+            cancel.setPreferredSize(new Dimension(79, 23));
 
-            JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 6));
+            JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+            left.setOpaque(false);
             left.add(go);
+            left.add(Box.createHorizontalStrut(5));
             left.add(gear);
+            left.add(Box.createHorizontalStrut(5));
             left.add(cancel);
-            left.add(prev); left.add(prevMenu);
-            left.add(next); left.add(nextMenu);
+            left.add(Box.createHorizontalStrut(5));
+            left.add(prev);
+            left.add(Box.createHorizontalStrut(5));
+            left.add(next);
+            left.add(Box.createHorizontalStrut(10));
+            histLabel.setPreferredSize(new Dimension(60, 23));
             left.add(histLabel);
 
             targetLabel = Ui.bold("");
             refreshTarget();
-            JButton pencil = opentrap.ui.Glyphs.button(opentrap.ui.Glyphs.pencil(), "Configure target details", this::configureTarget);
             JButton help = opentrap.ui.Glyphs.button(opentrap.ui.Glyphs.help(), "About Repeater", () -> JOptionPane.showMessageDialog(this,
                     "Edit the request on the left and press Send; the response arrives on the right.\n"
                   + "The arrows step through this tab's history; the pencil changes the target.", "Repeater", JOptionPane.INFORMATION_MESSAGE));
-            JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 6));
-            right.add(targetLabel);
-            right.add(pencil);
+            JButton pencil = opentrap.ui.Glyphs.button(opentrap.ui.Glyphs.trimmed(opentrap.ui.Glyphs.pencil(25, Theme.TEXT)), "Configure target details", this::configureTarget);
+            pencil.setBorder(null);
+            help.setIcon(opentrap.ui.Glyphs.help(21, Theme.TEXT));
+            help.setBorder(null);
+            // The protocol the tab sends with, parted from the target by a hairline;
+            // clicking it chooses another.
             versionChip.setFont(Ui.PLAIN);
-            versionChip.setForeground(Theme.MUTED);
-            versionChip.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(Theme.BORDER), Ui.pad(2, 8, 2, 8)));
-            versionChip.setVisible(false);
+            versionChip.setForeground(Theme.TEXT);
+            versionChip.setToolTipText("The HTTP version this tab sends with; click to change");
+            versionChip.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            versionChip.addMouseListener(new java.awt.event.MouseAdapter() {
+                @Override public void mousePressed(java.awt.event.MouseEvent e) {
+                    JPopupMenu m = new JPopupMenu();
+                    for (HttpMode mode : HttpMode.values()) {
+                        JRadioButtonMenuItem r = new JRadioButtonMenuItem(String.valueOf(mode), mode == modeCombo.getSelectedItem());
+                        r.setFont(Ui.PLAIN);
+                        r.addActionListener(a -> modeCombo.setSelectedItem(mode));
+                        m.add(r);
+                    }
+                    m.show(versionChip, 0, versionChip.getHeight());
+                }
+            });
+            modeCombo.addActionListener(e -> refreshVersion());
+            refreshVersion();
+            JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+            right.setOpaque(false);
+            right.add(targetLabel);
+            right.add(Box.createHorizontalStrut(10));
+            right.add(pencil);
+            right.add(versionGap);
+            right.add(versionBar);
+            right.add(versionGap2);
             right.add(versionChip);
+            right.add(Box.createHorizontalStrut(10));
+            right.add(tailGap);
             right.add(help);
+            // Keeps the row 23px tall when the protocol and its hairline are hidden.
+            right.add(Box.createRigidArea(new Dimension(0, 23)));
 
+            // 42px of page colour over a hairline, the buttons 10px down.
             JPanel north = new JPanel(new BorderLayout());
+            north.setBackground(Theme.BG);
+            north.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER), Ui.pad(10, 10, 9, 10)));
             north.add(left, BorderLayout.WEST);
             north.add(right, BorderLayout.EAST);
             add(north, BorderLayout.NORTH);
@@ -418,14 +499,21 @@ public class RepeaterTool implements ToolModule {
             // response's heading and the side dock beside both.
             opentrap.ui.MessagePair pair = new opentrap.ui.MessagePair(reqEditor, respEditor);
             pair.setBlank(false);
+            // Until a response arrives its pane is only a heading; an empty
+            // request opens on the raw text, ready to type or paste into.
+            respEditor.setHideWhenEmpty(true);
+            if (req.raw().length == 0) reqEditor.selectView("Raw");
             respEditor.setCustomActionsVisible(true);
             add(pair, BorderLayout.CENTER);
 
             JPanel south = new JPanel(new BorderLayout());
-            south.setBorder(Ui.pad(2, 6, 2, 6));
+            // A 26px line under a hairline, across the whole tab.
+            south.setBackground(Theme.BG);
+            south.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.BORDER), Ui.pad(0, 5, 0, 5)));
+            south.setPreferredSize(new Dimension(10, 27));
             status.setText("Ready");
             south.add(status, BorderLayout.CENTER);
-            lengthLabel.setForeground(Theme.MUTED);
             south.add(lengthLabel, BorderLayout.EAST);
             add(south, BorderLayout.SOUTH);
 
@@ -448,18 +536,24 @@ public class RepeaterTool implements ToolModule {
         }
 
         private void send() {
+            // No target yet: ask for one, as the reference does, and send once it is given.
+            if (hostField.getText().trim().isEmpty()) {
+                configureTarget();
+                if (hostField.getText().trim().isEmpty()) return;
+            }
             HttpService svc;
             try {
                 svc = new HttpService(hostField.getText().trim(),
                         Integer.parseInt(portField.getText().trim()), sslBox.isSelected());
             } catch (NumberFormatException ex) {
-                status.setText("bad port number");
+                status.setText("Bad port number");
                 return;
             }
             HttpMessage req = new HttpMessage(reqEditor.bytes());
             if ((tabUpdateCl != null ? tabUpdateCl : updateContentLength) && req.body().length > 0) req.updateContentLength();
 
-            status.setText("waiting");
+            status.setText("Waiting");
+            lengthLabel.setText("");
             go.setEnabled(false);
             cancel.setEnabled(true);
 
@@ -484,13 +578,13 @@ public class RepeaterTool implements ToolModule {
                         }
                         respEditor.setMessage(svc, r.response, req);
                         versionChip.setText(r.response.startLine().startsWith("HTTP/2") ? "HTTP/2" : "HTTP/1");
-                        versionChip.setVisible(true);
                         int redirs = r.redirectsFollowed;
-                        String statusText = "done" + (redirs > 0 ? " (followed " + redirs + " redirect"
-                                + (redirs == 1 ? "" : "s") + ")" : "") + "  " + ms + " ms";
+                        String statusText = "Done" + (redirs > 0 ? " (followed " + redirs + " redirect"
+                                + (redirs == 1 ? "" : "s") + ")" : "");
+                        String size = String.format("%,d bytes | %,d millis", r.response.length(), ms);
                         status.setText(statusText);
-                        lengthLabel.setText("length: " + r.response.length());
-                        pushHistory(new Snapshot(svc, req.raw().clone(), r.response, statusText, r.response.length()));
+                        lengthLabel.setText(size);
+                        pushHistory(new Snapshot(svc, req.raw().clone(), r.response, statusText, size));
 
                         LogEntry entry = new LogEntry("repeater", svc, req);
                         entry.setResponse(r.response);
@@ -506,7 +600,7 @@ public class RepeaterTool implements ToolModule {
                     SwingUtilities.invokeLater(() -> {
                         go.setEnabled(true);
                         cancel.setEnabled(false);
-                        status.setText("failed: " + e.getMessage());
+                        status.setText("Failed: " + e.getMessage());
                     });
                 }
             }, "repeater-send");
@@ -534,7 +628,7 @@ public class RepeaterTool implements ToolModule {
             reqEditor.setMessage(s.svc(), new HttpMessage(s.request().clone()));
             if (s.response() != null) {
                 respEditor.setMessage(s.svc(), s.response(), new HttpMessage(s.request().clone()));
-                lengthLabel.setText("length: " + s.length());
+                lengthLabel.setText(s.size());
             } else {
                 respEditor.setMessage(s.svc(), new HttpMessage(new byte[0]));
             }

@@ -291,7 +291,11 @@ public class MessageEditor extends JPanel {
         // there is one, runs the full height beside both.
         JPanel column = new JPanel(new BorderLayout());
         column.add(editorSide, BorderLayout.CENTER);
-        column.add(buildFooter(), BorderLayout.SOUTH);
+        footer = buildFooter();
+        viewLayer = layer;
+        column.setBackground(Theme.CONTENT);
+        editorSide.setBackground(Theme.CONTENT);
+        column.add(footer, BorderLayout.SOUTH);
         add(column, BorderLayout.CENTER);
         // One Inspector per request/response pair, on the far-right (response)
         // editor. Request-only editors (the left pane) show no strip.
@@ -317,7 +321,49 @@ public class MessageEditor extends JPanel {
         EditorKeys.install(prettyPane);
     }
 
+    /** An icon centred in a box of a fixed size, so the rows under it sit where the layout expects. */
+    private static Icon boxed(Icon icon, int w, int h) {
+        return new Icon() {
+            @Override public int getIconWidth() { return w; }
+            @Override public int getIconHeight() { return h; }
+            @Override public void paintIcon(Component c, Graphics g, int x, int y) {
+                icon.paintIcon(c, g, x + (w - icon.getIconWidth()) / 2, y + (h - icon.getIconHeight()) / 2);
+            }
+        };
+    }
+
     private JComponent dock;
+    private JComponent footer, viewLayer;
+    private boolean hideWhenEmpty;
+    private MessageEditor paired;
+    private final List<Runnable> messageListeners = new ArrayList<>();
+
+    /**
+     * Show only the heading while there is no message: no view tabs and no
+     * search bar. Repeater's response pane is like this until a response arrives.
+     */
+    public void setHideWhenEmpty(boolean on) { hideWhenEmpty = on; applyHideWhenEmpty(); }
+
+    private void applyHideWhenEmpty() {
+        boolean show = !hideWhenEmpty || message.raw().length > 0;
+        if (viewLayer != null && viewLayer.isVisible() != show) {
+            viewLayer.setVisible(show);
+            footer.setVisible(show);
+            revalidate();
+            repaint();
+        }
+    }
+
+    /**
+     * Name the request editor shown beside this response editor, so the one
+     * Inspector describes the request as it is being edited, before any
+     * response exists.
+     */
+    public void pairWith(MessageEditor request) {
+        paired = request;
+        request.messageListeners.add(inspector::rebuild);
+        inspector.rebuild();
+    }
 
     /**
      * Hand the side dock (Inspector, Notes) to a host that shows this editor
@@ -867,6 +913,7 @@ public class MessageEditor extends JPanel {
         // "mutate in notification" from changing attributes mid-edit.
         if (activeText() == prettyPane) SwingUtilities.invokeLater(this::reSyntax);
         inspector.rebuild();
+        for (Runnable r : messageListeners) r.run();
         updateSelectionLabel();
         if (changeListener != null) changeListener.run();
     }
@@ -890,6 +937,8 @@ public class MessageEditor extends JPanel {
     private void refreshViews() {
         hexView.setData(message.raw());
         inspector.rebuild();
+        for (Runnable r : messageListeners) r.run();
+        applyHideWhenEmpty();
         if ((flags & RESPONSE) != 0 && views.getSelectedIndex() == views.indexOfTab("Render")) renderHtml();
         updateSelectionLabel();
     }
@@ -1223,8 +1272,20 @@ public class MessageEditor extends JPanel {
             sp.setBorder(null);
             sp.getViewport().setBackground(Theme.BG);
             sp.getVerticalScrollBar().setUnitIncrement(16);
-            add(sp, BorderLayout.CENTER);
+            holder.setOpaque(false);
+            holder.add(sp, "stack");
+            JPanel none = EmptyState.of(boxed(EmptyState.art(0.7), 97, 100), 32, "Inspector",
+                    "The Inspector lists the parts of the message in view, such as its parameters, cookies and "
+                  + "headers, and lets you read and change them without touching the raw text.",
+                    250, Theme.BG, EmptyState.learnMore());
+            // Centred a little above the middle of the pane, as the reference places it.
+            none.setBorder(Ui.pad(0, 0, 12, 0));
+            holder.add(none, "empty");
+            add(holder, BorderLayout.CENTER);
         }
+
+        private final CardLayout cards = new CardLayout();
+        private final JPanel holder = new JPanel(cards);
 
         private final List<Runnable> toggles = new ArrayList<>();
         private final List<JComponent> bodies = new ArrayList<>();
@@ -1243,8 +1304,13 @@ public class MessageEditor extends JPanel {
             // One inspector for the pair: request sections (from the shown request
             // or its related request) then response sections.
             HttpMessage req = message.isRequest() ? message : relatedRequest;
+            // Beside a request editor, the request being edited is the one described.
+            if (paired != null && (req == null || req.raw().length == 0 || message.raw().length == 0)) req = paired.message;
             HttpMessage resp = message.isRequest() ? null : message;
-            // As the reference: a section appears only when it has rows.
+            // As the reference: beside a request that can be edited every request
+            // section is listed, an empty one with a count of 0, since rows can be
+            // added to it; elsewhere a section appears only when it has rows.
+            listEmpty = paired != null && paired.editable;
             if (req != null && req.raw().length > 0) {
                 addSection("Request attributes", attributeRows(req, true));
                 addIfAny("Request query parameters", rows(req, Param.Type.URL));
@@ -1253,6 +1319,7 @@ public class MessageEditor extends JPanel {
                 addIfAny("Request headers", headerRows(req));
             }
             if (resp != null && resp.raw().length > 0) addIfAny("Response headers", headerRows(resp));
+            cards.show(holder, stack.getComponentCount() == 0 ? "empty" : "stack");
             stack.revalidate();
             stack.repaint();
         }
@@ -1269,8 +1336,10 @@ public class MessageEditor extends JPanel {
             return out;
         }
 
+        private boolean listEmpty;
+
         private void addIfAny(String titleText, List<String[]> data) {
-            if (!data.isEmpty()) addSection(titleText, data);
+            if (!data.isEmpty() || (listEmpty && titleText.startsWith("Request"))) addSection(titleText, data);
         }
 
         private void addSection(String titleText, List<String[]> data) {

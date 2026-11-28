@@ -27,6 +27,7 @@ public final class MessagePair extends JPanel {
         split.setBorder(null);
         Ui.balance(split, 0.5);
         resp.setTitleTrailing(LayoutIcons.create(this::setMode));
+        resp.pairWith(req);
         body.add(split, BorderLayout.CENTER);
         JComponent dock = resp.detachDock();
         if (dock != null) body.add(dock, BorderLayout.EAST);

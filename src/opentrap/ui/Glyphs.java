@@ -337,6 +337,30 @@ public final class Glyphs {
         });
     }
 
+    /** The same icon cut down to its ink, so it can be placed by what is seen rather than by its box. */
+    public static Icon trimmed(Icon icon) {
+        int w = icon.getIconWidth(), h = icon.getIconHeight();
+        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = img.createGraphics();
+        icon.paintIcon(null, g, 0, 0);
+        g.dispose();
+        int x0 = w, y0 = h, x1 = -1, y1 = -1;
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) if ((img.getRGB(x, y) >>> 24) > 24) {
+            x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+        }
+        if (x1 < 0) return icon;
+        final int ox = x0, oy = y0, tw = x1 - x0 + 1, th = y1 - y0 + 1;
+        return new Icon() {
+            @Override public int getIconWidth() { return tw; }
+            @Override public int getIconHeight() { return th; }
+            @Override public void paintIcon(Component c, Graphics gr, int x, int y) {
+                Graphics g2 = gr.create(x, y, tw, th);
+                icon.paintIcon(c, g2, -ox, -oy);
+                g2.dispose();
+            }
+        };
+    }
+
     /** An anticlockwise arrow round an open ring: put a section back to its defaults. */
     public static Icon restore(int size, Color c) {
         return make(size, c, (g, s) -> {

@@ -39,7 +39,8 @@ public class PillTabbedPaneUI extends FlatTabbedPaneUI {
         g2.fill(pill);
         if (sel) {
             g2.clip(pill);
-            g2.setColor(Theme.ACCENT);
+            // A brighter orange than the main tabs' line, as the reference draws it.
+            g2.setColor(Theme.dark ? Theme.ACCENT : new Color(0xFF, 0x66, 0x33));
             g2.fillRect(x, y + h - 3, w - GAP, 3);
         }
         g2.dispose();

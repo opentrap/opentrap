@@ -57,8 +57,9 @@ public final class LineGutter extends JComponent {
         Graphics2D g2 = (Graphics2D) g.create();
         g2.setColor(getBackground());
         g2.fillRect(0, 0, getWidth(), getHeight());
-        // An empty message shows nothing at all: no rule, no line "1".
-        if (text.getDocument().getLength() == 0) { g2.dispose(); return; }
+        // An empty message that cannot be typed into shows nothing at all: no
+        // rule, no line "1". One that can shows its first line, ready for text.
+        if (text.getDocument().getLength() == 0 && !text.isEditable()) { g2.dispose(); return; }
         g2.setColor(RULE);
         g2.fillRect(getWidth() - 1, 0, 1, getHeight());
         g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
