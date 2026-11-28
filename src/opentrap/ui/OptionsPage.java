@@ -2,124 +2,109 @@ package opentrap.ui;
 
 import javax.swing.*;
 import java.awt.*;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
- * The options page pattern: a vertical stack of titled sections separated by
- * rules, inside a scroll pane. Used by most tools and by the suite options.
+ * The options page pattern: a column of titled sections parted by hairlines,
+ * inside a scroll pane. Built on {@link Sections}, so a settings page lines up
+ * with every other page in the suite: the help mark in the gutter, the bold
+ * title, a wrapping paragraph, then the controls on one left edge.
  */
 public class OptionsPage extends JPanel {
 
-    private final JPanel stack = new JPanel();
-    private boolean first = true;
+    private final JPanel page = Sections.newPage();
+    private final JScrollPane scroll;
+
+    /** Client property on a row made by {@link #fieldRow} or {@link #labelRow}: its label. */
+    private static final String ROW_LABEL = "opentrap.options.rowLabel";
 
     public OptionsPage() {
         super(new BorderLayout());
-        stack.setLayout(new BoxLayout(stack, BoxLayout.Y_AXIS));
-        stack.setBorder(Ui.pad(12, 14, 30, 14));
-        stack.setOpaque(false);
-        // The page scrolls only when the user scrolls it. Text fields and
-        // tables inside it ask to be scrolled into view as they are built and
-        // focused, and honouring that opened pages part-way down with the
-        // first section hidden.
-        JPanel holder = new JPanel(new BorderLayout()) {
-            @Override public void scrollRectToVisible(Rectangle r) {}
-        };
-        holder.setOpaque(false);
-        holder.add(stack, BorderLayout.NORTH);
-        JScrollPane sp = new JScrollPane(holder);
+        scroll = Sections.scroll(page);
+        // The page scrolls only when the user scrolls it: open at the top.
         addHierarchyListener(e -> {
             if ((e.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) != 0 && isShowing()) {
-                SwingUtilities.invokeLater(() -> sp.getViewport().setViewPosition(new Point(0, 0)));
+                SwingUtilities.invokeLater(() -> scroll.getViewport().setViewPosition(new Point(0, 0)));
             }
         });
-        sp.setBorder(null);
-        sp.getVerticalScrollBar().setUnitIncrement(25);
-        sp.getViewport().setBackground(Theme.BG);
-        holder.setBackground(Theme.BG);
-        stack.setBackground(Theme.BG);
-        add(sp, BorderLayout.CENTER);
+        add(scroll, BorderLayout.CENTER);
     }
 
-    /** Add a section with a heading and a body of stacked components. */
+    /** The mark under a section's help icon, or null for none. Pages that can restore a section override this. */
+    protected JComponent secondMark(String title) { return null; }
+
+    /**
+     * Add a section with a heading and a body of stacked components. A leading
+     * wrapping note becomes the section's description.
+     */
     public JPanel section(String title, Component... parts) {
         title = Ui.sentence(title);
-        if (!first) {
-            JSeparator sep = new JSeparator();
-            sep.setMaximumSize(new Dimension(620, 10));
-            sep.setAlignmentX(Component.LEFT_ALIGNMENT);
-            JPanel wrap = new JPanel(new BorderLayout());
-            wrap.setOpaque(false);
-            wrap.setBorder(Ui.pad(16, 0, 16, 0));
-            wrap.setMaximumSize(new Dimension(620, 32));
-            wrap.setAlignmentX(Component.LEFT_ALIGNMENT);
-            wrap.add(sep, BorderLayout.CENTER);
-            stack.add(wrap);
-        }
-        first = false;
-
-        JPanel body = new JPanel();
-        body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
-        body.setOpaque(false);
-        body.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        if (title != null && !title.isEmpty()) {
-            JLabel h = Ui.heading(title);
-            h.setAlignmentX(Component.LEFT_ALIGNMENT);
-            h.setBorder(Ui.pad(0, 0, 8, 0));
-            body.add(h);
-        }
+        List<Component> body = new ArrayList<>();
+        String description = null;
+        int labelWidth = 0;
         for (Component c : parts) {
+            if (c == null) continue;
             if (c instanceof JTextArea ta && ta.getLineWrap()) {
-                // Bound wrapping notes to the page width and let height follow,
-                // so a page never grows wider than its viewport for a paragraph.
-                Ui.sizeNote(ta, 600);
-                ta.setAlignmentX(Component.LEFT_ALIGNMENT);
-            } else if (c instanceof JComponent jc) {
-                jc.setAlignmentX(Component.LEFT_ALIGNMENT);
-                Dimension pref = jc.getPreferredSize();
-                jc.setMaximumSize(new Dimension(Math.max(620, pref.width), pref.height));
+                if (description == null && body.isEmpty()) { description = ta.getText(); continue; }
+                c = Sections.text(ta.getText());
             }
+            if (c instanceof JComponent jc && jc.getClientProperty(ROW_LABEL) instanceof JLabel l) {
+                labelWidth = Math.max(labelWidth, l.getPreferredSize().width);
+            }
+            // A tick box or radio standing on its own line is 20px tall and set 2px in.
+            if (c instanceof JCheckBox || c instanceof JRadioButton) {
+                AbstractButton b = (AbstractButton) c;
+                b.setBorder(Ui.pad(0, 2, 0, 0));
+                b.setPreferredSize(new Dimension(b.getPreferredSize().width, 20));
+            }
+            if (!body.isEmpty()) body.add(Sections.gap(Sections.ROW_GAP));
             body.add(c);
-            body.add(Box.createVerticalStrut(4));
         }
-        stack.add(body);
-        return body;
+        // Labels in one section share a column, so their fields line up.
+        for (Component c : body) {
+            if (c instanceof JComponent jc && jc.getClientProperty(ROW_LABEL) instanceof JLabel l) {
+                l.setPreferredSize(new Dimension(labelWidth, l.getPreferredSize().height));
+            }
+        }
+        if (title == null || title.isEmpty()) {
+            JPanel raw = Sections.column(0, body.toArray(new Component[0]));
+            raw.setBorder(Ui.pad(8, Sections.MARGIN, 15, Sections.MARGIN));
+            Sections.append(page, raw);
+            return raw;
+        }
+        JPanel s = Sections.section(title, description, secondMark(title), null, body.toArray(new Component[0]));
+        s.setBorder(Ui.pad(8, Sections.MARGIN, 15, Sections.MARGIN));
+        Sections.append(page, s);
+        return s;
     }
 
     /** Add an already-built component as its own section. */
     public void addSection(Component c) {
-        if (c instanceof JComponent jc) jc.setAlignmentX(Component.LEFT_ALIGNMENT);
-        stack.add(c);
+        if (c instanceof JComponent jc) Sections.append(page, jc);
     }
 
-    /** Shared fixed-width label column, so every settings input lines up. */
-    private static final int LABEL_W = 130;
-
-    private static JLabel formLabel(String text) {
-        JLabel l = Ui.label(text);
-        l.setHorizontalAlignment(SwingConstants.RIGHT);
-        l.setPreferredSize(new Dimension(LABEL_W, l.getPreferredSize().height));
-        return l;
-    }
-
-    /** A labelled numeric or text field row; the label sits in the shared column. */
-    public static JPanel fieldRow(String label, JComponent field, String suffix) {
-        JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
+    private static JPanel row(String label, Component control, String suffix) {
+        JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         p.setOpaque(false);
-        p.add(formLabel(label));
-        p.add(field);
-        if (suffix != null && !suffix.isEmpty()) p.add(Ui.label(suffix));
+        JLabel l = Ui.label(label);
+        l.setPreferredSize(new Dimension(l.getPreferredSize().width, 22));
+        p.add(l);
+        p.add(Box.createHorizontalStrut(5));
+        p.add(control);
+        if (suffix != null && !suffix.isEmpty()) {
+            p.add(Box.createHorizontalStrut(5));
+            p.add(Ui.label(suffix));
+        }
+        p.putClientProperty(ROW_LABEL, l);
         return p;
     }
+
+    /** A labelled numeric or text field row; labels in one section share a column. */
+    public static JPanel fieldRow(String label, JComponent field, String suffix) { return row(label, field, suffix); }
 
     /** A labelled control (combo box, etc.) row sharing the same label column. */
-    public static JPanel labelRow(String label, Component control) {
-        JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
-        p.setOpaque(false);
-        p.add(formLabel(label));
-        p.add(control);
-        return p;
-    }
+    public static JPanel labelRow(String label, Component control) { return row(label, control, null); }
 
     public static JPanel indent(Component c, int px) {
         JPanel p = new JPanel(new BorderLayout());

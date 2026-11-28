@@ -21,7 +21,7 @@ public final class IntruderOptionsTest {
             Expect.equal(o.retries, 3, "three retries by default");
             Expect.equal(o.retryPauseMs, 2000, "2000 ms pause before retry");
             Expect.isTrue(o.storeRequests && o.storeResponses, "store requests and responses");
-            Expect.isFalse(o.baselineRequest, "no baseline request by default");
+            Expect.isTrue(o.baselineRequest, "a baseline request by default, as the reference ticks it");
             Expect.isFalse(o.dosMode, "denial-of-service mode off");
             Expect.isFalse(o.autoPause, "auto-pause off");
         });

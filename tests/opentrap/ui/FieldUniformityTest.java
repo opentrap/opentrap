@@ -31,7 +31,7 @@ public final class FieldUniformityTest {
 
         Harness.test("a number field is narrow and keeps its own width", () -> {
             JTextField n = Ui.shortField("8080");
-            Expect.equal(n.getColumns(), Ui.SHORT_COLUMNS, "the narrow width");
+            Expect.equal(n.getPreferredSize().width, 64, "the narrow width");
             // Marked natural, so a form leaves it alone rather than stretching
             // a port box across the page.
             JPanel form = Ui.form("Port:", n);

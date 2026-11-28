@@ -28,8 +28,15 @@ public class RoundedBorder extends AbstractBorder implements UIResource {
         Graphics2D g2 = (Graphics2D) g.create();
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         boolean focused = focus != null && c instanceof JComponent jc && hasFocusWithin(jc);
-        g2.setColor(focused ? focus : line);
+        // A disabled input drops to the page hairline, with a ring of the page
+        // colour inside it.
+        boolean off = !c.isEnabled() && line.equals(opentrap.ui.Theme.FIELD_BORDER);
         g2.setStroke(new BasicStroke(1f));
+        if (off) {
+            g2.setColor(opentrap.ui.Theme.BG);
+            g2.drawRoundRect(x + 1, y + 1, w - 3, h - 3, Math.max(0, radius - 2), Math.max(0, radius - 2));
+        }
+        g2.setColor(off ? opentrap.ui.Theme.BORDER : focused ? focus : line);
         g2.drawRoundRect(x, y, w - 1, h - 1, radius, radius);
         g2.dispose();
     }

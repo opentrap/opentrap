@@ -26,10 +26,10 @@ class SimpleListGenerator extends AbstractGenerator {
         Ui.styleTable(table);
         Ui.setWidths(table, 300);
         JScrollPane sp = Ui.scroll(table);
-        sp.setPreferredSize(new Dimension(360, 150));
+        sp.setPreferredSize(new Dimension(200, 150));
 
         JButton add    = Ui.button("Add");
-        JButton load   = Ui.button("Load ...", "load payloads from a file");
+        JButton load   = Ui.button("Load...", "load payloads from a file");
         JButton paste  = Ui.button("Paste");
         JButton delete = Ui.button("Remove");
         JButton clear  = Ui.button("Clear");
@@ -50,7 +50,7 @@ class SimpleListGenerator extends AbstractGenerator {
         table.setTableHeader(null);
         JPanel buttons = Ui.buttonColumn(paste, load, delete, clear, dedupe);
         JComboBox<String> fromList = Ui.combo(new String[]{
-                "Add from list ...", "Short words", "Common directories", "Common filenames",
+                "Add from list...", "Short words", "Common directories", "Common filenames",
                 "HTTP methods", "Fuzzing - quick", "Numbers 0-99", "User agents"});
         fromList.addActionListener(e -> {
             int i = fromList.getSelectedIndex();
@@ -61,21 +61,25 @@ class SimpleListGenerator extends AbstractGenerator {
         // field starts exactly where the list does.
         int colWidth = buttons.getPreferredSize().width;
         add.setPreferredSize(new Dimension(colWidth, add.getPreferredSize().height));
-        JPanel addRow = new JPanel(new BorderLayout(8, 0));
+        JPanel addRow = new JPanel(new BorderLayout(5, 0));
         addRow.setOpaque(false);
         addRow.add(add, BorderLayout.WEST);
         addRow.add(entry, BorderLayout.CENTER);
 
-        JPanel upper = new JPanel(new BorderLayout(8, 0));
+        JPanel upper = new JPanel(new BorderLayout(5, 0));
         upper.setOpaque(false);
         upper.add(buttons, BorderLayout.WEST);
         upper.add(sp, BorderLayout.CENTER);
 
-        JPanel lower = new JPanel(new BorderLayout(0, 6));
+        JPanel lower = new JPanel(new BorderLayout(0, 0));
         lower.setOpaque(false);
-        lower.setBorder(Ui.pad(6, 0, 0, 0));
+        lower.setBorder(Ui.pad(5, 0, 15, 0));
         lower.add(addRow, BorderLayout.NORTH);
-        lower.add(fromList, BorderLayout.SOUTH);
+        JPanel listWrap = new JPanel(new BorderLayout());
+        listWrap.setOpaque(false);
+        listWrap.setBorder(Ui.pad(5, 0, 0, 0));
+        listWrap.add(fromList, BorderLayout.CENTER);
+        lower.add(listWrap, BorderLayout.SOUTH);
 
         panel = new JPanel(new BorderLayout());
         panel.setOpaque(false);

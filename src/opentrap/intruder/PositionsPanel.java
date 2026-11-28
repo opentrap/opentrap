@@ -28,7 +28,7 @@ public class PositionsPanel extends JPanel {
             + "Cookie: c=" + MARK + "cval" + MARK + "\r\n"
             + "Content-Length: 17\r\n"
             + "\r\n"
-            + "p3=" + MARK + "p3val" + MARK + "&p4=" + MARK + "p4val" + MARK + "\r\n";
+            + "p3=" + MARK + "p3val" + MARK + "&p4=" + MARK + "p4val" + MARK;
 
     /**
      * The request editor. Payload positions are drawn the way the reference
@@ -66,6 +66,7 @@ public class PositionsPanel extends JPanel {
 
         area.setFont(Ui.MONO);
         area.setLineWrap(false);
+        area.setMargin(new Insets(2, 5, 2, 4));
         area.setToolTipText("use the § marker to define the beginning and end of each payload "
                 + "position; the inserted payload will replace the text between the markers");
         area.getDocument().addDocumentListener(new DocumentListener() {
@@ -81,14 +82,18 @@ public class PositionsPanel extends JPanel {
         attackCombo.setToolTipText("the attack type determines the way in which payloads are "
                 + "assigned to payload positions");
         attackCombo.addActionListener(e -> fire());
-        start.setIcon(opentrap.ui.Glyphs.play(12, Color.WHITE));
-        start.setIconTextGap(6);
-        JButton attackHelp = Ui.helpButton("Intruder",
+        start.setIcon(circledPlay());
+        start.setIconTextGap(10);
+        start.setHorizontalAlignment(SwingConstants.LEFT);
+        start.setBorder(BorderFactory.createEmptyBorder(3, 11, 3, 10));
+        start.setPreferredSize(new Dimension(124, 22));
+        JButton attackHelp = opentrap.ui.Glyphs.button(opentrap.ui.Glyphs.help(21, opentrap.ui.Theme.TEXT), "Intruder", null);
+        attackHelp.setBorder(null);
+        attackHelp.addActionListener(e -> JOptionPane.showMessageDialog(this,
                 "Choose an attack type, mark the payload positions in the request below, "
-                + "then configure the payloads on the right and start the attack.");
-        JPanel attackRow = new JPanel(new BorderLayout(10, 0));
-        attackRow.setOpaque(false);
-        attackRow.setBorder(Ui.pad(ROW_PAD, 14, ROW_PAD, 16));
+                + "then configure the payloads on the right and start the attack.", "Intruder", JOptionPane.INFORMATION_MESSAGE));
+        // Three bands of 52px on white, each with its controls 15px down.
+        JPanel attackRow = band(new BorderLayout(10, 0));
         attackRow.add(attackHelp, BorderLayout.WEST);
         attackRow.add(attackCombo, BorderLayout.CENTER);
         attackRow.add(start, BorderLayout.EAST);
@@ -100,18 +105,22 @@ public class PositionsPanel extends JPanel {
         addMark.addActionListener(e -> addMarker());
         clearMark.addActionListener(e -> clearMarkers());
         autoMark.addActionListener(e -> autoPlace());
-        JPanel posRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        posRow.setOpaque(false);
-        posRow.setBorder(Ui.pad(ROW_PAD, 10, ROW_PAD, 16));
+        JPanel posRow = band(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        posRow.setBorder(Ui.pad(ROW_PAD, 15, ROW_PAD, 15));
         JLabel posLabelHead = Ui.label("Positions");
-        posLabelHead.setBorder(Ui.pad(0, 0, 0, 6));
+        posLabelHead.setPreferredSize(new Dimension(posLabelHead.getPreferredSize().width, 22));
         posRow.add(posLabelHead);
+        posRow.add(Box.createHorizontalStrut(10));
         posRow.add(addMark);
+        posRow.add(Box.createHorizontalStrut(5));
         posRow.add(clearMark);
+        posRow.add(Box.createHorizontalStrut(5));
         posRow.add(autoMark);
 
-        targetSlot.setOpaque(false);
-        targetSlot.setBorder(Ui.pad(ROW_PAD, 16, ROW_PAD, 16));
+        targetSlot.setOpaque(true);
+        targetSlot.setBackground(opentrap.ui.Theme.CONTENT);
+        targetSlot.setBorder(Ui.pad(ROW_PAD, 15, ROW_PAD, 15));
+        targetSlot.setPreferredSize(new Dimension(10, 52));
         JPanel header = Ui.vbox(attackRow, rule(), targetSlot, rule(), posRow, rule());
 
         // The editor footer, as in the reference: help, settings, the match
@@ -234,7 +243,9 @@ public class PositionsPanel extends JPanel {
     private void counts() {
         int n = positionCount();
         posLabel.setText(n + (n == 1 ? " payload position" : " payload positions"));
-        lenLabel.setText("Length: " + stripMarkers(area.getText()).length());
+        if (editorSearch.getText().isEmpty()) highlightLabel.setText(n + (n == 1 ? " highlight" : " highlights"));
+        // The length of the request as typed, markers and line ends included.
+        lenLabel.setText("Length: " + area.getText().length());
         paintMarkers();
         fire();
     }
@@ -267,11 +278,39 @@ public class PositionsPanel extends JPanel {
                 i = hay.indexOf(needle, i + needle.length());
             }
         }
-        highlightLabel.setText(searchHits + (searchHits == 1 ? " highlight" : " highlights"));
+        // With nothing searched for, the tinted payload positions are the highlights.
+        int shown = editorSearch.getText().isEmpty() ? positionCount() : searchHits;
+        highlightLabel.setText(shown + (shown == 1 ? " highlight" : " highlights"));
     }
 
     /** Padding above and below each header row, so the rules sit where the reference's do. */
     private static final int ROW_PAD = 15;
+
+    /** One white 52px band of the header. */
+    private static JPanel band(LayoutManager layout) {
+        JPanel p = new JPanel(layout);
+        p.setOpaque(true);
+        p.setBackground(opentrap.ui.Theme.CONTENT);
+        p.setBorder(Ui.pad(ROW_PAD, 15, ROW_PAD, 15));
+        p.setPreferredSize(new Dimension(10, 52));
+        return p;
+    }
+
+    /** The mark on Start attack: a play triangle in a ring, white on the accent. */
+    private static Icon circledPlay() {
+        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(14, 14, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = img.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+        g.setColor(Color.WHITE);
+        g.setStroke(new BasicStroke(1.2f));
+        g.draw(new java.awt.geom.Ellipse2D.Double(1, 1, 12, 12));
+        java.awt.geom.Path2D t = new java.awt.geom.Path2D.Double();
+        t.moveTo(5.6, 4.4); t.lineTo(9.6, 7); t.lineTo(5.6, 9.6); t.closePath();
+        g.fill(t);
+        g.dispose();
+        return new ImageIcon(img);
+    }
 
     /** A full-width hairline between the header rows. */
     private static JComponent rule() {

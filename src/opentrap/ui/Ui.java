@@ -293,7 +293,11 @@ public final class Ui {
      * width rather than stretching it across the row.
      */
     public static JTextField shortField(String text) {
-        return natural(field(text, SHORT_COLUMNS));
+        JTextField f = natural(field(text, SHORT_COLUMNS));
+        // 64px by 22, the reference's width for a count, a port or a timeout.
+        f.setColumns(0);
+        f.setPreferredSize(new Dimension(64, 22));
+        return f;
     }
 
     public static JTextField field(String text, int columns) {
@@ -817,42 +821,61 @@ public final class Ui {
      * explanatory paragraph before the controls.
      */
     public static JPanel section(String title, String description, JComponent body) {
+        // Measured from the reference's side panels: a rule across the whole
+        // panel, the title's centre 20px under it, the paragraph 12px under
+        // the title row, the controls 14px under that, and 10px beneath.
         JPanel p = new JPanel(new BorderLayout());
         p.setOpaque(false);
         p.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(1, 0, 0, 0, GRID), pad(8, 0, 10, 0)));
+                BorderFactory.createMatteBorder(1, 0, 0, 0, GRID), pad(7, 10, 10, 10)));
 
-        JPanel inner = new JPanel();
-        inner.setLayout(new BoxLayout(inner, BoxLayout.Y_AXIS));
-        inner.setOpaque(false);
+        java.util.List<Component> parts = new java.util.ArrayList<>();
+        parts.add(Sections.gap(18));
         if (description != null && !description.isBlank()) {
-            JTextArea d = note(description);
-            d.setAlignmentX(Component.LEFT_ALIGNMENT);
-            d.setBorder(pad(0, 0, 8, 0));
-            inner.add(d);
+            JTextArea d = Sections.text(description);
+            d.setBorder(pad(0, 0, 0, 14));
+            parts.add(d);
+            parts.add(Sections.gap(15));
         }
-        body.setAlignmentX(Component.LEFT_ALIGNMENT);
-        inner.add(body);
+        parts.add(Sections.fill(body));
+        JPanel inner = Sections.column(0, parts.toArray(new Component[0]));
 
         JLabel heading = new JLabel(title);
         heading.setFont(PLAIN);
         heading.setForeground(Theme.TEXT);
-        JButton fold = Glyphs.button(Glyphs.chevron(14, Theme.ICON, 2), "Collapse this section", null);
+        JButton fold = Glyphs.button(Glyphs.chevron(16, Theme.TEXT, 2, 1.5f), "Collapse this section", null);
+        fold.setBorder(pad(0, 4, 0, 1));
         fold.addActionListener(e -> {
             boolean show = !inner.isVisible();
             inner.setVisible(show);
-            fold.setIcon(Glyphs.chevron(14, Theme.ICON, show ? 2 : 1));
+            fold.setIcon(Glyphs.chevron(16, Theme.TEXT, show ? 2 : 1, 1.5f));
+            fold.setToolTipText(show ? "Collapse this section" : "Expand this section");
             p.revalidate();
         });
         JPanel head = new JPanel(new BorderLayout());
         head.setOpaque(false);
-        head.setBorder(pad(0, 0, 6, 0));
+        head.setPreferredSize(new Dimension(10, 22));
         head.add(heading, BorderLayout.WEST);
         head.add(fold, BorderLayout.EAST);
 
         p.add(head, BorderLayout.NORTH);
         p.add(inner, BorderLayout.CENTER);
         return p;
+    }
+
+    /**
+     * One row of a side panel: a label in a fixed first column and a control
+     * (or a plain value) filling the rest, {@code height} tall.
+     */
+    public static JPanel labelled(String label, int labelWidth, JComponent control, int height) {
+        JLabel l = label(label);
+        l.setPreferredSize(new Dimension(labelWidth, height));
+        JPanel row = new JPanel(new BorderLayout());
+        row.setOpaque(false);
+        row.add(l, BorderLayout.WEST);
+        row.add(control, BorderLayout.CENTER);
+        row.setPreferredSize(new Dimension(labelWidth + 40, height));
+        return Sections.fill(row);
     }
 
     /**

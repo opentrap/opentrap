@@ -36,12 +36,11 @@ public class PayloadSet extends JPanel {
 
     public PayloadSet() {
         super();
-        setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
         setOpaque(false);
 
         String[] labels = new String[generators.length];
         for (int i = 0; i < generators.length; i++) {
-            labels[i] = generators[i].label();
+            labels[i] = generators[i].label().trim();
             final int idx = i;
             generators[i].onChange(() -> { if (onChange != null) onChange.run(); });
             cards.add(generators[i].config(), String.valueOf(idx));
@@ -53,19 +52,27 @@ public class PayloadSet extends JPanel {
             if (onChange != null) onChange.run();
         });
 
-        this.typeRow = Ui.form("Payload type:", typeCombo);
-        JPanel top = this.typeRow;
-        top.setAlignmentX(LEFT_ALIGNMENT);
-        top.setMaximumSize(new Dimension(Integer.MAX_VALUE, top.getPreferredSize().height));
+        this.typeRow = summary(Ui.label("0"), Ui.label("0"));
         JPanel config = Ui.section("Payload configuration",
-                "This payload type lets you configure the list of values that are used as payloads.",
+                "This payload type lets you configure a simple list of strings that are used as payloads.",
                 cards);
-        config.setAlignmentX(LEFT_ALIGNMENT);
-        processor.setAlignmentX(LEFT_ALIGNMENT);
-        add(top);
-        add(config);
-        add(processor);
+        setLayout(new BorderLayout());
+        body = opentrap.ui.Sections.column(0, opentrap.ui.Sections.fill(typeRow), opentrap.ui.Sections.fill(config),
+                opentrap.ui.Sections.fill(processor));
+        add(body, BorderLayout.CENTER);
         showCard(0);
+    }
+
+    private JPanel body;
+
+    /** Type, then the two counts: a 22px row and two of 20, 5px apart, 10px above the first rule. */
+    private JPanel summary(javax.swing.JLabel payloadCount, javax.swing.JLabel requestCount) {
+        JPanel p = opentrap.ui.Sections.column(5,
+                Ui.labelled("Payload type:", PayloadsPanel.LABEL_WIDTH, typeCombo, 22),
+                Ui.labelled("Payload count:", PayloadsPanel.LABEL_WIDTH, payloadCount, 20),
+                Ui.labelled("Request count:", PayloadsPanel.LABEL_WIDTH, requestCount, 20));
+        p.setBorder(Ui.pad(0, 10, 10, 10));
+        return p;
     }
 
     /**
@@ -73,14 +80,9 @@ public class PayloadSet extends JPanel {
      * order the reference uses: position, type, then the two counts.
      */
     void setSummary(javax.swing.JLabel payloadCount, javax.swing.JLabel requestCount) {
-        int at = getComponentZOrder(typeRow);
-        remove(typeRow);
-        typeRow = Ui.form("Payload type:", typeCombo,
-                "Payload count:", Ui.natural(payloadCount),
-                "Request count:", Ui.natural(requestCount));
-        typeRow.setAlignmentX(LEFT_ALIGNMENT);
-        typeRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, typeRow.getPreferredSize().height));
-        add(typeRow, at);
+        body.remove(typeRow);
+        typeRow = summary(payloadCount, requestCount);
+        body.add(opentrap.ui.Sections.fill(typeRow), 0);
         revalidate();
     }
 

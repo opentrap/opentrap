@@ -656,7 +656,7 @@ public class MessageEditor extends JPanel {
         right.add(Box.createHorizontalStrut(12));
         for (int i = 0; i < counts.length; i++) {
             if (i > 0) {
-                right.add(Box.createHorizontalStrut(8));
+                right.add(Box.createHorizontalStrut(i == 1 ? 7 : 10));
                 JComponent rule = new JComponent() {
                     @Override protected void paintComponent(Graphics g) { g.setColor(Theme.BORDER); g.fillRect(0, 0, 1, getHeight()); }
                 };
@@ -669,7 +669,7 @@ public class MessageEditor extends JPanel {
             for (Component k : counts[i].getComponents()) if (k instanceof JLabel l && l.getForeground() != Theme.MUTED) l.setForeground(Theme.TEXT);
             right.add(counts[i] instanceof JLabel ? counts[i] : vcentre(counts[i]));
         }
-        right.add(Box.createHorizontalStrut(12));
+        right.add(Box.createHorizontalStrut(counts.length > 1 ? 10 : 12));
         p.add(right, BorderLayout.EAST);
         return p;
     }

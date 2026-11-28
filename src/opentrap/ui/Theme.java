@@ -109,7 +109,9 @@ public final class Theme {
     /** Fill of text inputs and combo boxes: a shade off the page, as in the reference. */
     public static Color FIELD        = new Color(0xFB, 0xFB, 0xFB);
     /** Outline of text inputs and combo boxes. */
-    public static Color FIELD_BORDER = new Color(0xDF, 0xDF, 0xDF);
+    public static Color FIELD_BORDER = new Color(0xC9, 0xC9, 0xC9);
+    /** The fill of an input that can be typed in or chosen from: a shade off the content white. */
+    public static Color FIELD_BG = new Color(0xFB, 0xFB, 0xFB);
     /** Outline of an ordinary (grey) button. */
     public static Color BUTTON_BORDER = new Color(0xDF, 0xDF, 0xDF);
     /** Window chrome: the menu bar, the status bar and secondary panels. */
@@ -215,7 +217,8 @@ public final class Theme {
         CODE_COMMENT  = darkMode ? new Color(0x7F, 0xCC, 0x7F) : new Color(0x00, 0x5A, 0x00);
         CURRENT_LINE  = darkMode ? new Color(0x30, 0x30, 0x30) : new Color(0xF0, 0xF0, 0xF0);
         FIELD         = darkMode ? new Color(0x2B, 0x2B, 0x2B) : new Color(0xFB, 0xFB, 0xFB);
-        FIELD_BORDER  = darkMode ? new Color(0x55, 0x55, 0x55) : new Color(0xDF, 0xDF, 0xDF);
+        FIELD_BORDER  = darkMode ? new Color(0x55, 0x55, 0x55) : new Color(0xC9, 0xC9, 0xC9);
+        FIELD_BG      = darkMode ? CONTENT : new Color(0xFB, 0xFB, 0xFB);
         BUTTON_BORDER = darkMode ? new Color(0x4A, 0x4A, 0x4A) : new Color(0xDF, 0xDF, 0xDF);
         CHROME        = darkMode ? new Color(0x2B, 0x2B, 0x2B) : new Color(0xFB, 0xFB, 0xFB);
     }
@@ -311,6 +314,8 @@ public final class Theme {
         d.put("TextField.border", fieldBorder);
         d.put("PasswordField.border", fieldBorder);
         d.put("FormattedTextField.border", fieldBorder);
+        // An input you can use is a shade off white with a firm outline; one
+        // you cannot is white with the page's hairline.
         d.put("TextArea.background", content);
         d.put("TextField.selectionBackground", sel);
         d.put("TextArea.selectionBackground", sel);
@@ -336,8 +341,9 @@ public final class Theme {
             d.put(k + ".disabledBackground", surface);
         }
         for (String k : new String[]{"TextField", "PasswordField", "FormattedTextField"}) {
-            d.put(k + ".background", new ColorUIResource(FIELD));
+            d.put(k + ".background", new ColorUIResource(FIELD_BG));
             d.put(k + ".inactiveBackground", new ColorUIResource(FIELD));
+            d.put(k + ".disabledBackground", content);
         }
         d.put("List.background", content);
         d.put("List.foreground", text);
@@ -352,14 +358,14 @@ public final class Theme {
         d.put("CheckBox.disabledText", disabledText);
         d.put("RadioButton.disabledText", disabledText);
         d.put("ComboBoxUI", FlatComboBoxUI.class.getName());
-        d.put("ComboBox.background", content);
+        d.put("ComboBox.background", new ColorUIResource(FIELD_BG));
         d.put("ComboBox.disabledBackground", content);
         d.put("ComboBox.foreground", text);
         d.put("ComboBox.selectionBackground", sel);
         d.put("ComboBox.selectionForeground", text);
         d.put("ComboBox.border", new RoundedBorder(FIELD_BORDER, CONTROL, RADIUS * 2, new Insets(2, 6, 2, 2)));
         d.put("ComboBox.squareButton", Boolean.FALSE);
-        d.put("ComboBox.padding", new Insets(0, 2, 0, 6));
+        d.put("ComboBox.padding", new Insets(0, 0, 0, 0));
         d.put("CheckBox.icon", new CheckIcon(false));
         d.put("RadioButton.icon", new CheckIcon(true));
         // A radio or tick box starts at its own left edge and is 22px tall, the

@@ -29,9 +29,9 @@ public class FlatComboBoxUI extends BasicComboBoxUI {
                 g2.setStroke(new BasicStroke(1.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
                 int cx = getWidth() / 2, cy = getHeight() / 2;
                 Path2D p = new Path2D.Float();
-                p.moveTo(cx - 4.5, cy - 2);
-                p.lineTo(cx, cy + 2.5);
-                p.lineTo(cx + 4.5, cy - 2);
+                p.moveTo(cx - 3, cy - 2);
+                p.lineTo(cx + 1, cy + 2.2);
+                p.lineTo(cx + 5, cy - 2);
                 g2.draw(p);
                 g2.dispose();
             }
@@ -43,15 +43,24 @@ public class FlatComboBoxUI extends BasicComboBoxUI {
         return b;
     }
 
+    /** The chosen value starts 6px in (7 with the renderer's own pixel), whatever the padding. */
+    @Override protected Rectangle rectangleForCurrentValue() {
+        Rectangle r = super.rectangleForCurrentValue();
+        int right = r.x + r.width;
+        r.x = 6;
+        r.width = Math.max(0, right - 6);
+        return r;
+    }
+
     @Override public void paintCurrentValueBackground(Graphics g, Rectangle bounds, boolean hasFocus) {
-        g.setColor(Theme.CONTENT);
+        g.setColor(comboBox.isEnabled() ? Theme.FIELD_BG : Theme.CONTENT);
         g.fillRect(bounds.x, bounds.y, bounds.width, bounds.height);
     }
 
     @Override public void paint(Graphics g, JComponent c) {
         Graphics2D g2 = (Graphics2D) g.create();
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g2.setColor(Theme.CONTENT);
+        g2.setColor(c.isEnabled() ? Theme.FIELD_BG : Theme.CONTENT);
         g2.fillRoundRect(0, 0, c.getWidth(), c.getHeight(), Theme.RADIUS * 2, Theme.RADIUS * 2);
         g2.dispose();
         super.paint(g, c);

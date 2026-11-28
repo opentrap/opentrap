@@ -32,7 +32,7 @@ public class OptionsPanel extends OptionsPage {
 
     // Request headers.
     private final JCheckBox updateContentLength = Ui.check("update Content-Length header", true);
-    private final JCheckBox setConnectionHeader = Ui.check("set Connection: close header", true);
+    private final JCheckBox setConnectionHeader = Ui.check("Set Connection header", true);
 
     // Error handling.
     private final JTextField retries = Ui.shortField("3");
@@ -41,13 +41,13 @@ public class OptionsPanel extends OptionsPage {
     // Attack results.
     private final JCheckBox storeRequests = Ui.check("store requests", true);
     private final JCheckBox storeResponses = Ui.check("store responses", true);
-    private final JCheckBox baselineRequest = Ui.check("make unmodified baseline request", false);
+    private final JCheckBox baselineRequest = Ui.check("make unmodified baseline request", true);
     private final JCheckBox dosMode = Ui.check("use denial-of-service mode (no results)", false);
 
     // Auto-pause: pause the attack when a flag expression appears (or is missing).
     private final JCheckBox autoPause = Ui.check("enable auto-pause", false);
-    private final JRadioButton pauseAppears = Ui.radio("pause if a flag expression appears in a response", true);
-    private final JRadioButton pauseMissing = Ui.radio("pause if a flag expression is missing from a response", false);
+    private final JRadioButton pauseAppears = Ui.radio("Pause if an expression in the list appears in a response", true);
+    private final JRadioButton pauseMissing = Ui.radio("Pause if an expression in the list is missing from a response", false);
 
     private final DefaultTableModel grepModel =
             new DefaultTableModel(new Object[]{"Expression"}, 0) {
@@ -100,25 +100,23 @@ public class OptionsPanel extends OptionsPage {
         grepPanel.add(Ui.buttonColumn(add, load, paste, delete, clear), BorderLayout.EAST);
         grepPanel.add(Ui.row(grepEntry, add), BorderLayout.SOUTH);
 
-        section("timing",
-                Ui.note("The number of concurrent request threads used to run the attack, "
-                        + "and an optional pause between requests on each thread."),
-                OptionsPage.fieldRow("number of threads:", threads, ""),
-                OptionsPage.fieldRow("throttle (ms):", throttle, ""));
-        section("protocol",
-                Ui.note("HTTP/1 is raw and byte-exact; HTTP/2 and auto use the JDK transport."),
-                OptionsPage.labelRow("send requests over:", mode));
-        section("request headers",
-                Ui.note("Whether Intruder updates these headers on each request during the attack."),
+        // In the reference's order. Each section's second gutter mark puts it
+        // back as a new attack has it.
+        restore = () -> { updateContentLength.setSelected(true); setConnectionHeader.setSelected(true); };
+        section("Request headers",
+                Ui.note("These settings control whether Intruder updates the configured request headers during attacks."),
                 updateContentLength, setConnectionHeader);
-        section("error handling",
-                Ui.note("How Intruder handles a network error while sending a request."),
-                OptionsPage.fieldRow("retries on failure:", retries, ""),
-                OptionsPage.fieldRow("retry pause (ms):", retryPause, ""));
-        section("attack results",
-                Ui.note("What is kept for each result. A baseline request sends the original, "
-                        + "unmarked request first so the results can be compared against it. "
-                        + "Denial-of-service mode sends the requests but stores no results."),
+        restore = () -> { retries.setText("3"); retryPause.setText("2000"); };
+        section("Error handling",
+                Ui.note("These settings control how Intruder handles network errors during the attack."),
+                OptionsPage.fieldRow("Number of retries on network failure:", retries, ""),
+                OptionsPage.fieldRow("Pause before retry (milliseconds):", retryPause, ""));
+        restore = () -> { storeRequests.setSelected(true); storeResponses.setSelected(true);
+                          baselineRequest.setSelected(true); dosMode.setSelected(false); };
+        section("Attack results",
+                Ui.note("These settings control what information is captured in attack results. A baseline "
+                        + "request sends the original, unmarked request first so the results can be compared "
+                        + "against it. Denial-of-service mode sends the requests but stores no results."),
                 storeRequests, storeResponses, baselineRequest, dosMode);
 
         ButtonGroup pauseGroup = new ButtonGroup();
@@ -126,18 +124,27 @@ public class OptionsPanel extends OptionsPage {
         pauseGroup.add(pauseMissing);
         autoPause.addActionListener(e -> syncAutoPause());
         syncAutoPause();
-        section("auto-pause attack",
-                Ui.note("Automatically pause the attack when a grep-match flag expression "
-                        + "appears in, or is missing from, a response, so you can inspect it."),
-                autoPause,
-                OptionsPage.indent(pauseAppears, 20),
-                OptionsPage.indent(pauseMissing, 20));
-        section("redirects", followRedirects);
-        section("grep - match",
-                Ui.note("Flag result items whose response contains these expressions. Each "
+        restore = () -> { autoPause.setSelected(false); pauseAppears.setSelected(true); syncAutoPause(); };
+        JPanel pauseOptions = new JPanel(new BorderLayout(22, 0));
+        pauseOptions.setOpaque(false);
+        JLabel optionsLabel = Ui.label("Options:");
+        optionsLabel.setVerticalAlignment(SwingConstants.TOP);
+        optionsLabel.setBorder(Ui.pad(3, 0, 0, 0));
+        pauseOptions.add(optionsLabel, BorderLayout.WEST);
+        pauseAppears.setPreferredSize(new Dimension(pauseAppears.getPreferredSize().width, 20));
+        pauseMissing.setPreferredSize(new Dimension(pauseMissing.getPreferredSize().width, 20));
+        pauseOptions.add(opentrap.ui.Sections.column(5, pauseAppears, pauseMissing), BorderLayout.CENTER);
+        section("Auto-pause attack",
+                Ui.note("Use this setting to automatically pause the attack when a grep-match flag expression "
+                        + "appears or is missing in a response."),
+                autoPause, opentrap.ui.Sections.gap(5), pauseOptions);
+        restore = () -> { grepModel.setRowCount(0); for (String g : DEFAULT_GREP) grepModel.addRow(new Object[]{g});
+                          matchSimple.setSelected(true); matchCase.setSelected(false); matchNoHeaders.setSelected(false); };
+        section("Grep - Match",
+                Ui.note("These settings can be used to flag result items containing specified expressions. Each "
                         + "expression adds a column to the results table."),
                 grepPanel,
-                OptionsPage.labelRow("match type:", Ui.row(matchSimple, matchRegex)),
+                OptionsPage.labelRow("Match type:", Ui.row(matchSimple, matchRegex)),
                 matchCase, matchNoHeaders);
 
         ButtonGroup matchType = new ButtonGroup();
@@ -178,7 +185,8 @@ public class OptionsPanel extends OptionsPage {
         extractPanel.setOpaque(false);
         extractPanel.add(xsp, BorderLayout.CENTER);
         extractPanel.add(Ui.buttonColumn(xAdd, xEdit, xRemove, xDup, xUp, xDown, xClear), BorderLayout.EAST);
-        section("grep - extract",
+        restore = () -> { extracts.clear(); refreshExtracts(); };
+        section("Grep - Extract",
                 Ui.note("Extract useful information from each response into the results "
                         + "table, such as a token, an error message or a user name. Each "
                         + "rule adds a column."),
@@ -186,13 +194,37 @@ public class OptionsPanel extends OptionsPage {
 
         payloadGrep.addActionListener(e -> syncPayloadGrep());
         syncPayloadGrep();
-        section("grep - payloads",
+        restore = () -> { payloadGrep.setSelected(false); payloadCase.setSelected(false); payloadNoHeaders.setSelected(false);
+                          payloadEncoded.setSelected(false); syncPayloadGrep(); };
+        section("Grep - Payloads",
                 Ui.note("Flag result items whose response reflects the payload that was "
                         + "submitted. Adds a column counting the reflections."),
                 payloadGrep,
                 OptionsPage.indent(payloadCase, 20),
                 OptionsPage.indent(payloadNoHeaders, 20),
                 OptionsPage.indent(payloadEncoded, 20));
+        restore = () -> followRedirects.setSelected(false);
+        section("Redirections",
+                Ui.note("These settings control how Intruder handles redirections when performing attacks."),
+                followRedirects);
+        restore = () -> mode.setSelectedIndex(0);
+        section("HTTP version",
+                Ui.note("These settings control which HTTP version Intruder uses for the attack. HTTP/1 is raw and "
+                        + "byte-exact; HTTP/2 and auto use the JDK transport."),
+                OptionsPage.labelRow("Send requests over:", mode));
+        restore = null;
+    }
+
+    /** What the next section's restore mark does; set just before each {@link #section} call. */
+    private Runnable restore;
+
+    @Override protected JComponent secondMark(String title) {
+        final Runnable r = restore;
+        if (r == null) return null;
+        JButton b = opentrap.ui.Glyphs.button(opentrap.ui.Glyphs.restore(21, opentrap.ui.Theme.TEXT),
+                "Restore this section's defaults", r);
+        b.setBorder(Ui.pad(6, 0, 0, 0));
+        return b;
     }
 
     private void syncAutoPause() {

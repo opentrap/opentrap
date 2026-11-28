@@ -33,11 +33,12 @@ public class CheckIcon implements Icon, UIResource {
                 : new RoundRectangle2D.Float(x + 0.5f, y + 0.5f, SIZE - 1, SIZE - 1, 4, 4);
         if (round) {
             // A radio button is a ring with a dot: blue when on, grey when disabled.
-            Color ring = !enabled ? Theme.BORDER : on || m.isRollover() ? Theme.CONTROL : Theme.SURFACE_3;
+            Color ring = !enabled ? Theme.BORDER : on || m.isRollover() ? Theme.CONTROL
+                    : Theme.dark ? Theme.SURFACE_3 : new Color(0xB5, 0xB5, 0xB5);
             g2.setColor(Theme.CONTENT);
             g2.fill(box);
             g2.setColor(ring);
-            g2.setStroke(new BasicStroke(1.2f));
+            g2.setStroke(new BasicStroke(1f));
             g2.draw(box);
             if (on) {
                 g2.setColor(enabled ? Theme.CONTROL : Theme.SURFACE_3);

@@ -79,15 +79,27 @@ public class PayloadProcessor extends JPanel {
     private final JTextField urlChars = Ui.field(".\\=<>?+&*;:\"{}|^`#");
 
     public PayloadProcessor() {
-        super();
-        setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
+        super(new BorderLayout());
         setOpaque(false);
 
         Ui.styleTable(table);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        table.getColumnModel().getColumn(0).setMaxWidth(70);
+        table.getColumnModel().getColumn(0).setMinWidth(114);
+        table.getColumnModel().getColumn(0).setMaxWidth(114);
+        table.setAutoResizeMode(JTable.AUTO_RESIZE_LAST_COLUMN);
+        // The Enabled title carries a tick box that switches every rule at once.
+        table.getColumnModel().getColumn(0).setHeaderRenderer(new EnabledHeader());
+        table.getTableHeader().addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override public void mouseClicked(java.awt.event.MouseEvent e) {
+                if (table.columnAtPoint(e.getPoint()) != 0 || rules.isEmpty()) return;
+                boolean on = !allEnabled();
+                for (Rule r : rules) r.enabled = on;
+                model.fireTableDataChanged();
+                table.getTableHeader().repaint();
+            }
+        });
         JScrollPane sp = Ui.scroll(table);
-        sp.setPreferredSize(new Dimension(360, 130));
+        sp.setPreferredSize(new Dimension(200, 150));
 
         JButton add    = Ui.button("Add", "add a processing rule");
         JButton edit   = Ui.button("Edit", "edit the selected rule");
@@ -111,7 +123,7 @@ public class PayloadProcessor extends JPanel {
         up.addActionListener(e -> move(-1));
         down.addActionListener(e -> move(1));
 
-        JPanel rulesRow = new JPanel(new BorderLayout(8, 0));
+        JPanel rulesRow = new JPanel(new BorderLayout(5, 0));
         rulesRow.setOpaque(false);
         rulesRow.add(Ui.buttonColumn(add, edit, remove, up, down), BorderLayout.WEST);
         rulesRow.add(sp, BorderLayout.CENTER);
@@ -122,12 +134,37 @@ public class PayloadProcessor extends JPanel {
         encoding.setOpaque(false);
         encoding.add(Ui.form(encodeOn, urlChars), BorderLayout.NORTH);
 
-        add(Ui.section("Payload processing",
-                "You can define rules to perform various processing tasks on each payload "
-              + "before it is used.", rulesRow));
-        add(Ui.section("Payload encoding",
-                "This setting can be used to URL-encode selected characters within the final "
-              + "payload, for safe transmission within HTTP requests.", encoding));
+        add(opentrap.ui.Sections.column(0,
+                opentrap.ui.Sections.fill(Ui.section("Payload processing",
+                        "You can define rules to perform various processing tasks on each payload "
+                      + "before it is used.", rulesRow)),
+                opentrap.ui.Sections.fill(Ui.section("Payload encoding",
+                        "This setting can be used to URL-encode selected characters within the final "
+                      + "payload, for safe transmission within HTTP requests.", encoding))), BorderLayout.CENTER);
+    }
+
+    private boolean allEnabled() {
+        if (rules.isEmpty()) return false;
+        for (Rule r : rules) if (!r.enabled) return false;
+        return true;
+    }
+
+    /** The Enabled column's title: a tick box, then the word. */
+    private final class EnabledHeader extends JCheckBox implements javax.swing.table.TableCellRenderer {
+        EnabledHeader() {
+            super("Enabled");
+            setFont(Ui.PLAIN);
+            setOpaque(true);
+            setBackground(opentrap.ui.Theme.HEADER);
+            setIconTextGap(11);
+            setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createMatteBorder(0, 0, 1, 1, opentrap.ui.Theme.BORDER), BorderFactory.createEmptyBorder(4, 8, 4, 0)));
+            setBorderPainted(true);
+        }
+        @Override public Component getTableCellRendererComponent(JTable t, Object v, boolean sel, boolean focus, int row, int column) {
+            setSelected(allEnabled());
+            return this;
+        }
     }
 
     private void move(int delta) {

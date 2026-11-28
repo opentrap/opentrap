@@ -14,11 +14,11 @@ import java.awt.*;
  */
 public class TargetPanel extends JPanel {
 
-    private final JTextField url = Ui.field("");
+    private final JTextField url = Ui.field("http://localhost:80");
     private final JCheckBox updateHost = Ui.check("Update Host header to match target", true);
 
     public TargetPanel() {
-        super(new BorderLayout(12, 0));
+        super(new BorderLayout(10, 0));
         setOpaque(false);
         url.setToolTipText("the server the attack is sent to, as a URL");
         url.putClientProperty("JTextField.placeholderText", "https://host");
@@ -26,6 +26,8 @@ public class TargetPanel extends JPanel {
         // As in the reference: a plain label, the field across the row, the tick at its end.
         add(Ui.label("Target"), BorderLayout.WEST);
         add(url, BorderLayout.CENTER);
+        updateHost.setBorder(Ui.pad(0, 2, 0, 2));
+        updateHost.setIconTextGap(9);
         add(updateHost, BorderLayout.EAST);
     }
 

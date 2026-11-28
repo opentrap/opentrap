@@ -57,46 +57,94 @@ public class IntruderTool implements ToolModule {
             panes.setOpaque(false);
             JPanel strip = new JPanel();
             strip.setLayout(new BoxLayout(strip, BoxLayout.Y_AXIS));
-            strip.setOpaque(true);
-            strip.setBackground(opentrap.ui.Theme.CHROME);
-            strip.setBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, Ui.GRID));
+            strip.setOpaque(false);
             ButtonGroup group = new ButtonGroup();
             Object[][] items = {
-                {"Payloads", payloads, opentrap.ui.Glyphs.section(18, opentrap.ui.Theme.ICON)},
-                {"Resource pool", resourcePool, opentrap.ui.Glyphs.clock(18, opentrap.ui.Theme.ICON)},
-                {"Settings", options, opentrap.ui.Glyphs.gear(18, opentrap.ui.Theme.ICON)},
+                {"Payloads", payloads, opentrap.ui.Glyphs.section(18, opentrap.ui.Theme.TEXT)},
+                {"Resource pool", resourcePool, opentrap.ui.Glyphs.clock(18, opentrap.ui.Theme.TEXT)},
+                {"Settings", options, opentrap.ui.Glyphs.gear(18, opentrap.ui.Theme.TEXT)},
+            };
+
+            // The panel beside the editor: a heading line that names the pane in
+            // front, with the width switch and the close mark, over the pane.
+            final JPanel side = new JPanel(new BorderLayout());
+            side.setBackground(opentrap.ui.Theme.BG);
+            final JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT);
+            final int[] sideWidth = { 455 };
+            final Runnable place = () -> {
+                int right = 34 + (side.isVisible() ? sideWidth[0] : 0);
+                if (split.getWidth() > right + 200) split.setDividerLocation(split.getWidth() - right - split.getDividerSize());
+            };
+            final Runnable[] retitle = new Runnable[1];
+            final String[] shown = { "Payloads" };
+            retitle[0] = () -> {
+                if (side.getComponentCount() > 0 && ((BorderLayout) side.getLayout()).getLayoutComponent(BorderLayout.NORTH) != null) {
+                    side.remove(((BorderLayout) side.getLayout()).getLayoutComponent(BorderLayout.NORTH));
+                }
+                side.add(opentrap.ui.SidePanel.header(shown[0],
+                        w -> { sideWidth[0] = w == 0 ? 340 : 455; place.run(); },
+                        () -> { group.clearSelection(); side.setVisible(false); place.run(); }), BorderLayout.NORTH);
+                side.revalidate();
+                side.repaint();
             };
             for (Object[] it : items) {
                 final String name = (String) it[0];
                 panes.add((Component) it[1], name);
                 opentrap.ui.VerticalTab t = new opentrap.ui.VerticalTab(name, (javax.swing.Icon) it[2]);
-                t.addActionListener(e -> cards.show(panes, name));
+                t.addActionListener(e -> {
+                    cards.show(panes, name);
+                    if (!name.equals(shown[0])) { shown[0] = name; retitle[0].run(); }
+                    if (!side.isVisible()) { side.setVisible(true); place.run(); }
+                });
                 group.add(t);
                 strip.add(t);
             }
             ((AbstractButton) strip.getComponent(0)).setSelected(true);
-            strip.add(Box.createVerticalGlue());
+            side.add(panes, BorderLayout.CENTER);
+            retitle[0].run();
+
+            JPanel stripWrap = new JPanel(new BorderLayout());
+            stripWrap.setBackground(opentrap.ui.Theme.BG);
+            stripWrap.setBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, Ui.GRID));
+            stripWrap.add(strip, BorderLayout.NORTH);
+            stripWrap.add(opentrap.ui.SidePanel.gear("Intruder settings", () -> {
+                if (ctx != null) opentrap.ui.SettingsDialog.open(SwingUtilities.getWindowAncestor(this), ctx, "Intruder");
+            }), BorderLayout.SOUTH);
 
             JPanel right = new JPanel(new BorderLayout());
-            right.add(panes, BorderLayout.CENTER);
-            right.add(strip, BorderLayout.EAST);
+            right.setBackground(opentrap.ui.Theme.BG);
+            right.add(side, BorderLayout.CENTER);
+            right.add(stripWrap, BorderLayout.EAST);
 
-            JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, positions, right);
+            split.setLeftComponent(positions);
+            split.setRightComponent(right);
             split.setDividerSize(1);
-            Ui.balance(split, 0.69);
+            split.setResizeWeight(1.0);
+            // The side panel opens at the reference's width whatever the window's.
+            split.addComponentListener(new java.awt.event.ComponentAdapter() {
+                int last = -1;
+                @Override public void componentResized(java.awt.event.ComponentEvent e) {
+                    // Leave the divider alone once it has been dragged somewhere else.
+                    if (last >= 0 && Math.abs(split.getDividerLocation() - last) > 1) return;
+                    SwingUtilities.invokeLater(() -> {
+                        place.run();
+                        last = split.getWidth() - 34 - (side.isVisible() ? sideWidth[0] : 0) - split.getDividerSize();
+                    });
+                }
+            });
             add(split, BorderLayout.CENTER);
         }
 
-        /** Concurrency from the chosen resource pool, capped by the Settings pane's thread count when it is lower. */
+        /** Concurrency from the chosen resource pool. */
         int poolThreads() {
             opentrap.core.ResourcePool p = resourcePool.selected();
-            return Math.max(1, Math.min(options.threads(), p.effectiveConcurrent()));
+            return Math.max(1, p.effectiveConcurrent());
         }
 
-        /** Pacing: the pool's delay when it has one, else the Settings pane's throttle. */
+        /** Pacing: the pool's delay when it has one. */
         long poolThrottle() {
             opentrap.core.ResourcePool p = resourcePool.selected();
-            return p.delayOn() ? p.delayMs() : options.throttleMs();
+            return p.delayOn() ? p.delayMs() : 0;
         }
     }
 

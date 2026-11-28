@@ -337,6 +337,22 @@ public final class Glyphs {
         });
     }
 
+    /** An anticlockwise arrow round an open ring: put a section back to its defaults. */
+    public static Icon restore(int size, Color c) {
+        return make(size, c, (g, s) -> {
+            double m = s * 0.12, d = s - 2 * m;
+            g.draw(new java.awt.geom.Arc2D.Double(m, m, d, d, 150, -300, java.awt.geom.Arc2D.OPEN));
+            // The head sits at the arc's start, on the upper left, pointing down and left.
+            double a = Math.toRadians(150), r = d / 2, cx = s / 2.0, cy = s / 2.0;
+            double hx = cx + r * Math.cos(a), hy = cy - r * Math.sin(a), k = s * 0.24;
+            Path2D head = new Path2D.Double();
+            head.moveTo(hx - k * 0.15, hy - k);
+            head.lineTo(hx - k * 0.15, hy + k * 0.1);
+            head.lineTo(hx + k * 0.95, hy + k * 0.1);
+            g.draw(head);
+        });
+    }
+
     /** A clock face: the mark for a resource pool, which is about pacing. */
     public static Icon clock(int size, Color c) {
         return make(size, c, (g, s) -> {

@@ -30,9 +30,12 @@ public class PayloadsPanel extends JPanel {
     /** Which set currently holds the shared count labels, or -1 for none. */
     private int summaryAt = -1;
 
+    /** The width of the label column: the controls beside it all start 96px in. */
+    static final int LABEL_WIDTH = 96;
+
     public PayloadsPanel() {
         super(new BorderLayout());
-        setBorder(Ui.pad(10, 10, 10, 10));
+        setBackground(opentrap.ui.Theme.BG);
 
         for (int i = 0; i < MAX_SETS; i++) {
             sets[i] = new PayloadSet();
@@ -52,28 +55,18 @@ public class PayloadsPanel extends JPanel {
             }
         });
 
-        // As in the reference: payload position (set), then the counts, in one
-        // aligned form. Start attack lives in the attack header on the left.
-        // The panel header, then the four summary rows: labels left-aligned in
-        // a shared column with the combos stretched across the rest, as the
-        // reference lays its side panels out.
-        JPanel heading = new JPanel(new BorderLayout());
-        heading.setOpaque(false);
-        heading.setBorder(Ui.pad(0, 0, 8, 0));
-        JLabel title = Ui.bold("Payloads");
-        title.setFont(Ui.HEADING.deriveFont(14f));
-        heading.add(title, BorderLayout.WEST);
-        heading.add(Ui.helpButton("Payload sets",
-                "One payload set feeds each payload position. The attack type decides how many "
-                + "sets there are and how their payloads are combined."), BorderLayout.EAST);
-        JPanel top = Ui.vbox(
-                heading,
-                Ui.form("Payload position:", setCombo),
-                Box.createVerticalStrut(2));
-
-        add(top, BorderLayout.NORTH);
-        // The sections scroll as one column, as the reference's side panel does.
-        add(Ui.scrollColumn(cards), BorderLayout.CENTER);
+        // Everything scrolls as one column, as the reference's side panel does:
+        // the payload position, then the set in front (its type, the two
+        // counts and its sections).
+        JPanel top = opentrap.ui.Sections.column(0, Ui.labelled("Payload position:", LABEL_WIDTH, setCombo, 22));
+        top.setBorder(Ui.pad(10, 10, 5, 10));
+        JPanel column = opentrap.ui.Sections.column(0, opentrap.ui.Sections.fill(top), opentrap.ui.Sections.fill(cards));
+        column.setBackground(opentrap.ui.Theme.BG);
+        column.setOpaque(true);
+        JScrollPane sp = Ui.scrollColumn(column);
+        sp.getViewport().setBackground(opentrap.ui.Theme.BG);
+        sp.setBackground(opentrap.ui.Theme.BG);
+        add(sp, BorderLayout.CENTER);
 
         setAttack(AttackType.SNIPER, 0);
     }

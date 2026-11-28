@@ -94,6 +94,29 @@ public final class Sections {
         return sp;
     }
 
+    /** An empty page column, for building a page one section at a time; see {@link #append} and {@link #scroll}. */
+    public static JPanel newPage() {
+        JPanel col = new JPanel(new Stack(0));
+        col.setBackground(Theme.BG);
+        return col;
+    }
+
+    /** Add a section to a page built with {@link #newPage}, with the hairline above it when it is not the first. */
+    public static void append(JPanel page, JComponent section) {
+        if (page.getComponentCount() > 0) page.add(fill(new Rule()));
+        page.add(fill(section));
+    }
+
+    /** The scroll pane for a page built with {@link #newPage}. */
+    public static JScrollPane scroll(JPanel page) {
+        JScrollPane sp = Ui.scrollColumn(page);
+        sp.setOpaque(true);
+        sp.setBackground(Theme.BG);
+        sp.getViewport().setOpaque(true);
+        sp.getViewport().setBackground(Theme.BG);
+        return sp;
+    }
+
     /** A section with only the help mark in its gutter. */
     public static JPanel section(String title, String description, Component... body) {
         return section(title, description, null, null, body);
@@ -109,12 +132,15 @@ public final class Sections {
                                  Component... body) {
         JPanel gutter = new JPanel(null);
         gutter.setOpaque(false);
-        gutter.setPreferredSize(new Dimension(GUTTER, 49));
+        gutter.setPreferredSize(new Dimension(GUTTER, 56));
         JLabel help = new JLabel(Glyphs.help(21, Theme.TEXT));
         help.setBounds(0, 2, 21, 21);
         gutter.add(help);
         if (second != null) {
-            second.setBounds(0, 28, 21, 21);
+            // Top-aligned in a taller box, so a mark that sits lower than the
+            // gear (the restore arrow) can carry its own top inset.
+            if (second instanceof AbstractButton b) b.setVerticalAlignment(SwingConstants.TOP);
+            second.setBounds(0, 28, 21, 28);
             gutter.add(second);
         }
 
