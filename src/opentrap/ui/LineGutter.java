@@ -22,7 +22,7 @@ public final class LineGutter extends JComponent {
         this.text = text;
         setFont(Ui.MONO);
         setOpaque(true);
-        setBackground(Theme.BG);
+        setBackground(Theme.CONTENT);
         text.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
             public void insertUpdate(javax.swing.event.DocumentEvent e) { revalidate(); repaint(); }
             public void removeUpdate(javax.swing.event.DocumentEvent e) { revalidate(); repaint(); }

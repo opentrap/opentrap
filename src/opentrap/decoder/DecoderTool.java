@@ -236,7 +236,7 @@ public class DecoderTool implements ToolModule {
             area.setFont(Ui.PLAIN);
             area.setLineWrap(true);
             area.setEditable(first);
-            area.setBackground(opentrap.ui.Theme.BG);
+            area.setBackground(opentrap.ui.Theme.CONTENT);
 
             ButtonGroup group = new ButtonGroup();
             group.add(text);

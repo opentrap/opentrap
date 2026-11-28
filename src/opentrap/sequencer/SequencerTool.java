@@ -378,7 +378,8 @@ public class SequencerTool implements ToolModule {
         p.setOpaque(false);
         p.add(new JLabel(opentrap.ui.Glyphs.help(20, opentrap.ui.Theme.MUTED)));
         JLabel h = Ui.heading(text);
-        h.setFont(new Font("Dialog", Font.BOLD, 15));
+        h.setFont(Ui.HEADING);
+        h.setForeground(opentrap.ui.Theme.TAB_TEXT_ON);
         p.add(h);
         p.setMaximumSize(new Dimension(Integer.MAX_VALUE, p.getPreferredSize().height));
         return p;

@@ -32,6 +32,10 @@ public class SuiteFrame extends JFrame {
             setUI(new opentrap.ui.theme.FlatTabbedPaneUI() {
                 @Override protected void installDefaults() {
                     super.installDefaults();
+                    // The top-level row is white; the selected tab takes the page
+                    // colour. Set here because a layout-policy change reinstalls
+                    // the defaults and would otherwise put the page colour back.
+                    tabPane.setBackground(Theme.CONTENT);
                     contentBorderInsets = new Insets(contentBorderInsets.top, contentBorderInsets.left,
                             contentBorderInsets.bottom, -TAB_ROW_RESERVE);
                 }
@@ -123,6 +127,8 @@ public class SuiteFrame extends JFrame {
         p.setBackground(Theme.CHROME);
         p.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(1, 0, 0, 0, Ui.GRID), Ui.pad(2, 10, 2, 10)));
+        // 40px in all, as the reference: one hairline and a 39px strip.
+        p.setPreferredSize(new Dimension(10, 40));
         statusLabel.setFont(Ui.PLAIN);
         memoryLabel.setFont(Ui.PLAIN);
         memoryLabel.setForeground(Theme.MUTED);

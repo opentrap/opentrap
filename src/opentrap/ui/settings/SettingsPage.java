@@ -48,7 +48,8 @@ public class SettingsPage extends OptionsPage {
         left.setOpaque(false);
         left.add(new JLabel(Glyphs.help(18, Theme.MUTED)));
         JLabel h = Ui.heading(title);
-        h.setFont(new Font("Dialog", Font.BOLD, 14));
+        h.setFont(opentrap.ui.Ui.HEADING);
+        h.setForeground(opentrap.ui.Theme.TAB_TEXT_ON);
         left.add(h);
         head.add(left, BorderLayout.WEST);
         JPanel pills = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));

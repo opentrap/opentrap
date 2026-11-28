@@ -75,9 +75,28 @@ public class FlatTabbedPaneUI extends BasicTabbedPaneUI {
 
     @Override protected int getTabLabelShiftX(int p, int i, boolean s) { return 0; }
     @Override protected int getTabLabelShiftY(int p, int i, boolean s) { return 0; }
-    @Override protected int calculateTabHeight(int p, int i, int fontHeight) { return fontHeight + tabInsets.top + tabInsets.bottom + 4; }
+    @Override protected int calculateTabHeight(int p, int i, int fontHeight) { return fontHeight + tabInsets.top + tabInsets.bottom + 3; }
+
+    /**
+     * The strip takes the pane's own background. Scrolling tabs are drawn in a
+     * viewport of their own, which would otherwise keep the viewport default.
+     */
+    @Override protected void paintTabArea(Graphics g, int tabPlacement, int selectedIndex) {
+        Rectangle clip = g.getClipBounds();
+        if (clip != null) {
+            g.setColor(tabPane.getBackground());
+            g.fillRect(clip.x, clip.y, clip.width, clip.height);
+        }
+        super.paintTabArea(g, tabPlacement, selectedIndex);
+    }
 
     @Override protected void paintTabBackground(Graphics g, int p, int i, int x, int y, int w, int h, boolean sel) {
+        // On a strip that is not the page colour (the white top-level row), the
+        // selected tab is filled with the page colour so it joins the page below.
+        if (sel && !Theme.BG.equals(tabPane.getBackground())) {
+            g.setColor(Theme.BG);
+            g.fillRect(x, y, w, h);
+        }
         Color custom = tabPane.getBackgroundAt(i);
         if (custom != null && !custom.equals(tabPane.getBackground())) {
             // A tool asking for attention flashes its tab with the accent.
@@ -92,7 +111,8 @@ public class FlatTabbedPaneUI extends BasicTabbedPaneUI {
     @Override protected void paintTabBorder(Graphics g, int p, int i, int x, int y, int w, int h, boolean sel) {
         if (sel) {
             g.setColor(Theme.ACCENT);
-            g.fillRect(x + 8, y + h - 2, w - 16, 2);
+            // A 3px bar across the whole tab, sitting on the hairline that closes the row.
+            g.fillRect(x, y + h - 3, w, 3);
         }
     }
 
@@ -117,7 +137,9 @@ public class FlatTabbedPaneUI extends BasicTabbedPaneUI {
         // inset keeps the end of the row clear for the suite's tool icons.
         int w = tabPane.getWidth();
         Insets ins = tabPane.getInsets();
-        int y = ins.top + calculateTabAreaHeight(p, runCount, maxTabHeight) - 1;
+        // It sits in the row just under the tabs (the content border), so it is
+        // drawn the same whether the tabs wrap or scroll in their own viewport.
+        int y = ins.top + calculateTabAreaHeight(p, runCount, maxTabHeight);
         g.setColor(Theme.BORDER);
         g.fillRect(0, y, w, 1);
     }

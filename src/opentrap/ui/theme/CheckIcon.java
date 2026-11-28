@@ -12,7 +12,7 @@ import java.awt.geom.RoundRectangle2D;
 /** Flat check box and radio button marks: an outline, filled with the accent when on. */
 public class CheckIcon implements Icon, UIResource {
 
-    private static final int SIZE = 15;
+    private static final int SIZE = 14;
     private final boolean round;
 
     public CheckIcon(boolean round) { this.round = round; }
@@ -31,25 +31,34 @@ public class CheckIcon implements Icon, UIResource {
         Shape box = round
                 ? new Ellipse2D.Float(x + 0.5f, y + 0.5f, SIZE - 1, SIZE - 1)
                 : new RoundRectangle2D.Float(x + 0.5f, y + 0.5f, SIZE - 1, SIZE - 1, 4, 4);
-        Color fill = on ? (enabled ? Theme.CONTROL : Theme.SURFACE_3) : Theme.BG;
-        Color edge = on ? fill : (enabled ? Theme.SURFACE_3 : Theme.BORDER);
-        if (m.isRollover() && enabled && !on) edge = Theme.CONTROL;
-        g2.setColor(fill);
-        g2.fill(box);
-        g2.setColor(edge);
-        g2.setStroke(new BasicStroke(1.2f));
-        g2.draw(box);
-
-        if (on) {
-            g2.setColor(Color.WHITE);
-            if (round) {
-                g2.fill(new Ellipse2D.Float(x + 4.5f, y + 4.5f, SIZE - 9, SIZE - 9));
-            } else {
+        if (round) {
+            // A radio button is a ring with a dot: blue when on, grey when disabled.
+            Color ring = !enabled ? Theme.BORDER : on || m.isRollover() ? Theme.CONTROL : Theme.SURFACE_3;
+            g2.setColor(Theme.CONTENT);
+            g2.fill(box);
+            g2.setColor(ring);
+            g2.setStroke(new BasicStroke(1.2f));
+            g2.draw(box);
+            if (on) {
+                g2.setColor(enabled ? Theme.CONTROL : Theme.SURFACE_3);
+                g2.fill(new Ellipse2D.Float(x + 3.5f, y + 3.5f, SIZE - 7, SIZE - 7));
+            }
+        } else {
+            Color fill = on ? (enabled ? Theme.CONTROL : Theme.SURFACE_3) : Theme.CONTENT;
+            Color edge = on ? fill : (enabled ? Theme.SURFACE_3 : Theme.BORDER);
+            if (m.isRollover() && enabled && !on) edge = Theme.CONTROL;
+            g2.setColor(fill);
+            g2.fill(box);
+            g2.setColor(edge);
+            g2.setStroke(new BasicStroke(1.2f));
+            g2.draw(box);
+            if (on) {
+                g2.setColor(Color.WHITE);
                 Path2D p = new Path2D.Float();
-                p.moveTo(x + 3.5, y + 7.5);
-                p.lineTo(x + 6.3, y + 10.3);
-                p.lineTo(x + 11.5, y + 4.5);
-                g2.setStroke(new BasicStroke(1.9f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                p.moveTo(x + 3.2, y + 7.2);
+                p.lineTo(x + 5.9, y + 9.8);
+                p.lineTo(x + 10.8, y + 4.4);
+                g2.setStroke(new BasicStroke(1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
                 g2.draw(p);
             }
         }

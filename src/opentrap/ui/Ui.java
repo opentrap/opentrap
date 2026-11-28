@@ -191,6 +191,7 @@ public final class Ui {
     public static JLabel heading(String text) {
         JLabel l = new JLabel(sentence(text));
         l.setFont(HEADING);
+        l.setForeground(Theme.TAB_TEXT_ON);   // headings are full black, a step stronger than body text
         return l;
     }
 

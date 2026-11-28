@@ -40,7 +40,9 @@ public class FlatButtonUI extends BasicButtonUI {
             if (custom) {
                 fill = b.getBackground();
             } else if (!m.isEnabled()) {
-                fill = Theme.SURFACE;
+                // A disabled button goes white with its outline kept; a disabled
+                // primary button goes flat grey, as in the reference.
+                fill = primary ? Theme.BORDER : Theme.CONTENT;
             } else if (primary) {
                 fill = m.isPressed() ? Theme.ACCENT_DARK : m.isRollover() ? Theme.ACCENT_DARK : Theme.ACCENT;
             } else {
@@ -48,6 +50,7 @@ public class FlatButtonUI extends BasicButtonUI {
             }
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
             g2.setColor(fill);
             g2.fill(new RoundRectangle2D.Float(0, 0, c.getWidth(), c.getHeight(), Theme.RADIUS * 2, Theme.RADIUS * 2));
             if (!primary && !custom) {
@@ -64,7 +67,7 @@ public class FlatButtonUI extends BasicButtonUI {
         ButtonModel m = b.getModel();
         boolean primary = Boolean.TRUE.equals(b.getClientProperty(Theme.PRIMARY))
                 || (b instanceof JToggleButton && m.isSelected());
-        Color fg = !m.isEnabled() ? Theme.MUTED : primary ? Color.WHITE : b.getForeground();
+        Color fg = !m.isEnabled() ? Theme.DISABLED_TEXT : primary ? Color.WHITE : b.getForeground();
         Graphics2D g2 = (Graphics2D) g.create();
         g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         FontMetrics fm = g2.getFontMetrics(b.getFont());

@@ -26,8 +26,12 @@ public final class Theme {
     // Not final: the dark variant is chosen at install() time (before any UI is
     // built, so the Ui constants that copy these capture the right values). A
     // theme change relaunches the app, exactly as a scale change does.
-    /** Page background. */
-    public static Color BG         = new Color(0xFF, 0xFF, 0xFF);
+    /** Page background: a shade off white, so tables, editors and fields stand out on it. */
+    public static Color BG         = new Color(0xFB, 0xFB, 0xFB);
+    /** Content surfaces that sit on the page: tables, trees, lists, editors, combo boxes. */
+    public static Color CONTENT    = new Color(0xFF, 0xFF, 0xFF);
+    /** Label and text colour of a disabled control: dimmed, but still easy to read. */
+    public static Color DISABLED_TEXT = new Color(0x4B, 0x4B, 0x4B);
     /** Raised surfaces: toolbars, table headers, cards, the status bar. */
     public static Color SURFACE    = new Color(0xEE, 0xEE, 0xEE);
     /** Hover and pressed state of surfaces and secondary buttons. */
@@ -105,7 +109,7 @@ public final class Theme {
     /** Fill of text inputs and combo boxes: a shade off the page, as in the reference. */
     public static Color FIELD        = new Color(0xFB, 0xFB, 0xFB);
     /** Outline of text inputs and combo boxes. */
-    public static Color FIELD_BORDER = new Color(0xC9, 0xC9, 0xC9);
+    public static Color FIELD_BORDER = new Color(0xDF, 0xDF, 0xDF);
     /** Outline of an ordinary (grey) button. */
     public static Color BUTTON_BORDER = new Color(0xDF, 0xDF, 0xDF);
     /** Window chrome: the menu bar, the status bar and secondary panels. */
@@ -131,6 +135,8 @@ public final class Theme {
             // same orange accent as the light theme, so the brand reads the
             // same in both.
             BG           = new Color(0x25, 0x25, 0x25);
+            CONTENT      = new Color(0x25, 0x25, 0x25);
+            DISABLED_TEXT = new Color(0x8A, 0x8A, 0x8A);
             SURFACE      = new Color(0x2C, 0x2C, 0x2C);
             SURFACE_2    = new Color(0x3A, 0x3A, 0x3A);
             SURFACE_3    = new Color(0x4A, 0x4A, 0x4A);
@@ -165,7 +171,9 @@ public final class Theme {
             TAB_TEXT      = new Color(0xCF, 0xCF, 0xCF);
             TAB_TEXT_ON   = new Color(0xFF, 0xFF, 0xFF);
         } else {
-            BG           = new Color(0xFF, 0xFF, 0xFF);
+            BG           = new Color(0xFB, 0xFB, 0xFB);
+            CONTENT      = new Color(0xFF, 0xFF, 0xFF);
+            DISABLED_TEXT = new Color(0x4B, 0x4B, 0x4B);
             SURFACE      = new Color(0xEE, 0xEE, 0xEE);
             SURFACE_2    = new Color(0xE4, 0xE4, 0xE4);
             SURFACE_3    = new Color(0xD8, 0xD8, 0xD8);
@@ -207,7 +215,7 @@ public final class Theme {
         CODE_COMMENT  = darkMode ? new Color(0x7F, 0xCC, 0x7F) : new Color(0x00, 0x5A, 0x00);
         CURRENT_LINE  = darkMode ? new Color(0x30, 0x30, 0x30) : new Color(0xF0, 0xF0, 0xF0);
         FIELD         = darkMode ? new Color(0x2B, 0x2B, 0x2B) : new Color(0xFB, 0xFB, 0xFB);
-        FIELD_BORDER  = darkMode ? new Color(0x55, 0x55, 0x55) : new Color(0xC9, 0xC9, 0xC9);
+        FIELD_BORDER  = darkMode ? new Color(0x55, 0x55, 0x55) : new Color(0xDF, 0xDF, 0xDF);
         BUTTON_BORDER = darkMode ? new Color(0x4A, 0x4A, 0x4A) : new Color(0xDF, 0xDF, 0xDF);
         CHROME        = darkMode ? new Color(0x2B, 0x2B, 0x2B) : new Color(0xFB, 0xFB, 0xFB);
     }
@@ -249,7 +257,8 @@ public final class Theme {
         UIDefaults d = UIManager.getDefaults();
         ColorUIResource bg = new ColorUIResource(BG), surface = new ColorUIResource(SURFACE),
                 border = new ColorUIResource(BORDER), text = new ColorUIResource(TEXT),
-                muted = new ColorUIResource(MUTED), sel = new ColorUIResource(ACCENT_LIGHT);
+                muted = new ColorUIResource(MUTED), sel = new ColorUIResource(ACCENT_LIGHT),
+                content = new ColorUIResource(CONTENT), disabledText = new ColorUIResource(DISABLED_TEXT);
         FontUIResource font = new FontUIResource(FONT);
 
         for (String k : new String[]{"Button.font", "ToggleButton.font", "Label.font", "CheckBox.font",
@@ -263,7 +272,7 @@ public final class Theme {
 
         // Surfaces
         d.put("Panel.background", bg);
-        d.put("Viewport.background", bg);
+        d.put("Viewport.background", content);
         d.put("ScrollPane.background", bg);
         d.put("SplitPane.background", bg);
         d.put("TabbedPane.background", bg);
@@ -276,7 +285,7 @@ public final class Theme {
         d.put("TabbedPaneUI", FlatTabbedPaneUI.class.getName());
         d.put("TabbedPane.foreground", muted);
         d.put("TabbedPane.selectedForeground", text);
-        d.put("TabbedPane.tabInsets", new Insets(8, 16, 7, 16));
+        d.put("TabbedPane.tabInsets", new Insets(8, 15, 7, 15));
         d.put("TabbedPane.tabAreaInsets", new Insets(0, 0, 0, 0));
         d.put("TabbedPane.contentBorderInsets", new Insets(1, 0, 0, 0));
         d.put("TabbedPane.selectedTabPadInsets", new Insets(0, 0, 0, 0));
@@ -287,22 +296,22 @@ public final class Theme {
         d.put("ToggleButtonUI", FlatButtonUI.class.getName());
         d.put("Button.foreground", text);
         d.put("ToggleButton.foreground", text);
-        d.put("Button.disabledText", muted);
-        d.put("ToggleButton.disabledText", muted);
+        d.put("Button.disabledText", disabledText);
+        d.put("ToggleButton.disabledText", disabledText);
         // The padding lives in the border so the flat shape keeps its size.
-        d.put("Button.border", new javax.swing.plaf.BorderUIResource.EmptyBorderUIResource(3, 14, 4, 14));
-        d.put("ToggleButton.border", new javax.swing.plaf.BorderUIResource.EmptyBorderUIResource(3, 14, 4, 14));
+        d.put("Button.border", new javax.swing.plaf.BorderUIResource.EmptyBorderUIResource(3, 14, 3, 14));
+        d.put("ToggleButton.border", new javax.swing.plaf.BorderUIResource.EmptyBorderUIResource(3, 14, 3, 14));
         d.put("Button.font", new FontUIResource(FONT_BOLD));
         d.put("ToggleButton.font", new FontUIResource(FONT_BOLD));
         d.put("Button.margin", new Insets(0, 0, 0, 0));
         d.put("ToggleButton.margin", new Insets(0, 0, 0, 0));
 
         // Inputs
-        Border fieldBorder = new RoundedBorder(FIELD_BORDER, CONTROL, RADIUS * 2, new Insets(3, 6, 4, 6));
+        Border fieldBorder = new RoundedBorder(FIELD_BORDER, CONTROL, RADIUS * 2, new Insets(3, 6, 3, 6));
         d.put("TextField.border", fieldBorder);
         d.put("PasswordField.border", fieldBorder);
         d.put("FormattedTextField.border", fieldBorder);
-        d.put("TextArea.background", bg);
+        d.put("TextArea.background", content);
         d.put("TextField.selectionBackground", sel);
         d.put("TextArea.selectionBackground", sel);
         d.put("TextField.selectionForeground", text);
@@ -313,7 +322,7 @@ public final class Theme {
         // look and feel's white, which the dark theme cannot carry.
         for (String k : new String[]{"TextPane", "EditorPane", "TextArea", "TextField",
                 "PasswordField", "FormattedTextField"}) {
-            d.put(k + ".background", bg);
+            d.put(k + ".background", content);
             d.put(k + ".foreground", text);
             d.put(k + ".caretForeground", text);
             d.put(k + ".selectionBackground", sel);
@@ -322,7 +331,7 @@ public final class Theme {
             // response editors are not editable, and the reference draws them
             // on white like any other page. Only a genuinely disabled field is
             // greyed, which is what disabledBackground covers.
-            d.put(k + ".inactiveBackground", bg);
+            d.put(k + ".inactiveBackground", content);
             d.put(k + ".inactiveForeground", text);
             d.put(k + ".disabledBackground", surface);
         }
@@ -330,22 +339,25 @@ public final class Theme {
             d.put(k + ".background", new ColorUIResource(FIELD));
             d.put(k + ".inactiveBackground", new ColorUIResource(FIELD));
         }
-        d.put("List.background", bg);
+        d.put("List.background", content);
         d.put("List.foreground", text);
         d.put("Tree.foreground", text);
         d.put("Tree.textForeground", text);
-        d.put("Tree.textBackground", bg);
+        d.put("Tree.textBackground", content);
         d.put("Table.focusCellForeground", text);
-        d.put("Spinner.background", bg);
+        d.put("Spinner.background", content);
         d.put("Spinner.foreground", text);
-        d.put("Label.disabledForeground", muted);
-        d.put("ComboBox.disabledForeground", muted);
+        d.put("Label.disabledForeground", disabledText);
+        d.put("ComboBox.disabledForeground", disabledText);
+        d.put("CheckBox.disabledText", disabledText);
+        d.put("RadioButton.disabledText", disabledText);
         d.put("ComboBoxUI", FlatComboBoxUI.class.getName());
-        d.put("ComboBox.background", new ColorUIResource(FIELD));
+        d.put("ComboBox.background", content);
+        d.put("ComboBox.disabledBackground", content);
         d.put("ComboBox.foreground", text);
         d.put("ComboBox.selectionBackground", sel);
         d.put("ComboBox.selectionForeground", text);
-        d.put("ComboBox.border", new RoundedBorder(FIELD_BORDER, CONTROL, RADIUS * 2, new Insets(1, 6, 1, 2)));
+        d.put("ComboBox.border", new RoundedBorder(FIELD_BORDER, CONTROL, RADIUS * 2, new Insets(2, 6, 2, 2)));
         d.put("ComboBox.squareButton", Boolean.FALSE);
         d.put("ComboBox.padding", new Insets(0, 2, 0, 6));
         d.put("CheckBox.icon", new CheckIcon(false));
@@ -360,7 +372,8 @@ public final class Theme {
         d.put("ScrollBar.track", bg);
 
         // Tables and trees
-        d.put("Table.background", bg);
+        d.put("TableUI", opentrap.ui.theme.FlatTableUI.class.getName());
+        d.put("Table.background", content);
         d.put("Table.foreground", text);
         d.put("Table.gridColor", border);
         d.put("Table.selectionBackground", sel);
@@ -371,13 +384,19 @@ public final class Theme {
         try { zebra = !"off".equals(java.util.prefs.Preferences.userRoot().node("opentrap.v1").get("ui.zebra", "on")); }
         catch (Exception ignored) {}
         if (zebra) d.put("Table.alternateRowColor", new ColorUIResource(ACCENT_FAINT));
-        d.put("Table.focusCellHighlightBorder", BorderFactory.createEmptyBorder(1, 1, 1, 1));
+        // Cells share the header's left padding, so a column's title and values line up.
+        d.put("Table.focusCellHighlightBorder", BorderFactory.createEmptyBorder(1, 8, 1, 6));
+        d.put("Table.cellNoFocusBorder", BorderFactory.createEmptyBorder(1, 8, 1, 6));
+        d.put("Table.focusSelectedCellHighlightBorder", BorderFactory.createEmptyBorder(1, 8, 1, 6));
+        // The sort mark is a thin chevron beside the title, not a filled triangle.
+        d.put("Table.ascendingSortIcon", Glyphs.chevron(14, TEXT, 2));
+        d.put("Table.descendingSortIcon", Glyphs.chevron(14, TEXT, 1));
         d.put("TableHeader.background", new ColorUIResource(HEADER));
         d.put("TableHeader.foreground", text);
         d.put("TableHeader.cellBorder", BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 1, 1, BORDER), BorderFactory.createEmptyBorder(5, 6, 5, 6)));
+                BorderFactory.createMatteBorder(0, 0, 1, 1, BORDER), BorderFactory.createEmptyBorder(4, 8, 4, 6)));
         d.put("TableHeader.font", font);
-        d.put("Tree.background", bg);
+        d.put("Tree.background", content);
         d.put("Tree.selectionBackground", sel);
         d.put("Tree.selectionForeground", text);
         d.put("Tree.selectionBorderColor", sel);
@@ -406,14 +425,31 @@ public final class Theme {
         d.put("Menu.foreground", text);
         d.put("Menu.selectionBackground", sel);
         d.put("Menu.selectionForeground", text);
-        d.put("Menu.border", BorderFactory.createEmptyBorder(4, 8, 4, 8));
+        d.put("Menu.border", new MenuBorder());
+        // Menu rows: 22px tall with a 28px gutter, shortcuts in the text colour
+        // joined by a plus, and a thin chevron on rows that open a submenu.
+        for (String k : new String[]{"MenuItem", "CheckBoxMenuItem", "RadioButtonMenuItem", "Menu"}) {
+            d.put(k + ".acceleratorForeground", text);
+            d.put(k + ".acceleratorSelectionForeground", text);
+            d.put(k + ".acceleratorDelimiter", "+");
+            d.put(k + ".acceleratorFont", font);
+        }
+        d.put("Menu.arrowIcon", Glyphs.chevron(12, TEXT, 0));
         d.put("MenuItem.background", bg);
         d.put("MenuItem.selectionBackground", sel);
         d.put("MenuItem.selectionForeground", text);
-        d.put("MenuItem.border", BorderFactory.createEmptyBorder(4, 10, 4, 10));
+        d.put("MenuItem.border", BorderFactory.createEmptyBorder(3, 23, 3, 10));
+        d.put("CheckBoxMenuItem.border", BorderFactory.createEmptyBorder(3, 10, 3, 10));
+        d.put("RadioButtonMenuItem.border", BorderFactory.createEmptyBorder(3, 10, 3, 10));
+        d.put("CheckBoxMenuItem.background", bg);
+        d.put("RadioButtonMenuItem.background", bg);
+        d.put("CheckBoxMenuItem.selectionBackground", sel);
+        d.put("RadioButtonMenuItem.selectionBackground", sel);
+        d.put("CheckBoxMenuItem.selectionForeground", text);
+        d.put("RadioButtonMenuItem.selectionForeground", text);
         d.put("PopupMenu.background", bg);
         d.put("PopupMenu.border", BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(BORDER), BorderFactory.createEmptyBorder(4, 0, 4, 0)));
+                BorderFactory.createLineBorder(BORDER), BorderFactory.createEmptyBorder(3, 0, 3, 0)));
         d.put("Separator.foreground", border);
         d.put("Separator.background", bg);
 
@@ -464,6 +500,20 @@ public final class Theme {
     public static <B extends AbstractButton> B primary(B b) {
         b.putClientProperty(PRIMARY, Boolean.TRUE);
         return b;
+    }
+
+    /**
+     * Padding of a menu title. On the menu bar it is a compact label; inside a
+     * popup (a row that opens a submenu) it takes the same gutter and height as
+     * an ordinary item, so every row of a menu starts on one edge.
+     */
+    private static final class MenuBorder extends javax.swing.border.AbstractBorder implements javax.swing.plaf.UIResource {
+        @Override public Insets getBorderInsets(Component c, Insets in) {
+            boolean top = !(c instanceof JMenu m) || m.isTopLevelMenu();
+            if (top) in.set(4, 8, 4, 8); else in.set(3, 23, 3, 10);
+            return in;
+        }
+        @Override public Insets getBorderInsets(Component c) { return getBorderInsets(c, new Insets(0, 0, 0, 0)); }
     }
 
     /** The base colours the look and feel falls back to for anything not styled here. */
