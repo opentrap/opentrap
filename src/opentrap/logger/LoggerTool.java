@@ -50,7 +50,7 @@ public class LoggerTool implements ToolModule {
         TableRowSorter<Model> sorter = new TableRowSorter<>(model);
         table.setRowSorter(sorter);
         // Newest first, so the most recent entry stays at the top of the table.
-        sorter.setSortKeys(java.util.List.of(new RowSorter.SortKey(0, SortOrder.DESCENDING)));
+        sorter.setSortKeys(java.util.List.of(new RowSorter.SortKey(0, SortOrder.ASCENDING)));
 
         reqView = new MessageEditor(ctx, MessageEditor.REQUEST, false);
         respView = new MessageEditor(ctx, MessageEditor.RESPONSE, false);
@@ -62,7 +62,7 @@ public class LoggerTool implements ToolModule {
         JButton capture = Ui.filterButton();
         capture.setText("Capture filter: Logger memory limit set to " + capMb + "MB | Capturing requests up to 1MB; capturing responses up to 1MB");
         capture.addActionListener(e -> opentrap.ui.SettingsDialog.open(ctx.frame(), ctx, "Project > Project file"));
-        JCheckBox logging = Ui.check("Logging on", true);
+        JCheckBox logging = Ui.switchBox("Logging on", true);
         logging.setToolTipText("stop or resume recording new traffic here");
         logging.addActionListener(e -> loggingOn = logging.isSelected());
         JButton help = opentrap.ui.Glyphs.button(opentrap.ui.Glyphs.help(), "About the Logger", () -> JOptionPane.showMessageDialog(ctx.frame(),

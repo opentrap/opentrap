@@ -44,14 +44,14 @@ public class FlatComboBoxUI extends BasicComboBoxUI {
     }
 
     @Override public void paintCurrentValueBackground(Graphics g, Rectangle bounds, boolean hasFocus) {
-        g.setColor(comboBox.isEnabled() ? Theme.BG : Theme.SURFACE);
+        g.setColor(comboBox.isEnabled() ? Theme.FIELD : Theme.SURFACE);
         g.fillRect(bounds.x, bounds.y, bounds.width, bounds.height);
     }
 
     @Override public void paint(Graphics g, JComponent c) {
         Graphics2D g2 = (Graphics2D) g.create();
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g2.setColor(comboBox.isEnabled() ? Theme.BG : Theme.SURFACE);
+        g2.setColor(comboBox.isEnabled() ? Theme.FIELD : Theme.SURFACE);
         g2.fillRoundRect(0, 0, c.getWidth(), c.getHeight(), Theme.RADIUS * 2, Theme.RADIUS * 2);
         g2.dispose();
         super.paint(g, c);

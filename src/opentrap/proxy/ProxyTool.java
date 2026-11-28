@@ -528,9 +528,9 @@ public class ProxyTool implements ToolModule {
             Ui.centerCells(table);
             TableRowSorter<HistoryModel> sorter = new TableRowSorter<>(model);
             table.setRowSorter(sorter);
-            // Newest first: the latest request stays at the top of the table as
-            // more arrive, so the user never scrolls to find the most recent.
-            sorter.setSortKeys(java.util.List.of(new RowSorter.SortKey(0, SortOrder.DESCENDING)));
+            // Oldest first, as the reference orders its history; a click on the
+            // # header reverses it.
+            sorter.setSortKeys(java.util.List.of(new RowSorter.SortKey(0, SortOrder.ASCENDING)));
 
             JPanel top = new JPanel(new BorderLayout());
             top.add(new OutOfScopeBanner(ctx), BorderLayout.NORTH);

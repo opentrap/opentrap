@@ -38,6 +38,9 @@ public class MessageEditor extends JPanel {
     // freeze the interface. The plain, byte-exact text is still shown.
     private static final int MAX_DECORATE_CHARS = 512 * 1024;
 
+    /** A response editor at least this wide opens with its Inspector docked, as in the reference. */
+    private static final int INSPECTOR_AUTO_OPEN_WIDTH = 820;
+
     // Syntax colours for request and response highlighting.
     // Syntax colours, measured from the reference: header names navy, parameter
     // and attribute names blue with their values dark red, tag names magenta,
@@ -257,8 +260,11 @@ public class MessageEditor extends JPanel {
         titleLabel.setText((flags & RESPONSE) != 0 && (flags & REQUEST) == 0 ? "Response" : "Request");
         titleLabel.setFont(Ui.HEADING);
         titleBar.setOpaque(false);
-        titleBar.setBorder(Ui.pad(10, 14, 8, 8));
+        titleBar.setBorder(Ui.pad(0, 14, 0, 8));
         titleBar.add(titleLabel, BorderLayout.WEST);
+        // One fixed height, so a request and a response heading line up even
+        // when one of them carries a control.
+        titleBar.setPreferredSize(new Dimension(10, 38));
         JPanel top = new JPanel(new BorderLayout());
         top.setOpaque(false);
         top.add(titleBar, BorderLayout.NORTH);
@@ -349,6 +355,20 @@ public class MessageEditor extends JPanel {
     }
 
     /** The right edge: a vertical Inspector / Notes strip whose buttons flyout a panel. */
+    private boolean inspectorDecided;
+
+    /** Dock the Inspector open once, the first time this editor is shown at a real width. */
+    private void autoOpenInspector() {
+        // Early layout passes report a tiny width; wait for a real one.
+        if (inspectorDecided || !isShowing() || getWidth() < 300) return;
+        inspectorDecided = true;
+        if (getWidth() >= INSPECTOR_AUTO_OPEN_WIDTH && !inspectorBtn.isSelected()
+                && !notesBtn.isSelected() && !actionsBtn.isSelected()) {
+            inspectorBtn.setSelected(true);
+            show("Inspector", inspector);
+        }
+    }
+
     private JComponent buildRightDock() {
         flyout.setVisible(false);
         flyout.setPreferredSize(new Dimension(280, 10));
@@ -390,6 +410,18 @@ public class MessageEditor extends JPanel {
         JPanel dock = new JPanel(new BorderLayout());
         dock.add(flyout, BorderLayout.CENTER);
         dock.add(stripWrap, BorderLayout.EAST);
+
+        // The reference opens the Inspector docked beside the response. Do the
+        // same the first time this editor is laid out, but only where there is
+        // room for it: in a narrow pane it would leave no space for the message.
+        addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override public void componentResized(java.awt.event.ComponentEvent e) { autoOpenInspector(); }
+        });
+        addHierarchyListener(e -> {
+            if ((e.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) != 0 && isShowing()) {
+                SwingUtilities.invokeLater(this::autoOpenInspector);
+            }
+        });
         return dock;
     }
 
