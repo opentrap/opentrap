@@ -160,6 +160,8 @@ public class DashboardTool implements ToolModule {
     @Override public Tab[] tabs() { return new Tab[]{ new Tab("dashboard", root) }; }
 
     private ScanTask liveAudit;
+    /** The default live passive crawl: adds what the Proxy sees, and the links in it, to the site map. */
+    private ScanTask liveCrawl;
     private opentrap.engine.LivePassiveScanner passiveScanner;
 
     @Override public void init(SuiteContext ctx) {
@@ -208,8 +210,17 @@ public class DashboardTool implements ToolModule {
         issueSplit.setTopComponent(issueRequest);
         issueSplit.setBottomComponent(issueResponse);
 
-        // The one default task: a live passive audit capturing from the Proxy.
-        // Scans the user starts add their own tasks on top of this.
+        // The two default tasks, as the reference starts with: a live passive
+        // crawl and a live passive audit, both capturing from the Proxy. Scans
+        // the user starts add their own tasks on top of these.
+        liveCrawl = new ScanTask(ScanTask.Type.LIVE_PASSIVE,
+                "Live passive crawl from Proxy (all traffic)",
+                "Add links. Add item itself, same domain and URLs in suite scope.");
+        ctx.addTask(liveCrawl);
+        opentrap.target.PassiveCrawl.reset();
+        opentrap.target.PassiveCrawl.setEnabled(true);
+        opentrap.target.PassiveCrawl.listen(line -> liveCrawl.log(line), crawlRefresh::request);
+
         liveAudit = new ScanTask(ScanTask.Type.LIVE_PASSIVE,
                 "Live audit from Proxy (all traffic)", "Audit checks - passive");
         liveAudit.log("Capturing in-scope traffic from the Proxy; the passive checks run on every exchange");
@@ -274,6 +285,7 @@ public class DashboardTool implements ToolModule {
             for (ScanTask t : ctx.tasks()) if (t.state() == ScanTask.State.RUNNING) {
                 t.setState(ScanTask.State.PAUSED);
                 if (t == liveAudit && passiveScanner != null) passiveScanner.setEnabled(false);
+                if (t == liveCrawl) opentrap.target.PassiveCrawl.setEnabled(false);
                 ctx.taskChanged(t);
             }
         }));
@@ -360,6 +372,7 @@ public class DashboardTool implements ToolModule {
                 boolean on = selected.state() != ScanTask.State.RUNNING;
                 selected.setState(on ? ScanTask.State.RUNNING : ScanTask.State.PAUSED);
                 if (selected == liveAudit && passiveScanner != null) passiveScanner.setEnabled(on);
+                if (selected == liveCrawl) opentrap.target.PassiveCrawl.setEnabled(on);
                 if (ctx != null) ctx.taskChanged(selected);
             }
         });
@@ -454,6 +467,14 @@ public class DashboardTool implements ToolModule {
         String t = e.tool();
         return "crawl".equals(t) || "audit".equals(t);
     }
+
+    /** Coalesces the passive crawl's updates: one task refresh per burst of traffic, on the event thread. */
+    private final opentrap.ui.Coalescer crawlRefresh = new opentrap.ui.Coalescer(250, () -> {
+        if (liveCrawl == null || ctx == null) return;
+        liveCrawl.setDiscoveredLocations(opentrap.target.PassiveCrawl.itemsAdded());
+        liveCrawl.setItemsDone(opentrap.target.PassiveCrawl.responsesProcessed());
+        ctx.taskChanged(liveCrawl);
+    });
 
     // Distinct method + URL pairs the live passive audit has seen: its "locations".
     private final java.util.Set<String> liveLocations = java.util.concurrent.ConcurrentHashMap.newKeySet();
@@ -710,6 +731,7 @@ public class DashboardTool implements ToolModule {
             boolean on = cfgCapturing.isOn();
             selected.setState(on ? ScanTask.State.RUNNING : ScanTask.State.PAUSED);
             if (selected == liveAudit && passiveScanner != null) passiveScanner.setEnabled(on);
+            if (selected == liveCrawl) opentrap.target.PassiveCrawl.setEnabled(on);
             if (ctx != null) ctx.taskChanged(selected);
         });
         cfgCapturingRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
@@ -731,9 +753,9 @@ public class DashboardTool implements ToolModule {
     private JPanel progressGrid() {
         JPanel g = new JPanel(new GridBagLayout());
         g.setOpaque(false);
-        addKv2(g, 0, "Total audit items:", progTotalItems, "Requests:", progRequests);
-        addKv2(g, 1, "Audit items in progress:", progItemsActive, "", new JLabel(""));
-        addKv2(g, 2, "Audit items completed:", progItemsDone, "", new JLabel(""));
+        addKv2(g, 0, capTotalItems, progTotalItems, capRequests, progRequests);
+        addKv2(g, 1, capItemsActive, progItemsActive, new JLabel(""), new JLabel(""));
+        addKv2(g, 2, capItemsDone, progItemsDone, new JLabel(""), new JLabel(""));
         return g;
     }
 
@@ -744,12 +766,18 @@ public class DashboardTool implements ToolModule {
         c.gridx = 1; c.insets = new Insets(2, 0, 2, 0); c.weightx = 1; g.add(value, c);
     }
 
-    private static void addKv2(JPanel g, int row, String cap1, JLabel v1, String cap2, JLabel v2) {
+    // The progress captions are fields because a passive crawl counts different things from an audit.
+    private final JLabel capTotalItems  = Ui.bold("Total audit items:");
+    private final JLabel capItemsActive = Ui.bold("Audit items in progress:");
+    private final JLabel capItemsDone   = Ui.bold("Audit items completed:");
+    private final JLabel capRequests    = Ui.bold("Requests:");
+
+    private static void addKv2(JPanel g, int row, JLabel cap1, JLabel v1, JLabel cap2, JLabel v2) {
         GridBagConstraints c = new GridBagConstraints();
         c.gridy = row; c.anchor = GridBagConstraints.WEST;
-        c.gridx = 0; c.insets = new Insets(2, 0, 2, 10); g.add(Ui.bold(cap1), c);
+        c.gridx = 0; c.insets = new Insets(2, 0, 2, 10); g.add(cap1, c);
         c.gridx = 1; c.insets = new Insets(2, 0, 2, 26); g.add(v1, c);
-        c.gridx = 2; c.insets = new Insets(2, 0, 2, 10); g.add(Ui.bold(cap2), c);
+        c.gridx = 2; c.insets = new Insets(2, 0, 2, 10); g.add(cap2, c);
         c.gridx = 3; c.insets = new Insets(2, 0, 2, 0); c.weightx = 1; g.add(v2, c);
     }
 
@@ -1291,6 +1319,7 @@ public class DashboardTool implements ToolModule {
         // accumulating memory in the background after the card is gone.
         t.cancel();
         if (t == liveAudit && passiveScanner != null) passiveScanner.setEnabled(false);
+        if (t == liveCrawl) opentrap.target.PassiveCrawl.setEnabled(false);
         rerun.remove(t);
         // The task's config and its already-saved marker go with it; leaving
         // them held every task (deleted included) for the whole session.
@@ -1713,7 +1742,8 @@ public class DashboardTool implements ToolModule {
             // figures (locations and requests) rather than issue pills that could
             // only ever read zero. Audits show their issue pills; the live passive
             // card counts every issue found so far, and says so.
-            JComponent tail = crawl ? crawlFigures() : issuesRow();
+            // The passive crawl only fills the site map, so it has neither.
+            JComponent tail = task == liveCrawl ? null : crawl ? crawlFigures() : issuesRow();
 
             JPanel body = new JPanel();
             body.setOpaque(false);
@@ -1759,6 +1789,9 @@ public class DashboardTool implements ToolModule {
                 boolean on = task.state() == ScanTask.State.RUNNING;
                 if (passiveScanner != null) passiveScanner.setEnabled(on);
                 task.log(on ? "Capture resumed" : "Capture paused");
+            }
+            if (task == liveCrawl) {
+                opentrap.target.PassiveCrawl.setEnabled(task.state() == ScanTask.State.RUNNING);
             }
             ctx.taskChanged(task);
         }
@@ -2129,7 +2162,7 @@ public class DashboardTool implements ToolModule {
         rightCards.show(rightBody, "scan");
         applyIssueTables();
 
-        cfgType.setText(typeLabel(t.type()));
+        cfgType.setText(t == liveCrawl ? "Live passive crawl" : typeLabel(t.type()));
         boolean liveKind = t.type() == ScanTask.Type.LIVE_PASSIVE;
         cfgScope.setText(t.scope().isEmpty() ? (liveKind ? "Proxy (all traffic)" : "-") : t.scope());
         cfgConfig.setText(t.configuration());
@@ -2153,6 +2186,17 @@ public class DashboardTool implements ToolModule {
         progItemsActive.setText(Integer.toString(passive ? 0 : active));
         progItemsDone.setText(Integer.toString(passive ? liveItems : completed));
         progRequests.setText(Integer.toString(t.requests()));
+        boolean crawlTask = t == liveCrawl;
+        capTotalItems.setText(crawlTask ? "Site map items added:" : "Total audit items:");
+        capItemsActive.setText(crawlTask ? "Responses processed:" : "Audit items in progress:");
+        capItemsDone.setText(crawlTask ? "Responses queued:" : "Audit items completed:");
+        capRequests.setVisible(!crawlTask);
+        progRequests.setVisible(!crawlTask);
+        if (crawlTask) {
+            progTotalItems.setText(Integer.toString(opentrap.target.PassiveCrawl.itemsAdded()));
+            progItemsActive.setText(Integer.toString(opentrap.target.PassiveCrawl.responsesProcessed()));
+            progItemsDone.setText("0");
+        }
 
         summaryTaskLog.setText(String.join("\n", t.logLines()));
         summaryTaskLog.setCaretPosition(summaryTaskLog.getDocument().getLength());

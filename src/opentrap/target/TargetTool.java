@@ -129,7 +129,7 @@ public class TargetTool implements ToolModule {
     private final javax.swing.Timer syncTimer = new javax.swing.Timer(120, e -> {
         LogEntry le;
         boolean any = false;
-        while ((le = pendingEntries.poll()) != null) { siteMap.add(le); any = true; }
+        while ((le = pendingEntries.poll()) != null) { siteMap.add(le); passiveCrawl(le, true); any = true; }
         if (any) syncTree();
         if (pendingEntries.isEmpty()) ((javax.swing.Timer) e.getSource()).stop();
     });
@@ -142,6 +142,7 @@ public class TargetTool implements ToolModule {
     private void reloadSiteMap(List<LogEntry> all) {
         siteMap.clear();
         for (LogEntry e : all) siteMap.add(e);
+        for (LogEntry e : all) passiveCrawl(e, false);
         if (treeModel == null || tree == null) return;
         DefaultMutableTreeNode rootTn = (DefaultMutableTreeNode) treeModel.getRoot();
         rootTn.removeAllChildren();
@@ -154,6 +155,38 @@ public class TargetTool implements ToolModule {
         tree.expandPath(new TreePath(rootTn));
         if (tree.getRowCount() > 0) tree.setSelectionRow(0);
         refreshIssues();
+    }
+
+    /**
+     * The live passive crawl: add the same-site links in an HTML response to
+     * the site map as items that have not been requested. Nothing is sent.
+     * {@code report} is false when replaying a restored history, which should
+     * rebuild the map without logging every link a second time.
+     */
+    private void passiveCrawl(LogEntry e, boolean report) {
+        if (!PassiveCrawl.enabled() || e.service() == null) return;
+        try {
+            opentrap.core.HttpMessage resp = e.response();
+            if (resp == null) return;
+            if (report) PassiveCrawl.responseProcessed(e.url());
+            String mime = e.mimeType();
+            if (mime == null || !mime.toLowerCase(java.util.Locale.ROOT).contains("html")) return;
+            byte[] body = resp.body();
+            if (body == null || body.length == 0 || body.length > LinkFinder.MAX_CHARS) return;
+            String html = new String(body, java.nio.charset.StandardCharsets.ISO_8859_1);
+            String origin = e.service().url();
+            String hostHeader = e.service().host() + (e.service().defaultPort() ? "" : ":" + e.service().port());
+            for (String link : LinkFinder.links(e.url(), html)) {
+                String path = LinkFinder.pathOn(origin, link);
+                if (path == null) continue;   // another site: the crawl stays on this one
+                LogEntry item = new LogEntry("link", e.service(), new opentrap.core.HttpMessage(
+                        ("GET " + path + " HTTP/1.1\r\nHost: " + hostHeader + "\r\n\r\n")
+                                .getBytes(java.nio.charset.StandardCharsets.ISO_8859_1)));
+                if (siteMap.addLinked(item) && report) PassiveCrawl.linkAdded(link, e.url());
+            }
+        } catch (RuntimeException ignored) {
+            // A response that will not parse adds no links; the exchange itself is already in the map.
+        }
     }
 
     private void buildTree(SiteMap.Node sm, DefaultMutableTreeNode tn) {
@@ -183,7 +216,7 @@ public class TargetTool implements ToolModule {
     /** Every node at or below {@code n} that stands for a request that was made. */
     private void collectRequested(SiteMap.Node n, java.util.List<SiteMap.Node> out) {
         for (SiteMap.Node c : n.children.values()) {
-            if (c.entry != null) out.add(c);
+            if (c.entry != null && !siteMap.isLinked(c.entry)) out.add(c);
             collectRequested(c, out);
         }
     }
@@ -270,7 +303,8 @@ public class TargetTool implements ToolModule {
                         if (crawlPathsView) setText(n.label.startsWith("?") ? n.path + n.label : n.path);
                         setIcon(n.children.isEmpty() || crawlPathsView ? SiteIcons.page(muted) : SiteIcons.folder(muted));
                     }
-                    if (!sel) setForeground(muted ? Theme.MUTED : Theme.TEXT);
+                    boolean unrequested = n.entry != null && siteMap.isLinked(n.entry);
+                    if (!sel) setForeground(muted || unrequested ? Theme.MUTED : Theme.TEXT);
                 }
                 setBackgroundNonSelectionColor(t.getBackground());
                 return this;
@@ -278,7 +312,17 @@ public class TargetTool implements ToolModule {
         });
 
         itemsModel = new ItemsModel();
-        itemsTable = new JTable(itemsModel);
+        itemsTable = new JTable(itemsModel) {
+            // An item known only from a link reads in grey until it is requested.
+            @Override public Component prepareRenderer(javax.swing.table.TableCellRenderer r, int row, int col) {
+                Component c = super.prepareRenderer(r, row, col);
+                if (!isRowSelected(row)) {
+                    LogEntry e = itemsModel.at(convertRowIndexToModel(row));
+                    c.setForeground(siteMap.isLinked(e) ? Theme.MUTED : getForeground());
+                }
+                return c;
+            }
+        };
         Ui.styleTable(itemsTable);
         // host, method, URL, params, status code, length, MIME type, title
         Ui.distributeWidths(itemsTable, 180, 55, 300, 50, 70, 70, 90, 200);
@@ -920,7 +964,7 @@ public class TargetTool implements ToolModule {
             LogEntry e = entries.get(r);
             return switch (c) {
                 case 0 -> e.service().url();
-                case 1 -> e.request() == null ? "" : e.request().method();
+                case 1 -> e.request() == null || "link".equals(e.tool()) ? "" : e.request().method();
                 case 2 -> e.pathAndQuery();
                 case 3 -> e.request() != null && e.request().hasParameters();
                 case 4 -> e.status() == 0 ? "" : String.valueOf(e.status());

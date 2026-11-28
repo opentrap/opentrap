@@ -29,8 +29,8 @@ public class SiteMap {
 
         Node(String label, boolean isHost) { this.label = label; this.isHost = isHost; }
 
-        void put(LogEntry e) {
-            entryMap.put(key(e), e);   // replaces any earlier exchange for the same URL
+        LogEntry put(LogEntry e) {
+            return entryMap.put(key(e), e);   // replaces any earlier exchange for the same URL
         }
 
         /** The deduplicated entries at or below this node. */
@@ -45,6 +45,26 @@ public class SiteMap {
 
     private final Node root = new Node("", false);
 
+    /** Items known only from a link in a response: in the map, but never requested. */
+    private final java.util.Set<LogEntry> linked =
+            java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+
+    /** True for an item that was found as a link and has not been requested. */
+    public synchronized boolean isLinked(LogEntry e) { return e != null && linked.contains(e); }
+
+    /**
+     * Add an item found as a link. It never displaces a real exchange: if the
+     * URL is already in the map nothing happens. Returns whether it was added.
+     */
+    public synchronized boolean addLinked(LogEntry e) {
+        if (e.service() == null || !e.hasRequest()) return false;
+        Node host = root.children.get(e.service().url());
+        if (host != null && host.entryMap.containsKey(key(e))) return false;
+        linked.add(e);
+        add(e);
+        return true;
+    }
+
     public Node root() { return root; }
 
     public synchronized void add(LogEntry e) {
@@ -55,7 +75,8 @@ public class SiteMap {
             n.service = e.service();
             return n;
         });
-        host.put(e);
+        LogEntry before = host.put(e);
+        if (before != null && before != e) linked.remove(before);   // a linked item that has now been requested
 
         String path = e.requestPath();
         String[] parts = path.split("/");
@@ -105,5 +126,5 @@ public class SiteMap {
         for (Node c : node.children.values()) addChildren(tn, c);
     }
 
-    public synchronized void clear() { root.children.clear(); }
+    public synchronized void clear() { root.children.clear(); linked.clear(); }
 }
