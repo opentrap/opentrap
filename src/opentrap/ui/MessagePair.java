@@ -30,7 +30,7 @@ public final class MessagePair extends JPanel {
         resp.pairWith(req);
         body.add(split, BorderLayout.CENTER);
         JComponent dock = resp.detachDock();
-        if (dock != null) body.add(dock, BorderLayout.EAST);
+        if (dock != null) body.add(dock, resp.dockSide());
         JPanel blank = new JPanel();
         blank.setBackground(Theme.CONTENT);
         add(blank, "blank");

@@ -183,6 +183,32 @@ public class SettingsPage extends OptionsPage {
     }
 
     /** A flow row of items with a leading label. */
+    /** A caption over a row of radios, as the side panel layouts are set out. */
+    public static JPanel radioGroup(String caption, JRadioButton[] radios) {
+        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        row.setOpaque(false);
+        for (int i = 0; i < radios.length; i++) {
+            if (i > 0) row.add(Box.createHorizontalStrut(14));
+            radios[i].setBorder(Ui.pad(0, 2, 0, 0));
+            radios[i].setIconTextGap(radios[i].getIconTextGap() + 3);
+            row.add(radios[i]);
+        }
+        JLabel head = opentrap.ui.Sections.caption(caption);
+        head.setPreferredSize(new Dimension(head.getPreferredSize().width, 13));
+        return opentrap.ui.Sections.column(0, head, opentrap.ui.Sections.gap(14), row);
+    }
+
+    /** The upright rule between two radio groups on one line. */
+    public static JComponent groupRule() {
+        return new JComponent() {
+            @Override public Dimension getPreferredSize() { return new Dimension(83, 46); }
+            @Override protected void paintComponent(Graphics g) {
+                g.setColor(opentrap.ui.Theme.BORDER);
+                g.fillRect(41, 0, 1, getHeight());
+            }
+        };
+    }
+
     public static JPanel labelled(String label, Component... items) {
         JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
         p.setOpaque(false);

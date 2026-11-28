@@ -42,16 +42,9 @@ public class IntruderSettingsPanel extends SettingsPage {
                 "Auto-expanded when there is enough space", "Always collapsed");
         JPanel layout = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         layout.setOpaque(false);
-        layout.add(group("Position", position));
-        JComponent rule = new JComponent() {
-            @Override public Dimension getPreferredSize() { return new Dimension(83, 46); }
-            @Override protected void paintComponent(Graphics g) {
-                g.setColor(opentrap.ui.Theme.BORDER);
-                g.fillRect(41, 0, 1, getHeight());
-            }
-        };
-        layout.add(rule);
-        layout.add(group("Display mode", mode));
+        layout.add(radioGroup("Position", position));
+        layout.add(groupRule());
+        layout.add(radioGroup("Display mode", mode));
         block("Default Intruder side panel layout", Kind.USER,
                 "Use these settings to choose the default layout of the Intruder side panel.",
                 () -> { s.remove(SIDE_POSITION); s.remove(SIDE_MODE); reselect(position, 1); reselect(mode, 0); },
@@ -90,21 +83,6 @@ public class IntruderSettingsPanel extends SettingsPage {
                 "Use these settings to choose where Intruder's predefined payload lists come from. A custom directory offers each text file in it as a list, one payload to a line.",
                 () -> { s.remove(LISTS); s.remove(LISTS_DIR); reselect(lists, 0); },
                 lists[0], lists[1], OptionsPage.indent(dir, 22));
-    }
-
-    /** A caption over a row of radios. */
-    private static JPanel group(String caption, JRadioButton[] radios) {
-        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        row.setOpaque(false);
-        for (int i = 0; i < radios.length; i++) {
-            if (i > 0) row.add(Box.createHorizontalStrut(14));
-            radios[i].setBorder(Ui.pad(0, 2, 0, 0));
-            radios[i].setIconTextGap(radios[i].getIconTextGap() + 3);
-            row.add(radios[i]);
-        }
-        JLabel head = Sections.caption(caption);
-        head.setPreferredSize(new Dimension(head.getPreferredSize().width, 13));
-        return Sections.column(0, head, Sections.gap(14), row);
     }
 
     /** A radio whose text stands a little further from its mark, as the reference sets these lists. */

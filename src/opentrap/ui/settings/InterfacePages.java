@@ -17,86 +17,116 @@ import java.util.List;
 public final class InterfacePages {
     private InterfacePages() {}
 
+    public static final String[] INSPECTOR_WIDGETS = {"Selection", "Request attributes", "Request query parameters",
+            "Request body parameters", "Request cookies", "Request headers", "Response headers"};
+
+    /** The settings key of one Inspector widget's Show, Open by default or Wrap text. */
+    public static String inspectorKey(String widget, String what) {
+        return "inspector." + widget.toLowerCase().replace(' ', '-') + "." + what;
+    }
+
+    /** A stored order of names, with any the store does not know appended and any it should not know dropped. */
+    public static List<String> ordered(Settings s, String key, String[] all) {
+        List<String> out = new ArrayList<>();
+        for (String n : s.get(key, "").split("\\|")) if (List.of(all).contains(n) && !out.contains(n)) out.add(n);
+        for (String n : all) if (!out.contains(n)) out.add(n);
+        return out;
+    }
+
     public static SettingsPage sidePanel(SuiteContext ctx) {
         Settings s = ctx.settings();
         SettingsPage p = new SettingsPage();
         JRadioButton[] pos = SettingsPage.radios(s, "sidepanel.position", "right", new String[]{"left", "right"}, "Left", "Right");
         JRadioButton[] mode = SettingsPage.radios(s, "sidepanel.mode", "auto", new String[]{"auto", "collapsed"},
                 "Auto-expanded when there is enough space", "Always collapsed");
+        JPanel layout = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        layout.setOpaque(false);
+        layout.add(SettingsPage.radioGroup("Position", pos));
+        layout.add(SettingsPage.groupRule());
+        layout.add(SettingsPage.radioGroup("Display mode", mode));
         p.block("Default side panel layout", SettingsPage.Kind.USER,
-                "Where the Inspector side panel sits beside a message editor, and whether it opens by itself when there is room.",
-                () -> { s.set("sidepanel.position", "right"); s.set("sidepanel.mode", "auto"); },
-                SettingsPage.labelled("Position:", pos[0], pos[1]),
-                SettingsPage.labelled("Display mode:", mode[0], mode[1]));
-        String[] widgets = {"Selection", "Request attributes", "Request query parameters", "Request body parameters", "Request cookies", "Request headers", "Response headers"};
+                "Use these settings to choose the default layout for side panels in all tools except Intruder.",
+                () -> { s.remove("sidepanel.position"); s.remove("sidepanel.mode"); pos[1].setSelected(true); mode[0].setSelected(true); },
+                layout);
+
+        List<String> names = ordered(s, "inspector.order", INSPECTOR_WIDGETS);
+        String[] what = { "show", "open", "wrap" };
+        CheckTable table = new CheckTable(new CheckTable.Rows() {
+            @Override public int count() { return names.size(); }
+            @Override public String name(int r) { return names.get(r); }
+            // The selection widget is always there, open, and wrapped: it shows what is selected.
+            @Override public boolean locked(int r) { return "Selection".equals(names.get(r)); }
+            @Override public boolean get(int r, int c) { return locked(r) || s.getBool(inspectorKey(names.get(r), what[c]), c == 0); }
+            @Override public void set(int r, int c, boolean v) { s.setBool(inspectorKey(names.get(r), what[c]), v); }
+            @Override public void move(int from, int to) {
+                names.add(to, names.remove(from));
+                s.set("inspector.order", String.join("|", names));
+            }
+        }, "Widget", new String[] { "Show", "Open by default", "Wrap text" }, 83, 205, 120, 179, 150);
         p.block("Inspector widgets", SettingsPage.Kind.USER,
-                "Which sections the Inspector shows, which open by default, and whether their values wrap.",
-                () -> SettingsPage.clearPrefix(s, "inspector."),
-                new WidgetTable(s, widgets));
+                "Use these settings to adjust how widgets are displayed in the inspector.",
+                () -> { SettingsPage.clearPrefix(s, "inspector."); names.clear(); names.addAll(List.of(INSPECTOR_WIDGETS)); table.repaint(); },
+                table);
         return p;
     }
 
-    /** Widget / Show / Open by default / Wrap text, with Up and Down. */
-    private static final class WidgetTable extends JPanel {
-        private final List<String> names;
-        private final Settings s;
-        private final AbstractTableModel model = new AbstractTableModel() {
-            private final String[] cols = {"Widget", "Show", "Open by default", "Wrap text"};
-            @Override public int getRowCount() { return names.size(); }
-            @Override public int getColumnCount() { return 4; }
-            @Override public String getColumnName(int c) { return cols[c]; }
-            @Override public Class<?> getColumnClass(int c) { return c == 0 ? String.class : Boolean.class; }
-            @Override public boolean isCellEditable(int r, int c) { return c > 0 && !(r == 0 && c == 1); }
-            @Override public Object getValueAt(int r, int c) {
-                String n = names.get(r);
-                return switch (c) { case 0 -> n; case 1 -> s.getBool(key(n, "show"), true); case 2 -> s.getBool(key(n, "open"), false); default -> s.getBool(key(n, "wrap"), false); };
+    public static final String[] REQUEST_VIEWS = {"Pretty", "Raw", "Hex", "Headers", "Query params", "Body params", "Cookies", "Attributes"};
+    public static final String[] RESPONSE_VIEWS = {"Pretty", "Raw", "Hex", "Render", "Headers"};
+
+    /** The settings key of one editor view's Show or Wrap text; the prefix is editor.request. or editor.response. */
+    public static String viewKey(String prefix, String view, String what) {
+        return prefix + view.toLowerCase().replace(' ', '-') + "." + what;
+    }
+
+    /** Whether a view is on offer unless set otherwise: the text and rendered views are, the tables are not. */
+    public static boolean viewShownByDefault(String view) {
+        return List.of("Pretty", "Raw", "Hex", "Render").contains(view);
+    }
+
+    private static CheckTable viewsTable(Settings s, String prefix, String[] views, Runnable[] reset) {
+        List<String> names = ordered(s, prefix + "order", views);
+        String[] what = { "show", "wrap" };
+        CheckTable table = new CheckTable(new CheckTable.Rows() {
+            @Override public int count() { return names.size(); }
+            @Override public String name(int r) { return names.get(r); }
+            // The text views wrap or not from their own toolbar; only the table views have the setting.
+            @Override public boolean has(int r, int c) { return c == 0 || !viewShownByDefault(names.get(r)); }
+            // Raw is always on offer: it is the message as it is.
+            @Override public boolean fixed(int r, int c) { return c == 0 && "Raw".equals(names.get(r)); }
+            @Override public boolean get(int r, int c) {
+                if (fixed(r, c)) return true;
+                return s.getBool(viewKey(prefix, names.get(r), what[c]), c == 0 && viewShownByDefault(names.get(r)));
             }
-            @Override public void setValueAt(Object v, int r, int c) {
-                String n = names.get(r);
-                s.setBool(key(n, c == 1 ? "show" : c == 2 ? "open" : "wrap"), Boolean.TRUE.equals(v));
+            @Override public void set(int r, int c, boolean v) { s.setBool(viewKey(prefix, names.get(r), what[c]), v); }
+            @Override public void move(int from, int to) {
+                names.add(to, names.remove(from));
+                s.set(prefix + "order", String.join("|", names));
             }
-        };
-        private static String key(String n, String what) { return "inspector." + n.toLowerCase().replace(' ', '-') + "." + what; }
-        WidgetTable(Settings s, String[] widgets) {
-            super(new BorderLayout(8, 0));
-            this.s = s;
-            setOpaque(false);
-            String order = s.get("inspector.order", "");
-            names = new ArrayList<>(order.isEmpty() ? List.of(widgets) : List.of(order.split("\\|")));
-            JTable t = new JTable(model);
-            Ui.styleTable(t);
-            JButton up = Ui.button("Up"), down = Ui.button("Down");
-            up.addActionListener(e -> move(t, -1));
-            down.addActionListener(e -> move(t, 1));
-            add(Ui.buttonColumn(up, down), BorderLayout.WEST);
-            JScrollPane sp = Ui.scroll(t);
-            sp.setPreferredSize(new Dimension(560, 190));
-            add(sp, BorderLayout.CENTER);
-        }
-        private void move(JTable t, int d) {
-            int i = t.getSelectedRow(), to = i + d;
-            if (i < 0 || to < 0 || to >= names.size()) return;
-            names.add(to, names.remove(i));
-            s.set("inspector.order", String.join("|", names));
-            model.fireTableDataChanged();
-            t.setRowSelectionInterval(to, to);
-        }
+        }, "Type", new String[] { "Show", "Wrap text" }, 0, 242, 244, 241);
+        reset[0] = () -> { SettingsPage.clearPrefix(s, prefix); names.clear(); names.addAll(List.of(views)); table.repaint(); };
+        return table;
     }
 
     public static SettingsPage messageEditor(SuiteContext ctx) {
         Settings s = ctx.settings();
         SettingsPage p = new SettingsPage();
+        Runnable[] resetRequest = new Runnable[1], resetResponse = new Runnable[1];
+        CheckTable requestViews = viewsTable(s, "editor.request.", REQUEST_VIEWS, resetRequest);
+        CheckTable responseViews = viewsTable(s, "editor.response.", RESPONSE_VIEWS, resetResponse);
         p.block("Message editor request views", SettingsPage.Kind.USER,
-                "Which views a request editor offers and whether their text wraps. Raw is always available.",
-                () -> SettingsPage.clearPrefix(s, "editor.request."),
-                new ViewsTable(s, "editor.request.", new String[]{"Pretty", "Raw", "Hex", "Headers", "Query params", "Body params", "Cookies", "Attributes"},
-                        new boolean[]{true, true, true, false, false, false, false, false}));
+                "Use these settings to adjust which views are available from the toolbar above each request and in which order they appear.",
+                () -> resetRequest[0].run(), requestViews);
         p.block("Message editor response views", SettingsPage.Kind.USER,
-                "Which views a response editor offers and whether their text wraps.",
-                () -> SettingsPage.clearPrefix(s, "editor.response."),
-                new ViewsTable(s, "editor.response.", new String[]{"Pretty", "Raw", "Hex", "Render", "Headers"},
-                        new boolean[]{true, true, true, true, false}));
-        JLabel font = Ui.label(s.get("editor.font", "Monospaced " + Theme.FONT_SIZE + "pt"));
+                "Use these settings to adjust which views are available from the toolbar above each response and in which order they appear.",
+                () -> resetResponse[0].run(), responseViews);
+        JTextField font = Ui.field(s.get("editor.font", "Monospaced " + Theme.FONT_SIZE + "pt"));
+        font.setEditable(false);
+        font.setFocusable(false);
+        font.setHorizontalAlignment(SwingConstants.CENTER);
+        font.setPreferredSize(new Dimension(314, 22));
+        JPanel fontRow = new JPanel();
+        fontRow.setLayout(new BoxLayout(fontRow, BoxLayout.X_AXIS));
+        fontRow.setOpaque(false);
         JButton change = Ui.button("Change font ...");
         change.addActionListener(e -> {
             String[] families = GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames();
@@ -110,10 +140,13 @@ public final class InterfacePages {
                 s.set("editor.font", v); font.setText(v);
             }
         });
+        JLabel fontLabel = opentrap.ui.Sections.caption("Font:");
+        for (Component c : new Component[] { fontLabel, Box.createHorizontalStrut(5), font, Box.createHorizontalStrut(5), change }) fontRow.add(c);
+        fontRow.setPreferredSize(new Dimension(fontLabel.getPreferredSize().width + 10 + 314 + change.getPreferredSize().width, 22));
         p.block("HTTP message display", SettingsPage.Kind.USER,
-                "How requests and responses are rendered in every message editor.",
+                "Use these settings to control how HTTP messages are displayed.",
                 () -> SettingsPage.clearPrefix(s, "editor.display."),
-                Ui.row(Ui.label("Font:"), font, change),
+                fontRow, opentrap.ui.Sections.gap(10),
                 SettingsPage.check(s, "editor.display.highlightRequest", true, "Highlight request syntax"),
                 SettingsPage.check(s, "editor.display.highlightResponse", true, "Highlight response syntax"),
                 SettingsPage.check(s, "editor.display.prettyByDefault", true, "Pretty print by default"),
@@ -149,35 +182,6 @@ public final class InterfacePages {
                         "cross-origin-embedder-policy", "cross-origin-opener-policy", "cross-origin-resource-policy", "date", "etag", "expires", "last-modified", "nel",
                         "report-to", "server", "strict-transport-security", "vary", "via", "x-content-type-options", "x-frame-options", "x-xss-protection"), "Enter a new header"));
         return p;
-    }
-
-    /** Type / Show / Wrap text, for the editor views. The Raw row's Show is locked. */
-    private static final class ViewsTable extends JPanel {
-        ViewsTable(Settings s, String prefix, String[] types, boolean[] showDefaults) {
-            super(new BorderLayout());
-            setOpaque(false);
-            AbstractTableModel model = new AbstractTableModel() {
-                private final String[] cols = {"Type", "Show", "Wrap text"};
-                @Override public int getRowCount() { return types.length; }
-                @Override public int getColumnCount() { return 3; }
-                @Override public String getColumnName(int c) { return cols[c]; }
-                @Override public Class<?> getColumnClass(int c) { return c == 0 ? String.class : Boolean.class; }
-                @Override public boolean isCellEditable(int r, int c) { return c > 0 && !(c == 1 && "Raw".equals(types[r])); }
-                @Override public Object getValueAt(int r, int c) {
-                    String k = prefix + types[r].toLowerCase().replace(' ', '-');
-                    return switch (c) { case 0 -> types[r]; case 1 -> s.getBool(k + ".show", showDefaults[r]); default -> s.getBool(k + ".wrap", false); };
-                }
-                @Override public void setValueAt(Object v, int r, int c) {
-                    String k = prefix + types[r].toLowerCase().replace(' ', '-');
-                    s.setBool(k + (c == 1 ? ".show" : ".wrap"), Boolean.TRUE.equals(v));
-                }
-            };
-            JTable t = new JTable(model);
-            Ui.styleTable(t);
-            JScrollPane sp = Ui.scroll(t);
-            sp.setPreferredSize(new Dimension(560, 22 * types.length + 30));
-            add(sp, BorderLayout.CENTER);
-        }
     }
 
     /** A list with Remove / Clear and an Add field, persisted as newline-separated text. */

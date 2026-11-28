@@ -232,11 +232,12 @@ public class MessageEditor extends JPanel {
         JScrollPane rawScroll = Ui.scroll(rawArea);
         rawScroll.setBorder(null);
         rawScroll.setRowHeaderView(new LineGutter(rawArea));
-        views.addTab("Pretty", prettyScroll);
-        views.addTab("Raw", rawScroll);
-        views.addTab("Hex", hexView);
-        if ((flags & RESPONSE) != 0) views.addTab("Render", Ui.scroll(renderPane));
-        views.addChangeListener(e -> onViewChanged());
+        prettyView = prettyScroll;
+        rawView = rawScroll;
+        renderView = Ui.scroll(renderPane);
+        applyViewSettings();
+        views.addChangeListener(e -> { if (!rebuildingViews) onViewChanged(); });
+        watchSettings(this);
 
         noteLabel.setFont(Ui.PLAIN);
         noteLabel.setForeground(Theme.MUTED);
@@ -299,7 +300,7 @@ public class MessageEditor extends JPanel {
         add(column, BorderLayout.CENTER);
         // One Inspector per request/response pair, on the far-right (response)
         // editor. Request-only editors (the left pane) show no strip.
-        if ((flags & RESPONSE) != 0) { dock = buildRightDock(); add(dock, BorderLayout.EAST); }
+        if ((flags & RESPONSE) != 0) { dock = buildRightDock(); add(dock, BorderLayout.EAST); placeDock(); }
 
         DocumentListener edit = new DocumentListener() {
             public void insertUpdate(DocumentEvent e)  { onEdit(); }
@@ -472,6 +473,8 @@ public class MessageEditor extends JPanel {
         // Early layout passes report a tiny width; wait for a real one.
         if (inspectorDecided || !isShowing() || getWidth() < 300) return;
         inspectorDecided = true;
+        // Settings > Side panel can keep it collapsed until it is asked for.
+        if (settings() != null && "collapsed".equals(settings().get("sidepanel.mode", "auto"))) return;
         // Beside a pair the dock has the whole pair's width to draw on.
         int room = dockDetached && dock != null && dock.getParent() != null ? dock.getParent().getWidth() : getWidth();
         if (room >= (dockDetached ? 900 : INSPECTOR_AUTO_OPEN_WIDTH) && !inspectorBtn.isSelected()
@@ -509,7 +512,7 @@ public class MessageEditor extends JPanel {
         strip.add(inspectorBtn);
         strip.add(notesBtn);
         strip.add(actionsBtn);
-        JPanel stripWrap = new JPanel(new BorderLayout());
+        stripWrap = new JPanel(new BorderLayout());
         stripWrap.setBackground(Theme.BG);
         stripWrap.setBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, Theme.BORDER));
         stripWrap.add(strip, BorderLayout.NORTH);
@@ -545,7 +548,8 @@ public class MessageEditor extends JPanel {
     private void show(String title, JComponent content) {
         flyout.removeAll();
         flyout.setBackground(Theme.BG);
-        flyout.setBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, Theme.BORDER));
+        boolean onLeft = BorderLayout.WEST.equals(dockSide());
+        flyout.setBorder(BorderFactory.createMatteBorder(0, onLeft ? 0 : 1, 0, onLeft ? 1 : 0, Theme.BORDER));
         JPanel head = new JPanel(new BorderLayout());
         head.setBackground(Theme.BG);
         head.setBorder(BorderFactory.createCompoundBorder(
@@ -893,7 +897,192 @@ public class MessageEditor extends JPanel {
         return views.getSelectedComponent() == prettyScroll() ? prettyPane : rawArea;
     }
 
-    private Component prettyScroll() { return views.getComponentAt(0); }
+    private Component prettyScroll() { return prettyView; }
+
+    private JScrollPane prettyView, rawView, renderView;
+    private boolean rebuildingViews;
+    private String viewSignature;
+    private final java.util.Map<String, PartsView> partsViews = new java.util.HashMap<>();
+
+    private Settings settings() { return ctx == null ? null : ctx.settings(); }
+
+    /** The settings prefix of this editor's views: a response editor's or a request editor's. */
+    private String viewPrefix() { return (flags & RESPONSE) != 0 ? "editor.response." : "editor.request."; }
+
+    /**
+     * Offer the views Settings > User interface > Message editor has ticked,
+     * in its order. Raw is always among them.
+     */
+    private void applyViewSettings() {
+        Settings st = settings();
+        boolean response = (flags & RESPONSE) != 0;
+        String[] all = response ? opentrap.ui.settings.InterfacePages.RESPONSE_VIEWS : opentrap.ui.settings.InterfacePages.REQUEST_VIEWS;
+        List<String> order = st == null ? List.of(all) : opentrap.ui.settings.InterfacePages.ordered(st, viewPrefix() + "order", all);
+        List<String> shown = new ArrayList<>();
+        StringBuilder sig = new StringBuilder();
+        for (String v : order) {
+            boolean def = opentrap.ui.settings.InterfacePages.viewShownByDefault(v);
+            boolean on = "Raw".equals(v) || (st == null ? def : st.getBool(opentrap.ui.settings.InterfacePages.viewKey(viewPrefix(), v, "show"), def));
+            boolean wrap = st != null && st.getBool(opentrap.ui.settings.InterfacePages.viewKey(viewPrefix(), v, "wrap"), false);
+            if (on) { shown.add(v); sig.append(v).append(wrap ? "+|" : "|"); }
+        }
+        if (sig.toString().equals(viewSignature)) return;
+        viewSignature = sig.toString();
+        String was = views.getSelectedIndex() >= 0 ? views.getTitleAt(views.getSelectedIndex()) : null;
+        rebuildingViews = true;
+        try {
+            views.removeAll();
+            for (String v : shown) {
+                switch (v) {
+                    case "Pretty" -> views.addTab(v, prettyView);
+                    case "Raw" -> views.addTab(v, rawView);
+                    case "Hex" -> views.addTab(v, hexView);
+                    case "Render" -> views.addTab(v, renderView);
+                    default -> {
+                        PartsView pv = partsViews.computeIfAbsent(v, PartsView::new);
+                        pv.setWrap(st != null && st.getBool(opentrap.ui.settings.InterfacePages.viewKey(viewPrefix(), v, "wrap"), false));
+                        views.addTab(v, pv);
+                    }
+                }
+            }
+            int keep = was == null ? -1 : views.indexOfTab(was);
+            if (views.getTabCount() > 0) views.setSelectedIndex(keep >= 0 ? keep : 0);
+        } finally { rebuildingViews = false; }
+        if (was != null) onViewChanged();
+    }
+
+    /** A message's headers, parameters, cookies or attributes as a table of names and values. */
+    private final class PartsView extends JPanel {
+        private final String kind;
+        private final javax.swing.table.DefaultTableModel model = new javax.swing.table.DefaultTableModel(new Object[] { "Name", "Value" }, 0) {
+            @Override public boolean isCellEditable(int r, int c) { return false; }
+        };
+        private final JTable table = new JTable(model);
+        private boolean wrap;
+
+        PartsView(String kind) {
+            super(new BorderLayout());
+            this.kind = kind;
+            Ui.styleTable(table);
+            table.setAutoResizeMode(JTable.AUTO_RESIZE_LAST_COLUMN);
+            table.getColumnModel().getColumn(0).setPreferredWidth(220);
+            table.getColumnModel().getColumn(1).setPreferredWidth(600);
+            JScrollPane sp = Ui.scroll(table);
+            sp.setBorder(null);
+            add(sp, BorderLayout.CENTER);
+            table.addComponentListener(new java.awt.event.ComponentAdapter() {
+                @Override public void componentResized(java.awt.event.ComponentEvent e) { fitRows(); }
+            });
+        }
+
+        void setWrap(boolean on) {
+            wrap = on;
+            table.getColumnModel().getColumn(1).setCellRenderer(on ? new WrapCell() : null);
+            fitRows();
+        }
+
+        void fill(HttpMessage m) {
+            model.setRowCount(0);
+            if (m == null || m.raw().length == 0) return;
+            List<String[]> rows = switch (kind) {
+                case "Headers" -> inspector.headerRows(m);
+                case "Query params" -> m.isRequest() ? inspector.rows(m, Param.Type.URL) : List.<String[]>of();
+                case "Body params" -> m.isRequest() ? inspector.rows(m, Param.Type.BODY, Param.Type.JSON, Param.Type.XML, Param.Type.MULTIPART) : List.<String[]>of();
+                case "Cookies" -> m.isRequest() ? inspector.rows(m, Param.Type.COOKIE) : List.<String[]>of();
+                default -> inspector.attributeRows(m, m.isRequest());
+            };
+            for (String[] r : rows) model.addRow(new Object[] { r[0], r[1] });
+            fitRows();
+        }
+
+        /** With wrapping on, each row is as tall as its value needs at the column's width. */
+        private void fitRows() {
+            int plain = Theme.FONT_SIZE + 7;
+            if (!wrap) { if (table.getRowHeight() != plain) table.setRowHeight(plain); return; }
+            int w = table.getColumnModel().getColumn(1).getWidth();
+            if (w <= 0) return;
+            JTextArea probe = new WrapCell();
+            for (int r = 0; r < table.getRowCount(); r++) {
+                probe.setText(String.valueOf(model.getValueAt(r, 1)));
+                probe.setSize(w, Short.MAX_VALUE);
+                int h = Math.max(plain, probe.getPreferredSize().height);
+                if (table.getRowHeight(r) != h) table.setRowHeight(r, h);
+            }
+        }
+    }
+
+    /** A table cell whose text wraps onto as many lines as it needs. */
+    private static final class WrapCell extends JTextArea implements javax.swing.table.TableCellRenderer {
+        WrapCell() {
+            setLineWrap(true);
+            setWrapStyleWord(false);
+            setFont(Ui.PLAIN);
+            setBorder(Ui.pad(1, 4, 1, 4));
+        }
+        @Override public Component getTableCellRendererComponent(JTable t, Object v, boolean sel, boolean focus, int row, int col) {
+            setText(v == null ? "" : String.valueOf(v));
+            setBackground(sel ? t.getSelectionBackground() : t.getBackground());
+            setForeground(sel ? t.getSelectionForeground() : t.getForeground());
+            return this;
+        }
+    }
+
+    // ---- settings that reach every editor ----
+
+    private static final java.util.Set<MessageEditor> LIVE =
+            java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>()));
+    private static final java.util.Set<Settings> WATCHED =
+            java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>()));
+
+    /**
+     * One listener per settings store tells every editor still in use when a
+     * setting of the editor or its side panel changes. Editors are held
+     * weakly, so the store does not keep closed ones alive.
+     */
+    private static void watchSettings(MessageEditor e) {
+        Settings st = e.settings();
+        if (st == null) return;
+        LIVE.add(e);
+        if (!WATCHED.add(st)) return;
+        st.addListener(key -> {
+            if (key == null || !(key.startsWith("editor.request.") || key.startsWith("editor.response.")
+                    || key.startsWith("inspector.") || key.startsWith("sidepanel."))) return;
+            SwingUtilities.invokeLater(() -> {
+                List<MessageEditor> all;
+                synchronized (LIVE) { all = new ArrayList<>(LIVE); }
+                for (MessageEditor ed : all) {
+                    if (ed.settings() != st) continue;
+                    if (key.startsWith("editor.")) ed.applyViewSettings();
+                    else if (key.startsWith("inspector.")) ed.inspector.rebuild();
+                    else ed.placeDock();
+                }
+            });
+        });
+    }
+
+    /** Which edge the side panel stands at: BorderLayout.EAST unless Settings > Side panel says left. */
+    public String dockSide() {
+        Settings st = settings();
+        return st != null && "left".equals(st.get("sidepanel.position", "right")) ? BorderLayout.WEST : BorderLayout.EAST;
+    }
+
+    /** Stand the side panel at the edge the setting names, wherever it is hosted. */
+    private void placeDock() {
+        if (dock == null || stripWrap == null) return;
+        boolean left = BorderLayout.WEST.equals(dockSide());
+        dock.remove(stripWrap);
+        dock.add(stripWrap, left ? BorderLayout.WEST : BorderLayout.EAST);
+        stripWrap.setBorder(BorderFactory.createMatteBorder(0, left ? 0 : 1, 0, left ? 1 : 0, Theme.BORDER));
+        flyout.setBorder(BorderFactory.createMatteBorder(0, left ? 0 : 1, 0, left ? 1 : 0, Theme.BORDER));
+        Container host = dock.getParent();
+        if (host != null && host.getLayout() instanceof BorderLayout) {
+            host.remove(dock);
+            host.add(dock, dockSide());
+            host.revalidate();
+            host.repaint();
+        }
+    }
+    private JPanel stripWrap;
 
     private void loadActiveFromMessage() {
         updating = true;
@@ -936,6 +1125,7 @@ public class MessageEditor extends JPanel {
 
     private void refreshViews() {
         hexView.setData(message.raw());
+        if (views.getSelectedComponent() instanceof PartsView pv) pv.fill(message);
         inspector.rebuild();
         for (Runnable r : messageListeners) r.run();
         applyHideWhenEmpty();
@@ -1311,14 +1501,22 @@ public class MessageEditor extends JPanel {
             // section is listed, an empty one with a count of 0, since rows can be
             // added to it; elsewhere a section appears only when it has rows.
             listEmpty = paired != null && paired.editable;
-            if (req != null && req.raw().length > 0) {
-                addSection("Request attributes", attributeRows(req, true));
-                addIfAny("Request query parameters", rows(req, Param.Type.URL));
-                addIfAny("Request body parameters", rows(req, Param.Type.BODY, Param.Type.JSON, Param.Type.XML, Param.Type.MULTIPART));
-                addIfAny("Request cookies", rows(req, Param.Type.COOKIE));
-                addIfAny("Request headers", headerRows(req));
+            // Settings > Side panel > Inspector widgets: which are shown, and in what order.
+            Settings st = settings();
+            String[] all = opentrap.ui.settings.InterfacePages.INSPECTOR_WIDGETS;
+            boolean haveReq = req != null && req.raw().length > 0, haveResp = resp != null && resp.raw().length > 0;
+            for (String widget : st == null ? List.of(all) : opentrap.ui.settings.InterfacePages.ordered(st, "inspector.order", all)) {
+                if (st != null && !st.getBool(opentrap.ui.settings.InterfacePages.inspectorKey(widget, "show"), true)) continue;
+                switch (widget) {
+                    case "Request attributes" -> { if (haveReq) addSection(widget, attributeRows(req, true)); }
+                    case "Request query parameters" -> { if (haveReq) addIfAny(widget, rows(req, Param.Type.URL)); }
+                    case "Request body parameters" -> { if (haveReq) addIfAny(widget, rows(req, Param.Type.BODY, Param.Type.JSON, Param.Type.XML, Param.Type.MULTIPART)); }
+                    case "Request cookies" -> { if (haveReq) addIfAny(widget, rows(req, Param.Type.COOKIE)); }
+                    case "Request headers" -> { if (haveReq) addIfAny(widget, headerRows(req)); }
+                    case "Response headers" -> { if (haveResp) addIfAny(widget, headerRows(resp)); }
+                    default -> { }
+                }
             }
-            if (resp != null && resp.raw().length > 0) addIfAny("Response headers", headerRows(resp));
             cards.show(holder, stack.getComponentCount() == 0 ? "empty" : "stack");
             stack.revalidate();
             stack.repaint();
@@ -1337,16 +1535,25 @@ public class MessageEditor extends JPanel {
         }
 
         private boolean listEmpty;
+        /** Sections the user has opened or closed by hand, which stay so while the message changes. */
+        private final java.util.Map<String, Boolean> opened = new java.util.HashMap<>();
+        /** Whether the section being built wraps its values. */
+        private boolean wrapValues;
 
         private void addIfAny(String titleText, List<String[]> data) {
             if (!data.isEmpty() || (listEmpty && titleText.startsWith("Request"))) addSection(titleText, data);
         }
 
         private void addSection(String titleText, List<String[]> data) {
+            Settings st = settings();
+            wrapValues = st != null && st.getBool(opentrap.ui.settings.InterfacePages.inspectorKey(titleText, "wrap"), false);
             final JComponent body = buildTable(data, "Request attributes".equals(titleText));
-            body.setVisible(false); // collapsed by default
+            // Open as it was left; a section not yet touched follows "Open by default".
+            Boolean left = opened.get(titleText);
+            boolean open = left != null ? left : st != null && st.getBool(opentrap.ui.settings.InterfacePages.inspectorKey(titleText, "open"), false);
+            body.setVisible(open);
 
-            JLabel chevron = new JLabel(Glyphs.chevron(22, Theme.TEXT, 1, 1.3f));
+            JLabel chevron = new JLabel(Glyphs.chevron(22, Theme.TEXT, open ? 2 : 1, 1.3f));
             JLabel title = new JLabel(titleText);
             title.setFont(Ui.PLAIN);
             title.setForeground(Theme.TEXT);
@@ -1371,6 +1578,7 @@ public class MessageEditor extends JPanel {
             Runnable toggle = () -> {
                 boolean show = !body.isVisible();
                 body.setVisible(show);
+                opened.put(titleText, show);
                 chevron.setIcon(Glyphs.chevron(22, Theme.TEXT, show ? 2 : 1, 1.3f));
                 stack.revalidate();
             };
@@ -1488,6 +1696,31 @@ public class MessageEditor extends JPanel {
             sp.setBorder(null);
             sp.setPreferredSize(new Dimension(240, h));
             sp.setMaximumSize(new Dimension(Integer.MAX_VALUE, h));
+            if (wrapValues) {
+                // Each row grows to show its whole value, and the section with it.
+                t.getColumnModel().getColumn(1).setCellRenderer(new WrapCell());
+                int head = t.getTableHeader().getPreferredSize().height + 2;
+                t.addComponentListener(new java.awt.event.ComponentAdapter() {
+                    @Override public void componentResized(java.awt.event.ComponentEvent e) {
+                        int w = t.getColumnModel().getColumn(1).getWidth();
+                        if (w <= 0) return;
+                        JTextArea probe = new WrapCell();
+                        int total = head;
+                        for (int r = 0; r < t.getRowCount(); r++) {
+                            probe.setText(data.get(r)[1]);
+                            probe.setSize(w, Short.MAX_VALUE);
+                            int rh = Math.max(20, probe.getPreferredSize().height);
+                            if (t.getRowHeight(r) != rh) t.setRowHeight(r, rh);
+                            total += rh;
+                        }
+                        if (sp.getPreferredSize().height != total) {
+                            sp.setPreferredSize(new Dimension(240, total));
+                            sp.setMaximumSize(new Dimension(Integer.MAX_VALUE, total));
+                            stack.revalidate();
+                        }
+                    }
+                });
+            }
             sp.setAlignmentX(LEFT_ALIGNMENT);
             col.add(sp);
             JPanel foot = new JPanel(new FlowLayout(FlowLayout.RIGHT, 2, 2));
@@ -1517,7 +1750,7 @@ public class MessageEditor extends JPanel {
             if (JOptionPane.showConfirmDialog(this, f, "Add", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION && !name.getText().isBlank()) {
                 String line = name.getText().strip() + ": " + value.getText();
                 rawArea.insert(line + "\n", Math.max(0, rawArea.getText().indexOf("\n") + 1));
-                views.setSelectedIndex(1);
+                views.setSelectedComponent(rawView);
             }
         }
 
