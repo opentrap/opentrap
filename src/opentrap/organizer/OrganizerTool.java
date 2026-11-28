@@ -30,6 +30,8 @@ public class OrganizerTool implements ToolModule {
     private MessageEditor reqView, respView;
     private JTextArea notes;
     private final CardLayout tableCards = new CardLayout();
+    private final CardLayout contentsCards = new CardLayout();
+    private JPanel contentsArea;
     private JPanel tableArea;
 
     // The collections pane.
@@ -110,9 +112,16 @@ public class OrganizerTool implements ToolModule {
         contents.add(buildFilterBar(), BorderLayout.NORTH);
         contents.add(split, BorderLayout.CENTER);
 
+        // An empty collection shows only a full-pane hint, with no filter bar or
+        // message editors, exactly as the reference does; they return with the
+        // first saved item.
+        contentsArea = new JPanel(contentsCards);
+        contentsArea.add(contents, "full");
+        contentsArea.add(emptyState(), "collection-empty");
+
         JTabbedPane sub = new JTabbedPane();
         sub.setFont(Ui.PLAIN);
-        sub.addTab("Contents", contents);
+        sub.addTab("Contents", contentsArea);
 
         JPanel right = new JPanel(new BorderLayout());
         right.add(buildCollectionHeader(), BorderLayout.NORTH);
@@ -315,9 +324,9 @@ public class OrganizerTool implements ToolModule {
     }
 
     private void updateEmpty() {
-        if (tableArea != null) {
-            tableCards.show(tableArea, model.getRowCount() == 0 ? "empty" : "table");
-        }
+        boolean empty = model.getRowCount() == 0;
+        if (tableArea != null) tableCards.show(tableArea, empty ? "empty" : "table");
+        if (contentsArea != null) contentsCards.show(contentsArea, empty ? "collection-empty" : "full");
     }
 
     private void showSelected() {
