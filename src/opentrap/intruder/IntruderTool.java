@@ -46,6 +46,11 @@ public class IntruderTool implements ToolModule {
             payloads.setStartAction(() -> startAttack(this));
             payloads.setAttack(positions.attackType(), positions.positionCount());
             if (ctx != null) options.applyDefaults(ctx.settings());
+            positions.setAppendPlacement(() -> ctx != null
+                    && "append".equals(ctx.settings().get(IntruderSettingsPanel.AUTO_PLACE, "replace")));
+            // Where the side panel stands and how it opens come from Settings > Tools > Intruder.
+            final boolean leftSide = ctx != null && "left".equals(ctx.settings().get(IntruderSettingsPanel.SIDE_POSITION, "right"));
+            final boolean startCollapsed = ctx != null && "collapsed".equals(ctx.settings().get(IntruderSettingsPanel.SIDE_MODE, "auto"));
 
             // Single-view layout, as in the reference: the attack header, target row
             // and positions editor on the left; on the right the Payloads, Resource
@@ -73,7 +78,7 @@ public class IntruderTool implements ToolModule {
             final int[] sideWidth = { 455 };
             final Runnable place = () -> {
                 int right = 34 + (side.isVisible() ? sideWidth[0] : 0);
-                if (split.getWidth() > right + 200) split.setDividerLocation(split.getWidth() - right - split.getDividerSize());
+                if (split.getWidth() > right + 200) split.setDividerLocation(leftSide ? right : split.getWidth() - right - split.getDividerSize());
             };
             final Runnable[] retitle = new Runnable[1];
             final String[] shown = { "Payloads" };
@@ -105,7 +110,7 @@ public class IntruderTool implements ToolModule {
 
             JPanel stripWrap = new JPanel(new BorderLayout());
             stripWrap.setBackground(opentrap.ui.Theme.BG);
-            stripWrap.setBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, Ui.GRID));
+            stripWrap.setBorder(BorderFactory.createMatteBorder(0, leftSide ? 0 : 1, 0, leftSide ? 1 : 0, Ui.GRID));
             stripWrap.add(strip, BorderLayout.NORTH);
             stripWrap.add(opentrap.ui.SidePanel.gear("Intruder settings", () -> {
                 if (ctx != null) opentrap.ui.SettingsDialog.open(SwingUtilities.getWindowAncestor(this), ctx, "Intruder");
@@ -114,25 +119,60 @@ public class IntruderTool implements ToolModule {
             JPanel right = new JPanel(new BorderLayout());
             right.setBackground(opentrap.ui.Theme.BG);
             right.add(side, BorderLayout.CENTER);
-            right.add(stripWrap, BorderLayout.EAST);
+            right.add(stripWrap, leftSide ? BorderLayout.WEST : BorderLayout.EAST);
 
-            split.setLeftComponent(positions);
-            split.setRightComponent(right);
+            split.setLeftComponent(leftSide ? right : positions);
+            split.setRightComponent(leftSide ? positions : right);
             split.setDividerSize(1);
-            split.setResizeWeight(1.0);
+            split.setResizeWeight(leftSide ? 0.0 : 1.0);
+            if (startCollapsed) { group.clearSelection(); side.setVisible(false); }
             // The side panel opens at the reference's width whatever the window's.
             split.addComponentListener(new java.awt.event.ComponentAdapter() {
                 int last = -1;
+                boolean sized;
                 @Override public void componentResized(java.awt.event.ComponentEvent e) {
+                    // Auto-expanded means open only when there is room beside the editor.
+                    if (!sized && split.getWidth() > 0) {
+                        sized = true;
+                        if (!startCollapsed && split.getWidth() < 34 + 455 + 420) { group.clearSelection(); side.setVisible(false); }
+                    }
                     // Leave the divider alone once it has been dragged somewhere else.
                     if (last >= 0 && Math.abs(split.getDividerLocation() - last) > 1) return;
                     SwingUtilities.invokeLater(() -> {
                         place.run();
-                        last = split.getWidth() - 34 - (side.isVisible() ? sideWidth[0] : 0) - split.getDividerSize();
+                        int w = 34 + (side.isVisible() ? sideWidth[0] : 0);
+                        last = leftSide ? w : split.getWidth() - w - split.getDividerSize();
                     });
                 }
             });
             add(split, BorderLayout.CENTER);
+        }
+
+        /** The attack's configuration (type, payloads, resource pool, settings), not its target or request. */
+        java.util.Map<String, String> config() {
+            java.util.Map<String, String> m = new java.util.LinkedHashMap<>();
+            m.put("attackType", positions.attackType().name());
+            for (java.util.Map.Entry<String, String> e : opentrap.ui.FormState.capture(payloads).entrySet()) m.put("payloads/" + e.getKey(), e.getValue());
+            for (java.util.Map.Entry<String, String> e : opentrap.ui.FormState.capture(resourcePool).entrySet()) m.put("pool/" + e.getKey(), e.getValue());
+            for (java.util.Map.Entry<String, String> e : opentrap.ui.FormState.capture(options).entrySet()) m.put("settings/" + e.getKey(), e.getValue());
+            return m;
+        }
+
+        void applyConfig(java.util.Map<String, String> m) {
+            try { positions.setAttackType(AttackType.valueOf(m.getOrDefault("attackType", positions.attackType().name()))); }
+            catch (IllegalArgumentException ignored) { }
+            payloads.setAttack(positions.attackType(), positions.positionCount());
+            opentrap.ui.FormState.apply(payloads, under(m, "payloads/"));
+            opentrap.ui.FormState.apply(resourcePool, under(m, "pool/"));
+            opentrap.ui.FormState.apply(options, under(m, "settings/"));
+        }
+
+        private static java.util.Map<String, String> under(java.util.Map<String, String> m, String prefix) {
+            java.util.Map<String, String> out = new java.util.LinkedHashMap<>();
+            for (java.util.Map.Entry<String, String> e : m.entrySet()) {
+                if (e.getKey().startsWith(prefix)) out.put(e.getKey().substring(prefix.length()), e.getValue());
+            }
+            return out;
         }
 
         /** Concurrency from the chosen resource pool. */
@@ -156,6 +196,11 @@ public class IntruderTool implements ToolModule {
         // Settings > Intruder holds the defaults a new attack tab starts with;
         // the per-attack values stay on each tab's Settings pane.
         opentrap.ui.SettingsDialog.register("Intruder", () -> new IntruderSettingsPanel(ctx.settings()));
+        SimpleListGenerator.customLists = () -> {
+            if (!"custom".equals(ctx.settings().get(IntruderSettingsPanel.LISTS, "builtin"))) return null;
+            String dir = ctx.settings().get(IntruderSettingsPanel.LISTS_DIR, "");
+            return dir.isBlank() ? null : new java.io.File(dir);
+        };
         ctx.registerSink("intruder", (svc, req, resp, cap) ->
                 SwingUtilities.invokeLater(() -> {
                     AttackTab t = newTab(null);
@@ -168,7 +213,13 @@ public class IntruderTool implements ToolModule {
 
     /** Open a new attack tab holding the example request, and select it. */
     private AttackTab newTab(String title) {
+        List<AttackTab> before = attackTabs();
         AttackTab t = new AttackTab();
+        // A new tab may start as a copy of the first or the last tab's configuration.
+        String start = ctx == null ? "default" : ctx.settings().get(IntruderSettingsPanel.NEW_TAB, "default");
+        if (!before.isEmpty() && !"default".equals(start)) {
+            t.applyConfig(("first".equals(start) ? before.get(0) : before.get(before.size() - 1)).config());
+        }
         String name = title != null && !title.isBlank() ? title : String.valueOf(tabCounter.incrementAndGet());
         tabs.addTab(name, t);
         opentrap.ui.TabStrip.closable(tabs, tabs.indexOfComponent(t));

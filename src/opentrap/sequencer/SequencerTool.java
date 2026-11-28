@@ -140,39 +140,195 @@ public class SequencerTool implements ToolModule {
     // ================================================================
 
     private JComponent buildOptions() {
-        optCount       = Ui.check("character count", true);
-        optTransitions = Ui.check("transitions", true);
+        optCount       = Ui.check("Count", true);
+        optTransitions = Ui.check("Transitions", true);
         optMonobit     = Ui.check("FIPS monobit", true);
         optPoker       = Ui.check("FIPS poker", true);
         optRuns        = Ui.check("FIPS runs", true);
-        optLongRun     = Ui.check("FIPS long runs", true);
-        optChiSquare   = Ui.check("chi-square (bit distribution)", true);
-        optSerial      = Ui.check("serial correlation (lag-1)", true);
-        optCompression = Ui.check("compression", true);
+        optLongRun     = Ui.check("FIPS long run", true);
+        optSpectral    = Ui.check("Spectral", true);
+        optSerial      = Ui.check("Correlation", true);
+        optCompression = Ui.check("Compression", true);
+        optChiSquare   = Ui.check("Chi-square", true);
+        if (threadsField == null) threadsField = Ui.shortField("5");
+        if (throttleField == null) throttleField = Ui.shortField("0");
 
-        JPanel body = Ui.vbox(
-            Ui.heading("Live capture"),
-            Ui.form("Number of threads:", threadsField == null ? (threadsField = Ui.shortField("5")) : threadsField,
-                    "Throttle between requests (milliseconds):", throttleField == null ? (throttleField = Ui.shortField("0")) : throttleField),
-            Box.createVerticalStrut(15),
-            Ui.heading("Character-level analysis"),
-            optCount,
-            optTransitions,
-            Box.createVerticalStrut(15),
-            Ui.heading("Bit-level analysis"),
-            optMonobit,
-            optPoker,
-            optRuns,
-            optLongRun,
-            optChiSquare,
-            optSerial,
-            optCompression
-        );
-        body.setBorder(Ui.pad(12, 12, 12, 12));
+        // "Ignore tokens whose length deviates by [5] characters", on one line.
+        optIgnoreLength.setBorder(null);
+        JPanel ignore = line(22, optIgnoreLength, 5, deviationField, 5, opentrap.ui.Sections.caption("characters"));
+        // The two fields above stand in the same column as this one.
+        int column = optIgnoreLength.getPreferredSize().width;
+        JLabel threadsLabel = opentrap.ui.Sections.caption("Number of threads:");
+        JLabel throttleLabel = opentrap.ui.Sections.caption("Throttle between requests (milliseconds):");
+        threadsLabel.setPreferredSize(new Dimension(column, 22));
+        throttleLabel.setPreferredSize(new Dimension(column, 22));
 
-        JPanel panel = new JPanel(new BorderLayout());
-        panel.add(body, BorderLayout.NORTH);
-        return Ui.scroll(panel);
+        ButtonGroup pad = new ButtonGroup();
+        pad.add(padStart);
+        pad.add(padEnd);
+        padStart.setBorder(null);
+        padEnd.setBorder(null);
+        JPanel padRow = line(16, Ui.label("Pad short tokens at:"), 5, padStart, 5, padEnd);
+        JPanel padWith = line(22, Ui.label("Pad with (single character or 2-digit ASCII hex code):"), 5, padCharField);
+
+        // The bit-level tests stand in two columns.
+        JPanel bitTests = new JPanel(new GridBagLayout());
+        bitTests.setOpaque(false);
+        JCheckBox[][] columns = { { optMonobit, optPoker, optRuns, optLongRun }, { optSpectral, optSerial, optCompression, optChiSquare } };
+        GridBagConstraints gc = new GridBagConstraints();
+        gc.anchor = GridBagConstraints.LINE_START;
+        for (int col = 0; col < columns.length; col++) {
+            for (int row = 0; row < columns[col].length; row++) {
+                JCheckBox box = columns[col][row];
+                box.setBorder(Ui.pad(0, 2, 0, 0));
+                box.setPreferredSize(new Dimension(box.getPreferredSize().width, 20));
+                gc.gridx = col;
+                gc.gridy = row;
+                gc.insets = new Insets(0, 0, row < columns[col].length - 1 ? 5 : 0, col == 0 ? 42 : 0);
+                bitTests.add(box, gc);
+            }
+        }
+
+        opentrap.ui.OptionsPage page = new opentrap.ui.OptionsPage();
+        page.section("Live capture",
+                Ui.note("Use these settings to control the engine used for making HTTP requests and harvesting tokens when performing the live capture."),
+                line(22, threadsLabel, 5, threadsField),
+                line(22, throttleLabel, 5, throttleField),
+                ignore);
+        page.section("Token handling",
+                Ui.note("Use these settings to control how tokens are handled during analysis."),
+                padRow, padWith, optBase64);
+        page.section("Token analysis",
+                Ui.note("Use these settings to control the types of analysis performed by Sequencer."),
+                optCount, optTransitions,
+                opentrap.ui.Sections.gap(5),
+                opentrap.ui.Sections.text("The options below control the types of analysis that is performed at the bit level."),
+                opentrap.ui.Sections.gap(5),
+                bitTests);
+        return page;
+    }
+
+    /** Components on one line of the given height, with gaps between them: height, component, gap, component, ... */
+    private static JPanel line(int height, Object... parts) {
+        JPanel p = new JPanel();
+        p.setLayout(new BoxLayout(p, BoxLayout.X_AXIS));
+        p.setOpaque(false);
+        int width = 0;
+        for (Object o : parts) {
+            Component c = o instanceof Integer gap ? Box.createHorizontalStrut(gap) : (Component) o;
+            if (c instanceof JComponent jc) jc.setAlignmentY(Component.CENTER_ALIGNMENT);
+            width += c.getPreferredSize().width;
+            p.add(c);
+        }
+        p.setPreferredSize(new Dimension(width, height));
+        return p;
+    }
+
+    // Token handling and the extra tests, set on the Settings page.
+    private JCheckBox optSpectral;
+    private final JCheckBox optIgnoreLength = Ui.check("Ignore tokens whose length deviates by", true);
+    private final JTextField deviationField = Ui.shortField("5");
+    private final JRadioButton padStart = Ui.radio("Start", true);
+    private final JRadioButton padEnd = Ui.radio("End", false);
+    private final JTextField padCharField = Ui.shortField("0");
+    private final JCheckBox optBase64 = Ui.check("Base64-decode before analyzing", false);
+
+    /**
+     * The sample as the analysis sees it: decoded from Base64 if asked, without
+     * the tokens whose length strays too far from the commonest length, and
+     * with the short ones padded out to the longest.
+     */
+    private List<String> prepare(List<String> raw) {
+        return prepare(raw, optBase64.isSelected(), optIgnoreLength.isSelected() ? parseInt(deviationField.getText(), 5) : -1,
+                padStart.isSelected(), padChar(padCharField.getText()));
+    }
+
+    /** The padding character: one character as typed, or two hex digits naming its code. */
+    static char padChar(String text) {
+        String t = text == null ? "" : text;
+        if (t.length() == 2) {
+            try { return (char) Integer.parseInt(t, 16); } catch (NumberFormatException ignored) { }
+        }
+        return t.isEmpty() ? '0' : t.charAt(0);
+    }
+
+    static List<String> prepare(List<String> raw, boolean base64, int deviation, boolean padAtStart, char pad) {
+        List<String> out = new ArrayList<>(raw.size());
+        for (String t : raw) {
+            if (base64) {
+                try {
+                    String clean = t.strip().replace('-', '+').replace('_', '/');
+                    out.add(new String(java.util.Base64.getMimeDecoder().decode(clean), java.nio.charset.StandardCharsets.ISO_8859_1));
+                    continue;
+                } catch (IllegalArgumentException ignored) { }
+            }
+            out.add(t);
+        }
+        if (deviation >= 0 && !out.isEmpty()) {
+            Map<Integer, Integer> lengths = new java.util.HashMap<>();
+            for (String t : out) lengths.merge(t.length(), 1, Integer::sum);
+            int usual = 0, most = -1;
+            for (Map.Entry<Integer, Integer> e : lengths.entrySet()) {
+                if (e.getValue() > most || (e.getValue() == most && e.getKey() > usual)) { most = e.getValue(); usual = e.getKey(); }
+            }
+            final int centre = usual;
+            out.removeIf(t -> Math.abs(t.length() - centre) > deviation);
+        }
+        int longest = 0;
+        for (String t : out) longest = Math.max(longest, t.length());
+        for (int k = 0; k < out.size(); k++) {
+            String t = out.get(k);
+            if (t.length() >= longest) continue;
+            String fill = String.valueOf(pad).repeat(longest - t.length());
+            out.set(k, padAtStart ? fill + t : t + fill);
+        }
+        return out;
+    }
+
+    /**
+     * The spectral test: the discrete Fourier transform of the bit stream, as
+     * plus and minus ones, should have about 95% of its peaks under the
+     * threshold. Periodic patterns raise peaks above it.
+     */
+    static String spectral(boolean[] bits) {
+        int n = Integer.highestOneBit(Math.min(bits.length, 16384));
+        if (n < 64) return "Spectral test\n  (insufficient data)\n";
+        double[] re = new double[n], im = new double[n];
+        for (int k = 0; k < n; k++) re[k] = bits[k] ? 1 : -1;
+        // In-place radix-2 transform.
+        for (int a = 1, b = 0; a < n; a++) {
+            int bit = n >> 1;
+            for (; (b & bit) != 0; bit >>= 1) b ^= bit;
+            b ^= bit;
+            if (a < b) { double t = re[a]; re[a] = re[b]; re[b] = t; }
+        }
+        for (int len = 2; len <= n; len <<= 1) {
+            double ang = -2 * Math.PI / len;
+            double wr = Math.cos(ang), wi = Math.sin(ang);
+            for (int a = 0; a < n; a += len) {
+                double cr = 1, ci = 0;
+                for (int k = 0; k < len / 2; k++) {
+                    int u = a + k, v = a + k + len / 2;
+                    double xr = re[v] * cr - im[v] * ci, xi = re[v] * ci + im[v] * cr;
+                    re[v] = re[u] - xr; im[v] = im[u] - xi;
+                    re[u] += xr; im[u] += xi;
+                    double nr = cr * wr - ci * wi;
+                    ci = cr * wi + ci * wr;
+                    cr = nr;
+                }
+            }
+        }
+        double threshold = Math.sqrt(Math.log(1 / 0.05) * n);
+        double expected = 0.95 * n / 2.0;
+        int under = 0;
+        for (int k = 0; k < n / 2; k++) if (Math.hypot(re[k], im[k]) < threshold) under++;
+        double d = (under - expected) / Math.sqrt(n * 0.95 * 0.05 / 4.0);
+        double pv = erfc(Math.abs(d) / Math.sqrt(2.0));
+        return "Spectral test\n"
+                + "  bits tested          : " + n + "\n"
+                + "  peaks under threshold: " + under + " of " + (n / 2) + " (expected " + fmt(expected) + ")\n"
+                + "  p-value              : " + fmt(pv) + "\n"
+                + "  result               : " + (pv >= 0.01 ? "PASS" : "FAIL") + "\n";
     }
 
     // ================================================================
@@ -343,7 +499,9 @@ public class SequencerTool implements ToolModule {
         captureStatus = Ui.label(" ");
         JPanel startRow = Ui.row(startCaptureButton, captureStatus);
 
-        buildCaptureOptions();   // the fields live on the Settings page; keep them created
+        // The thread and throttle fields live on the Settings page.
+        if (threadsField == null) threadsField = Ui.shortField("5");
+        if (throttleField == null) throttleField = Ui.shortField("0");
         panel.setBorder(null);
         panel.add(opentrap.ui.Sections.page(
             opentrap.ui.Sections.section("Select live capture request",
@@ -394,21 +552,6 @@ public class SequencerTool implements ToolModule {
         JPanel panel = new JPanel(new BorderLayout());
         panel.setOpaque(false);
         panel.add(form, BorderLayout.WEST);
-        return panel;
-    }
-
-    private JComponent buildCaptureOptions() {
-        if (threadsField == null) threadsField  = Ui.shortField("5");
-        if (throttleField == null) throttleField = Ui.shortField("0");
-
-        JPanel body = Ui.form(
-            "Number of threads:", threadsField,
-            "Throttle between requests (milliseconds):", throttleField);
-        body.setBorder(Ui.pad(0, 16, 0, 0));
-
-        JPanel panel = new JPanel(new BorderLayout());
-        panel.setOpaque(false);
-        panel.add(body, BorderLayout.WEST);
         return panel;
     }
 
@@ -620,9 +763,10 @@ public class SequencerTool implements ToolModule {
             final List<String> snapshot = new ArrayList<>(tokens);
             new Thread(() -> {
                 try {
-                    String summary = buildSummary(snapshot);
-                    String chars = buildCharReport(snapshot);
-                    String bits = buildBitReport(snapshot);
+                    List<String> sample = prepare(snapshot);
+                    String summary = buildSummary(sample);
+                    String chars = buildCharReport(sample);
+                    String bits = buildBitReport(sample);
                     SwingUtilities.invokeLater(() -> {
                         summaryArea.setText(summary);
                         summaryArea.setCaretPosition(0);
@@ -722,6 +866,9 @@ public class SequencerTool implements ToolModule {
             }
             if (optLongRun.isSelected()) {
                 sb.append(longRun(bits)).append('\n');
+            }
+            if (optSpectral.isSelected()) {
+                sb.append(spectral(bits)).append('\n');
             }
             if (optChiSquare.isSelected()) {
                 sb.append(chiSquare(bits)).append('\n');

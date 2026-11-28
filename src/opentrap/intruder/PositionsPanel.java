@@ -174,6 +174,12 @@ public class PositionsPanel extends JPanel {
         return t == null ? AttackType.SNIPER : t;
     }
 
+    public void setAttackType(AttackType t) { if (t != null) attackCombo.setSelectedItem(t); }
+
+    /** Whether Auto wraps each value (false) or puts an empty position after it (true). */
+    private java.util.function.BooleanSupplier appendPlacement = () -> false;
+    public void setAppendPlacement(java.util.function.BooleanSupplier s) { if (s != null) appendPlacement = s; }
+
     /** The current text, markers included. */
     public String markedText() { return area.getText(); }
 
@@ -231,9 +237,10 @@ public class PositionsPanel extends JPanel {
         // Insert from the end so earlier offsets stay valid.
         ranges.sort(Comparator.comparingInt((int[] r) -> r[0]).reversed());
         StringBuilder sb = new StringBuilder(text);
+        boolean append = appendPlacement.getAsBoolean();
         for (int[] r : ranges) {
             sb.insert(r[1], MARK);
-            sb.insert(r[0], MARK);
+            sb.insert(append ? r[1] : r[0], MARK);
         }
         area.setText(sb.toString());
         area.setCaretPosition(0);

@@ -39,6 +39,7 @@ public class ResultsWindow extends JFrame {
     private final Class<?>[] extraClasses;
     /** True for an attack opened from a file: nothing is running, so there is nothing to pause or stop. */
     private final boolean saved;
+    private final SuiteContext suite;
 
     public ResultsWindow(SuiteContext ctx, int attackNumber, ResponseGrep grep) {
         this(ctx, "intruder attack " + attackNumber, grep.columnNames(), grep.columnClasses(), false);
@@ -49,6 +50,8 @@ public class ResultsWindow extends JFrame {
         this.extraNames = new ArrayList<>(extraNames);
         this.extraClasses = extraClasses;
         this.saved = saved;
+        this.suite = ctx;
+        if (!saved) LIVE.add(this);
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
         addWindowListener(new java.awt.event.WindowAdapter() {
             @Override public void windowClosing(java.awt.event.WindowEvent e) { confirmClose(); }
@@ -190,20 +193,22 @@ public class ResultsWindow extends JFrame {
     public void setPauseControl(java.util.function.Consumer<Boolean> c) { this.pauseControl = c; }
 
     /** Save this attack to a file that Intruder > Open saved attack reads back. */
-    private void saveAttack() {
+    private boolean saveAttack() {
         JFileChooser fc = new JFileChooser();
         fc.setDialogTitle("save attack");
         fc.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("Saved attack (*." + AttackFile.EXTENSION + ")", AttackFile.EXTENSION));
-        if (fc.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        if (fc.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return false;
         java.io.File f = fc.getSelectedFile();
         if (!f.getName().contains(".")) f = new java.io.File(f.getParentFile(), f.getName() + "." + AttackFile.EXTENSION);
         if (f.exists() && JOptionPane.showConfirmDialog(this, f.getName() + " already exists. Replace it?", "Save attack",
-                JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE) != JOptionPane.OK_OPTION) return;
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE) != JOptionPane.OK_OPTION) return false;
         try (java.io.OutputStream out = new java.io.FileOutputStream(f)) {
             AttackFile.write(out, getTitle(), extraNames, extraClasses, new ArrayList<>(rows));
             status.setText("saved " + rows.size() + " results to " + f.getName());
+            return true;
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Could not save the attack: " + ex.getMessage(), "Save attack", JOptionPane.ERROR_MESSAGE);
+            return false;
         }
     }
 
@@ -211,6 +216,10 @@ public class ResultsWindow extends JFrame {
     public static void openSaved(SuiteContext ctx, Component parent) {
         JFileChooser fc = new JFileChooser();
         fc.setDialogTitle("open saved attack");
+        // Attacks kept with the project are in the folder beside its file.
+        if (ctx != null && ctx.projectFile() != null && attackFolder(ctx.projectFile()).isDirectory()) {
+            fc.setCurrentDirectory(attackFolder(ctx.projectFile()));
+        }
         fc.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("Saved attack (*." + AttackFile.EXTENSION + ")", AttackFile.EXTENSION));
         if (fc.showOpenDialog(parent) != JFileChooser.APPROVE_OPTION) return;
         java.io.File f = fc.getSelectedFile();
@@ -227,15 +236,75 @@ public class ResultsWindow extends JFrame {
         }
     }
 
+    /** Attack windows that are open or running out of sight, newest last. */
+    private static final List<ResultsWindow> LIVE = new java.util.concurrent.CopyOnWriteArrayList<>();
+    public static List<ResultsWindow> live() { return LIVE; }
+
+    private volatile boolean done;
+
+    /**
+     * Closing follows Settings &gt; Tools &gt; Intruder: a running attack carries
+     * on out of sight, is deleted, or the user is asked; a finished one is
+     * saved with the project, deleted, or the user is asked.
+     */
     private void confirmClose() {
-        if (saved) { dispose(); return; }
-        int choice = JOptionPane.showConfirmDialog(this,
-                "This will exit the current attack", "Warning",
-                JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
-        if (choice == JOptionPane.OK_OPTION) {
-            if (onClose != null) onClose.run();
-            dispose();
+        if (saved) { discard(); return; }
+        opentrap.core.Settings s = suite == null ? null : suite.settings();
+        if (!done) {
+            String how = s == null ? "ask" : s.get(IntruderSettingsPanel.CLOSE_RUNNING, "ask");
+            if ("ask".equals(how)) {
+                Object[] choices = { "Continue in the background", "Delete the attack", "Cancel" };
+                int pick = JOptionPane.showOptionDialog(this, "This attack is still running. What would you like to do with it?",
+                        "Close attack", JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null, choices, choices[0]);
+                how = pick == 0 ? "background" : pick == 1 ? "delete" : "cancel";
+            }
+            if ("background".equals(how)) setVisible(false);   // still listed under Intruder > Attack results
+            else if ("delete".equals(how)) discard();
+            return;
         }
+        String how = s == null ? "ask" : s.get(IntruderSettingsPanel.CLOSE_FINISHED, "ask");
+        if ("ask".equals(how)) {
+            Object[] choices = { "Save the attack", "Delete the attack", "Cancel" };
+            int pick = JOptionPane.showOptionDialog(this, "This attack has finished. What would you like to do with its results?",
+                    "Close attack", JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, choices, choices[1]);
+            how = pick == 0 ? "save" : pick == 1 ? "delete" : "cancel";
+        }
+        if ("save".equals(how)) { if (saveWithProject()) discard(); }
+        else if ("delete".equals(how)) discard();
+    }
+
+    /** Stop the attack if it is running and let the window go. */
+    private void discard() {
+        if (!saved && !done && onClose != null) onClose.run();
+        LIVE.remove(this);
+        dispose();
+    }
+
+    /**
+     * Keep a finished attack with the project: in a folder beside the project
+     * file, where Intruder > Open saved attack starts looking. A project that
+     * has no file yet asks where to put it instead.
+     */
+    private boolean saveWithProject() {
+        java.io.File project = suite == null ? null : suite.projectFile();
+        if (project == null) return saveAttack();
+        java.io.File dir = attackFolder(project);
+        if (!dir.isDirectory() && !dir.mkdirs()) return saveAttack();
+        String base = getTitle().replaceAll("[^A-Za-z0-9._-]+", "-");
+        java.io.File f = new java.io.File(dir, base + "." + AttackFile.EXTENSION);
+        for (int n = 2; f.exists(); n++) f = new java.io.File(dir, base + "-" + n + "." + AttackFile.EXTENSION);
+        try (java.io.OutputStream out = new java.io.FileOutputStream(f)) {
+            AttackFile.write(out, getTitle(), extraNames, extraClasses, new ArrayList<>(rows));
+            return true;
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Could not save the attack: " + ex.getMessage(), "Save attack", JOptionPane.ERROR_MESSAGE);
+            return false;
+        }
+    }
+
+    /** Where a project keeps its saved attacks: a folder named after the project file. */
+    public static java.io.File attackFolder(java.io.File project) {
+        return new java.io.File(project.getAbsoluteFile().getParentFile(), project.getName() + ".attacks");
     }
 
     private Runnable onClose;
@@ -272,6 +341,7 @@ public class ResultsWindow extends JFrame {
     }
 
     public void finished() {
+        done = true;
         SwingUtilities.invokeLater(() ->
                 status.setText("finished - " + model.getRowCount() + " requests"));
     }

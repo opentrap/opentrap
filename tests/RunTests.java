@@ -35,6 +35,7 @@ public final class RunTests {
         new opentrap.core.HttpMessageTitleTest().run();
         new opentrap.csrf.CsrfPocTest().run();
         new opentrap.sequencer.SequencerStatsTest().run();
+        new opentrap.sequencer.TokenHandlingTest().run();
         new opentrap.organizer.OrganizerTest().run();
         new opentrap.engine.EngineMappingTest().run();
         new opentrap.proxy.ProxyDefaultsTest().run();
@@ -67,6 +68,7 @@ public final class RunTests {
         new opentrap.ui.ProjectTasksTest().run();
         new opentrap.ui.ProjectSlimTest().run();
         new opentrap.ui.ProjectFileTest().run();
+        new opentrap.ui.FormStateTest().run();
 
         System.exit(Harness.report());
     }

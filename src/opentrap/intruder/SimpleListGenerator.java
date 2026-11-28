@@ -49,12 +49,45 @@ class SimpleListGenerator extends AbstractGenerator {
         // built-in list chooser across the full width under that.
         table.setTableHeader(null);
         JPanel buttons = Ui.buttonColumn(paste, load, delete, clear, dedupe);
-        JComboBox<String> fromList = Ui.combo(new String[]{
-                "Add from list...", "Short words", "Common directories", "Common filenames",
-                "HTTP methods", "Fuzzing - quick", "Numbers 0-99", "User agents"});
+        JComboBox<String> fromList = Ui.combo(BUILT_IN_NAMES);
+        // The lists on offer are the built-in ones, or the text files of the
+        // directory chosen under Settings > Tools > Intruder; read each time the list opens.
+        final java.util.List<java.io.File> files = new java.util.ArrayList<>();
+        fromList.addPopupMenuListener(new javax.swing.event.PopupMenuListener() {
+            @Override public void popupMenuWillBecomeVisible(javax.swing.event.PopupMenuEvent e) {
+                java.io.File dir = customLists.get();
+                files.clear();
+                DefaultComboBoxModel<String> m = new DefaultComboBoxModel<>();
+                if (dir != null && dir.isDirectory()) {
+                    m.addElement(BUILT_IN_NAMES[0]);
+                    java.io.File[] found = dir.listFiles(f -> f.isFile() && !f.isHidden());
+                    if (found != null) {
+                        java.util.Arrays.sort(found);
+                        for (java.io.File f : found) { files.add(f); m.addElement(f.getName().replaceFirst("\\.(txt|lst|list)$", "")); }
+                    }
+                } else {
+                    for (String n : BUILT_IN_NAMES) m.addElement(n);
+                }
+                fromList.setModel(m);
+            }
+            @Override public void popupMenuWillBecomeInvisible(javax.swing.event.PopupMenuEvent e) { }
+            @Override public void popupMenuCanceled(javax.swing.event.PopupMenuEvent e) { }
+        });
         fromList.addActionListener(e -> {
             int i = fromList.getSelectedIndex();
-            if (i > 0) { addAll(BUILT_IN[i - 1]); fromList.setSelectedIndex(0); }
+            if (i <= 0) return;
+            if (!files.isEmpty()) {
+                if (i - 1 < files.size()) {
+                    try { addAll(java.nio.file.Files.readAllLines(files.get(i - 1).toPath()).toArray(new String[0])); }
+                    catch (java.io.IOException | java.io.UncheckedIOException ex) {
+                        JOptionPane.showMessageDialog(fromList, "Could not read " + files.get(i - 1).getName() + ": " + ex.getMessage(),
+                                "Add from list", JOptionPane.ERROR_MESSAGE);
+                    }
+                }
+            } else if (i - 1 < BUILT_IN.length) {
+                addAll(BUILT_IN[i - 1]);
+            }
+            fromList.setSelectedIndex(0);
         });
 
         // Add sits under the button column at the same width, so the entry
@@ -86,6 +119,13 @@ class SimpleListGenerator extends AbstractGenerator {
         panel.add(upper, BorderLayout.CENTER);
         panel.add(lower, BorderLayout.SOUTH);
     }
+
+    /** The directory of custom payload lists, or null for the built-in ones; set by the Intruder tool. */
+    static volatile java.util.function.Supplier<java.io.File> customLists = () -> null;
+
+    private static final String[] BUILT_IN_NAMES = {
+            "Add from list...", "Short words", "Common directories", "Common filenames",
+            "HTTP methods", "Fuzzing - quick", "Numbers 0-99", "User agents" };
 
     /** The built-in lists the "Add from list ..." chooser offers. */
     private static final String[][] BUILT_IN = {
