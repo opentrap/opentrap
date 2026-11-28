@@ -40,7 +40,9 @@ public class ComparerTool implements ToolModule {
     private final JPanel secondCards = new JPanel(new CardLayout());
     private final JButton words = compareButton("Words");
     private final JButton bytes = compareButton("Bytes");
-    private final JPanel root = new JPanel(new BorderLayout(8, 0));
+    private static final int HEAD_GAP = 7, INTRO_GAP = 14, LIST_GAP = 14, LABEL_H = 16, LABEL_GAP = 6;
+
+    private final JPanel root = new JPanel(new BorderLayout(5, 0));
 
     private SuiteContext ctx;
     private int nextId = 1;
@@ -50,24 +52,29 @@ public class ComparerTool implements ToolModule {
         cards(secondCards, secondList);
 
         // Heading and a one-line description, as in the reference.
-        JTextArea intro = Ui.note("This function lets you do a word- or byte-level comparison "
+        JTextArea intro = opentrap.ui.Sections.text("This function lets you do a word- or byte-level comparison "
                 + "between different data. You can load, paste, or send data here from other "
                 + "tools and then select the comparison you want to perform.");
-        intro.setMaximumSize(new Dimension(Integer.MAX_VALUE, intro.getPreferredSize().height));
         JPanel headRow = new JPanel(new BorderLayout());
         headRow.setOpaque(false);
-        headRow.add(Ui.heading("Comparer"), BorderLayout.WEST);
-        headRow.add(opentrap.ui.Glyphs.button(opentrap.ui.Glyphs.help(20, opentrap.ui.Theme.MUTED), "About Comparer", () ->
+        JLabel title = Ui.heading("Comparer");
+        title.setBorder(Ui.pad(0, 0, 2, 0));
+        headRow.add(title, BorderLayout.WEST);
+        headRow.add(opentrap.ui.Glyphs.button(opentrap.ui.Glyphs.help(21, opentrap.ui.Theme.TEXT), "About Comparer", () ->
                 JOptionPane.showMessageDialog(root, "Pick one item in each list, then compare them by words or by bytes.", "Comparer", JOptionPane.INFORMATION_MESSAGE)), BorderLayout.EAST);
-        JPanel head = Ui.vbox(headRow, Box.createVerticalStrut(4), intro,
-                Box.createVerticalStrut(10));
+        headRow.setPreferredSize(new Dimension(10, 21));
+        headRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 21));
+        if (((BorderLayout) headRow.getLayout()).getLayoutComponent(BorderLayout.EAST) instanceof JComponent hb) hb.setBorder(null);
+        JPanel head = opentrap.ui.Sections.column(0, opentrap.ui.Sections.fill(headRow),
+                opentrap.ui.Sections.gap(HEAD_GAP), intro, opentrap.ui.Sections.gap(INTRO_GAP));
 
-        JPanel lists = new JPanel(new GridLayout(2, 1, 0, 10));
+        JPanel lists = new JPanel(new GridLayout(2, 1, 0, LIST_GAP));
         lists.setOpaque(false);
         lists.add(titled("Select item 1:", firstCards));
         lists.add(titled("Select item 2:", secondCards));
 
-        root.setBorder(Ui.pad(8, 8, 8, 8));
+        root.setBackground(opentrap.ui.Theme.BG);
+        root.setBorder(Ui.pad(10, 10, 10, 10));
         root.add(head, BorderLayout.NORTH);
         root.add(lists, BorderLayout.CENTER);
         root.add(buttons(), BorderLayout.EAST);
@@ -126,10 +133,10 @@ public class ComparerTool implements ToolModule {
 
     private void cards(JPanel cards, JTable table) {
         Ui.styleTable(table);
-        Ui.setWidths(table, 60, 120, 1000);
+        Ui.setWidths(table, 75, 75, 1000);
         // the two narrow columns are pinned so the preview column takes the rest
-        pin(table.getColumnModel().getColumn(0), 60);
-        pin(table.getColumnModel().getColumn(1), 120);
+        pin(table.getColumnModel().getColumn(0), 75);
+        pin(table.getColumnModel().getColumn(1), 75);
         table.setAutoResizeMode(JTable.AUTO_RESIZE_LAST_COLUMN);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         // The table is always shown, with its headers, even while empty.
@@ -161,9 +168,12 @@ public class ComparerTool implements ToolModule {
     }
 
     private static JPanel titled(String title, JComponent body) {
-        JPanel p = new JPanel(new BorderLayout(0, 3));
+        JPanel p = new JPanel(new BorderLayout(0, LABEL_GAP));
         p.setOpaque(false);
-        p.add(Ui.label(title), BorderLayout.NORTH);
+        JLabel caption = Ui.label(title);
+        caption.setPreferredSize(new Dimension(10, LABEL_H));
+        caption.setBorder(Ui.pad(2, 0, 0, 0));
+        p.add(caption, BorderLayout.NORTH);
         p.add(body, BorderLayout.CENTER);
         return p;
     }
@@ -181,22 +191,32 @@ public class ComparerTool implements ToolModule {
         words.addActionListener(e -> compare(true));
         bytes.addActionListener(e -> compare(false));
 
-        JPanel actions = new JPanel(new GridLayout(4, 1, 0, 4));
+        for (JButton b : new JButton[] { paste, load, remove, clear, words, bytes }) b.setBorder(Ui.pad(0, 0, 0, 0));
+        JPanel actions = new JPanel(new GridLayout(4, 1, 0, 5));
+        actions.setPreferredSize(new Dimension(87, 103));
         actions.setOpaque(false);
         actions.add(paste);
         actions.add(load);
         actions.add(remove);
         actions.add(clear);
 
-        JPanel compares = new JPanel(new GridLayout(2, 1, 0, 4));
+        JPanel compares = new JPanel(new GridLayout(2, 1, 0, 5));
+        compares.setPreferredSize(new Dimension(87, 49));
+        compares.setMaximumSize(new Dimension(87, 49));
+        compares.setAlignmentX(Component.LEFT_ALIGNMENT);
         compares.setOpaque(false);
         compares.add(words);
         compares.add(bytes);
-        JPanel compareBox = Ui.vbox(Ui.label("Compare ..."), Box.createVerticalStrut(2), compares);
+        JLabel compareLabel = Ui.label("Compare ...");
+        compareLabel.setBorder(Ui.pad(0, 10, 0, 0));
+        JPanel compareBox = new JPanel(new BorderLayout(0, 5));
+        compareBox.setOpaque(false);
+        compareBox.add(compareLabel, BorderLayout.NORTH);
+        compareBox.add(compares, BorderLayout.CENTER);
 
         JPanel holder = new JPanel(new BorderLayout());
         holder.setOpaque(false);
-        holder.setBorder(Ui.pad(22, 8, 0, 0));
+        holder.setBorder(Ui.pad(LABEL_H + LABEL_GAP, 0, 1, 0));
         holder.add(actions, BorderLayout.NORTH);
         holder.add(compareBox, BorderLayout.SOUTH);
         return holder;

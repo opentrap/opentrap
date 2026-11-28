@@ -19,8 +19,8 @@ import java.util.List;
  */
 public class DecoderTool implements ToolModule {
 
-    private static final int CONTROL_WIDTH = 150;
-    private static final int STAGE_HEIGHT = 110;
+    private static final int CONTROL_WIDTH = 172;
+    private static final int STAGE_HEIGHT = 129;
 
     private final JPanel root = new JPanel(new BorderLayout(0, 6));
     private final JPanel column = new JPanel();
@@ -38,9 +38,13 @@ public class DecoderTool implements ToolModule {
         holder.add(column, BorderLayout.NORTH);
         JScrollPane scroll = new JScrollPane(holder);
         scroll.setBorder(null);
+        scroll.setOpaque(false);
+        scroll.getViewport().setBackground(opentrap.ui.Theme.BG);
         scroll.getVerticalScrollBar().setUnitIncrement(25);
 
-        root.setBorder(Ui.pad(8, 8, 8, 8));
+        // 20px under the tab strip, 10px at the sides, on the page colour.
+        root.setBackground(opentrap.ui.Theme.BG);
+        root.setBorder(Ui.pad(20, 10, 10, 10));
         root.add(scroll, BorderLayout.CENTER);
 
         setData(new byte[0]);
@@ -229,7 +233,7 @@ public class DecoderTool implements ToolModule {
         final JComboBox<String> hash = Ui.combo(Transforms.hashItems());
         final JButton smart = Ui.button("Smart decode", "guess the encoding and decode one layer");
         final JLabel error = Ui.label(" ");
-        final JPanel panel = new JPanel(new BorderLayout(6, 0));
+        final JPanel panel = new JPanel(new BorderLayout(10, 0));
 
         Stage(boolean first) {
             this.first = first;
@@ -273,7 +277,11 @@ public class DecoderTool implements ToolModule {
             sp.setPreferredSize(new Dimension(200, STAGE_HEIGHT));
             panel.setOpaque(false);
             panel.setBorder(Ui.pad(0, 0, 10, 0));
-            panel.add(sp, BorderLayout.CENTER);
+            // The pane keeps its own height; the controls beside it may run a line longer.
+            JPanel paneTop = new JPanel(new BorderLayout());
+            paneTop.setOpaque(false);
+            paneTop.add(sp, BorderLayout.NORTH);
+            panel.add(paneTop, BorderLayout.CENTER);
             panel.add(controls(), BorderLayout.EAST);
         }
 
@@ -281,21 +289,32 @@ public class DecoderTool implements ToolModule {
             JPanel p = new JPanel();
             p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
             p.setOpaque(false);
-            JPanel radios = Ui.row(text, hex);
+            // Text at the left edge, Hex 50px in, the help mark 123px in; a 21px row.
+            JPanel radios = new JPanel(null);
+            radios.setOpaque(false);
+            for (JRadioButton r : new JRadioButton[] { text, hex }) { r.setBorder(null); r.setOpaque(false); radios.add(r); }
+            text.setBounds(0, 0, 50, 21);
+            hex.setBounds(50, 0, 60, 21);
             if (first) {
-                JButton help = opentrap.ui.Glyphs.button(opentrap.ui.Glyphs.help(18, opentrap.ui.Theme.MUTED), "About Decoder", () ->
+                JButton help = opentrap.ui.Glyphs.button(opentrap.ui.Glyphs.help(21, opentrap.ui.Theme.TEXT), "About Decoder", () ->
                         JOptionPane.showMessageDialog(panel, "Type or paste into the top pane, then choose a decoding, encoding or hash.\n"
                                 + "Each result opens a new pane beneath; the text it came from is highlighted above.", "Decoder", JOptionPane.INFORMATION_MESSAGE));
-                radios.add(Box.createHorizontalStrut(10));
+                help.setBorder(null);
+                help.setBounds(123, 0, 21, 21);
                 radios.add(help);
             }
+            radios.setPreferredSize(new Dimension(CONTROL_WIDTH, 21));
+            for (JComponent c : new JComponent[] { decode, encode, hash, smart }) {
+                c.setPreferredSize(new Dimension(CONTROL_WIDTH, 22));
+            }
             p.add(fixed(radios));
+            p.add(Box.createVerticalStrut(5));
             p.add(fixed(decode));
-            p.add(Box.createVerticalStrut(2));
+            p.add(Box.createVerticalStrut(5));
             p.add(fixed(encode));
-            p.add(Box.createVerticalStrut(2));
+            p.add(Box.createVerticalStrut(5));
             p.add(fixed(hash));
-            p.add(Box.createVerticalStrut(2));
+            p.add(Box.createVerticalStrut(5));
             p.add(fixed(smart));
             p.add(fixed(error));
             return p;
