@@ -11,7 +11,8 @@ public final class Engagement {
     public static boolean isEngagement(String t) {
         return "CSRF PoC".equals(t) || "content discovery".equals(t)
                 || "find references".equals(t) || "find comments".equals(t)
-                || "find scripts".equals(t) || "analyse target".equals(t);
+                || "find scripts".equals(t) || "analyse target".equals(t)
+                || "compare site maps".equals(t);
     }
 
     /**
@@ -32,6 +33,7 @@ public final class Engagement {
             case "find comments" -> "Find comments";
             case "find scripts" -> "Find scripts";
             case "analyse target" -> "Analyse target";
+            case "compare site maps" -> "Compare site maps";
             default -> t;
         };
     }

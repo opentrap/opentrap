@@ -45,6 +45,8 @@ public final class Bootstrap {
                 new opentrap.engagement.FindWindow(ctx, opentrap.engagement.FindWindow.Kind.SCRIPTS, svc, req).setVisible(true)));
         ctx.registerSink("analyse target", (svc, req, resp, cap) -> SwingUtilities.invokeLater(() ->
                 new opentrap.engagement.AnalysisWindow(ctx, svc, req).setVisible(true)));
+        ctx.registerSink("compare site maps", (svc, req, resp, cap) -> SwingUtilities.invokeLater(() ->
+                new opentrap.engagement.CompareSiteMapsWindow(ctx, svc, req).setVisible(true)));
         ctx.registerSink("CSRF PoC", (svc, req, resp, cap) ->
                 SwingUtilities.invokeLater(() -> new opentrap.csrf.CsrfWindow(ctx, svc, req).setVisible(true)));
         ctx.registerSink("content discovery", (svc, req, resp, cap) ->
