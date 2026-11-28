@@ -50,7 +50,7 @@ public class CsrfWindow extends JFrame {
         outPanel.add(Ui.bold(" CSRF proof of concept"), BorderLayout.NORTH);
         outPanel.add(Ui.scroll(output), BorderLayout.CENTER);
         JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, reqPanel, outPanel);
-        split.setDividerSize(5);
+        split.setDividerSize(1);
         Ui.balance(split, 0.5);
 
         setLayout(new BorderLayout());

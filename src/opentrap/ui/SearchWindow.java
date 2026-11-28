@@ -52,7 +52,7 @@ public class SearchWindow extends JFrame {
         Ui.distributeWidths(table, 70, 200, 420, 60, 70);
         Ui.centerCells(table);
         JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, Ui.scroll(table), detailPane());
-        split.setDividerSize(5);
+        split.setDividerSize(1);
         Ui.balance(split, 0.45);
         root.add(split, BorderLayout.CENTER);
         root.add(count, BorderLayout.SOUTH);
@@ -68,7 +68,7 @@ public class SearchWindow extends JFrame {
 
     private JComponent detailPane() {
         JSplitPane sp = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, reqView, respView);
-        sp.setDividerSize(5);
+        sp.setDividerSize(1);
         Ui.balance(sp, 0.5);
         return sp;
     }

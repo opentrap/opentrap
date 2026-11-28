@@ -189,7 +189,7 @@ public class SessionPanel extends JPanel {
         JPanel itemsPanel = new JPanel(new BorderLayout());
         itemsPanel.add(Ui.bold(" requests (send here with “send to session macro”)"), BorderLayout.NORTH);
         JSplitPane itemSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT, Ui.scroll(itemTable), itemPreview);
-        itemSplit.setDividerSize(5);
+        itemSplit.setDividerSize(1);
         Ui.balance(itemSplit, 0.4);
         itemsPanel.add(itemSplit, BorderLayout.CENTER);
         itemsPanel.add(itemBar, BorderLayout.SOUTH);
@@ -197,13 +197,13 @@ public class SessionPanel extends JPanel {
         JComponent extractions = buildExtractions();
 
         JSplitPane rightSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT, itemsPanel, extractions);
-        rightSplit.setDividerSize(5);
+        rightSplit.setDividerSize(1);
         Ui.balance(rightSplit, 0.65);
 
         macroList.addListSelectionListener(e -> refreshMacroDetail());
 
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, left, rightSplit);
-        split.setDividerSize(5);
+        split.setDividerSize(1);
         Ui.balance(split, 0.25);
         macroListModel.refresh();
         return split;

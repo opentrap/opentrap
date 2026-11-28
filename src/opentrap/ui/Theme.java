@@ -74,8 +74,8 @@ public final class Theme {
     public static Color ICON        = new Color(0x55, 0x55, 0x55);
     /** The track of a switched-off toggle. */
     public static Color TOGGLE_OFF  = new Color(0xB8, 0xBC, 0xC2);
-    public static Color SCROLL_THUMB       = new Color(0xC9, 0xCF, 0xD6);
-    public static Color SCROLL_THUMB_HOVER = new Color(0xB4, 0xBB, 0xC4);
+    public static Color SCROLL_THUMB       = new Color(0xDF, 0xDF, 0xDF);
+    public static Color SCROLL_THUMB_HOVER = new Color(0xC9, 0xC9, 0xC9);
     /** Success: a finished task, a running service. */
     public static Color OK          = new Color(0x3A, 0x9A, 0x4B);
     /** The search-match highlight in message views. */
@@ -188,8 +188,8 @@ public final class Theme {
             HEADER       = new Color(0xEE, 0xEE, 0xEE);
             ICON         = new Color(0x55, 0x55, 0x55);
             TOGGLE_OFF   = new Color(0xB8, 0xBC, 0xC2);
-            SCROLL_THUMB       = new Color(0xC9, 0xCF, 0xD6);
-            SCROLL_THUMB_HOVER = new Color(0xB4, 0xBB, 0xC4);
+            SCROLL_THUMB       = new Color(0xDF, 0xDF, 0xDF);
+            SCROLL_THUMB_HOVER = new Color(0xC9, 0xC9, 0xC9);
             OK           = new Color(0x3A, 0x9A, 0x4B);
             HIGHLIGHT    = new Color(0xFF, 0xF1, 0x76);
             CODE_NAME    = new Color(0x00, 0x00, 0x75);
@@ -418,7 +418,7 @@ public final class Theme {
 
         // Split panes: a plain hairline divider.
         d.put("SplitPaneUI", FlatSplitPaneUI.class.getName());
-        d.put("SplitPane.dividerSize", 5);
+        d.put("SplitPane.dividerSize", 1);
         d.put("SplitPaneDivider.border", BorderFactory.createEmptyBorder());
         d.put("SplitPane.border", BorderFactory.createEmptyBorder());
         d.put("SplitPane.background", bg);

@@ -93,8 +93,13 @@ public class MessageEditor extends JPanel {
 
         @Override protected void installDefaults() {
             super.installDefaults();
+            // The editor is a white surface; its view tabs sit on it directly.
+            tabPane.setBackground(Theme.CONTENT);
+            tabInsets = new java.awt.Insets(8, 14, 7, 13);
             apply();
         }
+
+        @Override protected boolean fillsSelectedTab() { return false; }
 
         void setReserve(int r) {
             if (r == reserve) return;
@@ -201,6 +206,8 @@ public class MessageEditor extends JPanel {
         prettyPane.setFont(Ui.MONO);
         prettyPane.setEditable(editable);
         prettyPane.setBackground(Theme.CONTENT);   // white, like the reference request/response editors
+        prettyPane.setMargin(new Insets(2, 5, 2, 4));
+        rawArea.setMargin(new Insets(2, 5, 2, 4));
 
         rawArea.setFont(Ui.MONO);
         rawArea.setEditable(editable);
@@ -217,9 +224,12 @@ public class MessageEditor extends JPanel {
         // Never wrap onto a second row: the toolbar marks share the tab line, so
         // a narrow editor scrolls its tabs rather than stacking them.
         views.setTabLayoutPolicy(JTabbedPane.SCROLL_TAB_LAYOUT);
+        // No box around the text: the editor's own hairlines frame it.
         JScrollPane prettyScroll = Ui.scroll(prettyPane);
+        prettyScroll.setBorder(null);
         prettyScroll.setRowHeaderView(new LineGutter(prettyPane));
         JScrollPane rawScroll = Ui.scroll(rawArea);
+        rawScroll.setBorder(null);
         rawScroll.setRowHeaderView(new LineGutter(rawArea));
         views.addTab("Pretty", prettyScroll);
         views.addTab("Raw", rawScroll);
@@ -244,7 +254,7 @@ public class MessageEditor extends JPanel {
                 views.setBounds(0, 0, w, h);
                 views.doLayout();
                 Dimension d = icons.getPreferredSize();
-                int reserve = d.width + 12;
+                int reserve = d.width + 8;
                 if (reserve != tabRowReserve) {
                     tabRowReserve = reserve;
                     views.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, reserve));
@@ -253,20 +263,21 @@ public class MessageEditor extends JPanel {
                     views.doLayout();
                 }
                 int rowH = views.getTabCount() > 0 ? views.getUI().getTabBounds(views, 0).height : d.height;
-                icons.setBounds(w - d.width - 6, Math.max(0, (rowH - d.height) / 2), d.width, d.height);
+                icons.setBounds(w - d.width - 4, Math.max(0, (rowH - 3 - d.height) / 2 + 1), d.width, d.height);
             }
         });
         // The pane's heading, as the reference has above every message view.
         titleLabel.setText((flags & RESPONSE) != 0 && (flags & REQUEST) == 0 ? "Response" : "Request");
         titleLabel.setFont(Ui.HEADING);
-        titleBar.setOpaque(false);
-        titleBar.setBorder(Ui.pad(0, 14, 0, 8));
+        titleBar.setOpaque(true);
+        titleBar.setBackground(Theme.CONTENT);
+        titleBar.setBorder(Ui.pad(0, 15, 2, 10));
         titleBar.add(titleLabel, BorderLayout.WEST);
         // One fixed height, so a request and a response heading line up even
         // when one of them carries a control.
-        titleBar.setPreferredSize(new Dimension(10, 38));
+        titleBar.setPreferredSize(new Dimension(10, 40));
         JPanel top = new JPanel(new BorderLayout());
-        top.setOpaque(false);
+        top.setBackground(Theme.CONTENT);
         top.add(titleBar, BorderLayout.NORTH);
         top.add(noteLabel, BorderLayout.SOUTH);
         JComponent editorSide = new JPanel(new BorderLayout());
@@ -275,11 +286,15 @@ public class MessageEditor extends JPanel {
         CurrentLine.install(prettyPane);
         CurrentLine.install(rawArea);
 
-        add(editorSide, BorderLayout.CENTER);
+        // The search bar belongs to the message column; the side dock, where
+        // there is one, runs the full height beside both.
+        JPanel column = new JPanel(new BorderLayout());
+        column.add(editorSide, BorderLayout.CENTER);
+        column.add(buildFooter(), BorderLayout.SOUTH);
+        add(column, BorderLayout.CENTER);
         // One Inspector per request/response pair, on the far-right (response)
         // editor. Request-only editors (the left pane) show no strip.
-        if ((flags & RESPONSE) != 0) add(buildRightDock(), BorderLayout.EAST);
-        add(buildFooter(), BorderLayout.SOUTH);
+        if ((flags & RESPONSE) != 0) { dock = buildRightDock(); add(dock, BorderLayout.EAST); }
 
         DocumentListener edit = new DocumentListener() {
             public void insertUpdate(DocumentEvent e)  { onEdit(); }
@@ -301,37 +316,74 @@ public class MessageEditor extends JPanel {
         EditorKeys.install(prettyPane);
     }
 
+    private JComponent dock;
+
+    /**
+     * Hand the side dock (Inspector, Notes) to a host that shows this editor
+     * beside its request, so the dock stands at the right of the pair rather
+     * than inside the response's half. Null when this editor has no dock.
+     */
+    public JComponent detachDock() {
+        if (dock == null) return null;
+        remove(dock);
+        dockDetached = true;
+        revalidate();
+        return dock;
+    }
+    private boolean dockDetached;
+
+    /** Custom actions are offered only where a message can be sent (Repeater). */
+    public void setCustomActionsVisible(boolean visible) {
+        if (actionsBtn != null) actionsBtn.setVisible(visible);
+    }
+
     private JToggleButton wrapToggle;
     private boolean showNewlines;
 
-    /** The view icons: hide headers, word wrap (lit when on), show line endings, and the actions menu. */
+    /**
+     * The view marks at the right end of the tab row: hide non-printing
+     * characters, word wrap (a filled blue square while on), show line endings
+     * and the actions menu. Each sits in its own fixed cell so the four keep
+     * the reference's spacing whatever their glyphs measure.
+     */
     private JComponent buildToolbar() {
-        JPanel bar = new JPanel(new FlowLayout(FlowLayout.RIGHT, 2, 0));
+        JPanel bar = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         bar.setOpaque(false);
-        JButton hide = Glyphs.button(eyeOffIcon(), "Hide headers", () -> {
+        JButton hide = cell(eyeOffIcon(), 28, "Hide headers", () -> {
             java.awt.Window w = SwingUtilities.getWindowAncestor(this);
             SettingsDialog.open(w, ctx, "User interface > Message editor");
         });
-        wrapToggle = new JToggleButton(Glyphs.wrap(16, Theme.ICON), true);
-        wrapToggle.setSelectedIcon(Glyphs.wrap(16, Color.WHITE));
+        wrapToggle = new JToggleButton((Icon) null, true) {
+            @Override protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                int x = (getWidth() - 18) / 2, y = (getHeight() - 18) / 2;
+                if (isSelected()) {
+                    g2.setColor(Theme.CONTROL);
+                    g2.fillRoundRect(x, y, 18, 18, 7, 7);
+                }
+                Glyphs.wrap(14, isSelected() ? Color.WHITE : Theme.TEXT).paintIcon(this, g2, x + 2, y + 2);
+                g2.dispose();
+            }
+        };
+        wrapToggle.setPreferredSize(new Dimension(28, 22));
         wrapToggle.setToolTipText("Word wrap");
         wrapToggle.setFocusable(false);
-        wrapToggle.setBorder(BorderFactory.createEmptyBorder(3, 5, 3, 5));
+        wrapToggle.setBorder(BorderFactory.createEmptyBorder());
         wrapToggle.setContentAreaFilled(false);
-        wrapToggle.setOpaque(true);
-        wrapToggle.setBackground(Theme.CONTROL);
+        wrapToggle.setOpaque(false);
+        wrapToggle.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         wrapToggle.addActionListener(e -> {
             boolean on = wrapToggle.isSelected();
             wrapLines = on;
             rawArea.setLineWrap(on);
-            wrapToggle.setBackground(on ? Theme.CONTROL : Theme.BG);
             prettyPane.revalidate();
             prettyPane.repaint();
         });
         rawArea.setLineWrap(true);
         rawArea.setWrapStyleWord(false);
-        JButton nl = Glyphs.button(textGlyph("\\n", false, false), "Show line endings", () -> { showNewlines = !showNewlines; refreshViews(); });
-        JButton menu = Glyphs.button(Glyphs.hamburger(16, Theme.ICON), "Actions", null);
+        JButton nl = cell(textGlyph("\\n", false, false), 28, "Show line endings", () -> { showNewlines = !showNewlines; refreshViews(); });
+        JButton menu = cell(Glyphs.hamburger(14, Theme.TEXT), 26, "Actions", null);
         menu.addActionListener(e -> buildMenu().show(menu, 0, menu.getHeight()));
         bar.add(hide);
         bar.add(wrapToggle);
@@ -340,16 +392,27 @@ public class MessageEditor extends JPanel {
         return bar;
     }
 
+    /** A borderless icon button of a fixed width, so a row of them keeps an even pitch. */
+    private static JButton cell(Icon icon, int width, String tip, Runnable action) {
+        JButton b = Glyphs.button(icon, tip, action);
+        b.setBorder(BorderFactory.createEmptyBorder());
+        b.setPreferredSize(new Dimension(width, 22));
+        return b;
+    }
+
+    /** A thin eye with a stroke through it. */
     private static Icon eyeOffIcon() {
         java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(16, 16, java.awt.image.BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = img.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g.setColor(Theme.ICON);
-        g.setStroke(new BasicStroke(1.4f));
-        g.draw(new java.awt.geom.Arc2D.Double(1, 2, 14, 12, 20, 140, java.awt.geom.Arc2D.OPEN));
-        g.draw(new java.awt.geom.Arc2D.Double(1, 2, 14, 12, 200, 140, java.awt.geom.Arc2D.OPEN));
-        g.draw(new java.awt.geom.Ellipse2D.Double(5.5, 5.5, 5, 5));
-        g.drawLine(2, 14, 14, 2);
+        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+        g.setColor(Theme.TEXT);
+        g.setStroke(new BasicStroke(1.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        java.awt.geom.Path2D eye = new java.awt.geom.Path2D.Double();
+        eye.moveTo(1.5, 8); eye.quadTo(8, 1, 14.5, 8); eye.quadTo(8, 15, 1.5, 8); eye.closePath();
+        g.draw(eye);
+        g.draw(new java.awt.geom.Ellipse2D.Double(6, 6, 4, 4));
+        g.draw(new java.awt.geom.Line2D.Double(2.5, 2.5, 13.5, 13.5));
         g.dispose();
         return new ImageIcon(img);
     }
@@ -362,7 +425,9 @@ public class MessageEditor extends JPanel {
         // Early layout passes report a tiny width; wait for a real one.
         if (inspectorDecided || !isShowing() || getWidth() < 300) return;
         inspectorDecided = true;
-        if (getWidth() >= INSPECTOR_AUTO_OPEN_WIDTH && !inspectorBtn.isSelected()
+        // Beside a pair the dock has the whole pair's width to draw on.
+        int room = dockDetached && dock != null && dock.getParent() != null ? dock.getParent().getWidth() : getWidth();
+        if (room >= (dockDetached ? 900 : INSPECTOR_AUTO_OPEN_WIDTH) && !inspectorBtn.isSelected()
                 && !notesBtn.isSelected() && !actionsBtn.isSelected()) {
             inspectorBtn.setSelected(true);
             show("Inspector", inspector);
@@ -371,12 +436,13 @@ public class MessageEditor extends JPanel {
 
     private JComponent buildRightDock() {
         flyout.setVisible(false);
-        flyout.setPreferredSize(new Dimension(280, 10));
+        flyout.setPreferredSize(new Dimension(314, 10));
         notesArea.setFont(Ui.MONO);
 
-        inspectorBtn = new VerticalTab("Inspector");
-        notesBtn = new VerticalTab("Notes");
-        actionsBtn = new VerticalTab("Custom actions");
+        inspectorBtn = new VerticalTab("Inspector", VerticalTab.inspectorMark());
+        notesBtn = new VerticalTab("Notes", VerticalTab.notesMark());
+        actionsBtn = new VerticalTab("Custom actions", VerticalTab.actionsMark());
+        actionsBtn.setVisible(false);
         inspectorBtn.addActionListener(e -> {
             if (inspectorBtn.isSelected()) { notesBtn.setSelected(false); actionsBtn.setSelected(false); show("Inspector", inspector); }
             else hideFlyout();
@@ -392,18 +458,22 @@ public class MessageEditor extends JPanel {
 
         JPanel strip = new JPanel();
         strip.setLayout(new BoxLayout(strip, BoxLayout.Y_AXIS));
-        strip.setBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, Ui.GRID));
+        strip.setBackground(Theme.BG);
         strip.add(inspectorBtn);
         strip.add(notesBtn);
         strip.add(actionsBtn);
         JPanel stripWrap = new JPanel(new BorderLayout());
+        stripWrap.setBackground(Theme.BG);
+        stripWrap.setBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, Theme.BORDER));
         stripWrap.add(strip, BorderLayout.NORTH);
-        JButton stripGear = Glyphs.button(Glyphs.gear(), "Side panel settings", () -> {
+        JButton stripGear = Glyphs.button(Glyphs.gear(18, Theme.TEXT), "Side panel settings", () -> {
             java.awt.Window w = SwingUtilities.getWindowAncestor(this);
             SettingsDialog.open(w, ctx, "User interface > Side panel");
         });
-        JPanel gearWrap = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 4));
+        stripGear.setBorder(BorderFactory.createEmptyBorder());
+        JPanel gearWrap = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
         gearWrap.setOpaque(false);
+        gearWrap.setBorder(Ui.pad(0, 0, 14, 0));
         gearWrap.add(stripGear);
         stripWrap.add(gearWrap, BorderLayout.SOUTH);
 
@@ -428,33 +498,76 @@ public class MessageEditor extends JPanel {
     private void show(String title, JComponent content) {
         flyout.removeAll();
         flyout.setBackground(Theme.BG);
+        flyout.setBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, Theme.BORDER));
         JPanel head = new JPanel(new BorderLayout());
         head.setBackground(Theme.BG);
         head.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 1, 1, 0, Ui.GRID), Ui.pad(5, 8, 5, 6)));
-        JLabel titleLabel = Ui.bold(title);
-        titleLabel.setForeground(Theme.TEXT);
+                BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER), Ui.pad(0, 10, 0, 4)));
+        head.setPreferredSize(new Dimension(10, 39));
+        JLabel titleLabel = Ui.heading(title);
         head.add(titleLabel, BorderLayout.WEST);
-        JButton close = Glyphs.button(Glyphs.cross(14, Theme.ICON), "Close this panel", null);
+        JButton close = headMark(Glyphs.cross(16, Theme.TEXT), "Close this panel", null);
         close.addActionListener(e -> { inspectorBtn.setSelected(false); notesBtn.setSelected(false); actionsBtn.setSelected(false); hideFlyout(); });
-        JPanel headRight = new JPanel(new FlowLayout(FlowLayout.RIGHT, 2, 0));
+        JPanel headRight = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         headRight.setOpaque(false);
-        headRight.add(Glyphs.button(Glyphs.chevron(14, Theme.ICON, 0), "Narrow this panel",
-                () -> { flyout.setPreferredSize(new Dimension(280, 10)); revalidate(); }));
-        headRight.add(Glyphs.button(Glyphs.chevron(14, Theme.ICON, 3), "Widen this panel",
-                () -> { flyout.setPreferredSize(new Dimension(420, 10)); revalidate(); }));
+        JComponent width = LayoutIcons.createPanelWidth(i -> {
+            flyout.setPreferredSize(new Dimension(i == 0 ? 240 : 314, 10));
+            flyout.revalidate();
+            if (dock != null) dock.revalidate();
+            revalidate();
+        });
+        headRight.add(width);
+        headRight.add(Box.createHorizontalStrut(6));
         if (content == inspector) {
-            headRight.add(Glyphs.button(Glyphs.chevron(14, Theme.MUTED, 1), "Expand all sections", () -> inspector.expandAll(true)));
-            headRight.add(Glyphs.button(Glyphs.chevron(14, Theme.MUTED, 2), "Collapse all sections", () -> inspector.expandAll(false)));
+            headRight.add(headMark(spreadIcon(true), "Expand all sections", () -> inspector.expandAll(true)));
+            headRight.add(headMark(spreadIcon(false), "Collapse all sections", () -> inspector.expandAll(false)));
         }
         headRight.add(close);
-        head.add(headRight, BorderLayout.EAST);
+        JPanel rightWrap = new JPanel(new GridBagLayout());
+        rightWrap.setOpaque(false);
+        rightWrap.add(headRight);
+        head.add(rightWrap, BorderLayout.EAST);
         flyout.add(head, BorderLayout.NORTH);
         flyout.add(content, BorderLayout.CENTER);
         flyout.setVisible(true);
         if (content == inspector) inspector.rebuild();
         revalidate();
+        if (dock != null) dock.revalidate();
         repaint();
+    }
+
+    /** A 27px-wide mark on a side panel's heading line. */
+    private static JButton headMark(Icon icon, String tip, Runnable action) {
+        JButton b = Glyphs.button(icon, tip, action);
+        b.setBorder(BorderFactory.createEmptyBorder());
+        b.setPreferredSize(new Dimension(27, 22));
+        return b;
+    }
+
+    /** Two arrows either side of a rule: pointing apart to expand all, together to collapse all. */
+    private static Icon spreadIcon(boolean apart) {
+        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(16, 16, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = img.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+        g.setColor(Theme.TEXT);
+        g.setStroke(new BasicStroke(1.3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        if (apart) {
+            g.draw(new java.awt.geom.Line2D.Double(2, 1.5, 14, 1.5));
+            g.draw(new java.awt.geom.Line2D.Double(2, 14.5, 14, 14.5));
+            java.awt.geom.Path2D p = new java.awt.geom.Path2D.Double();
+            p.moveTo(5.5, 6.5); p.lineTo(8, 4); p.lineTo(10.5, 6.5);
+            p.moveTo(5.5, 9.5); p.lineTo(8, 12); p.lineTo(10.5, 9.5);
+            g.draw(p);
+        } else {
+            g.draw(new java.awt.geom.Line2D.Double(2, 8, 14, 8));
+            java.awt.geom.Path2D p = new java.awt.geom.Path2D.Double();
+            p.moveTo(5.5, 1.5); p.lineTo(8, 4.5); p.lineTo(10.5, 1.5);
+            p.moveTo(5.5, 14.5); p.lineTo(8, 11.5); p.lineTo(10.5, 14.5);
+            g.draw(p);
+        }
+        g.dispose();
+        return new ImageIcon(img);
     }
 
     /** The Notes flyout: a formatting toolbar over the plain-text notes. */
@@ -493,13 +606,101 @@ public class MessageEditor extends JPanel {
         java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(18, 18, java.awt.image.BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = img.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-        g.setFont(new Font("Dialog", (bold ? Font.BOLD : 0) | (italic ? Font.ITALIC : 0), 13));
-        g.setColor(Theme.ICON);
+        g.setFont(new Font("Dialog", (bold ? Font.BOLD : 0) | (italic ? Font.ITALIC : 0), 12));
+        g.setColor(Theme.TEXT);
         FontMetrics fm = g.getFontMetrics();
         g.drawString(text, (18 - fm.stringWidth(text)) / 2f, 9 + (fm.getAscent() - fm.getDescent()) / 2f);
         if ("S".equals(text)) g.drawLine(3, 9, 15, 9);
         g.dispose();
         return new ImageIcon(img);
+    }
+
+    /**
+     * The bar under an editor: help, settings, two bordered step buttons, a
+     * search field with its magnifier, then one or more counts parted by
+     * vertical rules. 45px under a hairline. Shared so that every editor in the
+     * suite, Intruder's included, carries the same one.
+     */
+    public static JPanel searchBar(JTextField field, Runnable onHelp, java.util.function.Consumer<JButton> onSettings,
+                                   Runnable onPrev, Runnable onNext, JComponent... counts) {
+        JPanel p = new JPanel(new BorderLayout(10, 0));
+        p.setBackground(Theme.CONTENT);
+        p.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.BORDER), Ui.pad(0, 2, 0, 0)));
+        p.setPreferredSize(new Dimension(10, 46));
+        JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        left.setOpaque(false);
+        JButton help = footMark(Glyphs.help(20, Theme.TEXT), "Help", onHelp);
+        JButton gear = footMark(Glyphs.gear(20, Theme.TEXT), "Settings", null);
+        gear.addActionListener(e -> onSettings.accept(gear));
+        left.add(help);
+        left.add(gear);
+        left.add(Box.createHorizontalStrut(3));
+        left.add(stepButton(3, "Previous match", onPrev));
+        left.add(Box.createHorizontalStrut(5));
+        left.add(stepButton(0, "Next match", onNext));
+        p.add(vcentre(left), BorderLayout.WEST);
+        field.setColumns(0);
+        field.putClientProperty("JTextField.placeholderText", "Search");
+        field.setBorder(new opentrap.ui.theme.RoundedBorder(new Color(0xC9, 0xC9, 0xC9), Theme.CONTROL, Theme.RADIUS * 2, new Insets(3, 8, 3, 26)) {
+            @Override public void paintBorder(Component c, Graphics g, int x, int y, int w, int h) {
+                super.paintBorder(c, g, x, y, w, h);
+                Glyphs.searchLeft(14, Theme.TEXT).paintIcon(c, g, x + w - 21, y + (h - 14) / 2);
+            }
+        });
+        field.setBackground(Theme.BG);
+        p.add(vcentre(field), BorderLayout.CENTER);
+        JPanel right = new JPanel();
+        right.setLayout(new BoxLayout(right, BoxLayout.X_AXIS));
+        right.setOpaque(false);
+        right.add(Box.createHorizontalStrut(12));
+        for (int i = 0; i < counts.length; i++) {
+            if (i > 0) {
+                right.add(Box.createHorizontalStrut(8));
+                JComponent rule = new JComponent() {
+                    @Override protected void paintComponent(Graphics g) { g.setColor(Theme.BORDER); g.fillRect(0, 0, 1, getHeight()); }
+                };
+                rule.setPreferredSize(new Dimension(1, 10));
+                rule.setMaximumSize(new Dimension(1, Short.MAX_VALUE));
+                right.add(rule);
+                right.add(Box.createHorizontalStrut(10));
+            }
+            counts[i].setForeground(Theme.TEXT);
+            for (Component k : counts[i].getComponents()) if (k instanceof JLabel l && l.getForeground() != Theme.MUTED) l.setForeground(Theme.TEXT);
+            right.add(counts[i] instanceof JLabel ? counts[i] : vcentre(counts[i]));
+        }
+        right.add(Box.createHorizontalStrut(12));
+        p.add(right, BorderLayout.EAST);
+        return p;
+    }
+
+    /** A 26px-wide borderless mark on the search bar. */
+    private static JButton footMark(Icon icon, String tip, Runnable action) {
+        JButton b = Glyphs.button(icon, tip, action);
+        b.setBorder(BorderFactory.createEmptyBorder());
+        b.setPreferredSize(new Dimension(26, 23));
+        return b;
+    }
+
+    /** A 23px bordered button carrying a thin arrow: the search bar's previous and next. */
+    private static JButton stepButton(int dir, String tip, Runnable action) {
+        JButton b = new JButton(Glyphs.arrow(15, Theme.TEXT, dir));
+        b.setToolTipText(tip);
+        b.setFocusable(false);
+        b.setBorder(BorderFactory.createEmptyBorder());
+        b.setPreferredSize(new Dimension(23, 23));
+        b.addActionListener(e -> action.run());
+        return b;
+    }
+
+    /** Hold a component at its own height, centred in a taller row; it keeps the row's width. */
+    private static JComponent vcentre(JComponent c) {
+        JPanel p = new JPanel(new GridBagLayout());
+        p.setOpaque(false);
+        GridBagConstraints gc = new GridBagConstraints();
+        gc.fill = GridBagConstraints.HORIZONTAL;
+        gc.weightx = 1;
+        p.add(c, gc);
+        return p;
     }
 
     private void wrapSelection(String before, String after) {
@@ -523,33 +724,19 @@ public class MessageEditor extends JPanel {
 
     /** A vertical (rotated) tab button for the Inspector/Notes strip. */
     private JPanel buildFooter() {
-        JPanel p = new JPanel(new BorderLayout(6, 0));
-        p.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, Ui.GRID), Ui.pad(4, 4, 4, 6)));
-        JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 2, 0));
-        left.setOpaque(false);
-        left.add(Glyphs.button(Glyphs.help(), "About the message editor", () -> JOptionPane.showMessageDialog(this,
-                "Pretty, Raw and Hex show the same message; edit in any of them.\nSearch finds text in the shown view; the arrows step through matches.",
-                "Message editor", JOptionPane.INFORMATION_MESSAGE)));
-        left.add(Glyphs.button(Glyphs.gear(), "Message editor settings", () -> {
-            java.awt.Window w = SwingUtilities.getWindowAncestor(this);
-            SettingsDialog.open(w, ctx, "User interface > Message editor");
-        }));
-        JButton prev = Glyphs.button(Glyphs.arrow(16, Theme.ICON, 3), "Previous match", () -> highlightMatches(-1));
-        JButton next = Glyphs.button(Glyphs.arrow(16, Theme.ICON, 0), "Next match", () -> highlightMatches(1));
-        left.add(prev);
-        left.add(next);
-        p.add(left, BorderLayout.WEST);
-        searchField.setToolTipText("search this message");
-        searchField.putClientProperty("JTextField.placeholderText", "Search");
-        p.add(searchField, BorderLayout.CENTER);
         matchLabel.setText("0 highlights");
-        matchLabel.setForeground(Theme.MUTED);
         selectionLabel.setForeground(Theme.MUTED);
-        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
-        right.setOpaque(false);
-        right.add(selectionLabel);
-        right.add(matchLabel);
-        p.add(right, BorderLayout.EAST);
+        JPanel counts = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        counts.setOpaque(false);
+        counts.add(selectionLabel);
+        counts.add(matchLabel);
+        JPanel p = searchBar(searchField,
+                () -> JOptionPane.showMessageDialog(this,
+                        "Pretty, Raw and Hex show the same message; edit in any of them.\nSearch finds text in the shown view; the arrows step through matches.",
+                        "Message editor", JOptionPane.INFORMATION_MESSAGE),
+                b -> SettingsDialog.open(SwingUtilities.getWindowAncestor(this), ctx, "User interface > Message editor"),
+                () -> highlightMatches(-1), () -> highlightMatches(1), counts);
+        searchField.setToolTipText("search this message");
 
         searchField.getDocument().addDocumentListener(new DocumentListener() {
             public void insertUpdate(DocumentEvent e)  { highlightMatches(0); }
@@ -1056,17 +1243,15 @@ public class MessageEditor extends JPanel {
             // or its related request) then response sections.
             HttpMessage req = message.isRequest() ? message : relatedRequest;
             HttpMessage resp = message.isRequest() ? null : message;
-            if (req != null) {
+            // As the reference: a section appears only when it has rows.
+            if (req != null && req.raw().length > 0) {
                 addSection("Request attributes", attributeRows(req, true));
-                addSection("Request query parameters", rows(req, Param.Type.URL));
-                addSection("Request body parameters", rows(req, Param.Type.BODY, Param.Type.JSON, Param.Type.XML, Param.Type.MULTIPART));
-                addSection("Request cookies", rows(req, Param.Type.COOKIE));
-                addSection("Request headers", headerRows(req));
+                addIfAny("Request query parameters", rows(req, Param.Type.URL));
+                addIfAny("Request body parameters", rows(req, Param.Type.BODY, Param.Type.JSON, Param.Type.XML, Param.Type.MULTIPART));
+                addIfAny("Request cookies", rows(req, Param.Type.COOKIE));
+                addIfAny("Request headers", headerRows(req));
             }
-            if (resp != null) {
-                addSection("Response attributes", attributeRows(resp, false));
-                addSection("Response headers", headerRows(resp));
-            }
+            if (resp != null && resp.raw().length > 0) addIfAny("Response headers", headerRows(resp));
             stack.revalidate();
             stack.repaint();
         }
@@ -1083,31 +1268,40 @@ public class MessageEditor extends JPanel {
             return out;
         }
 
+        private void addIfAny(String titleText, List<String[]> data) {
+            if (!data.isEmpty()) addSection(titleText, data);
+        }
+
         private void addSection(String titleText, List<String[]> data) {
             final JComponent body = buildTable(data, "Request attributes".equals(titleText));
             body.setVisible(false); // collapsed by default
 
-            JLabel chevron = new JLabel(Glyphs.chevronDown());
+            JLabel chevron = new JLabel(Glyphs.chevron(22, Theme.TEXT, 1, 1.3f));
             JLabel title = new JLabel(titleText);
             title.setFont(Ui.PLAIN);
             title.setForeground(Theme.TEXT);
 
-            JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+            JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
             right.setOpaque(false);
             right.add(countPill(data.size()));
+            right.add(Box.createHorizontalStrut(19));
             right.add(chevron);
 
             JPanel header = new JPanel(new BorderLayout());
             header.setBackground(Theme.BG);
             header.setBorder(BorderFactory.createCompoundBorder(
-                    BorderFactory.createMatteBorder(0, 0, 1, 0, Ui.GRID), Ui.pad(10, 10, 10, 8)));
+                    BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER), Ui.pad(0, 10, 0, 7)));
+            header.setPreferredSize(new Dimension(10, 38));
             header.add(title, BorderLayout.WEST);
-            header.add(right, BorderLayout.EAST);
+            JPanel rightWrap = new JPanel(new GridBagLayout());
+            rightWrap.setOpaque(false);
+            rightWrap.add(right);
+            header.add(rightWrap, BorderLayout.EAST);
             header.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             Runnable toggle = () -> {
                 boolean show = !body.isVisible();
                 body.setVisible(show);
-                chevron.setIcon(show ? Glyphs.chevronUp() : Glyphs.chevronDown());
+                chevron.setIcon(Glyphs.chevron(22, Theme.TEXT, show ? 2 : 1, 1.3f));
                 stack.revalidate();
             };
             toggles.add(toggle);
@@ -1129,14 +1323,14 @@ public class MessageEditor extends JPanel {
                 @Override protected void paintComponent(Graphics g) {
                     Graphics2D g2 = (Graphics2D) g.create();
                     g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                    g2.setColor(Theme.SURFACE_2);
+                    g2.setColor(Theme.SURFACE);
                     g2.fillRoundRect(0, 0, getWidth(), getHeight(), getHeight(), getHeight());
                     g2.dispose();
                     super.paintComponent(g);
                 }
             };
             l.setFont(Ui.PLAIN);
-            l.setForeground(Theme.MUTED);
+            l.setForeground(Theme.TEXT);
             l.setHorizontalAlignment(SwingConstants.CENTER);
             l.setBorder(BorderFactory.createEmptyBorder(1, 9, 1, 9));
             l.setOpaque(false);

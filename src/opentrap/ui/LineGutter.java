@@ -16,6 +16,9 @@ public final class LineGutter extends JComponent {
     private static final Color GUTTER_TEXT = Theme.dark ? new Color(0x8A, 0x8A, 0x8A) : new Color(0x78, 0x78, 0x78);
 
 
+    /** The rule between the numbers and the text. */
+    private static final Color RULE = Theme.dark ? new Color(0x4A, 0x4A, 0x4A) : new Color(0xDD, 0xDD, 0xDD);
+
     private final JTextComponent text;
 
     public LineGutter(JTextComponent text) {
@@ -46,13 +49,18 @@ public final class LineGutter extends JComponent {
     @Override public Dimension getPreferredSize() {
         FontMetrics fm = getFontMetrics(getFont());
         int digits = Math.max(2, String.valueOf(lines()).length());
-        return new Dimension(fm.charWidth('0') * digits + 14, text.getPreferredSize().height);
+        // Two digits of room at least, then 7px that end in the rule.
+        return new Dimension(fm.charWidth('0') * digits + 7, text.getPreferredSize().height);
     }
 
     @Override protected void paintComponent(Graphics g) {
         Graphics2D g2 = (Graphics2D) g.create();
         g2.setColor(getBackground());
         g2.fillRect(0, 0, getWidth(), getHeight());
+        // An empty message shows nothing at all: no rule, no line "1".
+        if (text.getDocument().getLength() == 0) { g2.dispose(); return; }
+        g2.setColor(RULE);
+        g2.fillRect(getWidth() - 1, 0, 1, getHeight());
         g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         g2.setFont(getFont());
         g2.setColor(GUTTER_TEXT);
@@ -68,7 +76,7 @@ public final class LineGutter extends JComponent {
                 if (y + h < clip.y) continue;
                 if (y > clip.y + clip.height) break;
                 String s = String.valueOf(i + 1);
-                g2.drawString(s, getWidth() - 8 - fm.stringWidth(s), y + fm.getAscent());
+                g2.drawString(s, getWidth() - 5 - fm.stringWidth(s), y + fm.getAscent());
             } catch (javax.swing.text.BadLocationException ignore) { }
         }
         g2.dispose();

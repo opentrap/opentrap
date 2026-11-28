@@ -181,8 +181,8 @@ final class TitleBar extends JPanel {
             switch (e.getID()) {
                 case MouseEvent.MOUSE_MOVED -> {
                     int c = maximised() ? 0 : edgeAt(s);
-                    if (c != 0) { frame.getGlassPane().setCursor(Cursor.getPredefinedCursor(c)); frame.getGlassPane().setVisible(true); cursorSet = true; }
-                    else if (cursorSet && resizing == 0) { frame.getGlassPane().setVisible(false); cursorSet = false; }
+                    if (c != 0) showCursor(c);
+                    else if (cursorSet && resizing == 0) hideCursor();
                 }
                 case MouseEvent.MOUSE_PRESSED -> {
                     int c = maximised() || !SwingUtilities.isLeftMouseButton(e) ? 0 : edgeAt(s);
@@ -195,12 +195,34 @@ final class TitleBar extends JPanel {
                     if (resizing != 0) {
                         resizing = 0;
                         e.consume();
-                        if (edgeAt(s) == 0) { frame.getGlassPane().setVisible(false); cursorSet = false; }
+                        if (edgeAt(s) == 0) hideCursor();
                     }
                 }
                 default -> { }
             }
         }, AWTEvent.MOUSE_EVENT_MASK | AWTEvent.MOUSE_MOTION_EVENT_MASK);
+    }
+
+    /** The glass pane carries the resize cursor and, while it shows, takes the click. */
+    private void showCursor(int cursor) {
+        JComponent glass = (JComponent) frame.getGlassPane();
+        if (glass.getClientProperty("opentrap.glassSwallows") == null) {
+            glass.putClientProperty("opentrap.glassSwallows", Boolean.TRUE);
+            glass.addMouseListener(new MouseAdapter() { });
+            glass.addMouseMotionListener(new MouseAdapter() { });
+        }
+        glass.putClientProperty(opentrap.ui.theme.FlatSplitPaneUI.GLASS_OWNER, "edge");
+        glass.setCursor(Cursor.getPredefinedCursor(cursor));
+        glass.setVisible(true);
+        cursorSet = true;
+    }
+
+    private void hideCursor() {
+        JComponent glass = (JComponent) frame.getGlassPane();
+        glass.putClientProperty(opentrap.ui.theme.FlatSplitPaneUI.GLASS_OWNER, null);
+        glass.setVisible(false);
+        glass.setCursor(null);
+        cursorSet = false;
     }
 
     private int edgeAt(Point screen) {

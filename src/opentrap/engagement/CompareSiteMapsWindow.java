@@ -81,7 +81,7 @@ public class CompareSiteMapsWindow extends JFrame {
         lower.addTab("Request", reqView);
         lower.addTab("Response", respView);
         JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, Ui.scroll(table), lower);
-        split.setDividerSize(6);
+        split.setDividerSize(1);
         Ui.balance(split, 0.45);
 
         JPanel south = new JPanel(new BorderLayout(10, 0));

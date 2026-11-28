@@ -414,26 +414,12 @@ public class RepeaterTool implements ToolModule {
             north.add(right, BorderLayout.EAST);
             add(north, BorderLayout.NORTH);
 
-            JPanel reqPanel = new JPanel(new BorderLayout());
-            // Each editor draws its own heading; the layout switch sits on the response's.
-            reqPanel.add(reqEditor, BorderLayout.CENTER);
-            JPanel respPanel = new JPanel(new BorderLayout());
-            respEditor.setTitleTrailing(opentrap.ui.LayoutIcons.create(this::setLayoutMode));
-            respPanel.add(respEditor, BorderLayout.CENTER);
-            // Request and response side by side.
-            JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, reqPanel, respPanel);
-            this.split = split;
-            this.reqPanel = reqPanel;
-            this.respPanel = respPanel;
-            split.setResizeWeight(0.5);
-            split.addComponentListener(new java.awt.event.ComponentAdapter() {
-                private boolean set = false;
-                @Override public void componentResized(java.awt.event.ComponentEvent e) {
-                    if (!set && split.getWidth() > 0) { set = true; split.setDividerLocation(0.5); }
-                }
-            });
-            split.setDividerSize(8);
-            add(split, BorderLayout.CENTER);
+            // Request and response side by side, with the layout switch on the
+            // response's heading and the side dock beside both.
+            opentrap.ui.MessagePair pair = new opentrap.ui.MessagePair(reqEditor, respEditor);
+            pair.setBlank(false);
+            respEditor.setCustomActionsVisible(true);
+            add(pair, BorderLayout.CENTER);
 
             JPanel south = new JPanel(new BorderLayout());
             south.setBorder(Ui.pad(2, 6, 2, 6));
@@ -445,33 +431,6 @@ public class RepeaterTool implements ToolModule {
 
             go.addActionListener(e -> send());
             cancel.addActionListener(e -> { if (worker != null) worker.interrupt(); });
-        }
-
-        private JSplitPane split;
-        private JPanel reqPanel, respPanel;
-
-        /** 0 side by side, 1 stacked, 2 one at a time (tabs). */
-        private void setLayoutMode(int mode) {
-            if (split == null) return;
-            if (mode == 2) {
-                JTabbedPane one = new JTabbedPane();
-                one.setFont(Ui.PLAIN);
-                split.setLeftComponent(new JPanel());
-                split.setRightComponent(new JPanel());
-                remove(split);
-                one.addTab("Request", reqPanel);
-                one.addTab("Response", respPanel);
-                add(one, BorderLayout.CENTER);
-                revalidate(); repaint();
-                return;
-            }
-            for (Component c : getComponents()) if (c instanceof JTabbedPane) remove(c);
-            split.setOrientation(mode == 0 ? JSplitPane.HORIZONTAL_SPLIT : JSplitPane.VERTICAL_SPLIT);
-            split.setLeftComponent(reqPanel);
-            split.setRightComponent(respPanel);
-            if (split.getParent() != this) add(split, BorderLayout.CENTER);
-            split.setDividerLocation(0.5);
-            revalidate(); repaint();
         }
 
         private JLabel bold(String s) {

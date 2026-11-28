@@ -151,7 +151,7 @@ public final class ScriptLibraryPanel extends JPanel {
         showEmpty();
 
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, left, right);
-        split.setDividerSize(5);
+        split.setDividerSize(1);
         split.setBorder(null);
         split.setDividerLocation(610);
         add(split, BorderLayout.CENTER);

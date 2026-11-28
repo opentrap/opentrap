@@ -305,7 +305,7 @@ public final class SettingsDialog {
         foot.add(libLink, BorderLayout.WEST);
 
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, left, rightWrap);
-        split.setDividerSize(4);
+        split.setDividerSize(1);
         split.setBorder(null);
         split.setDividerLocation(310);
 

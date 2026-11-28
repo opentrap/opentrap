@@ -82,7 +82,7 @@ public class IntruderTool implements ToolModule {
             right.add(strip, BorderLayout.EAST);
 
             JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, positions, right);
-            split.setDividerSize(5);
+            split.setDividerSize(1);
             Ui.balance(split, 0.69);
             add(split, BorderLayout.CENTER);
         }

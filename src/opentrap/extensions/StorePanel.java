@@ -71,7 +71,7 @@ public final class StorePanel extends JPanel {
         showEmpty();
 
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, left, detail);
-        split.setDividerSize(5);
+        split.setDividerSize(1);
         split.setBorder(null);
         split.setDividerLocation(290);
         add(split, BorderLayout.CENTER);

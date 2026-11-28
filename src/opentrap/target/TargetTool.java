@@ -26,6 +26,7 @@ public class TargetTool implements ToolModule {
     private JPanel layoutMarks;
     private boolean crawlPathsView;
     private MessageEditor reqView, respView;
+    private opentrap.ui.MessagePair pair;
     private JTree issuesTree;
     private DefaultTreeModel issuesTreeModel;
     private javax.swing.JEditorPane issueAdvisory;
@@ -346,26 +347,25 @@ public class TargetTool implements ToolModule {
         contents.add(contentsHeader, BorderLayout.NORTH);
         contents.add(Ui.scroll(itemsTable), BorderLayout.CENTER);
 
-        JSplitPane detail = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, reqView, respView);
-        detail.setDividerSize(5);
-        Ui.balance(detail, 0.5);
+        opentrap.ui.MessagePair detail = new opentrap.ui.MessagePair(reqView, respView);
+        this.pair = detail;
         JSplitPane center = new JSplitPane(JSplitPane.VERTICAL_SPLIT, contents, detail);
-        center.setDividerSize(5);
+        center.setDividerSize(1);
         Ui.balance(center, 0.45);
 
         JComponent issuesPanel = buildIssuesPanel();
 
         final JSplitPane rightmost = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, center, issuesPanel);
-        rightmost.setDividerSize(5);
+        rightmost.setDividerSize(1);
         Ui.balance(rightmost, 0.7);
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, Ui.scroll(tree), rightmost);
-        split.setDividerSize(5);
+        split.setDividerSize(1);
         Ui.balance(split, 0.18);
 
         // Two layout marks at the right of the filter bar: the issues pane
         // beside the contents, or the contents alone across the full width.
         layoutMarks = Ui.segmented(i -> {
-            if (i == 0) { rightmost.setRightComponent(issuesPanel); rightmost.setDividerSize(5); Ui.balance(rightmost, 0.7); }
+            if (i == 0) { rightmost.setRightComponent(issuesPanel); rightmost.setDividerSize(1); Ui.balance(rightmost, 0.7); }
             else { rightmost.setRightComponent(null); rightmost.setDividerSize(0); }
         }, "Split", "Single");
 
@@ -439,7 +439,7 @@ public class TargetTool implements ToolModule {
         detailTabs.addTab("Log", buildIssueLog());
 
         JSplitPane panel = new JSplitPane(JSplitPane.VERTICAL_SPLIT, top, detailTabs);
-        panel.setDividerSize(5);
+        panel.setDividerSize(1);
         Ui.balance(panel, 0.4);
         return panel;
     }
@@ -755,10 +755,7 @@ public class TargetTool implements ToolModule {
 
     private void showItem() {
         int row = itemsTable.getSelectedRow();
-        LogEntry e = itemsModel.at(row);
-        if (e == null) return;
-        reqView.showRequest(e);
-        respView.showResponse(e);
+        pair.show(row < 0 ? null : itemsModel.at(row));
     }
 
     private void installTreeMenu() {

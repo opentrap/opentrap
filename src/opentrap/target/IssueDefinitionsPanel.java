@@ -46,7 +46,7 @@ public class IssueDefinitionsPanel extends JPanel {
         detail.setFont(Ui.PLAIN);
 
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, Ui.scroll(table), Ui.scroll(detail));
-        split.setDividerSize(5);
+        split.setDividerSize(1);
         Ui.balance(split, 0.5);
 
         add(head, BorderLayout.NORTH);

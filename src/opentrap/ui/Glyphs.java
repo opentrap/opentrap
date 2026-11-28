@@ -170,9 +170,18 @@ public final class Glyphs {
     public static Icon chevronRight() { return chevron(SIZE, null, 0); }
     public static Icon chevronDown()  { return chevron(SIZE, null, 1); }
     public static Icon chevronUp()    { return chevron(SIZE, null, 2); }
+    /** A chevron drawn with a chosen line weight, for the thin marks on wide rows. */
+    public static Icon chevron(int size, Color c, int dir, float stroke) {
+        Icon base = chevronShape(size, c, dir, stroke);
+        return base;
+    }
+
     /** @param dir 0 right, 1 down, 2 up, 3 left */
-    public static Icon chevron(int size, Color c, int dir) {
+    public static Icon chevron(int size, Color c, int dir) { return chevronShape(size, c, dir, 0f); }
+
+    private static Icon chevronShape(int size, Color c, int dir, float stroke) {
         return make(size, c, (g, s) -> {
+            if (stroke > 0) g.setStroke(new BasicStroke(stroke, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             double a = s * 0.32, b = s * 0.68, m = s / 2.0;
             Path2D p = new Path2D.Double();
             switch (dir) {
@@ -233,6 +242,14 @@ public final class Glyphs {
     }
 
     /** A magnifier: search. */
+    /** A magnifier with its handle to the lower left, as it sits at the end of a search field. */
+    public static Icon searchLeft(int size, Color c) {
+        return make(size, c, (g, s) -> {
+            g.draw(new Ellipse2D.Double(s * 0.36, s * 0.12, s * 0.52, s * 0.52));
+            g.draw(new Line2D.Double(s * 0.4, s * 0.6, s * 0.1, s * 0.9));
+        });
+    }
+
     public static Icon search(int size, Color c) {
         return make(size, c, (g, s) -> {
             g.draw(new Ellipse2D.Double(s * 0.12, s * 0.12, s * 0.52, s * 0.52));

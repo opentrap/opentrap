@@ -28,6 +28,7 @@ public class OrganizerTool implements ToolModule {
     private final Model model = new Model();
     private JTable table;
     private MessageEditor reqView, respView;
+    private opentrap.ui.MessagePair pair;
     private JTextArea notes;
     private final CardLayout tableCards = new CardLayout();
     private final CardLayout contentsCards = new CardLayout();
@@ -94,16 +95,15 @@ public class OrganizerTool implements ToolModule {
         notesPanel.add(Ui.bold(" Notes"), BorderLayout.NORTH);
         notesPanel.add(Ui.scroll(notes), BorderLayout.CENTER);
 
-        JSplitPane viewers = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, reqView, respView);
-        viewers.setDividerSize(5);
-        Ui.balance(viewers, 0.5);
+        opentrap.ui.MessagePair viewers = new opentrap.ui.MessagePair(reqView, respView);
+        this.pair = viewers;
 
         JSplitPane lower = new JSplitPane(JSplitPane.VERTICAL_SPLIT, viewers, notesPanel);
-        lower.setDividerSize(5);
+        lower.setDividerSize(1);
         Ui.balance(lower, 0.75);
 
         JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, tableArea, lower);
-        split.setDividerSize(5);
+        split.setDividerSize(1);
         Ui.balance(split, 0.4);
 
         // The chosen collection's contents, under its own heading and a
@@ -128,7 +128,7 @@ public class OrganizerTool implements ToolModule {
         right.add(sub, BorderLayout.CENTER);
 
         JSplitPane outer = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, buildCollections(), right);
-        outer.setDividerSize(5);
+        outer.setDividerSize(1);
         Ui.balance(outer, 0.18);
 
         syncCollections();
@@ -313,6 +313,7 @@ public class OrganizerTool implements ToolModule {
 
     private void showSelected() {
         OrganizerItem it = model.at(table.getSelectedRow());
+        pair.setBlank(it == null);
         if (it == null) { reqView.setMessage(new HttpService("", 0, false), new HttpMessage(new byte[0])); return; }
         reqView.setMessage(it.service, it.request == null ? new HttpMessage(new byte[0]) : it.request);
         respView.setMessage(it.service, it.response == null ? new HttpMessage(new byte[0]) : it.response, it.request);

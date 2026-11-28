@@ -698,6 +698,16 @@ public final class Ui {
         SwingUtilities.invokeLater(fit);
     }
 
+    /**
+     * A scroll pane with no box around it, for a table or list that fills one
+     * side of a split pane: the divider's hairline is its only edge.
+     */
+    public static JScrollPane scrollPlain(Component c) {
+        JScrollPane s = scroll(c);
+        s.setBorder(BorderFactory.createEmptyBorder());
+        return s;
+    }
+
     public static JScrollPane scroll(Component c) {
         JScrollPane s = new JScrollPane(c);
         s.getVerticalScrollBar().setUnitIncrement(16);

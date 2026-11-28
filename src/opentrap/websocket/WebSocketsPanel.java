@@ -94,7 +94,7 @@ public class WebSocketsPanel extends JPanel implements WsInterceptor {
         bar.add(send);
 
         JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, Ui.scroll(table), Ui.scroll(viewer));
-        split.setDividerSize(5);
+        split.setDividerSize(1);
         Ui.balance(split, 0.6);
 
         JPanel root = new JPanel(new BorderLayout());

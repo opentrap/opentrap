@@ -94,11 +94,11 @@ public class ResultsWindow extends JFrame {
         reqEditor = new MessageEditor(ctx, MessageEditor.REQUEST, false);
         respEditor = new MessageEditor(ctx, MessageEditor.RESPONSE, false);
         JSplitPane viewers = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, reqEditor, respEditor);
-        viewers.setDividerSize(8);
+        viewers.setDividerSize(1);
         Ui.balance(viewers, 0.5);
 
         JSplitPane outer = new JSplitPane(JSplitPane.VERTICAL_SPLIT, tableScroll, viewers);
-        outer.setDividerSize(8);
+        outer.setDividerSize(1);
         Ui.balance(outer, 0.45);
 
         JPanel south = new JPanel(new BorderLayout(20, 0));

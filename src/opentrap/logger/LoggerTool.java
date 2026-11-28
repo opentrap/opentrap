@@ -22,6 +22,7 @@ public class LoggerTool implements ToolModule {
     private final Model model = new Model();
     private JTable table;
     private MessageEditor reqView, respView;
+    private opentrap.ui.MessagePair pair;
     private String filter = "";
 
     @Override public String name() { return "logger"; }
@@ -93,11 +94,10 @@ public class LoggerTool implements ToolModule {
         JPanel viewBar = Ui.filterBar(view, search, kebab);
         JPanel bar = Ui.vbox(captureBar, viewBar);
 
-        JSplitPane detail = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, reqView, respView);
-        detail.setDividerSize(5);
-        Ui.balance(detail, 0.5);
-        JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, Ui.scroll(table), detail);
-        split.setDividerSize(5);
+        opentrap.ui.MessagePair detail = new opentrap.ui.MessagePair(reqView, respView);
+        this.pair = detail;
+        JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, Ui.scrollPlain(table), detail);
+        split.setDividerSize(1);
         Ui.balance(split, 0.5);
 
         JPanel root = new JPanel(new BorderLayout());
@@ -123,11 +123,7 @@ public class LoggerTool implements ToolModule {
 
     private void showSelected() {
         int row = table.getSelectedRow();
-        if (row < 0) return;
-        LogEntry e = model.at(table.convertRowIndexToModel(row));
-        if (e == null) return;
-        reqView.showRequest(e);
-        respView.showResponse(e);
+        pair.show(row < 0 ? null : model.at(table.convertRowIndexToModel(row)));
     }
 
     private boolean matches(LogEntry e) {

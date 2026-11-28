@@ -90,13 +90,16 @@ public class FlatTabbedPaneUI extends BasicTabbedPaneUI {
         super.paintTabArea(g, tabPlacement, selectedIndex);
     }
 
+    /** Whether the selected tab is filled with the page colour on a strip of another colour. */
+    protected boolean fillsSelectedTab() { return true; }
+
     /** Marks a tab icon whose tab is parted from the one before it by a vertical line. */
     public interface Divided {}
 
     @Override protected void paintTabBackground(Graphics g, int p, int i, int x, int y, int w, int h, boolean sel) {
         // On a strip that is not the page colour (the white top-level row), the
         // selected tab is filled with the page colour so it joins the page below.
-        if (sel && !Theme.BG.equals(tabPane.getBackground())) {
+        if (sel && fillsSelectedTab() && !Theme.BG.equals(tabPane.getBackground())) {
             g.setColor(Theme.BG);
             g.fillRect(x, y, w, h);
         }

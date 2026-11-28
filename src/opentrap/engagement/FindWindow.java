@@ -73,7 +73,7 @@ public class FindWindow extends JFrame {
         lower.addTab("Response", respView);
 
         JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, Ui.scroll(table), lower);
-        split.setDividerSize(6);
+        split.setDividerSize(1);
         Ui.balance(split, 0.4);
 
         String scope = svc.url() + path;

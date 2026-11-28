@@ -433,10 +433,10 @@ public class DashboardTool implements ToolModule {
         JScrollPane logScroll = new JScrollPane(scanLogTable);
         logScroll.setBorder(BorderFactory.createLineBorder(Ui.GRID));
         JSplitPane detail = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, scanReq, scanResp);
-        detail.setDividerSize(5);
+        detail.setDividerSize(1);
         Ui.balance(detail, 0.5);
         JSplitPane logger = new JSplitPane(JSplitPane.VERTICAL_SPLIT, logScroll, detail);
-        logger.setDividerSize(5);
+        logger.setDividerSize(1);
         Ui.balance(logger, 0.5);
 
         // ---- Event log: the crawl's own progress lines ----
@@ -553,7 +553,7 @@ public class DashboardTool implements ToolModule {
         rightCard.add(logScroll, BorderLayout.CENTER);
 
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, vulnsCard, rightCard);
-        split.setDividerSize(12);
+        split.setDividerSize(1);
         split.setBorder(null);
         split.setOpaque(false);
         Ui.balance(split, 0.52);
@@ -1435,10 +1435,10 @@ public class DashboardTool implements ToolModule {
             for (var prm : it.first.request().parameters()) pm.addRow(new Object[]{prm.name(), prm.type(), it.requests});
         });
         JSplitPane lower = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, auditBaseRequest, points);
-        lower.setDividerSize(5);
+        lower.setDividerSize(1);
         Ui.balance(lower, 0.6);
         JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, sp, lower);
-        split.setDividerSize(5);
+        split.setDividerSize(1);
         Ui.balance(split, 0.45);
         JPanel p = new JPanel(new BorderLayout(0, 4));
         p.setOpaque(false);
@@ -1554,10 +1554,10 @@ public class DashboardTool implements ToolModule {
         JScrollPane logScroll = new JScrollPane(table);
         logScroll.setBorder(BorderFactory.createLineBorder(Ui.GRID));
         JSplitPane detail = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, req, resp);
-        detail.setDividerSize(5);
+        detail.setDividerSize(1);
         Ui.balance(detail, 0.5);
         JSplitPane logger = new JSplitPane(JSplitPane.VERTICAL_SPLIT, logScroll, detail);
-        logger.setDividerSize(5);
+        logger.setDividerSize(1);
         Ui.balance(logger, 0.5);
         JPanel p = new JPanel(new BorderLayout(0, 4));
         p.setOpaque(false);

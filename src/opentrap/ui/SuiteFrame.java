@@ -131,8 +131,9 @@ public class SuiteFrame extends JFrame {
         p.setBackground(Theme.CHROME);
         p.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.BORDER), Ui.pad(0, 14, 0, 14)));
-        // 40px in all, as the reference: one hairline and a 39px strip.
-        p.setPreferredSize(new Dimension(10, 40));
+        // 40px in all, as the reference: a hairline, the strip, and the
+        // window's own 1px edge beneath it when the title bar is merged.
+        p.setPreferredSize(new Dimension(10, ctx.settings().getBool("ui.mergeTitleBar", true) ? 39 : 40));
         statusLabel.setFont(Ui.PLAIN);
         memoryLabel.setFont(Ui.PLAIN);
         memoryLabel.setForeground(Theme.TEXT);
@@ -187,7 +188,7 @@ public class SuiteFrame extends JFrame {
             bottomDock.add(head, BorderLayout.NORTH);
             bottomDock.add(panel, BorderLayout.CENTER);
             bottomDock.setVisible(true);
-            centreSplit.setDividerSize(5);
+            centreSplit.setDividerSize(1);
             centreSplit.setDividerLocation(Math.max(200, centreSplit.getHeight() - 320));
             bottomShowing = name;
         }

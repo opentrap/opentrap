@@ -148,7 +148,7 @@ public final class ApisPanel extends JPanel {
         rightPane.add(footer, BorderLayout.SOUTH);
 
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, left, rightPane);
-        split.setDividerSize(5);
+        split.setDividerSize(1);
         split.setBorder(null);
         split.setDividerLocation(320);
         add(split, BorderLayout.CENTER);

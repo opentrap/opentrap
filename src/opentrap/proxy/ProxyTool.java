@@ -510,6 +510,7 @@ public class ProxyTool implements ToolModule {
         private final HistoryModel model;
         private final JTable table;
         private final MessageEditor reqView, respView;
+    private opentrap.ui.MessagePair pair;
         final HistoryFilter filter = HistoryFilter.proxyDefaults();
         private final JButton filterButton = Ui.filterButton();
 
@@ -537,11 +538,10 @@ public class ProxyTool implements ToolModule {
             top.add(buildFilterBar(), BorderLayout.CENTER);
             add(top, BorderLayout.NORTH);
 
-            JSplitPane detail = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, reqView, respView);
-            detail.setDividerSize(5);
-            Ui.balance(detail, 0.5);
-            JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, Ui.scroll(table), detail);
-            split.setDividerSize(5);
+            opentrap.ui.MessagePair detail = new opentrap.ui.MessagePair(reqView, respView);
+        this.pair = detail;
+            JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, Ui.scrollPlain(table), detail);
+            split.setDividerSize(1);
             Ui.balance(split, 0.45);
             add(split, BorderLayout.CENTER);
 
@@ -605,11 +605,7 @@ public class ProxyTool implements ToolModule {
 
         private void showSelected() {
             int row = table.getSelectedRow();
-            if (row < 0) return;
-            LogEntry e = model.at(table.convertRowIndexToModel(row));
-            if (e == null) return;
-            reqView.showRequest(e);
-            respView.showResponse(e);
+            pair.show(row < 0 ? null : model.at(table.convertRowIndexToModel(row)));
         }
     }
 

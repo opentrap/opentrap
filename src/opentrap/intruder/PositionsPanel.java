@@ -46,7 +46,7 @@ public class PositionsPanel extends JPanel {
     private final JLabel highlightLabel = Ui.label("0 highlights");
     private final JLabel posLabel = Ui.label("0 payload positions");
     private final JLabel lenLabel = Ui.label("Length: 0");
-    private final JTextField editorSearch = Ui.searchField(14);
+    private final JTextField editorSearch = Ui.field("");
     private final JButton start = Ui.primaryButton("Start attack", "launch the attack with the current configuration");
     /** Holds the target row supplied by the tool, under the attack type. */
     private final JPanel targetSlot = new JPanel(new BorderLayout());
@@ -115,32 +115,13 @@ public class PositionsPanel extends JPanel {
         JPanel header = Ui.vbox(attackRow, rule(), targetSlot, rule(), posRow, rule());
 
         // The editor footer, as in the reference: help, settings, the match
-        // steppers and search, then the three counts at the right.
-        JPanel south = new JPanel(new BorderLayout(8, 0));
-        south.setOpaque(false);
-        south.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(1, 0, 0, 0, Ui.GRID), Ui.pad(8, 6, 8, 10)));
-        JPanel footLeft = new JPanel(new FlowLayout(FlowLayout.LEFT, 2, 0));
-        footLeft.setOpaque(false);
-        footLeft.add(Ui.helpButton("Payload positions",
-                "Select a value and press Add \u00a7 to mark it, or press Auto \u00a7 to mark every "
-                + "parameter. Each marked pair is one payload position."));
-        footLeft.add(opentrap.ui.Glyphs.menuButton("Editor settings", this::editorMenu));
-        footLeft.add(opentrap.ui.Glyphs.button(opentrap.ui.Glyphs.chevron(12, opentrap.ui.Theme.ICON, 3),
-                "Previous match", () -> step(-1)));
-        footLeft.add(opentrap.ui.Glyphs.button(opentrap.ui.Glyphs.chevron(12, opentrap.ui.Theme.ICON, 0),
-                "Next match", () -> step(1)));
-        JPanel footRight = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
-        footRight.setOpaque(false);
-        highlightLabel.setForeground(opentrap.ui.Theme.MUTED);
-        posLabel.setForeground(opentrap.ui.Theme.MUTED);
-        lenLabel.setForeground(opentrap.ui.Theme.MUTED);
-        footRight.add(highlightLabel);
-        footRight.add(posLabel);
-        footRight.add(lenLabel);
-        south.add(footLeft, BorderLayout.WEST);
-        south.add(editorSearch, BorderLayout.CENTER);   // the search box takes the spare width
-        south.add(footRight, BorderLayout.EAST);
+        // steppers and search, then the three counts parted by rules.
+        JPanel south = opentrap.ui.MessageEditor.searchBar(editorSearch,
+                () -> JOptionPane.showMessageDialog(this,
+                        "Select a value and press Add \u00a7 to mark it, or press Auto \u00a7 to mark every "
+                        + "parameter. Each marked pair is one payload position.", "Payload positions", JOptionPane.INFORMATION_MESSAGE),
+                b -> editorMenu().show(b, 0, b.getHeight()),
+                () -> step(-1), () -> step(1), highlightLabel, posLabel, lenLabel);
 
         editorSearch.getDocument().addDocumentListener(new DocumentListener() {
             public void insertUpdate(DocumentEvent e)  { search(); }

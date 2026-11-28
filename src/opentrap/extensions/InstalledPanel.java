@@ -142,7 +142,7 @@ public final class InstalledPanel extends JPanel {
         JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, centre, detail);
         split.setResizeWeight(0.45);
         split.setBorder(null);
-        split.setDividerSize(5);
+        split.setDividerSize(1);
         add(buildImpactStrip(), BorderLayout.NORTH);
         add(split, BorderLayout.CENTER);
         updateTotalImpact();

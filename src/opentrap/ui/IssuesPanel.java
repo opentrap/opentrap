@@ -68,7 +68,7 @@ public final class IssuesPanel extends JPanel {
         JPanel bar = Ui.filterBar(filter, search, Glyphs.menuButton("Table layout", () -> TableLayoutMenu.build(table)));
         add(bar, BorderLayout.NORTH);
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, Ui.scroll(table), Ui.scroll(advisory));
-        split.setDividerSize(5);
+        split.setDividerSize(1);
         Ui.balance(split, 0.6);
         add(split, BorderLayout.CENTER);
         // A finding at a time would rebuild this whole table once per finding.

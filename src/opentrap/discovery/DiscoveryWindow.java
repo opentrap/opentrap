@@ -64,14 +64,14 @@ public class DiscoveryWindow extends JFrame {
         Ui.distributeWidths(table, 320, 70, 90);
 
         JSplitPane leftSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT, left, wordPanel);
-        leftSplit.setDividerSize(5);
+        leftSplit.setDividerSize(1);
         Ui.balance(leftSplit, 0.35);
         JPanel resultsPanel = new JPanel(new BorderLayout());
         resultsPanel.add(Ui.bold(" discovered content"), BorderLayout.NORTH);
         resultsPanel.add(Ui.scroll(table), BorderLayout.CENTER);
         resultsPanel.add(progress, BorderLayout.SOUTH);
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, leftSplit, resultsPanel);
-        split.setDividerSize(5);
+        split.setDividerSize(1);
         Ui.balance(split, 0.42);
 
         setLayout(new BorderLayout());

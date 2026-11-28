@@ -19,7 +19,7 @@ public final class CurrentLine {
         Highlighter.HighlightPainter band = (g, p0, p1, bounds, comp) -> {
             try {
                 java.awt.geom.Rectangle2D r = comp.modelToView2D(comp.getCaretPosition());
-                if (r == null) return;
+                if (r == null || comp.getDocument().getLength() == 0) return;
                 g.setColor(Theme.CURRENT_LINE);
                 g.fillRect(0, (int) r.getY(), comp.getWidth(), (int) Math.ceil(r.getHeight()));
             } catch (BadLocationException | RuntimeException ignored) {
