@@ -701,6 +701,9 @@ public final class Ui {
      * recorded once, rather than against their current width: comparing with
      * the live width would flip back and forth as each mode changed it.
      */
+    /** Client property: the table keeps the column widths it was given and does not stretch them over the pane. */
+    public static final String KEEP_WIDTHS = "opentrap.table.keepWidths";
+
     private static void fitColumnsToViewport(JTable t, JScrollPane s) {
         final String naturalKey = "opentrap.table.naturalWidth";
         Runnable fit = () -> {
@@ -713,6 +716,11 @@ public final class Ui {
                 if (sum <= 0) return;
                 natural = sum;
                 t.putClientProperty(naturalKey, natural);
+            }
+            // A table that asked to keep its columns as set leaves the spare width empty.
+            if (Boolean.TRUE.equals(t.getClientProperty(KEEP_WIDTHS))) {
+                if (t.getAutoResizeMode() != JTable.AUTO_RESIZE_OFF) t.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+                return;
             }
             int available = s.getViewport().getWidth();
             if (available <= 0) return;

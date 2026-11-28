@@ -51,11 +51,11 @@ public final class InstalledPanel extends JPanel {
     private final JTextArea errors = console();
 
     public InstalledPanel() {
-        super(new BorderLayout(0, 8));
-        setOpaque(false);
-        setBorder(Ui.pad(10, 12, 10, 12));
+        super(new BorderLayout());
+        setOpaque(true);
+        setBackground(Theme.BG);
 
-        JButton add = Ui.primaryButton("Add", "load an extension from a file");
+        JButton add = Ui.button("Add", "load an extension from a file");
         JButton remove = Ui.button("Remove", "unload the selected extension");
         JButton up = Ui.button("Up");
         JButton down = Ui.button("Down");
@@ -72,14 +72,10 @@ public final class InstalledPanel extends JPanel {
 
         Ui.styleTable(table);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        table.getColumnModel().getColumn(0).setMaxWidth(70);
-        table.getColumnModel().getColumn(1).setMaxWidth(90);
-        table.getColumnModel().getColumn(2).setPreferredWidth(420);   // Name absorbs the spare width
-        table.getColumnModel().getColumn(3).setMaxWidth(140);
-        table.getColumnModel().getColumn(3).setPreferredWidth(140);
-        table.getColumnModel().getColumn(4).setMinWidth(100);
-        table.getColumnModel().getColumn(4).setMaxWidth(110);
-        table.setAutoResizeMode(JTable.AUTO_RESIZE_LAST_COLUMN);
+        // Name takes the room the reference gives its name and two unshipped columns.
+        Ui.exactWidths(table, 64, 97, 549, 194, 64);
+        table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+        table.putClientProperty(Ui.KEEP_WIDTHS, Boolean.TRUE);
         table.getColumnModel().getColumn(3).setCellRenderer(new MeterRenderer());
         model.addTableModelListener(e -> {
             int r = e.getFirstRow();
@@ -89,11 +85,10 @@ public final class InstalledPanel extends JPanel {
         });
         table.getSelectionModel().addListSelectionListener(e -> { if (!e.getValueIsAdjusting()) showSelected(); });
 
-        // The heading, the one-line description and the search box, as the
-        // reference puts them above the table.
-        JTextArea blurb = Ui.note("Extensions let you customise OpenTRAP's behaviour. Load one from a file, "
-                + "turn it off without unloading it, and read its output and errors below.");
-        Ui.sizeNote(blurb, 760);
+        // The heading with the help mark at the far right, then the one-line
+        // description with the search box at its right.
+        JLabel blurb = Ui.label("Extensions let you customise OpenTRAP's behaviour using your own or third-party code.");
+        blurb.setForeground(Theme.TEXT);
         JTextField find = Ui.searchField(18);
         javax.swing.table.TableRowSorter<DefaultTableModel> sorter = new javax.swing.table.TableRowSorter<>(model);
         table.setRowSorter(sorter);
@@ -107,48 +102,139 @@ public final class InstalledPanel extends JPanel {
             public void removeUpdate(javax.swing.event.DocumentEvent e)  { go(); }
             public void changedUpdate(javax.swing.event.DocumentEvent e) { go(); }
         });
-        JPanel headRow = new JPanel(new BorderLayout(8, 0));
-        headRow.setOpaque(false);
-        JPanel headLeft = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        headLeft.setOpaque(false);
-        headLeft.add(Ui.heading("OpenTRAP extensions"));
-        headLeft.add(Ui.helpButton("Extensions",
+        find.setColumns(0);
+        find.setPreferredSize(new Dimension(233, 22));
+        JButton help = Ui.helpButton("Extensions",
                 "An extension is a jar whose classes implement the suite's tool-module contract. "
-                + "Loading one runs its entry point and adds whatever tabs and menus it declares."));
-        headRow.add(headLeft, BorderLayout.WEST);
-        headRow.add(find, BorderLayout.EAST);
-        JPanel head = new JPanel(new BorderLayout(0, 6));
-        head.setOpaque(false);
-        head.setBorder(Ui.pad(0, 0, 8, 0));
-        head.add(headRow, BorderLayout.NORTH);
-        head.add(blurb, BorderLayout.CENTER);
+                + "Loading one runs its entry point and adds whatever tabs and menus it declares.");
+        help.setIcon(Glyphs.help(21, Theme.TEXT));
+        help.setBorder(null);
+        JPanel headRow = new JPanel(new BorderLayout());
+        headRow.setOpaque(false);
+        JLabel title = Ui.heading("OpenTRAP extensions");
+        title.setBorder(Ui.pad(0, 1, 2, 0));
+        headRow.add(title, BorderLayout.WEST);
+        headRow.add(help, BorderLayout.EAST);
+        headRow.setPreferredSize(new Dimension(10, 21));
+        JPanel blurbRow = new JPanel(new BorderLayout());
+        blurbRow.setOpaque(false);
+        blurb.setBorder(Ui.pad(0, 1, 9, 0));
+        blurbRow.add(blurb, BorderLayout.CENTER);
+        blurbRow.add(find, BorderLayout.EAST);
+        blurbRow.setPreferredSize(new Dimension(10, 22));
 
-        JPanel centre = new JPanel(new BorderLayout(8, 0));
-        centre.setOpaque(false);
-        centre.add(head, BorderLayout.NORTH);
-        centre.add(Ui.buttonColumn(add, remove, up, down), BorderLayout.WEST);
+        for (JButton b : new JButton[] { add, remove, up, down }) b.setBorder(Ui.pad(0, 0, 0, 0));
+        JPanel buttons = new JPanel(new GridLayout(4, 1, 0, 5));
+        buttons.setOpaque(false);
+        buttons.add(add); buttons.add(remove); buttons.add(up); buttons.add(down);
+        buttons.setPreferredSize(new Dimension(87, 103));
         JScrollPane sp = Ui.scroll(table);
-        sp.setPreferredSize(new Dimension(600, 160));
-        centre.add(sp, BorderLayout.CENTER);
+        sp.setPreferredSize(new Dimension(600, 103));
+        JPanel tableRow = new JPanel(new BorderLayout(10, 0));
+        tableRow.setOpaque(false);
+        tableRow.add(buttons, BorderLayout.WEST);
+        tableRow.add(sp, BorderLayout.CENTER);
+
+        JPanel centre = opentrap.ui.Sections.column(0, opentrap.ui.Sections.fill(headRow), opentrap.ui.Sections.gap(10),
+                opentrap.ui.Sections.fill(blurbRow), opentrap.ui.Sections.gap(15), opentrap.ui.Sections.fill(tableRow));
+        centre.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER), Ui.pad(10, 15, 17, 15)));
+
+        // Details: whether the chosen extension is loaded, then what is known about it.
+        loadedBox.setEnabled(false);
+        loadedBox.setBorder(null);
+        loadedBox.setOpaque(false);
+        loadedBox.addActionListener(e -> {
+            int r = table.getSelectedRow();
+            if (r >= 0) model.setValueAt(loadedBox.isSelected(), table.convertRowIndexToModel(r), 0);
+        });
+        JButton loadedHelp = Ui.helpButton("Extension loaded",
+                "Clear the box to turn the extension off without removing it from the list; tick it to load it again.");
+        loadedHelp.setIcon(Glyphs.help(21, Theme.TEXT));
+        loadedHelp.setBorder(null);
+        JPanel loadedRow = new JPanel(new BorderLayout());
+        loadedRow.setOpaque(false);
+        loadedRow.setBorder(Ui.pad(10, 2, 10, 0));
+        loadedRow.add(loadedBox, BorderLayout.WEST);
+        loadedRow.add(loadedHelp, BorderLayout.EAST);
+        loadedRow.setPreferredSize(new Dimension(10, 41));
 
         JTable dt = new JTable(details);
         Ui.styleTable(dt);
+        Ui.exactWidths(dt, 210, 480);
+        dt.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+        dt.putClientProperty(Ui.KEEP_WIDTHS, Boolean.TRUE);
+        JPanel detailsTab = new JPanel(new BorderLayout());
+        detailsTab.setBackground(Theme.BG);
+        detailsTab.setBorder(Ui.pad(0, 15, 0, 15));
+        detailsTab.add(loadedRow, BorderLayout.NORTH);
+        detailsTab.add(Ui.scroll(dt), BorderLayout.CENTER);
+
         JTabbedPane detail = new JTabbedPane();
         detail.setFont(Ui.PLAIN);
-        detail.addTab("Details", Ui.scroll(dt));
-        detail.addTab("Output", Ui.scroll(output));
-        detail.addTab("Errors", Ui.scroll(errors));
+        detail.setBorder(Ui.pad(2, 0, 0, 0));
+        detail.putClientProperty(opentrap.ui.theme.FlatTabbedPaneUI.LEFT_INSET, 15);
+        detail.addTab("Details", detailsTab);
+        detail.addTab("Output", padded(Ui.scroll(output)));
+        detail.addTab("Errors", padded(Ui.scroll(errors)));
 
-        JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, centre, detail);
-        split.setResizeWeight(0.45);
-        split.setBorder(null);
-        split.setDividerSize(1);
-        add(buildImpactStrip(), BorderLayout.NORTH);
-        add(split, BorderLayout.CENTER);
+        JPanel top = new JPanel(new BorderLayout());
+        top.setOpaque(false);
+        top.add(buildImpactStrip(), BorderLayout.NORTH);
+        top.add(centre, BorderLayout.CENTER);
+        add(top, BorderLayout.NORTH);
+        add(detail, BorderLayout.CENTER);
         updateTotalImpact();
     }
 
-    private JProgressBar totalImpactBar;
+    private final JCheckBox loadedBox = Ui.check("Extension loaded", false);
+
+    private static JComponent padded(JComponent c) {
+        JPanel p = new JPanel(new BorderLayout());
+        p.setBackground(Theme.BG);
+        p.setBorder(Ui.pad(10, 15, 0, 15));
+        p.add(c, BorderLayout.CENTER);
+        return p;
+    }
+
+    /** The meter of the impact strip: a rounded track 324 by 10 with the fill over it. */
+    private static final class Meter extends JComponent {
+        int value;
+        Color fill = Theme.CONTROL;
+        Meter() { setPreferredSize(new Dimension(324, 10)); }
+        @Override protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(Theme.SURFACE);
+            g2.fillRoundRect(0, 0, getWidth(), getHeight(), 4, 4);
+            if (value > 0) {
+                g2.setColor(fill);
+                g2.fillRoundRect(0, 0, Math.max(6, getWidth() * value / 100), getHeight(), 4, 4);
+            }
+            g2.dispose();
+        }
+    }
+
+    /** The mark of the impact strip: a small dial with its needle. */
+    private static Icon dial() {
+        return new Icon() {
+            @Override public int getIconWidth() { return 14; }
+            @Override public int getIconHeight() { return 14; }
+            @Override public void paintIcon(Component c, Graphics g, int x, int y) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+                g2.setColor(Theme.TEXT);
+                g2.setStroke(new BasicStroke(1.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g2.draw(new java.awt.geom.Arc2D.Double(x + 0.8, y + 2.2, 12.4, 12.4, 0, 180, java.awt.geom.Arc2D.OPEN));
+                g2.draw(new java.awt.geom.Line2D.Double(x + 7, y + 8.6, x + 10.2, y + 5.2));
+                g2.fill(new java.awt.geom.Ellipse2D.Double(x + 5.8, y + 7.4, 2.4, 2.4));
+                g2.dispose();
+            }
+        };
+    }
+
+    private Meter totalImpactBar;
     private JLabel totalImpactWord;
 
     /**
@@ -156,21 +242,28 @@ public final class InstalledPanel extends JPanel {
      * system impact of every loaded extension, as a word and a meter.
      */
     private JComponent buildImpactStrip() {
-        JPanel strip = new JPanel(new BorderLayout(10, 0));
-        strip.setBorder(Ui.pad(4, 2, 8, 2));
+        // A 50px band with a hairline beneath: the mark at 15, the caption at
+        // 39, the word at 219 and the meter at 259.
+        JPanel strip = new JPanel(null) {
+            @Override public void doLayout() {
+                int n = 0;
+                int[] xs = { 15, 39, 219, 259 };
+                for (Component c : getComponents()) {
+                    Dimension d = c.getPreferredSize();
+                    c.setBounds(xs[n++], (50 - d.height) / 2, n == 2 ? 175 : d.width, d.height);
+                }
+            }
+        };
+        strip.setOpaque(false);
+        strip.setPreferredSize(new Dimension(10, 51));
+        strip.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER));
         totalImpactWord = Ui.bold("None");
-        totalImpactBar = new JProgressBar(0, 100);
-        totalImpactBar.setBorderPainted(false);
-        totalImpactBar.setPreferredSize(new Dimension(320, 8));
-        JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        left.setOpaque(false);
-        left.add(Ui.label("Total estimated system impact:"));
-        left.add(totalImpactWord);
-        strip.add(left, BorderLayout.WEST);
-        JPanel barWrap = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        barWrap.setOpaque(false);
-        barWrap.add(totalImpactBar);
-        strip.add(barWrap, BorderLayout.CENTER);
+        totalImpactWord.setForeground(Theme.TEXT);
+        totalImpactBar = new Meter();
+        strip.add(new JLabel(dial()));
+        strip.add(Ui.label("Total estimated system impact:"));
+        strip.add(totalImpactWord);
+        strip.add(totalImpactBar);
         return strip;
     }
 
@@ -180,8 +273,9 @@ public final class InstalledPanel extends JPanel {
         int total = 0;
         for (Loaded l : items) if (l.enabled) total += l.impact;
         total = Math.min(100, total);
-        totalImpactBar.setValue(total);
-        totalImpactBar.setForeground(total < 25 ? Theme.CONTROL : total < 60 ? Ui.SEV_MEDIUM : Ui.SEV_HIGH);
+        totalImpactBar.value = total;
+        totalImpactBar.fill = total < 25 ? Theme.CONTROL : total < 60 ? Ui.SEV_MEDIUM : Ui.SEV_HIGH;
+        totalImpactBar.repaint();
         totalImpactWord.setText(total == 0 ? "None" : impactLabel(total));
     }
 
@@ -303,8 +397,11 @@ public final class InstalledPanel extends JPanel {
         output.setText("");
         errors.setText("");
         int r = table.getSelectedRow();
+        loadedBox.setEnabled(r >= 0 && r < items.size());
+        loadedBox.setSelected(false);
         if (r < 0 || r >= items.size()) return;
         Loaded l = items.get(r);
+        loadedBox.setSelected(l.enabled);
         details.addRow(new Object[]{"Name", l.name});
         details.addRow(new Object[]{"Type", l.type});
         details.addRow(new Object[]{"File", l.file.getAbsolutePath()});
