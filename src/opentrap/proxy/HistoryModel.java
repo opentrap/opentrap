@@ -18,7 +18,7 @@ public class HistoryModel extends AbstractTableModel {
 
     private final List<LogEntry> all = new ArrayList<>();
     private final List<LogEntry> shown = new ArrayList<>();
-    private final DateFormat fmt = DateFormat.getTimeInstance(DateFormat.MEDIUM);
+    private final DateFormat fmt = new java.text.SimpleDateFormat("HH:mm:ss d MMM yyyy");
     private java.util.function.Predicate<LogEntry> filter = e -> true;
     private String toolFilter;
 

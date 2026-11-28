@@ -12,6 +12,10 @@ import java.awt.*;
  */
 public final class LineGutter extends JComponent {
 
+    /** The reference's line-number grey. */
+    private static final Color GUTTER_TEXT = Theme.dark ? new Color(0x8A, 0x8A, 0x8A) : new Color(0x78, 0x78, 0x78);
+
+
     private final JTextComponent text;
 
     public LineGutter(JTextComponent text) {
@@ -51,7 +55,7 @@ public final class LineGutter extends JComponent {
         g2.fillRect(0, 0, getWidth(), getHeight());
         g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         g2.setFont(getFont());
-        g2.setColor(Theme.MUTED);
+        g2.setColor(GUTTER_TEXT);
         FontMetrics fm = g2.getFontMetrics();
         Element root = text.getDocument().getDefaultRootElement();
         Rectangle clip = g2.getClipBounds();

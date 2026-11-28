@@ -578,7 +578,7 @@ public class ProxyTool implements ToolModule {
             urlSearch.getDocument().addDocumentListener(new SimpleDoc(() -> {
                 filter.urlSearch = urlSearch.getText(); applyFilter();
             }));
-            JCheckBox filterOn = Ui.check("Filter on", true);
+            JCheckBox filterOn = Ui.switchBox("Filter on", true);
             filterOn.setToolTipText("apply the filter settings to the history");
             final HistoryFilter saved = filter;
             filterOn.addActionListener(e -> {

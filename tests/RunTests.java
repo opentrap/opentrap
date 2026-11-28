@@ -47,6 +47,7 @@ public final class RunTests {
         new opentrap.ui.SendToComparerTest().run();
         new opentrap.ui.ThemePaletteTest().run();
         new opentrap.ui.EditorKeysTest().run();
+        new opentrap.ui.PrettyPrintTest().run();
         new opentrap.engagement.SiteMapCompareTest().run();
         new opentrap.ui.TabbedPaneListenerTest().run();
         new opentrap.ui.IssueBadgeTest().run();

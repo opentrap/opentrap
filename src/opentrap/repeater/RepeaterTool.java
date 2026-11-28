@@ -415,13 +415,10 @@ public class RepeaterTool implements ToolModule {
             add(north, BorderLayout.NORTH);
 
             JPanel reqPanel = new JPanel(new BorderLayout());
-            reqPanel.add(bold(" Request"), BorderLayout.NORTH);
+            // Each editor draws its own heading; the layout switch sits on the response's.
             reqPanel.add(reqEditor, BorderLayout.CENTER);
             JPanel respPanel = new JPanel(new BorderLayout());
-            JPanel respHead = new JPanel(new BorderLayout());
-            respHead.add(bold(" Response"), BorderLayout.WEST);
-            respHead.add(opentrap.ui.LayoutIcons.create(this::setLayoutMode), BorderLayout.EAST);
-            respPanel.add(respHead, BorderLayout.NORTH);
+            respEditor.setTitleTrailing(opentrap.ui.LayoutIcons.create(this::setLayoutMode));
             respPanel.add(respEditor, BorderLayout.CENTER);
             // Request and response side by side.
             JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, reqPanel, respPanel);

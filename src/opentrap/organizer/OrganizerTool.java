@@ -337,7 +337,7 @@ public class OrganizerTool implements ToolModule {
         private final String[] cols = {"#", "Time", "Status", "Tool", "Method", "Host", "Path",
                                        "Query", "Param count", "Status code", "Length", "Notes"};
         private List<OrganizerItem> rows = new ArrayList<>();
-        private final DateFormat fmt = DateFormat.getTimeInstance(DateFormat.MEDIUM);
+        private final DateFormat fmt = new java.text.SimpleDateFormat("HH:mm:ss d MMM yyyy");
 
         Model() { refresh(); }
 

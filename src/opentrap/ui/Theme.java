@@ -77,10 +77,22 @@ public final class Theme {
     /** The search-match highlight in message views. */
     public static Color HIGHLIGHT   = new Color(0xFF, 0xF1, 0x76);
     /** Message syntax colouring: header names and markup tags, the start line, JSON keys, strings, numbers. */
-    public static Color CODE_NAME   = new Color(0x33, 0x33, 0x8D);
+    public static Color CODE_NAME   = new Color(0x00, 0x00, 0x75);
+    /** Message text that carries no syntax colour. */
+    public static Color CODE_TEXT    = new Color(0x14, 0x14, 0x14);
+    /** Parameter, cookie and attribute names. */
+    public static Color CODE_PARAM   = new Color(0x00, 0x00, 0xC0);
+    /** Parameter, cookie and attribute values. */
+    public static Color CODE_VALUE   = new Color(0xA0, 0x10, 0x10);
+    /** Markup tag names. */
+    public static Color CODE_TAG     = new Color(0xB0, 0x00, 0xC0);
+    /** Declarations and comments in markup. */
+    public static Color CODE_COMMENT = new Color(0x00, 0x5A, 0x00);
+    /** The band behind the line the caret is on. */
+    public static Color CURRENT_LINE = new Color(0xF0, 0xF0, 0xF0);
     public static Color CODE_START  = new Color(0x8A, 0x1F, 0x1F);
     public static Color CODE_KEY    = new Color(0x9A, 0x4A, 0x0A);
-    public static Color CODE_STRING = new Color(0x1A, 0x7F, 0x37);
+    public static Color CODE_STRING = new Color(0x00, 0x5A, 0x00);
     public static Color CODE_NUMBER = new Color(0x0B, 0x72, 0x85);
     /** Hex view: the offset column and the text column. */
     public static Color HEX_OFFSET  = new Color(0x88, 0x88, 0x88);
@@ -172,10 +184,10 @@ public final class Theme {
             SCROLL_THUMB_HOVER = new Color(0xB4, 0xBB, 0xC4);
             OK           = new Color(0x3A, 0x9A, 0x4B);
             HIGHLIGHT    = new Color(0xFF, 0xF1, 0x76);
-            CODE_NAME    = new Color(0x33, 0x33, 0x8D);
+            CODE_NAME    = new Color(0x00, 0x00, 0x75);
             CODE_START   = new Color(0x8A, 0x1F, 0x1F);
             CODE_KEY     = new Color(0x9A, 0x4A, 0x0A);
-            CODE_STRING  = new Color(0x1A, 0x7F, 0x37);
+            CODE_STRING  = new Color(0x00, 0x5A, 0x00);
             CODE_NUMBER  = new Color(0x0B, 0x72, 0x85);
             HEX_OFFSET   = new Color(0x88, 0x88, 0x88);
             HEX_ASCII    = new Color(0x33, 0x55, 0x88);
@@ -188,6 +200,12 @@ public final class Theme {
             TAB_TEXT      = new Color(0x2B, 0x2B, 0x2B);
             TAB_TEXT_ON   = new Color(0x00, 0x00, 0x00);
         }
+        CODE_TEXT     = darkMode ? new Color(0xDE, 0xDE, 0xDE) : new Color(0x14, 0x14, 0x14);
+        CODE_PARAM    = darkMode ? new Color(0x7F, 0xB0, 0xFF) : new Color(0x00, 0x00, 0xC0);
+        CODE_VALUE    = darkMode ? new Color(0xFF, 0x8A, 0x80) : new Color(0xA0, 0x10, 0x10);
+        CODE_TAG      = darkMode ? new Color(0xE0, 0x8C, 0xF0) : new Color(0xB0, 0x00, 0xC0);
+        CODE_COMMENT  = darkMode ? new Color(0x7F, 0xCC, 0x7F) : new Color(0x00, 0x5A, 0x00);
+        CURRENT_LINE  = darkMode ? new Color(0x30, 0x30, 0x30) : new Color(0xF0, 0xF0, 0xF0);
         FIELD         = darkMode ? new Color(0x2B, 0x2B, 0x2B) : new Color(0xFB, 0xFB, 0xFB);
         FIELD_BORDER  = darkMode ? new Color(0x55, 0x55, 0x55) : new Color(0xC9, 0xC9, 0xC9);
         BUTTON_BORDER = darkMode ? new Color(0x4A, 0x4A, 0x4A) : new Color(0xDF, 0xDF, 0xDF);
@@ -347,6 +365,12 @@ public final class Theme {
         d.put("Table.gridColor", border);
         d.put("Table.selectionBackground", sel);
         d.put("Table.selectionForeground", text);
+        // Zebra striping (Settings > Display > Table appearance), on by default as
+        // in the reference: every standard cell renderer honours this colour.
+        boolean zebra = true;
+        try { zebra = !"off".equals(java.util.prefs.Preferences.userRoot().node("opentrap.v1").get("ui.zebra", "on")); }
+        catch (Exception ignored) {}
+        if (zebra) d.put("Table.alternateRowColor", new ColorUIResource(ACCENT_FAINT));
         d.put("Table.focusCellHighlightBorder", BorderFactory.createEmptyBorder(1, 1, 1, 1));
         d.put("TableHeader.background", new ColorUIResource(HEADER));
         d.put("TableHeader.foreground", text);

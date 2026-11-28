@@ -1,0 +1,58 @@
+package opentrap.ui;
+
+import opentrap.testkit.Expect;
+import opentrap.testkit.Harness;
+
+/** Tests the Pretty view's body formatting for read-only messages. */
+public final class PrettyPrintTest {
+
+    public void run() {
+        Harness.suite("pretty print");
+
+        Harness.test("JSON is indented one member per line with no space after the colon", () -> {
+            String out = PrettyPrint.json("{\"a\": 1, \"b\": [true, null], \"c\": {\"d\": \"x\"}}");
+            Expect.equal(out, "{\n  \"a\":1,\n  \"b\":[\n    true,\n    null\n  ],\n  \"c\":{\n    \"d\":\"x\"\n  }\n}", "nested layout");
+        });
+
+        Harness.test("JSON strings keep their spaces, brackets and escaped quotes", () -> {
+            String out = PrettyPrint.json("{\"k\":\"a, {b} \\\" [c]: d\"}");
+            Expect.equal(out, "{\n  \"k\":\"a, {b} \\\" [c]: d\"\n}", "string content untouched");
+        });
+
+        Harness.test("an empty JSON object opens and closes on separate lines", () -> {
+            Expect.equal(PrettyPrint.json("{\"args\":{},\"n\":2}"), "{\n  \"args\":{\n  },\n  \"n\":2\n}", "empty object");
+        });
+
+        Harness.test("unbalanced or non-JSON text is returned unchanged", () -> {
+            Expect.equal(PrettyPrint.json("{\"a\":[1,2}"), "{\"a\":[1,2}", "a bracket closed by the wrong kind leaves the nesting unbalanced");
+            Expect.equal(PrettyPrint.json("{\"a\":1"), "{\"a\":1", "missing close brace");
+            Expect.equal(PrettyPrint.json("hello"), "hello", "not JSON");
+            Expect.equal(PrettyPrint.json("{\"a\":\"open"), "{\"a\":\"open", "unterminated string");
+        });
+
+        Harness.test("markup nests tags and puts text on its own line", () -> {
+            String out = PrettyPrint.markup("<!doctype html><html><head><meta charset=utf-8><title>Hi there</title></head><body><p>x</p></body></html>");
+            Expect.equal(out, "<!doctype html><html>\n  <head>\n    <meta charset=utf-8>\n    <title>\n      Hi there\n    </title>\n  </head>\n  <body>\n    <p>\n      x\n    </p>\n  </body>\n</html>", "indented document");
+        });
+
+        Harness.test("a '>' inside a quoted attribute does not end the tag", () -> {
+            String out = PrettyPrint.markup("<a title=\"x > y\"><b>t</b></a>");
+            Expect.isTrue(out.startsWith("<a title=\"x > y\">\n  <b>"), "attribute kept whole");
+        });
+
+        Harness.test("script content is kept as written", () -> {
+            String out = PrettyPrint.markup("<div><script>if (a < b) { go(); }</script></div>");
+            Expect.isTrue(out.contains("\n    if (a < b) { go(); }\n  </script>"), "script body not parsed as tags");
+        });
+
+        Harness.test("a whole message keeps its head and formats only the body", () -> {
+            String msg = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n{\"a\":1}";
+            Expect.equal(PrettyPrint.message(msg, "application/json"),
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n{\n  \"a\":1\n}", "head untouched");
+            String plain = "HTTP/1.1 200 OK\r\n\r\njust text";
+            Expect.equal(PrettyPrint.message(plain, "text/plain"), plain, "plain text untouched");
+            String noBody = "GET / HTTP/1.1\r\nHost: x\r\n\r\n";
+            Expect.equal(PrettyPrint.message(noBody, ""), noBody, "no body");
+        });
+    }
+}

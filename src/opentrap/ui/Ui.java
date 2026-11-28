@@ -214,6 +214,32 @@ public final class Ui {
         return c;
     }
 
+    /**
+     * A tick box drawn as a sliding switch, which is how the reference shows an
+     * on/off state that takes effect at once (Filter on, Capturing).
+     */
+    public static JCheckBox switchBox(String text, boolean selected) {
+        JCheckBox c = check(text, selected);
+        Icon icon = new Icon() {
+            @Override public int getIconWidth() { return 26; }
+            @Override public int getIconHeight() { return 14; }
+            @Override public void paintIcon(Component comp, Graphics g, int x, int y) {
+                boolean on = ((AbstractButton) comp).isSelected();
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(on ? Theme.CONTROL : Theme.TOGGLE_OFF);
+                g2.fillRoundRect(x, y, 26, 14, 14, 14);
+                g2.setColor(Color.WHITE);
+                g2.fillOval(on ? x + 14 : x + 2, y + 2, 10, 10);
+                g2.dispose();
+            }
+        };
+        c.setIcon(icon);
+        c.setSelectedIcon(icon);
+        c.setIconTextGap(8);
+        return c;
+    }
+
     public static JRadioButton radio(String text, boolean selected) {
         JRadioButton r = new JRadioButton(sentence(text), selected);
         r.setFont(PLAIN);
@@ -500,6 +526,7 @@ public final class Ui {
         t.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
         t.setGridColor(GRID);
         t.setShowVerticalLines(false);
+        t.setShowHorizontalLines(false);   // rows are told apart by striping, not rules
         t.setIntercellSpacing(new Dimension(0, 0));
         t.setSelectionBackground(SELECTION);
         t.setSelectionForeground(Theme.TEXT);

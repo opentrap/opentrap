@@ -96,13 +96,13 @@ public final class InterfacePages {
                 () -> SettingsPage.clearPrefix(s, "editor.response."),
                 new ViewsTable(s, "editor.response.", new String[]{"Pretty", "Raw", "Hex", "Render", "Headers"},
                         new boolean[]{true, true, true, true, false}));
-        JLabel font = Ui.label(s.get("editor.font", "Monospaced 13pt"));
+        JLabel font = Ui.label(s.get("editor.font", "Monospaced " + Theme.FONT_SIZE + "pt"));
         JButton change = Ui.button("Change font ...");
         change.addActionListener(e -> {
             String[] families = GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames();
             JComboBox<String> fam = Ui.combo(families);
-            fam.setSelectedItem(s.get("editor.font", "Monospaced 13pt").replaceAll(" \\d+pt$", ""));
-            JSpinner size = new JSpinner(new SpinnerNumberModel(13, 6, 40, 1));
+            fam.setSelectedItem(s.get("editor.font", "Monospaced " + Theme.FONT_SIZE + "pt").replaceAll(" \\d+pt$", ""));
+            JSpinner size = new JSpinner(new SpinnerNumberModel(Theme.FONT_SIZE, 6, 40, 1));
             JPanel f = Ui.form("Family:", fam, "Size:", size);
             f.setBorder(Ui.pad(10, 10, 10, 10));
             if (JOptionPane.showConfirmDialog(change, f, "Message editor font", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION) {

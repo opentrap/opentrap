@@ -39,11 +39,25 @@ public class MessageEditor extends JPanel {
     private static final int MAX_DECORATE_CHARS = 512 * 1024;
 
     // Syntax colours for request and response highlighting.
+    // Syntax colours, measured from the reference: header names navy, parameter
+    // and attribute names blue with their values dark red, tag names magenta,
+    // declarations, comments and JSON strings green. The start line is plain.
     private static final Color C_HEADER_NAME = Theme.CODE_NAME;
-    private static final Color C_STARTLINE   = Theme.CODE_START;
     private static final Color C_STRING      = Theme.CODE_STRING;
     private static final Color C_NUMBER      = Theme.CODE_NUMBER;
-    private static final Color C_TAG         = Theme.CODE_NAME;
+    private static final Color C_TAG         = Theme.CODE_TAG;
+    private static final Color C_PARAM       = Theme.CODE_PARAM;
+    private static final Color C_VALUE       = Theme.CODE_VALUE;
+    private static final Color C_COMMENT     = Theme.CODE_COMMENT;
+
+    private final JLabel titleLabel = new JLabel();
+    private final JPanel titleBar = new JPanel(new BorderLayout());
+
+    /** Hide the Request/Response heading, for a host that draws its own. */
+    public void setTitleVisible(boolean visible) { titleBar.setVisible(visible); }
+
+    /** Put a control (a layout switch, say) at the right end of the heading row. */
+    public void setTitleTrailing(JComponent c) { titleBar.add(c, BorderLayout.EAST); titleBar.revalidate(); }
 
     private final int flags;
     private final boolean editable;
@@ -239,9 +253,21 @@ public class MessageEditor extends JPanel {
                 icons.setBounds(w - d.width - 6, Math.max(0, (rowH - d.height) / 2), d.width, d.height);
             }
         });
+        // The pane's heading, as the reference has above every message view.
+        titleLabel.setText((flags & RESPONSE) != 0 && (flags & REQUEST) == 0 ? "Response" : "Request");
+        titleLabel.setFont(Ui.HEADING);
+        titleBar.setOpaque(false);
+        titleBar.setBorder(Ui.pad(10, 14, 8, 8));
+        titleBar.add(titleLabel, BorderLayout.WEST);
+        JPanel top = new JPanel(new BorderLayout());
+        top.setOpaque(false);
+        top.add(titleBar, BorderLayout.NORTH);
+        top.add(noteLabel, BorderLayout.SOUTH);
         JComponent editorSide = new JPanel(new BorderLayout());
-        editorSide.add(noteLabel, BorderLayout.NORTH);
+        editorSide.add(top, BorderLayout.NORTH);
         editorSide.add(layer, BorderLayout.CENTER);
+        CurrentLine.install(prettyPane);
+        CurrentLine.install(rawArea);
 
         add(editorSide, BorderLayout.CENTER);
         // One Inspector per request/response pair, on the far-right (response)
@@ -572,6 +598,20 @@ public class MessageEditor extends JPanel {
         return m == null ? "" : new String(m.raw(), charsetOf(m));
     }
 
+    /**
+     * The text the Pretty view shows. A read-only message has its body
+     * pretty-printed when Settings > Message editor > Pretty print by default
+     * is on; an editable one is always shown as it is, because its Pretty view
+     * is edited and sent.
+     */
+    private String prettyTextOf(HttpMessage m) {
+        String text = textOf(m);
+        if (editable || m == null) return text;
+        if (ctx != null && !ctx.settings().getBool("editor.display.prettyByDefault", true)) return text;
+        try { return PrettyPrint.message(text, m.contentType()); }
+        catch (RuntimeException | StackOverflowError e) { return text; }   // formatting is decoration only
+    }
+
     public void highlight(String term) {
         searchField.setText(term == null ? "" : term);
         if (term == null || term.isEmpty()) return;
@@ -592,7 +632,7 @@ public class MessageEditor extends JPanel {
     private void loadActiveFromMessage() {
         updating = true;
         String text = textOf(message);
-        prettyPane.setText(text);
+        prettyPane.setText(prettyTextOf(message));
         applySyntax();
         rawArea.setText(text);
         prettyPane.setCaretPosition(0);
@@ -618,8 +658,8 @@ public class MessageEditor extends JPanel {
 
     private void onViewChanged() {
         updating = true;
-        String text = textOf(message);
         JTextComponent a = activeText();
+        String text = a == prettyPane ? prettyTextOf(message) : textOf(message);
         if (a.getText().equals(text)) { updating = false; }
         else { a.setText(text); a.setCaretPosition(0); updating = false; }
         if (a == prettyPane) applySyntax();
@@ -683,7 +723,7 @@ public class MessageEditor extends JPanel {
         try { text = doc.getText(0, doc.getLength()); }
         catch (javax.swing.text.BadLocationException e) { return; }
         SimpleAttributeSet plain = new SimpleAttributeSet();
-        StyleConstants.setForeground(plain, Theme.TEXT);
+        StyleConstants.setForeground(plain, Theme.CODE_TEXT);
         doc.setCharacterAttributes(0, text.length(), plain, true);
 
         // A very large body is shown plain: colouring it walks every character
@@ -703,11 +743,21 @@ public class MessageEditor extends JPanel {
             if (eol < 0 || eol > headerEnd) eol = headerEnd;
             int lineEnd = eol;
             if (first) {
-                style(doc, pos, lineEnd - pos, C_STARTLINE, false);
+                // The start line is plain; a request's query string has its
+                // parameter names and values coloured.
+                int q = text.indexOf('?', pos);
+                if (message.isRequest() && q > pos && q < lineEnd) {
+                    int sp = text.indexOf(' ', q);
+                    colourPairs(doc, text, q + 1, sp > q && sp < lineEnd ? sp : lineEnd, '&');
+                }
                 first = false;
             } else {
                 int colon = text.indexOf(':', pos);
-                if (colon > pos && colon < lineEnd) style(doc, pos, colon - pos, C_HEADER_NAME, true);
+                if (colon > pos && colon < lineEnd) {
+                    style(doc, pos, colon - pos, C_HEADER_NAME, false);
+                    if (text.regionMatches(true, pos, "Cookie", 0, colon - pos) && colon - pos == 6)
+                        colourPairs(doc, text, colon + 1, lineEnd, ';');
+                }
             }
             pos = eol + 1;
         }
@@ -717,7 +767,8 @@ public class MessageEditor extends JPanel {
         if (bodyStart >= 0) {
             int bodyFrom = bodyStart + sep;
             String body = text.substring(Math.min(bodyFrom, text.length()));
-            colourBody(doc, bodyFrom, body, message.contentType());
+            if (message.contentType().contains("x-www-form-urlencoded")) colourPairs(doc, text, bodyFrom, text.length(), '&');
+            else colourBody(doc, bodyFrom, body, message.contentType());
         }
     }
 
@@ -754,14 +805,21 @@ public class MessageEditor extends JPanel {
         // the app the moment such a message was rendered. The walk cannot
         // recurse, and pairs spans off exactly as the old regex did: an
         // opening quote closes at the next quote a backslash has not escaped.
-        for (Span span : jsonStringSpans(body)) {
+        List<Span> strings = jsonStringSpans(body);
+        for (Span span : strings) {
             int after = span.end();
             while (after < body.length() && Character.isWhitespace(body.charAt(after))) after++;
             boolean key = after < body.length() && body.charAt(after) == ':';
-            style(doc, base + span.start(), span.end() - span.start(), key ? Theme.CODE_KEY : C_STRING, key);
+            style(doc, base + span.start(), span.end() - span.start(), key ? C_HEADER_NAME : C_STRING, false);
         }
         Matcher num = Pattern.compile("(?<![\\w\"])-?\\d+(\\.\\d+)?([eE][+-]?\\d+)?").matcher(body);
-        while (num.find()) style(doc, base + num.start(), num.end() - num.start(), C_NUMBER, false);
+        int si = 0;
+        while (num.find()) {
+            // Skip digits that sit inside a quoted string: they are text, not a number.
+            while (si < strings.size() && strings.get(si).end() <= num.start()) si++;
+            if (si < strings.size() && strings.get(si).start() <= num.start()) continue;
+            style(doc, base + num.start(), num.end() - num.start(), C_NUMBER, false);
+        }
     }
 
     /**
@@ -797,11 +855,89 @@ public class MessageEditor extends JPanel {
         return out;
     }
 
+    /**
+     * Colour {@code name=value} pairs between {@code from} and {@code to}:
+     * a query string or form body (separated by {@code &}) or a Cookie header
+     * (separated by {@code ;}). Names take the parameter colour, values the
+     * value colour; the separators and the equals sign stay plain.
+     */
+    static void colourPairs(StyledDocument doc, String text, int from, int to, char separator) {
+        int i = from;
+        to = Math.min(to, text.length());
+        while (i < to) {
+            int end = text.indexOf(separator, i);
+            if (end < 0 || end > to) end = to;
+            int start = i;
+            while (start < end && Character.isWhitespace(text.charAt(start))) start++;
+            int stop = end;
+            while (stop > start && Character.isWhitespace(text.charAt(stop - 1))) stop--;
+            int eq = text.indexOf('=', start);
+            if (eq < 0 || eq >= stop) {
+                style(doc, start, stop - start, C_PARAM, false);
+            } else {
+                style(doc, start, eq - start, C_PARAM, false);
+                style(doc, eq + 1, stop - eq - 1, C_VALUE, false);
+            }
+            i = end + 1;
+        }
+    }
+
+    /**
+     * Colour markup with a linear walk (no regex, so a huge attribute cannot
+     * overflow the stack): tag names, attribute names and values, and
+     * declarations and comments.
+     */
     static void colourMarkup(StyledDocument doc, int base, String body) {
-        Matcher tag = Pattern.compile("</?[A-Za-z][\\w:-]*").matcher(body);
-        while (tag.find()) style(doc, base + tag.start(), tag.end() - tag.start(), C_TAG, false);
-        Matcher attr = Pattern.compile("\"[^\"]*\"").matcher(body);
-        while (attr.find()) style(doc, base + attr.start(), attr.end() - attr.start(), C_STRING, false);
+        int n = body.length();
+        int i = 0;
+        while (i < n) {
+            int lt = body.indexOf('<', i);
+            if (lt < 0) break;
+            if (body.startsWith("<!--", lt)) {
+                int end = body.indexOf("-->", lt);
+                end = end < 0 ? n : end + 3;
+                style(doc, base + lt, end - lt, C_COMMENT, false);
+                i = end;
+                continue;
+            }
+            if (lt + 1 < n && (body.charAt(lt + 1) == '!' || body.charAt(lt + 1) == '?')) {
+                int end = body.indexOf('>', lt);
+                end = end < 0 ? n : end + 1;
+                style(doc, base + lt, end - lt, C_COMMENT, false);
+                i = end;
+                continue;
+            }
+            int j = lt + 1;
+            if (j < n && body.charAt(j) == '/') j++;
+            int nameStart = j;
+            while (j < n && (Character.isLetterOrDigit(body.charAt(j)) || body.charAt(j) == '-' || body.charAt(j) == ':' || body.charAt(j) == '_')) j++;
+            if (j == nameStart) { i = lt + 1; continue; }   // a bare '<' in text
+            style(doc, base + nameStart, j - nameStart, C_TAG, false);
+            // Attributes, up to the closing '>'.
+            while (j < n && body.charAt(j) != '>') {
+                char c = body.charAt(j);
+                if (Character.isWhitespace(c) || c == '/') { j++; continue; }
+                int an = j;
+                while (j < n && !Character.isWhitespace(body.charAt(j)) && body.charAt(j) != '=' && body.charAt(j) != '>' && body.charAt(j) != '/') j++;
+                if (j > an) style(doc, base + an, j - an, C_PARAM, false);
+                else { j++; continue; }
+                if (j < n && body.charAt(j) == '=') {
+                    j++;
+                    int vs = j;
+                    if (j < n && (body.charAt(j) == '"' || body.charAt(j) == '\'')) {
+                        char quote = body.charAt(j);
+                        int close = body.indexOf(quote, j + 1);
+                        j = close < 0 ? n : close + 1;
+                        // The quotes stay plain; the value between them is coloured.
+                        style(doc, base + vs + 1, Math.max(0, j - vs - 2), C_VALUE, false);
+                    } else {
+                        while (j < n && !Character.isWhitespace(body.charAt(j)) && body.charAt(j) != '>') j++;
+                        style(doc, base + vs, j - vs, C_VALUE, false);
+                    }
+                }
+            }
+            i = j + 1;
+        }
     }
 
     private static void style(StyledDocument doc, int off, int len, Color c, boolean bold) {
@@ -820,6 +956,7 @@ public class MessageEditor extends JPanel {
         JTextComponent a = activeText();
         Highlighter h = a.getHighlighter();
         h.removeAllHighlights();
+        CurrentLine.install(a, false);   // the caret line band is a highlight too; put it back
         String term = searchField.getText();
         if (term.isEmpty()) { matchLabel.setText("0 highlights"); return; }
 
