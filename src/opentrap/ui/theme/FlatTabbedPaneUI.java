@@ -75,6 +75,15 @@ public class FlatTabbedPaneUI extends BasicTabbedPaneUI {
 
     @Override protected int getTabLabelShiftX(int p, int i, boolean s) { return 0; }
     @Override protected int getTabLabelShiftY(int p, int i, boolean s) { return 0; }
+    /** Client property: how far the first tab starts from the left edge of the strip. */
+    public static final String LEFT_INSET = "opentrap.tabs.leftInset";
+
+    @Override protected Insets getTabAreaInsets(int placement) {
+        Insets in = super.getTabAreaInsets(placement);
+        if (tabPane.getClientProperty(LEFT_INSET) instanceof Integer left) return new Insets(in.top, in.left + left, in.bottom, in.right);
+        return in;
+    }
+
     @Override protected int calculateTabHeight(int p, int i, int fontHeight) { return fontHeight + tabInsets.top + tabInsets.bottom + 3; }
 
     /**

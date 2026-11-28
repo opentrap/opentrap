@@ -168,7 +168,7 @@ public class TargetTool implements ToolModule {
         try {
             opentrap.core.HttpMessage resp = e.response();
             if (resp == null) return;
-            if (report) PassiveCrawl.responseProcessed(e.url());
+            if (report) PassiveCrawl.responseProcessed(e);
             String mime = e.mimeType();
             if (mime == null || !mime.toLowerCase(java.util.Locale.ROOT).contains("html")) return;
             byte[] body = resp.body();
@@ -182,7 +182,7 @@ public class TargetTool implements ToolModule {
                 LogEntry item = new LogEntry("link", e.service(), new opentrap.core.HttpMessage(
                         ("GET " + path + " HTTP/1.1\r\nHost: " + hostHeader + "\r\n\r\n")
                                 .getBytes(java.nio.charset.StandardCharsets.ISO_8859_1)));
-                if (siteMap.addLinked(item) && report) PassiveCrawl.linkAdded(link, e.url());
+                if (siteMap.addLinked(item) && report) PassiveCrawl.linkAdded(link, e.url(), e.service().host(), path);
             }
         } catch (RuntimeException ignored) {
             // A response that will not parse adds no links; the exchange itself is already in the map.

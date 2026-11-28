@@ -27,7 +27,26 @@ public final class PassiveCrawl {
 
     public static int itemsAdded() { return added.get(); }
     public static int responsesProcessed() { return processed.get(); }
-    public static void reset() { added.set(0); processed.set(0); }
+    public static void reset() { added.set(0); processed.set(0); items.clear(); }
+
+    /** What the crawl has added, newest last: host, method, URL, status code, MIME type. */
+    private static final java.util.List<String[]> items = new java.util.concurrent.CopyOnWriteArrayList<>();
+    public static java.util.List<String[]> items() { return items; }
+
+    private static void record(String host, String method, String path, String status, String mime) {
+        if (items.size() < 5000) items.add(new String[] { host, method, path, status, mime });
+    }
+
+    static void responseProcessed(opentrap.core.LogEntry e) {
+        record(e.service().host(), e.request() == null ? "" : e.request().method(), e.pathAndQuery(),
+                e.status() == 0 ? "" : String.valueOf(e.status()), e.mimeType() == null ? "" : e.mimeType());
+        responseProcessed(e.url());
+    }
+
+    static void linkAdded(String link, String from, String host, String path) {
+        record(host, "", path, "", "");
+        linkAdded(link, from);
+    }
 
     static void responseProcessed(String url) {
         processed.incrementAndGet();

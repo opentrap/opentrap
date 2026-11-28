@@ -249,38 +249,40 @@ public class DashboardTool implements ToolModule {
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,
                 buildLeft(), buildRight());
         split.setBorder(null);
-        Ui.balance(split, 0.28);
+        split.setDividerSize(1);
+        split.setDividerLocation(400);
 
         root.add(split, BorderLayout.CENTER);
     }
 
     private JComponent buildLeft() {
-        JPanel left = new JPanel(new BorderLayout(0, 6));
-        left.setBorder(Ui.pad(8, 8, 8, 8));
+        // A white pane 400 wide: one head row (title, the two buttons, three
+        // marks), the filter row, then the task cards.
+        JPanel left = new JPanel(new BorderLayout());
+        left.setBackground(Theme.CONTENT);
 
-        // Header: bold "Tasks" + action buttons.
-        // The standalone Spider button is gone: a crawl-only run is now the
-        // "Crawl" option in the New scan wizard, so these two cover every task.
         JButton newScan = Ui.primaryButton("New scan", "crawl and audit a target");
         JButton newLiveTask = Ui.primaryButton("New live task", "start a live task");
         accentise(newScan);
         accentise(newLiveTask);
+        newScan.setBorder(Ui.pad(0, 0, 0, 0));
+        newLiveTask.setBorder(Ui.pad(0, 0, 0, 0));
+        newScan.setPreferredSize(new Dimension(85, 26));
+        newLiveTask.setPreferredSize(new Dimension(106, 26));
         newScan.addActionListener(e -> newScan());
         newLiveTask.addActionListener(e -> newLiveTask());
 
         JPanel header = new JPanel(new BorderLayout());
         header.setOpaque(false);
+        header.setBorder(Ui.pad(15, 15, 0, 15));
         header.add(Ui.heading("Tasks"), BorderLayout.WEST);
-        JPanel btns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        JPanel btns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         btns.setOpaque(false);
         btns.add(newScan);
+        btns.add(Box.createHorizontalStrut(10));
         btns.add(newLiveTask);
-        header.add(btns, BorderLayout.EAST);
-
-        // Icon row: pause every task, task settings, help.
-        JPanel icons = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
-        icons.setOpaque(false);
-        icons.add(new HeaderIconButton("pause", "Pause all tasks", () -> {
+        btns.add(Box.createHorizontalStrut(20));
+        btns.add(new HeaderIconButton("pause", 21, "Pause all tasks", () -> {
             if (ctx == null) return;
             for (ScanTask t : ctx.tasks()) if (t.state() == ScanTask.State.RUNNING) {
                 t.setState(ScanTask.State.PAUSED);
@@ -289,25 +291,45 @@ public class DashboardTool implements ToolModule {
                 ctx.taskChanged(t);
             }
         }));
-        icons.add(new HeaderIconButton("gear", "Task settings", () -> {
+        btns.add(Box.createHorizontalStrut(10));
+        btns.add(new HeaderIconButton("gear", 21, "Task settings", () -> {
             if (ctx != null) opentrap.ui.SettingsDialog.open(ownerFrame(), ctx, "Project > Tasks");
         }));
-        icons.add(new HeaderIconButton("help", "Getting started",
+        btns.add(Box.createHorizontalStrut(10));
+        btns.add(new HeaderIconButton("help", 21, "Getting started",
                 () -> { if (ctx != null && ctx.frame() instanceof opentrap.ui.SuiteFrame sf) sf.selectTool("discover"); }));
+        header.add(btns, BorderLayout.EAST);
 
         // Filter popup (state and kind chips) and the search box.
         searchField = Ui.searchField(14);
+        searchField.setColumns(0);
+        searchField.setPreferredSize(new Dimension(133, 22));
         searchField.getDocument().addDocumentListener(new DocumentListener() {
             @Override public void insertUpdate(DocumentEvent e)  { rebuildTasks(); }
             @Override public void removeUpdate(DocumentEvent e)  { rebuildTasks(); }
             @Override public void changedUpdate(DocumentEvent e) { rebuildTasks(); }
         });
-        JButton filterBtn = opentrap.ui.Glyphs.button(opentrap.ui.Glyphs.funnel(16, Theme.ICON), "Filter tasks", null);
+        JButton filterBtn = opentrap.ui.Glyphs.button(opentrap.ui.Glyphs.funnel(17, Theme.TEXT), "Filter tasks", null);
         filterBtn.setText("Filter");
         filterBtn.setFont(Ui.PLAIN);
+        filterBtn.setBorder(null);
         filterBtn.setHorizontalTextPosition(SwingConstants.RIGHT);
-        filterBtn.setIconTextGap(6);
-        JLabel chevron = new JLabel(opentrap.ui.Glyphs.chevron(12, Theme.ICON, 1));
+        filterBtn.setIconTextGap(5);
+        JLabel chevron = new JLabel(new javax.swing.Icon() {
+            @Override public int getIconWidth() { return 11; }
+            @Override public int getIconHeight() { return 7; }
+            @Override public void paintIcon(Component c, Graphics g, int x, int y) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+                g2.setColor(Theme.TEXT);
+                g2.setStroke(new BasicStroke(1.3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                java.awt.geom.Path2D p = new java.awt.geom.Path2D.Double();
+                p.moveTo(x + 0.9, y + 0.9); p.lineTo(x + 5.5, y + 6.0); p.lineTo(x + 10.1, y + 0.9);
+                g2.draw(p);
+                g2.dispose();
+            }
+        });
         filterBtn.addActionListener(e -> {
             JPopupMenu m = new JPopupMenu();
             JPanel body = new JPanel();
@@ -319,55 +341,56 @@ public class DashboardTool implements ToolModule {
             m.add(body);
             m.show(filterBtn, 0, filterBtn.getHeight());
         });
-        JPanel filterRow = new JPanel(new BorderLayout(6, 0));
+        JPanel filterRow = new JPanel(new BorderLayout());
         filterRow.setOpaque(false);
-        JPanel fl = new JPanel(new FlowLayout(FlowLayout.LEFT, 2, 0));
+        filterRow.setBorder(Ui.pad(15, 15, 0, 16));
+        JPanel fl = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         fl.setOpaque(false);
         fl.add(filterBtn);
+        fl.add(Box.createHorizontalStrut(9));
         fl.add(chevron);
+        fl.add(Box.createRigidArea(new Dimension(0, 22)));
         filterRow.add(fl, BorderLayout.WEST);
         filterRow.add(searchField, BorderLayout.EAST);
 
-        JPanel top = new JPanel();
-        top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
+        JPanel top = new JPanel(new BorderLayout());
         top.setOpaque(false);
-        header.setAlignmentX(Component.LEFT_ALIGNMENT);
-        icons.setAlignmentX(Component.LEFT_ALIGNMENT);
-        filterRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-        top.add(header);
-        top.add(Box.createVerticalStrut(8));
-        top.add(icons);
-        top.add(Box.createVerticalStrut(8));
-        top.add(filterRow);
+        top.add(header, BorderLayout.NORTH);
+        top.add(filterRow, BorderLayout.SOUTH);
 
-        // Scrollable list of cards.
+        // Scrollable list of cards; each card brings its own 8px of shadow.
         taskList.setLayout(new BoxLayout(taskList, BoxLayout.Y_AXIS));
         taskList.setOpaque(false);
         JPanel holder = new JPanel(new BorderLayout());
-        holder.setOpaque(false);
+        holder.setBackground(Theme.CONTENT);
+        holder.setBorder(Ui.pad(22, 7, 8, 7));
         holder.add(taskList, BorderLayout.NORTH);
 
         left.add(top, BorderLayout.NORTH);
-        JScrollPane listScroll = Ui.scroll(holder);
+        JScrollPane listScroll = new JScrollPane(holder);
         listScroll.setBorder(null);
+        listScroll.getViewport().setBackground(Theme.CONTENT);
+        listScroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        listScroll.getVerticalScrollBar().setUnitIncrement(16);
         left.add(listScroll, BorderLayout.CENTER);
-        left.setPreferredSize(new Dimension(340, 600));
+        left.setMinimumSize(new Dimension(300, 100));
         return left;
     }
 
     private JComponent buildRight() {
-        JPanel right = new JPanel(new BorderLayout(0, 6));
-        right.setBorder(Ui.pad(8, 8, 8, 8));
+        JPanel right = new JPanel(new BorderLayout());
+        right.setBackground(Theme.BG);
 
-        // Task header bar: a pennant glyph and the task title on the left, three
-        // round control buttons (play/pause, settings, help) on the right.
+        // Task head: the back mark and the task title on the left, three
+        // controls (play or pause, settings, help) on the right; 74px in all.
         rightHeader.setText("Dashboard");
-        rightHeader.setIcon(opentrap.ui.Glyphs.arrow(18, Theme.ICON, 3));
-        rightHeader.setIconTextGap(10);
+        rightHeader.setIcon(backIcon());
+        rightHeader.setIconTextGap(21);
+        rightHeader.setBorder(Ui.pad(2, 0, 0, 0));
 
-        JPanel headerControls = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        JPanel headerControls = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         headerControls.setOpaque(false);
-        playPauseBtn = new HeaderIconButton("pause", "Pause or resume the selected task", () -> {
+        playPauseBtn = new HeaderIconButton("pause", 17, "Pause or resume the selected task", () -> {
             if (selected != null && selected.state() != ScanTask.State.FINISHED) {
                 boolean on = selected.state() != ScanTask.State.RUNNING;
                 selected.setState(on ? ScanTask.State.RUNNING : ScanTask.State.PAUSED);
@@ -377,33 +400,83 @@ public class DashboardTool implements ToolModule {
             }
         });
         headerControls.add(playPauseBtn);
-        headerControls.add(new HeaderIconButton("gear", "View the selected task's configuration",
+        headerControls.add(Box.createHorizontalStrut(10));
+        headerControls.add(new HeaderIconButton("gear", 17, "View the selected task's configuration",
                 () -> openTaskSettings(selected, rightHeader)));
-        headerControls.add(new HeaderIconButton("help", "Getting started",
+        headerControls.add(Box.createHorizontalStrut(10));
+        headerControls.add(new HeaderIconButton("help", 17, "Getting started",
                 () -> { if (ctx != null && ctx.frame() instanceof opentrap.ui.SuiteFrame sf) sf.selectTool("discover"); }));
 
         JPanel header = new JPanel(new BorderLayout());
         header.setOpaque(false);
+        header.setBorder(Ui.pad(23, 21, 34, 20));
         header.add(rightHeader, BorderLayout.WEST);
         header.add(headerControls, BorderLayout.EAST);
+        header.setPreferredSize(new Dimension(10, 74));
         right.add(header, BorderLayout.NORTH);
 
         taskTabs = new JTabbedPane();
-        taskTabs.addTab("Summary", buildSummaryTab());
-        taskTabs.addTab("Audit items", buildAuditItemsTab());
-        taskTabs.addTab("Issues", buildIssuesTab());
-        taskTabs.addTab("Event log", buildEventLogTab());
-        taskTabs.addTab("Logger", buildTaskLoggerTab());
-        taskTabs.addTab("Audit log", buildAuditLogTab());
-        taskTabs.addTab("Live crawl view", crawlGraph);
+        taskTabs.setBorder(Ui.pad(0, 0, 0, 0));
+        taskTabs.putClientProperty(opentrap.ui.theme.FlatTabbedPaneUI.LEFT_INSET, 20);
+        allTabs.add(new Object[] { "Summary", buildSummaryTab() });
+        allTabs.add(new Object[] { "Audit items", buildAuditItemsTab() });
+        allTabs.add(new Object[] { "Issues", buildIssuesTab() });
+        allTabs.add(new Object[] { "Event log", buildEventLogTab() });
+        allTabs.add(new Object[] { "Logger", buildTaskLoggerTab() });
+        allTabs.add(new Object[] { "Audit log", buildAuditLogTab() });
+        allTabs.add(new Object[] { "Live crawl view", crawlGraph });
+        applyTabs(0);
         taskTabsHost.setOpaque(false);
         taskTabsHost.add(taskTabs, BorderLayout.CENTER);
 
+        rightBody.setOpaque(false);
         rightBody.add(taskTabsHost, "scan");
         rightBody.add(buildDetachedCard(), "detached");
         rightBody.add(buildCrawlCard(), "crawl");
         right.add(rightBody, BorderLayout.CENTER);
         return right;
+    }
+
+    /** Every tab a task can have, in order: title, component. */
+    private final java.util.List<Object[]> allTabs = new java.util.ArrayList<>();
+    private int tabsMode = -1;
+
+    /**
+     * Show the tabs that suit the task: 0 the passive crawl (its summary is the
+     * whole of it), 1 an audit, 2 a task that crawls and so has the live crawl view too.
+     */
+    private void applyTabs(int mode) {
+        if (mode == tabsMode) return;
+        tabsMode = mode;
+        Component keep = taskTabs.getSelectedComponent();
+        taskTabs.removeAll();
+        for (Object[] t : allTabs) {
+            String title = (String) t[0];
+            if (mode == 0 && !"Summary".equals(title)) continue;
+            if (mode == 1 && "Live crawl view".equals(title)) continue;
+            taskTabs.addTab(title, (Component) t[1]);
+        }
+        if (keep != null && taskTabs.indexOfComponent(keep) >= 0) taskTabs.setSelectedComponent(keep);
+    }
+
+    /** The mark before the task title: a small arrowhead pointing back to the list. */
+    private static javax.swing.Icon backIcon() {
+        return new javax.swing.Icon() {
+            @Override public int getIconWidth() { return 15; }
+            @Override public int getIconHeight() { return 17; }
+            @Override public void paintIcon(Component c, Graphics g, int x, int y) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+                g2.setColor(Theme.TEXT);
+                g2.setStroke(new BasicStroke(1.3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                java.awt.geom.Path2D p = new java.awt.geom.Path2D.Double();
+                p.moveTo(x + 0.8, y + 8.5); p.lineTo(x + 13.6, y + 1.2); p.lineTo(x + 10.2, y + 8.5);
+                p.lineTo(x + 13.6, y + 15.8); p.closePath();
+                g2.draw(p);
+                g2.dispose();
+            }
+        };
     }
 
     /**
@@ -494,75 +567,104 @@ public class DashboardTool implements ToolModule {
     }
 
     private JComponent buildSummaryTab() {
-        // ---- left card: most serious vulnerabilities (all issues, by rank) ----
+        // ---- left card: what a crawl added to the site map, or an audit's worst findings ----
         summaryTable = new JTable(summaryModel);
         Ui.styleTable(summaryTable);
         summaryTable.setAutoCreateRowSorter(true);
         Ui.distributeWidths(summaryTable, 260, 230, 170);
         summaryIssueIconColumn(summaryTable, 0);   // glyph icon before the issue type
-        lightHeader(summaryTable);
-        JScrollPane sumScroll = new JScrollPane(summaryTable);
-        sumScroll.setBorder(BorderFactory.createLineBorder(Ui.GRID));
-        sumScroll.getVerticalScrollBar().setUnitIncrement(16);
-        summaryTable.setFillsViewportHeight(true);
-        sumScroll.getViewport().setBackground(Theme.CARD);
 
+        JTable added = new JTable(addedModel);
+        Ui.styleTable(added);
+        Ui.exactWidths(added, 129, 57, 189, 70, 82);
+
+        leftCards.setOpaque(false);
+        leftCards.add(framed(added), "added");
+        leftCards.add(framed(summaryTable), "issues");
+
+        leftHead = sectionHeader("Items added to site map", sectionIcon("folder"), "View site map", () -> {
+            if (selected == liveCrawl || selected == null) {
+                if (ctx != null && ctx.frame() instanceof opentrap.ui.SuiteFrame sf) sf.selectTool("target");
+            } else selectIssuesTab();
+        });
         JPanel vulnsCard = card();
-        vulnsCard.setLayout(new BorderLayout(0, 10));
-        vulnsCard.add(sectionHeader("Most serious vulnerabilities found (live)",
-                sectionIcon("warning"), "View all", this::selectIssuesTab), BorderLayout.NORTH);
-        vulnsCard.add(sumScroll, BorderLayout.CENTER);
+        vulnsCard.setLayout(new BorderLayout());
+        vulnsCard.setBorder(Ui.pad(20, 20, 30, 20));
+        vulnsCard.add(leftHead, BorderLayout.NORTH);
+        vulnsCard.add(leftCards, BorderLayout.CENTER);
 
-        // ---- right card: configuration / progress / log, one card with rules ----
+        // ---- right column: configuration and progress in one card, the log in another ----
         summaryTaskLog.setEditable(false);
         summaryTaskLog.setFont(Ui.PLAIN);
-        summaryTaskLog.setLineWrap(true);
-        summaryTaskLog.setWrapStyleWord(true);
+        summaryTaskLog.setForeground(Theme.TEXT);
+        summaryTaskLog.setLineWrap(false);
         summaryTaskLog.setOpaque(false);
         summaryTaskLog.setBorder(null);
         JScrollPane logScroll = new JScrollPane(summaryTaskLog);
-        logScroll.setBorder(null);
+        logScroll.setBorder(Ui.pad(2, 0, 0, 0));
         logScroll.setOpaque(false);
         logScroll.getViewport().setOpaque(false);
 
-        JPanel top = new JPanel();
-        top.setOpaque(false);
-        top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
         JPanel cfgHead = sectionHeader("Task configuration", sectionIcon("pencil"),
-                "View configuration",
-                () -> openTaskSettings(selected, top));
-        cfgLink = (JComponent) ((BorderLayout) cfgHead.getLayout()).getLayoutComponent(BorderLayout.EAST);
-        addLeft(top, cfgHead);
-        top.add(Box.createVerticalStrut(10));
-        addLeft(top, configGrid());
-        top.add(Box.createVerticalStrut(16));
-        addLeft(top, divider());
-        top.add(Box.createVerticalStrut(16));
-        addLeft(top, sectionHeader("Task progress", sectionIcon("pie"), null, null));
-        top.add(Box.createVerticalStrut(10));
-        addLeft(top, progressGrid());
-        top.add(Box.createVerticalStrut(16));
-        addLeft(top, divider());
-        top.add(Box.createVerticalStrut(16));
-        addLeft(top, sectionHeader("Task log", sectionIcon("clock"), null, null));
-        top.add(Box.createVerticalStrut(8));
+                "View configuration", () -> openTaskSettings(selected, cfgType));
+        cfgLink = (JComponent) ((BorderLayout) ((JPanel) cfgHead.getComponent(0)).getLayout()).getLayoutComponent(BorderLayout.EAST);
+        JPanel stateCard = card();
+        stateCard.setLayout(new BorderLayout());
+        stateCard.add(opentrap.ui.Sections.column(0,
+                opentrap.ui.Sections.fill(cfgHead), opentrap.ui.Sections.fill(configGrid()),
+                opentrap.ui.Sections.gap(35),
+                opentrap.ui.Sections.fill(sectionHeader("Task progress", sectionIcon("pie"), null, null)),
+                opentrap.ui.Sections.fill(progressGrid()),
+                opentrap.ui.Sections.gap(10)), BorderLayout.CENTER);
 
-        JPanel rightCard = card();
-        rightCard.setLayout(new BorderLayout());
-        rightCard.add(top, BorderLayout.NORTH);
-        rightCard.add(logScroll, BorderLayout.CENTER);
+        JPanel logCard = card();
+        logCard.setLayout(new BorderLayout());
+        logCard.add(sectionHeader("Task log", sectionIcon("clock"), null, null), BorderLayout.NORTH);
+        logCard.add(logScroll, BorderLayout.CENTER);
 
-        JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, vulnsCard, rightCard);
-        split.setDividerSize(1);
-        split.setBorder(null);
-        split.setOpaque(false);
-        Ui.balance(split, 0.52);
+        JPanel rightCol = new JPanel(new BorderLayout(0, 20));
+        rightCol.setOpaque(false);
+        rightCol.add(stateCard, BorderLayout.NORTH);
+        rightCol.add(logCard, BorderLayout.CENTER);
 
-        JPanel holder = new JPanel(new BorderLayout());
-        holder.setOpaque(false);
-        holder.setBorder(Ui.pad(6, 6, 6, 6));
-        holder.add(split, BorderLayout.CENTER);
+        // Two equal columns on white, 20px apart and 20px in from every side.
+        JPanel holder = new JPanel(new GridLayout(1, 2, 20, 0));
+        holder.setBackground(Theme.CONTENT);
+        holder.setBorder(Ui.pad(20, 20, 20, 20));
+        holder.add(vulnsCard);
+        holder.add(rightCol);
         return holder;
+    }
+
+    /** The left summary card's two faces and its heading, which changes with the task. */
+    private final CardLayout leftCardsLayout = new CardLayout();
+    private final JPanel leftCards = new JPanel(leftCardsLayout);
+    private JPanel leftHead;
+    private final AddedModel addedModel = new AddedModel();
+
+    /** A table in a hairline frame, filling its card. */
+    private static JScrollPane framed(JTable t) {
+        JScrollPane sp = new JScrollPane(t);
+        sp.setBorder(BorderFactory.createLineBorder(Ui.GRID));
+        sp.getVerticalScrollBar().setUnitIncrement(16);
+        t.setFillsViewportHeight(true);
+        t.setBackground(Theme.BG);
+        sp.getViewport().setBackground(Theme.BG);
+        return sp;
+    }
+
+    /** What the passive crawl has added to the site map. */
+    private static final class AddedModel extends AbstractTableModel {
+        private final String[] cols = { "Host", "Method", "URL", "Status code", "MIME type" };
+        private java.util.List<String[]> rows = java.util.List.of();
+        void refresh() {
+            java.util.List<String[]> now = new ArrayList<>(opentrap.target.PassiveCrawl.items());
+            if (now.size() != rows.size()) { rows = now; fireTableDataChanged(); }
+        }
+        @Override public int getRowCount() { return rows.size(); }
+        @Override public int getColumnCount() { return cols.length; }
+        @Override public String getColumnName(int c) { return cols[c]; }
+        @Override public Object getValueAt(int r, int c) { return rows.get(r)[c]; }
     }
 
     /** A human-readable label for a scan task type, as the reference shows. */
@@ -600,41 +702,77 @@ public class DashboardTool implements ToolModule {
         return s;
     }
 
-    /** A rounded, white card with a subtle border, like the reference panels. */
+    /** A flat, softly rounded card in the page colour, set on the white of the summary. */
     private static JPanel card() {
         JPanel p = new JPanel() {
             @Override protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                 g2.setColor(getBackground());
-                g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 10, 10);
-                g2.setColor(Ui.GRID);
-                g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 10, 10);
+                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);
                 g2.dispose();
             }
         };
-        p.setBackground(Theme.CARD);
+        p.setBackground(Theme.BG);
         p.setOpaque(false);
-        p.setBorder(Ui.pad(12, 14, 14, 14));
+        p.setBorder(Ui.pad(20, 20, 20, 20));
         return p;
     }
 
-    /** A section heading row: icon + bold title, with an optional accent link. */
+    /**
+     * A card heading: a mark and a bold title, an optional link at the right,
+     * then a hairline 10px under the row and 10px of air beneath that.
+     */
     private JPanel sectionHeader(String title, javax.swing.Icon icon, String linkText, Runnable onLink) {
+        JPanel row = new JPanel(new BorderLayout());
+        row.setOpaque(false);
+        JLabel h = Ui.bold(title);
+        h.setForeground(Theme.TEXT);
+        if (icon != null) { h.setIcon(boxed14(icon)); h.setIconTextGap(10); }
+        row.add(h, BorderLayout.WEST);
+        if (linkText != null) row.add(accentLink(linkText, onLink), BorderLayout.EAST);
+        row.setPreferredSize(new Dimension(10, 17));
         JPanel p = new JPanel(new BorderLayout());
         p.setOpaque(false);
-        JLabel h = Ui.bold(title);
-        if (icon != null) { h.setIcon(icon); h.setIconTextGap(8); }
-        p.add(h, BorderLayout.WEST);
-        if (linkText != null) p.add(accentLink(linkText, onLink), BorderLayout.EAST);
+        p.add(row, BorderLayout.NORTH);
+        JComponent rule = new JComponent() {
+            @Override public Dimension getPreferredSize() { return new Dimension(10, 20); }
+            @Override protected void paintComponent(Graphics g) { g.setColor(Theme.BORDER); g.fillRect(0, 9, getWidth(), 1); }
+        };
+        p.add(rule, BorderLayout.CENTER);
+        p.putClientProperty("heading", h);
         return p;
     }
 
-    /** A plain accent-coloured clickable link, as the reference uses for actions. */
+    /** A heading mark cut to its ink and centred in a 14px box, so every title starts at the same place. */
+    private static javax.swing.Icon boxed14(javax.swing.Icon icon) {
+        javax.swing.Icon t = opentrap.ui.Glyphs.trimmed(icon);
+        return new javax.swing.Icon() {
+            @Override public int getIconWidth() { return 14; }
+            @Override public int getIconHeight() { return 14; }
+            @Override public void paintIcon(Component c, Graphics g, int x, int y) {
+                t.paintIcon(c, g, x + (14 - t.getIconWidth()) / 2, y + (14 - t.getIconHeight()) / 2);
+            }
+        };
+    }
+
+    /** The colour of a link in a card heading: a deep orange, underlined. */
+    private static Color linkColour() { return Theme.dark ? Ui.ACCENT : new Color(0xAD, 0x5B, 0x28); }
+
+    /** An underlined link, as the reference uses for a card's action. */
     private static JLabel accentLink(String text, Runnable onClick) {
-        JLabel l = new JLabel(text);
+        JLabel l = new JLabel(text) {
+            @Override protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                FontMetrics fm = g.getFontMetrics(getFont());
+                Insets in = getInsets();
+                int y = in.top + (getHeight() - in.top - in.bottom - fm.getHeight()) / 2 + fm.getAscent() + 2;
+                g.setColor(getForeground());
+                g.fillRect(in.left, y, fm.stringWidth(getText()), 1);
+            }
+        };
         l.setFont(Ui.PLAIN);
-        l.setForeground(Ui.ACCENT);
+        l.setForeground(linkColour());
         l.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         l.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override public void mousePressed(java.awt.event.MouseEvent e) {
@@ -644,11 +782,6 @@ public class DashboardTool implements ToolModule {
         return l;
     }
 
-    /** Task configuration: label/value rows aligned in two columns. */
-    /**
-     * A read-only view of the engine settings a task ran with. Settings cannot
-     * change once a scan is under way, so this shows them rather than editing them.
-     */
     private void showTaskConfig(ScanTask task, Component near) {
         if (task == null) {
             JOptionPane.showMessageDialog(near, "Select a task first.", "Task configuration",
@@ -719,12 +852,29 @@ public class DashboardTool implements ToolModule {
         return b.length() == 0 ? "none" : b.toString();
     }
 
+    /** One caption and value: an 18px row with the value {@code column} px in, rows 26px apart. */
+    private static JPanel kv(JLabel caption, int column, JComponent value) {
+        JPanel p = new JPanel(null) {
+            @Override public Dimension getPreferredSize() {
+                return new Dimension(column + value.getPreferredSize().width, 26);
+            }
+            @Override public void doLayout() {
+                // Text sits a pixel high in its row; a switch, being taller, 2px down.
+                int vh = value.getPreferredSize().height;
+                caption.setBounds(0, -1, column, 18);
+                if (value instanceof JLabel) value.setBounds(column, -1, Math.max(0, getWidth() - column), 18);
+                else value.setBounds(column + 2, 2, Math.max(0, getWidth() - column - 2), vh);
+            }
+        };
+        p.setOpaque(false);
+        caption.setForeground(Theme.TEXT);
+        value.setForeground(Theme.TEXT);
+        p.add(caption);
+        p.add(value);
+        return p;
+    }
+
     private JPanel configGrid() {
-        JPanel g = new JPanel(new GridBagLayout());
-        g.setOpaque(false);
-        addKv(g, 0, "Task type:", cfgType);
-        addKv(g, 1, "Scope:", cfgScope);
-        addKv(g, 2, "Configuration:", cfgConfig);
         cfgCapturing = new ToggleSwitch(true);
         cfgCapturing.setOnToggle(() -> {
             if (selected == null) return;
@@ -734,30 +884,28 @@ public class DashboardTool implements ToolModule {
             if (selected == liveCrawl) opentrap.target.PassiveCrawl.setEnabled(on);
             if (ctx != null) ctx.taskChanged(selected);
         });
-        cfgCapturingRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        cfgCapturingRow.setOpaque(false);
-        cfgCapturingRow.add(cfgCapturing);
-        GridBagConstraints c = new GridBagConstraints();
-        c.gridy = 3; c.anchor = GridBagConstraints.WEST;
-        c.gridx = 0; c.insets = new Insets(4, 0, 2, 14); JLabel cap = Ui.bold("Capturing:"); g.add(cap, c);
-        c.gridx = 1; c.insets = new Insets(4, 0, 2, 0); c.weightx = 1; g.add(cfgCapturingRow, c);
-        cfgCapturingRow.addPropertyChangeListener("visible", e -> cap.setVisible(cfgCapturingRow.isVisible()));
-        cfgCapturingRow.addComponentListener(new java.awt.event.ComponentAdapter() {
-            @Override public void componentShown(java.awt.event.ComponentEvent e) { cap.setVisible(true); }
-            @Override public void componentHidden(java.awt.event.ComponentEvent e) { cap.setVisible(false); }
-        });
-        return g;
+        JPanel sw = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        sw.setOpaque(false);
+        sw.add(cfgCapturing);
+        cfgCapturingRow = kv(Ui.bold("Capturing"), 99, sw);
+        return opentrap.ui.Sections.column(0,
+                opentrap.ui.Sections.fill(kv(Ui.bold("Task type:"), 99, cfgType)),
+                opentrap.ui.Sections.fill(kv(Ui.bold("Scope:"), 99, cfgScope)),
+                opentrap.ui.Sections.fill(kv(Ui.bold("Configuration:"), 99, cfgConfig)),
+                opentrap.ui.Sections.fill(cfgCapturingRow));
     }
 
-    /** Task progress: the eight metrics in two aligned label/value columns. */
+    /** Task progress: the figures in one aligned column, 144px in. */
     private JPanel progressGrid() {
-        JPanel g = new JPanel(new GridBagLayout());
-        g.setOpaque(false);
-        addKv2(g, 0, capTotalItems, progTotalItems, capRequests, progRequests);
-        addKv2(g, 1, capItemsActive, progItemsActive, new JLabel(""), new JLabel(""));
-        addKv2(g, 2, capItemsDone, progItemsDone, new JLabel(""), new JLabel(""));
-        return g;
+        requestsRow = kv(capRequests, 144, progRequests);
+        return opentrap.ui.Sections.column(0,
+                opentrap.ui.Sections.fill(kv(capTotalItems, 144, progTotalItems)),
+                opentrap.ui.Sections.fill(kv(capItemsActive, 144, progItemsActive)),
+                opentrap.ui.Sections.fill(kv(capItemsDone, 144, progItemsDone)),
+                opentrap.ui.Sections.fill(requestsRow));
     }
+
+    private JPanel requestsRow;
 
     private static void addKv(JPanel g, int row, String caption, JLabel value) {
         GridBagConstraints c = new GridBagConstraints();
@@ -771,15 +919,6 @@ public class DashboardTool implements ToolModule {
     private final JLabel capItemsActive = Ui.bold("Audit items in progress:");
     private final JLabel capItemsDone   = Ui.bold("Audit items completed:");
     private final JLabel capRequests    = Ui.bold("Requests:");
-
-    private static void addKv2(JPanel g, int row, JLabel cap1, JLabel v1, JLabel cap2, JLabel v2) {
-        GridBagConstraints c = new GridBagConstraints();
-        c.gridy = row; c.anchor = GridBagConstraints.WEST;
-        c.gridx = 0; c.insets = new Insets(2, 0, 2, 10); g.add(cap1, c);
-        c.gridx = 1; c.insets = new Insets(2, 0, 2, 26); g.add(v1, c);
-        c.gridx = 2; c.insets = new Insets(2, 0, 2, 10); g.add(cap2, c);
-        c.gridx = 3; c.insets = new Insets(2, 0, 2, 0); c.weightx = 1; g.add(v2, c);
-    }
 
     /** Give the summary table a light header with a bottom rule, like the reference. */
     private static void lightHeader(JTable t) {
@@ -833,10 +972,12 @@ public class DashboardTool implements ToolModule {
 
     private static final class HeaderIconButton extends JComponent {
         private String kind;
+        private final int size;
         void setKind(String k) { if (!k.equals(kind)) { kind = k; repaint(); } }
-        HeaderIconButton(String kind, String tip, Runnable onClick) {
+        HeaderIconButton(String kind, int size, String tip, Runnable onClick) {
             this.kind = kind;
-            Dimension d = new Dimension(26, 26);
+            this.size = size;
+            Dimension d = new Dimension(size, size);
             setPreferredSize(d); setMinimumSize(d); setMaximumSize(d);
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             setToolTipText(tip);
@@ -847,39 +988,30 @@ public class DashboardTool implements ToolModule {
             });
         }
         @Override protected void paintComponent(Graphics g) {
-            Graphics2D g2 = (Graphics2D) g.create();
-            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            int w = getWidth(), h = getHeight(), cx = w / 2, cy = h / 2;
-            g2.setColor(Theme.ICON);
-            g2.setStroke(new BasicStroke(1.4f));
-            g2.drawOval(2, 2, w - 5, h - 5);
-            switch (kind) {
-                case "play" -> g2.fillPolygon(new int[]{cx - 3, cx - 3, cx + 5},
-                        new int[]{cy - 5, cy + 5, cy}, 3);
-                case "pause" -> { g2.fillRect(cx - 4, cy - 4, 2, 9); g2.fillRect(cx + 2, cy - 4, 2, 9); }
-                case "gear" -> {
-                    // A cog: eight short, thick teeth on a ring with a solid hub.
-                    g2.setStroke(new BasicStroke(2.2f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER));
-                    for (int a = 0; a < 360; a += 45) {
-                        double r = Math.toRadians(a);
-                        g2.draw(new java.awt.geom.Line2D.Double(
-                                cx + 5.0 * Math.cos(r), cy + 5.0 * Math.sin(r),
-                                cx + 7.5 * Math.cos(r), cy + 7.5 * Math.sin(r)));
-                    }
-                    g2.setStroke(new BasicStroke(1.6f));
-                    g2.draw(new java.awt.geom.Ellipse2D.Double(cx - 5, cy - 5, 10, 10));
-                    g2.fill(new java.awt.geom.Ellipse2D.Double(cx - 2, cy - 2, 4, 4));
-                }
-                case "help" -> {
-                    g2.setFont(new Font("Dialog", Font.BOLD, 13));
-                    FontMetrics fm = g2.getFontMetrics();
-                    String q = "?";
-                    g2.drawString(q, cx - fm.stringWidth(q) / 2,
-                            cy + (fm.getAscent() - fm.getDescent()) / 2);
-                }
-            }
-            g2.dispose();
+            paintMark((Graphics2D) g, kind, size, 0, 0);
         }
+    }
+
+    /** A thin-lined mark in a ring (pause, play) or the suite's gear and help marks, {@code s} px across. */
+    private static void paintMark(Graphics2D g, String kind, int s, int x, int y) {
+        if ("gear".equals(kind)) { opentrap.ui.Glyphs.gear(s, Theme.TEXT).paintIcon(null, g, x, y); return; }
+        if ("help".equals(kind)) { opentrap.ui.Glyphs.help(s, Theme.TEXT).paintIcon(null, g, x, y); return; }
+        Graphics2D g2 = (Graphics2D) g.create();
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+        g2.setColor(Theme.TEXT);
+        g2.setStroke(new BasicStroke(Math.max(1.2f, s / 15f)));
+        g2.draw(new java.awt.geom.Ellipse2D.Double(x + 0.9, y + 0.9, s - 1.8, s - 1.8));
+        double cx = x + s / 2.0, cy = y + s / 2.0, u = s / 21.0;
+        if ("play".equals(kind)) {
+            java.awt.geom.Path2D p = new java.awt.geom.Path2D.Double();
+            p.moveTo(cx - 2.6 * u, cy - 4.4 * u); p.lineTo(cx + 4.4 * u, cy); p.lineTo(cx - 2.6 * u, cy + 4.4 * u); p.closePath();
+            g2.fill(p);
+        } else {
+            g2.fill(new java.awt.geom.Rectangle2D.Double(cx - 3.6 * u, cy - 4 * u, 2 * u, 8 * u));
+            g2.fill(new java.awt.geom.Rectangle2D.Double(cx + 1.6 * u, cy - 4 * u, 2 * u, 8 * u));
+        }
+        g2.dispose();
     }
 
     private JComponent buildIssuesTab() {
@@ -1130,8 +1262,8 @@ public class DashboardTool implements ToolModule {
                 new java.awt.image.BufferedImage(s, s, java.awt.image.BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = img.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g.setColor(Theme.MUTED);
-        g.setStroke(new BasicStroke(1.3f));
+        g.setColor(Theme.TEXT);
+        g.setStroke(new BasicStroke(1.2f));
         switch (kind) {
             case "folder" -> {
                 g.drawLine(2, 5, 6, 5); g.drawLine(6, 5, 7, 4);
@@ -1208,7 +1340,7 @@ public class DashboardTool implements ToolModule {
             cards.put(t, card);
             card.setAlignmentX(Component.LEFT_ALIGNMENT);
             taskList.add(card);
-            taskList.add(Box.createVerticalStrut(6));
+            taskList.add(Box.createVerticalStrut(4));
             if (t == selected) selectionStillPresent = true;
         }
 
@@ -1627,14 +1759,14 @@ public class DashboardTool implements ToolModule {
         head.add(left, BorderLayout.WEST);
         JPanel controls = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         controls.setOpaque(false);
-        controls.add(new HeaderIconButton("play", "Pause or resume the task", () -> {
+        controls.add(new HeaderIconButton("play", 17, "Pause or resume the task", () -> {
             if (t.state() != ScanTask.State.FINISHED) {
                 t.setState(t.state() == ScanTask.State.RUNNING ? ScanTask.State.PAUSED : ScanTask.State.RUNNING);
                 ctx.taskChanged(t);
             }
         }));
-        controls.add(new HeaderIconButton("gear", "Task settings", () -> openTaskSettings(t, f.getContentPane())));
-        controls.add(new HeaderIconButton("help", "Getting started", () -> { if (ctx.frame() instanceof opentrap.ui.SuiteFrame sf) sf.selectTool("discover"); }));
+        controls.add(new HeaderIconButton("gear", 17, "Task settings", () -> openTaskSettings(t, f.getContentPane())));
+        controls.add(new HeaderIconButton("help", 17, "Getting started", () -> { if (ctx.frame() instanceof opentrap.ui.SuiteFrame sf) sf.selectTool("discover"); }));
         head.add(controls, BorderLayout.EAST);
 
         // Move the live sub-tabs into this window; the dashboard shows the placeholder meanwhile.
@@ -1661,11 +1793,11 @@ public class DashboardTool implements ToolModule {
         private boolean selectedLook;
 
         TaskCard(ScanTask task) {
-            super(new BorderLayout(0, 4));
+            super(new BorderLayout());
             this.task = task;
             setOpaque(false);
-            setBorder(Ui.pad(12, 16, 12, 14));
-            setMaximumSize(new Dimension(Integer.MAX_VALUE, getPreferredHeight()));
+            // 8px of shadow all round, then 20px of padding inside the card.
+            setBorder(Ui.pad(28, 28, 28, 31));
 
             boolean passive  = task.type() == ScanTask.Type.LIVE_PASSIVE;
             boolean finished = task.state() == ScanTask.State.FINISHED;
@@ -1675,19 +1807,30 @@ public class DashboardTool implements ToolModule {
             JLabel title = Ui.bold(task.number + ". " + task.title());
             title.setToolTipText(task.number + ". " + task.title());
 
-            JPanel controls = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
+            title.setForeground(Theme.TEXT);
+            JPanel controls = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
             controls.setOpaque(false);
-            if (!finished) controls.add(new CircleButton(running, this::toggleState));
+            if (!finished) {
+                controls.add(new HeaderIconButton(running ? "pause" : "play", 17, running ? "Pause" : "Resume", this::toggleState));
+                controls.add(Box.createHorizontalStrut(13));
+            }
             controls.add(new MenuButton());
 
             JPanel titleRow = new JPanel(new BorderLayout(6, 0));
             titleRow.setOpaque(false);
             titleRow.add(title, BorderLayout.CENTER);
             titleRow.add(controls, BorderLayout.EAST);
+            titleRow.setPreferredSize(new Dimension(10, 17));
+            titleRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 17));
 
-            JLabel config = Ui.label(task.configuration());
-            config.setForeground(GREY_TEXT);
-            config.setFont(Ui.PLAIN.deriveFont(11f));
+            // The description wraps inside the card, 300px at most.
+            JTextArea config = opentrap.ui.Sections.text(task.configuration());
+            config.setSize(new Dimension(300, 10));
+            config.setPreferredSize(new Dimension(300, config.getPreferredSize().height));
+            config.setMaximumSize(new Dimension(300, config.getPreferredSize().height));
+            config.addMouseListener(new java.awt.event.MouseAdapter() {
+                @Override public void mousePressed(java.awt.event.MouseEvent e) { selectTask(task); }
+            });
 
             JPanel head = new JPanel();
             head.setOpaque(false);
@@ -1695,6 +1838,7 @@ public class DashboardTool implements ToolModule {
             titleRow.setAlignmentX(LEFT_ALIGNMENT);
             config.setAlignmentX(LEFT_ALIGNMENT);
             head.add(titleRow);
+            head.add(Box.createVerticalStrut(15));
             head.add(config);
 
             // The passive audit is a simple on/off capture stage, so it shows a
@@ -1703,7 +1847,8 @@ public class DashboardTool implements ToolModule {
             boolean crawl = task.type() == ScanTask.Type.LIVE_ACTIVE;
             JComponent progress = (passive || finished) ? null : new ProgressStrip(task);
 
-            JPanel stateRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+            JPanel stateRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+            stateRow.setBorder(Ui.pad(0, -8, 0, 0));
             stateRow.setOpaque(false);
             if (passive && !finished) {
                 // On/off toggle for the continuous passive capture stage.
@@ -1739,7 +1884,7 @@ public class DashboardTool implements ToolModule {
                 body.add(Box.createVerticalStrut(6));
                 body.add(progress);
             }
-            body.add(Box.createVerticalStrut(6));
+            body.add(Box.createVerticalStrut(12));
             body.add(stateRow);
             if (tail != null) {
                 tail.setAlignmentX(LEFT_ALIGNMENT);
@@ -1810,25 +1955,32 @@ public class DashboardTool implements ToolModule {
             return row;
         }
 
-        private int getPreferredHeight() {
-            boolean finished = task.state() == ScanTask.State.FINISHED;
-            if (task.type() == ScanTask.Type.LIVE_PASSIVE) return 118;
-            if (finished) return 120;            // figures or issues row, no progress bar
-            return 148;
+        @Override public Dimension getMaximumSize() {
+            return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
         }
+
+        /** The greys of the shadow, from its outer edge inwards. */
+        private static final int[] SHADOW = { 0xFE, 0xFC, 0xF9, 0xF7, 0xF7, 0xF4, 0xF0, 0xEB };
 
         @Override protected void paintComponent(Graphics g) {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             int w = getWidth(), h = getHeight();
-            // A rounded card; the selected one is tinted and carries a bar on its right edge.
-            g2.setColor(selectedLook ? Theme.CONTROL_TINT : Theme.CARD);
-            g2.fillRoundRect(0, 0, w - 1, h - 1, 8, 8);
-            g2.setColor(Ui.GRID);
-            g2.drawRoundRect(0, 0, w - 1, h - 1, 8, 8);
+            // A soft shadow 8px deep, a shade heavier under the card than over it.
+            if (!Theme.dark) for (int k = 0; k < 8; k++) {
+                int v = SHADOW[k];
+                g2.setColor(new Color(v, v, v));
+                g2.fillRoundRect(k, k, w - 2 * k, h - 2 * k, 2 * (12 - k), 2 * (12 - k));
+            }
+            java.awt.geom.RoundRectangle2D card = new java.awt.geom.RoundRectangle2D.Float(8, 8, w - 16, h - 16, 8, 8);
+            // The selected card is tinted and carries a bar down its right edge.
+            g2.setColor(selectedLook ? (Theme.dark ? Theme.CONTROL_TINT : new Color(0xEB, 0xF1, 0xF6)) : Theme.CARD);
+            g2.fill(card);
+            if (Theme.dark) { g2.setColor(Ui.GRID); g2.draw(card); }
             if (selectedLook) {
+                g2.clip(card);
                 g2.setColor(Theme.CONTROL);
-                g2.fillRoundRect(w - 7, 4, 5, h - 9, 4, 4);
+                g2.fillRect(w - 8 - 6, 8, 6, h - 16);
             }
             g2.dispose();
         }
@@ -1840,7 +1992,7 @@ public class DashboardTool implements ToolModule {
             private long menuHiddenAt;
 
             MenuButton() {
-                Dimension d = new Dimension(16, 22);
+                Dimension d = new Dimension(11, 17);
                 setPreferredSize(d); setMinimumSize(d); setMaximumSize(d);
                 setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
                 setToolTipText("Task actions");
@@ -1893,9 +2045,9 @@ public class DashboardTool implements ToolModule {
             @Override protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(Theme.ICON);
-                int cx = getWidth() / 2, cy = getHeight() / 2, r = 2;
-                for (int i = -1; i <= 1; i++) g2.fillOval(cx - r, cy - r + i * 6, r * 2, r * 2);
+                g2.setColor(Theme.TEXT);
+                double cx = getWidth() / 2.0, cy = getHeight() / 2.0;
+                for (int i = -1; i <= 1; i++) g2.fill(new java.awt.geom.Ellipse2D.Double(cx - 1.5, cy - 1.5 + i * 5, 3, 3));
                 g2.dispose();
             }
         }
@@ -2029,7 +2181,7 @@ public class DashboardTool implements ToolModule {
 
         ToggleSwitch(boolean on) {
             this.on = on;
-            Dimension d = new Dimension(34, 18);
+            Dimension d = new Dimension(29, 17);
             setPreferredSize(d);
             setMinimumSize(d);
             setMaximumSize(d);
@@ -2052,11 +2204,11 @@ public class DashboardTool implements ToolModule {
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             int w = getWidth(), h = getHeight();
             g2.setColor(on ? Theme.CONTROL : Theme.TOGGLE_OFF);
-            g2.fillRoundRect(0, 1, w - 1, h - 3, h - 2, h - 2);
-            int knob = h - 8;
-            int x = on ? w - knob - 4 : 4;
+            g2.fillRoundRect(0, 0, w, h, h, h);
+            int knob = h - 6;
+            int x = on ? w - knob - 3 : 3;
             g2.setColor(Color.WHITE);
-            g2.fillOval(x, 4, knob, knob);
+            g2.fillOval(x, 3, knob, knob);
             g2.dispose();
         }
     }
@@ -2114,9 +2266,17 @@ public class DashboardTool implements ToolModule {
         rightHeader.setText(t.number + ". " + t.title());
         if (playPauseBtn != null) playPauseBtn.setKind(t.state() == ScanTask.State.RUNNING ? "pause" : "play");
         boolean crawlKind = t.type() == ScanTask.Type.LIVE_ACTIVE;
-        int lcv = taskTabs.indexOfTab("Live crawl view");
-        if (crawlKind && lcv < 0) taskTabs.addTab("Live crawl view", crawlGraph);
-        else if (!crawlKind && lcv >= 0) taskTabs.removeTabAt(lcv);
+        applyTabs(t == liveCrawl ? 0 : crawlKind ? 2 : 1);
+        // The left summary card: what the passive crawl added, or the audit's findings.
+        boolean addedFace = t == liveCrawl;
+        leftCardsLayout.show(leftCards, addedFace ? "added" : "issues");
+        if (leftHead != null && leftHead.getClientProperty("heading") instanceof JLabel hl) {
+            hl.setText(addedFace ? "Items added to site map" : "Most serious vulnerabilities found (live)");
+            hl.setIcon(boxed14(sectionIcon(addedFace ? "folder" : "warning")));
+            Component link = ((BorderLayout) ((JPanel) leftHead.getComponent(0)).getLayout()).getLayoutComponent(BorderLayout.EAST);
+            if (link instanceof JLabel ll) ll.setText(addedFace ? "View site map" : "View all");
+        }
+        if (addedFace) addedModel.refresh();
 
         if (detachedFrame != null && t == detachedTask) {
             rightCards.show(rightBody, "detached");
@@ -2151,7 +2311,7 @@ public class DashboardTool implements ToolModule {
         cfgConfig.setText(t.configuration());
         cfgCapturingRow.setVisible(liveKind);
         cfgCapturing.setOn(t.state() == ScanTask.State.RUNNING);
-        cfgLink.setVisible(!liveKind);
+        cfgLink.setVisible(true);
 
         // Audit items: the active-scan rule count (real), split into completed
         // and in-progress by ZAP's live scan percentage.
@@ -2173,16 +2333,20 @@ public class DashboardTool implements ToolModule {
         capTotalItems.setText(crawlTask ? "Site map items added:" : "Total audit items:");
         capItemsActive.setText(crawlTask ? "Responses processed:" : "Audit items in progress:");
         capItemsDone.setText(crawlTask ? "Responses queued:" : "Audit items completed:");
-        capRequests.setVisible(!crawlTask);
-        progRequests.setVisible(!crawlTask);
+        if (requestsRow != null) requestsRow.setVisible(!crawlTask);
         if (crawlTask) {
             progTotalItems.setText(Integer.toString(opentrap.target.PassiveCrawl.itemsAdded()));
             progItemsActive.setText(Integer.toString(opentrap.target.PassiveCrawl.responsesProcessed()));
             progItemsDone.setText("0");
         }
 
-        summaryTaskLog.setText(String.join("\n", t.logLines()));
-        summaryTaskLog.setCaretPosition(summaryTaskLog.getDocument().getLength());
+        // Newest first, each line led by a prompt mark, as the reference lists them.
+        java.util.List<String> lines = new ArrayList<>(t.logLines());
+        java.util.Collections.reverse(lines);
+        StringBuilder logText = new StringBuilder();
+        for (String line : lines) logText.append("> ").append(line).append('\n');
+        summaryTaskLog.setText(logText.toString());
+        summaryTaskLog.setCaretPosition(0);
 
         eventLog.setText(String.join("\n", t.logLines()));
         eventLog.setCaretPosition(eventLog.getDocument().getLength());
