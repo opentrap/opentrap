@@ -420,7 +420,30 @@ public class ProxyTool implements ToolModule {
                 if (!on) server.interceptQueue().releaseAll();
                 if (!on || current == null) showIdle();
             });
-            action.addActionListener(e -> editor.buildMenu().show(action, 0, action.getHeight()));
+            action.addActionListener(e -> {
+                JPopupMenu m = editor.buildMenu();
+                if (current != null && current.isRequest) {
+                    m.addSeparator();
+                    JMenu dont = new JMenu("Don't intercept requests");
+                    dont.setFont(Ui.PLAIN);
+                    for (InterceptExclusion.Kind k : InterceptExclusion.Kind.values()) {
+                        if (!InterceptExclusion.applies(k, current.message)) continue;
+                        JMenuItem mi = new JMenuItem(
+                                InterceptExclusion.label(k, current.service, current.message));
+                        mi.setFont(Ui.PLAIN);
+                        mi.addActionListener(x -> {
+                            if (InterceptExclusion.add(server.requestRules, k, current.service, current.message)) {
+                                ctx.alert("proxy", "added an interception rule: "
+                                        + InterceptExclusion.label(k, current.service, current.message));
+                            }
+                            resolve(InterceptQueue.Action.FORWARD);
+                        });
+                        dont.add(mi);
+                    }
+                    m.add(dont);
+                }
+                m.show(action, 0, action.getHeight());
+            });
 
             server.interceptQueue().setPresenter(this);
             server.setObserver(new ProxyServer.Observer() {
