@@ -260,13 +260,8 @@ public class Scope implements Serializable {
     private final List<Rule> include = new CopyOnWriteArrayList<>();
     private final List<Rule> exclude = new CopyOnWriteArrayList<>();
 
-    public Scope() {
-        // Same thoughtful default the original shipped: never walk into logout links.
-        exclude.add(new Rule("any", "", "", "logout"));
-        exclude.add(new Rule("any", "", "", "logoff"));
-        exclude.add(new Rule("any", "", "", "exit"));
-        exclude.add(new Rule("any", "", "", "signout"));
-    }
+    /** A scope starts with nothing included and nothing excluded, as the reference's does. */
+    public Scope() {}
 
     public List<Rule> include() { return include; }
     public List<Rule> exclude() { return exclude; }

@@ -31,7 +31,7 @@ public class ScopeEditor extends JPanel {
         super();
         this.ctx = ctx;
         this.scope = scope;
-        setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
+        setLayout(new BorderLayout());
         setOpaque(false);
 
         advanced = Ui.check("Use advanced scope control", ctx.settings().getBool(ProjectOptions.SCOPE_ADVANCED, false));
@@ -41,8 +41,8 @@ public class ScopeEditor extends JPanel {
             ctx.settings().setBool(ProjectOptions.SCOPE_ADVANCED, advanced.isSelected());
             showMode();
         });
-        add(advanced);
-        add(Box.createVerticalStrut(10));
+        advanced.setBorder(Ui.pad(0, 2, 0, 0));
+        advanced.setPreferredSize(new Dimension(advanced.getPreferredSize().width + 2, 20));
 
         simpleInclude = new RulePanel(scope.include(), true, false);
         simpleExclude = new RulePanel(scope.exclude(), false, false);
@@ -51,29 +51,17 @@ public class ScopeEditor extends JPanel {
         body.setOpaque(false);
         body.add(tables(simpleInclude, simpleExclude), "simple");
         body.add(tables(advancedInclude, advancedExclude), "advanced");
-        body.setAlignmentX(LEFT_ALIGNMENT);
-        add(body);
+        add(Sections.column(0, advanced, Sections.gap(20), body), BorderLayout.CENTER);
         showMode();
 
         ctx.addScopeListener(() -> SwingUtilities.invokeLater(this::refresh));
     }
 
     private static JPanel tables(RulePanel include, RulePanel exclude) {
-        JPanel p = new JPanel();
-        p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
-        p.setOpaque(false);
-        JLabel inc = Ui.bold("Include in scope");
-        inc.setAlignmentX(LEFT_ALIGNMENT);
-        p.add(inc);
-        p.add(Box.createVerticalStrut(6));
-        p.add(include);
-        p.add(Box.createVerticalStrut(16));
-        JLabel exc = Ui.bold("Exclude from scope");
-        exc.setAlignmentX(LEFT_ALIGNMENT);
-        p.add(exc);
-        p.add(Box.createVerticalStrut(6));
-        p.add(exclude);
-        return p;
+        return Sections.column(0,
+                Sections.caption("Include in scope"), Sections.gap(10), include,
+                Sections.gap(20),
+                Sections.caption("Exclude from scope"), Sections.gap(10), exclude);
     }
 
     private void showMode() {
@@ -115,11 +103,9 @@ public class ScopeEditor extends JPanel {
         JPanel row = Ui.form("Prefix:", prefix);
         row.setAlignmentX(LEFT_ALIGNMENT);
         form.add(row);
-        if (include) {
-            form.add(Box.createVerticalStrut(10));
-            subdomains.setAlignmentX(LEFT_ALIGNMENT);
-            form.add(subdomains);
-        }
+        form.add(Box.createVerticalStrut(10));
+        subdomains.setAlignmentX(LEFT_ALIGNMENT);
+        form.add(subdomains);
         form.add(Box.createVerticalStrut(12));
         JPanel pasteRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         pasteRow.setOpaque(false);
@@ -141,7 +127,7 @@ public class ScopeEditor extends JPanel {
             }
             Scope.Rule r = editing == null ? new Scope.Rule() : editing;
             r.prefix = p;
-            r.subdomains = include && subdomains.isSelected();
+            r.subdomains = subdomains.isSelected();
             r.enabled = editing == null || editing.enabled;
             result[0] = r;
             d.dispose();
@@ -175,44 +161,26 @@ public class ScopeEditor extends JPanel {
         private int editingRow = -1;
 
         RulePanel(List<Scope.Rule> rules, boolean include, boolean advancedMode) {
-            super(new BorderLayout(8, 6));
+            super(new BorderLayout(0, 5));
             setOpaque(false);
-            setAlignmentX(LEFT_ALIGNMENT);
             this.rules = rules;
             this.include = include;
             this.advancedMode = advancedMode;
             this.model = new Model();
             this.table = new JTable(model);
             Ui.styleTable(table);
-            if (advancedMode) {
-                Ui.setWidths(table, 36, 70, 180, 50, 200);
-            } else if (include) {
-                Ui.setWidths(table, 60, 420, 130);
-            } else {
-                Ui.setWidths(table, 60, 550);
-            }
-            table.getColumnModel().getColumn(0).setMaxWidth(advancedMode ? 36 : 60);
+            // 540px in all: Enabled 60 and Include subdomains 120, the rest to the prefix.
+            if (advancedMode) Ui.exactWidths(table, 60, 80, 190, 60, 150);
+            else Ui.exactWidths(table, 60, 358, 120);
 
-            JScrollPane sp = Ui.scroll(table);
-            sp.setPreferredSize(new Dimension(620, 110));
-            add(sp, BorderLayout.CENTER);
-
-            // The button column sits to the left of the table, as in the reference.
-            JPanel buttons = new JPanel(new GridLayout(5, 1, 0, 4));
-            buttons.setOpaque(false);
             JButton edit = Ui.button("Edit", "edit the selected item");
             JButton remove = Ui.button("Remove", "remove the selected item");
             JButton pasteUrl = Ui.button("Paste URL", "add the URL on the clipboard as an item");
             JButton load = Ui.button("Load ...", "add every URL listed in a file, one per line");
-            buttons.add(addBtn);
-            buttons.add(edit);
-            buttons.add(remove);
-            buttons.add(pasteUrl);
-            buttons.add(load);
-            JPanel bwrap = new JPanel(new BorderLayout());
-            bwrap.setOpaque(false);
-            bwrap.add(buttons, BorderLayout.NORTH);
-            add(bwrap, BorderLayout.WEST);
+            // The button column sits to the left of the table, 97px wide.
+            for (JButton b : new JButton[] { addBtn, edit, remove, pasteUrl, load }) b.setPreferredSize(new Dimension(97, 22));
+            add(Sections.besideTable(Ui.buttonColumn(addBtn, edit, remove, pasteUrl, load),
+                    Sections.withArrow(Ui.scroll(table), 540, 150)), BorderLayout.CENTER);
             pasteUrl.addActionListener(e -> {
                 String text;
                 try {
@@ -278,7 +246,6 @@ public class ScopeEditor extends JPanel {
                 });
             }
             remove.addActionListener(e -> removeSelected());
-            setMaximumSize(new Dimension(820, advancedMode ? 210 : 170));
         }
 
         /** Turn a URL into a prefix rule and add it. */
@@ -364,19 +331,18 @@ public class ScopeEditor extends JPanel {
         private class Model extends AbstractTableModel {
             private final String[] advancedCols = {"Enabled", "Protocol", "Host / IP range", "Port", "File"};
             private final String[] includeCols = {"Enabled", "Prefix", "Include subdomains"};
-            private final String[] excludeCols = {"Enabled", "Prefix"};
-            private String[] cols() { return advancedMode ? advancedCols : (include ? includeCols : excludeCols); }
+            private String[] cols() { return advancedMode ? advancedCols : includeCols; }
             @Override public int getRowCount() { return rules.size(); }
             @Override public int getColumnCount() { return cols().length; }
             @Override public String getColumnName(int c) { return cols()[c]; }
             @Override public Class<?> getColumnClass(int c) {
                 if (c == 0) return Boolean.class;
-                if (!advancedMode && include && c == 2) return Boolean.class;
+                if (!advancedMode && c == 2) return Boolean.class;
                 return String.class;
             }
             @Override public boolean isCellEditable(int r, int c) {
                 if (c == 0) return true;
-                return !advancedMode && include && c == 2 && rules.get(r).isPrefix();
+                return !advancedMode && c == 2 && rules.get(r).isPrefix();
             }
 
             @Override public Object getValueAt(int r, int c) {
@@ -399,7 +365,7 @@ public class ScopeEditor extends JPanel {
 
             @Override public void setValueAt(Object v, int r, int c) {
                 if (c == 0) { rules.get(r).enabled = Boolean.TRUE.equals(v); ctx.scopeChanged(); }
-                else if (!advancedMode && include && c == 2) { rules.get(r).subdomains = Boolean.TRUE.equals(v); ctx.scopeChanged(); }
+                else if (!advancedMode && c == 2) { rules.get(r).subdomains = Boolean.TRUE.equals(v); ctx.scopeChanged(); }
             }
         }
     }

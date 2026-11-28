@@ -51,9 +51,9 @@ public final class ScopeUrlRegexTest {
             Expect.isFalse(hits(r, "http://shop.example.evil/"), "another host");
         });
 
-        Harness.test("the default logout excludes match anywhere in the path, on any host", () -> {
-            Scope s = new Scope();
-            Scope.Rule logout = s.exclude().get(0);
+        Harness.test("a file rule for logout matches anywhere in the path, on any host", () -> {
+            Expect.isTrue(new Scope().exclude().isEmpty(), "a new scope excludes nothing");
+            Scope.Rule logout = new Scope.Rule("any", "", "", "logout");
             Expect.isTrue(hits(logout, "http://testaspnet.vulnweb.com/logout.aspx"), "a logout page");
             Expect.isTrue(hits(logout, "https://a.example/account/Logout?next=/"), "deeper, other case, with a query");
             Expect.isFalse(hits(logout, "http://testaspnet.vulnweb.com/login.aspx"), "a login page");

@@ -23,7 +23,6 @@ public class TargetTool implements ToolModule {
     // One filter for the tree and the contents table, as the reference has it.
     private final opentrap.proxy.HistoryFilter itemsFilter = opentrap.proxy.HistoryFilter.siteMapDefaults();
     private JButton itemsFilterButton;
-    private JPanel layoutMarks;
     private boolean crawlPathsView;
     private MessageEditor reqView, respView;
     private opentrap.ui.MessagePair pair;
@@ -281,11 +280,9 @@ public class TargetTool implements ToolModule {
         treeNodes.clear();
         treeNodes.put(siteMap.root(), rootTn);
         treeModel = new DefaultTreeModel(rootTn);
-        tree = new JTree(treeModel);
+        tree = new opentrap.ui.RowTree(treeModel);
         tree.setRootVisible(false);
         tree.setShowsRootHandles(true);
-        tree.setFont(Ui.PLAIN);
-        tree.setRowHeight(20);
         // Hosts carry a padlock (closed for https, open and red for http) and
         // are labelled by host and port, the scheme being what the padlock
         // says; folders and requests get flat icons. Out-of-scope nodes are
@@ -307,7 +304,6 @@ public class TargetTool implements ToolModule {
                     boolean unrequested = n.entry != null && siteMap.isLinked(n.entry);
                     if (!sel) setForeground(muted || unrequested ? Theme.MUTED : Theme.TEXT);
                 }
-                setBackgroundNonSelectionColor(t.getBackground());
                 return this;
             }
         });
@@ -325,8 +321,8 @@ public class TargetTool implements ToolModule {
             }
         };
         Ui.styleTable(itemsTable);
-        // host, method, URL, params, status code, length, MIME type, title
-        Ui.distributeWidths(itemsTable, 180, 55, 300, 50, 70, 70, 90, 200);
+        // host, method, URL, params, status code, length, MIME type, title, notes, time requested
+        Ui.exactWidths(itemsTable, 186, 73, 186, 73, 121, 73, 111, 186, 186, 113);
         Ui.centerCells(itemsTable);
         itemsTable.getColumnModel().getColumn(3).setCellRenderer(new Ui.TickRenderer());
 
@@ -341,33 +337,47 @@ public class TargetTool implements ToolModule {
         new opentrap.proxy.HistoryContextMenu(ctx, itemsTable, itemsModel::at, null).install();
 
         itemsFilter.scope = ctx.scope();
-        JComponent contents = new JPanel(new BorderLayout());
-        JLabel contentsHeader = Ui.bold(" Contents");
-        contentsHeader.setBorder(Ui.pad(3, 2, 3, 2));
-        contents.add(contentsHeader, BorderLayout.NORTH);
-        contents.add(Ui.scroll(itemsTable), BorderLayout.CENTER);
+        JScrollPane contents = Ui.scroll(itemsTable);
+        contents.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.BORDER));
 
         opentrap.ui.MessagePair detail = new opentrap.ui.MessagePair(reqView, respView);
         this.pair = detail;
         JSplitPane center = new JSplitPane(JSplitPane.VERTICAL_SPLIT, contents, detail);
         center.setDividerSize(1);
-        Ui.balance(center, 0.45);
+        Ui.balance(center, 0.273);
 
         JComponent issuesPanel = buildIssuesPanel();
 
         final JSplitPane rightmost = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, center, issuesPanel);
         rightmost.setDividerSize(1);
         Ui.balance(rightmost, 0.7);
-        JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, Ui.scroll(tree), rightmost);
+        JScrollPane treeScroll = new JScrollPane(tree);
+        treeScroll.setBorder(null);
+        treeScroll.getViewport().setBackground(Theme.BG);
+        treeScroll.getVerticalScrollBar().setUnitIncrement(16);
+        JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, treeScroll, rightmost);
         split.setDividerSize(1);
-        Ui.balance(split, 0.18);
+        split.setDividerLocation(291);
 
-        // Two layout marks at the right of the filter bar: the issues pane
-        // beside the contents, or the contents alone across the full width.
-        layoutMarks = Ui.segmented(i -> {
-            if (i == 0) { rightmost.setRightComponent(issuesPanel); rightmost.setDividerSize(1); Ui.balance(rightmost, 0.7); }
-            else { rightmost.setRightComponent(null); rightmost.setDividerSize(0); }
-        }, "Split", "Single");
+        // The contents table's heading carries its layout menu, and with it the
+        // choice of showing the issues pane beside the contents or not.
+        itemsTable.getTableHeader().addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override public void mousePressed(java.awt.event.MouseEvent e) { pop(e); }
+            @Override public void mouseReleased(java.awt.event.MouseEvent e) { pop(e); }
+            private void pop(java.awt.event.MouseEvent e) {
+                if (!e.isPopupTrigger()) return;
+                JPopupMenu m = opentrap.ui.TableLayoutMenu.build(itemsTable);
+                JCheckBoxMenuItem show = new JCheckBoxMenuItem("Show issues pane", rightmost.getRightComponent() != null);
+                show.setFont(Ui.PLAIN);
+                show.addActionListener(a -> {
+                    if (show.isSelected()) { rightmost.setRightComponent(issuesPanel); rightmost.setDividerSize(1); Ui.balance(rightmost, 0.7); }
+                    else { rightmost.setRightComponent(null); rightmost.setDividerSize(0); }
+                });
+                m.addSeparator();
+                m.add(show);
+                m.show(e.getComponent(), e.getX(), e.getY());
+            }
+        });
 
         // The filter bar spans the tree and the contents, as in the reference,
         // because one filter drives both; above it the view switch, and above
@@ -613,19 +623,24 @@ public class TargetTool implements ToolModule {
 
 
     private JComponent buildScope() {
-        // Heading, one-line description and the editor, as in the reference.
-        JTextArea note = Ui.note(
-            "Use these settings to define exactly what hosts and URLs constitute the target for "
-            + "your current work. This configuration affects the behaviour of tools throughout "
-            + "the suite. Add a URL prefix here, or browse to your target and use the site map's "
-            + "context menu; advanced scope control takes regex rules instead.");
-        note.setMaximumSize(new Dimension(900, note.getPreferredSize().height));
-        JPanel body = Ui.vbox(Ui.heading("Target scope"), Box.createVerticalStrut(4), note,
-                Box.createVerticalStrut(14), new ScopeEditor(ctx, ctx.scope()));
-        body.setBorder(Ui.pad(10, 10, 10, 10));
-        JPanel panel = new JPanel(new BorderLayout());
-        panel.add(body, BorderLayout.NORTH);
-        return Ui.scroll(panel);
+        // One section set 20px in from the page: help and gear in the gutter,
+        // the heading, one sentence, then the editor.
+        JButton gear = opentrap.ui.Glyphs.button(opentrap.ui.Glyphs.gear(21, Theme.TEXT), "Scope settings", null);
+        gear.setBorder(null);
+        gear.addActionListener(e -> {
+            JPopupMenu m = new JPopupMenu();
+            JMenuItem clear = new JMenuItem("Restore defaults");
+            clear.setFont(Ui.PLAIN);
+            clear.addActionListener(a -> { ctx.scope().include().clear(); ctx.scope().exclude().clear(); ctx.scopeChanged(); });
+            m.add(clear);
+            m.show(gear, 0, gear.getHeight());
+        });
+        JPanel section = opentrap.ui.Sections.section("Target scope",
+                "Use these settings to define exactly what hosts and URLs constitute the target for your current "
+              + "work. This configuration affects the behaviour of tools throughout the suite.",
+                gear, null, new ScopeEditor(ctx, ctx.scope()));
+        section.setBorder(Ui.pad(28, 20, 20, 20));
+        return opentrap.ui.Sections.page(section);
     }
 
     /** Insert only newly-discovered nodes, preserving expansion and selection. */
@@ -682,19 +697,21 @@ public class TargetTool implements ToolModule {
             new opentrap.proxy.FilterDialog(owner, "Site map filter",
                     itemsFilter, true, TargetTool.this::applyItemsFilter).setVisible(true);
         });
-        JTextField urlSearch = Ui.searchField(22);
-        urlSearch.setToolTipText("quick search of the URL only");
-        urlSearch.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
-            void go() { itemsFilter.urlSearch = urlSearch.getText(); applyItemsFilter(); }
-            public void insertUpdate(javax.swing.event.DocumentEvent e)  { go(); }
-            public void removeUpdate(javax.swing.event.DocumentEvent e)  { go(); }
-            public void changedUpdate(javax.swing.event.DocumentEvent e) { go(); }
-        });
-        JButton kebab = opentrap.ui.Glyphs.menuButton("Table layout and custom columns", () -> opentrap.ui.TableLayoutMenu.build(itemsTable));
         JButton help = Ui.helpButton("Site map",
                 "The site map records every host, folder and request the suite has seen.\n"
                 + "The filter above decides which of them the tree and the contents table show.");
-        return Ui.filterBar(itemsFilterButton, urlSearch, help, layoutMarks, kebab);
+        help.setIcon(opentrap.ui.Glyphs.help(21, Theme.TEXT));
+        help.setBorder(null);
+        help.setVerticalAlignment(SwingConstants.TOP);
+        JPanel bar = new JPanel(new BorderLayout(10, 0));
+        bar.setOpaque(false);
+        itemsFilterButton.setPreferredSize(new Dimension(itemsFilterButton.getPreferredSize().width, 22));
+        bar.add(itemsFilterButton, BorderLayout.CENTER);
+        bar.add(help, BorderLayout.EAST);
+        // 10px under the bar, then the hairline that closes the page's head.
+        bar.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER), Ui.pad(5, 10, 10, 12)));
+        return bar;
     }
 
     private void applyItemsFilter() {
@@ -932,7 +949,9 @@ public class TargetTool implements ToolModule {
     }
 
     private static class ItemsModel extends AbstractTableModel {
-        private final String[] cols = {"Host", "Method", "URL", "Params", "Status code", "Length", "MIME type", "Title"};
+        private final String[] cols = {"Host", "Method", "URL", "Params", "Status code", "Length", "MIME type", "Title",
+                "Notes", "Time requested"};
+        private final java.text.SimpleDateFormat stamp = new java.text.SimpleDateFormat("HH:mm:ss d MMM yyyy");
         private List<LogEntry> all = new ArrayList<>();
         private List<LogEntry> entries = new ArrayList<>();
         private java.util.function.Predicate<LogEntry> filter = e -> true;
@@ -967,7 +986,9 @@ public class TargetTool implements ToolModule {
                 case 4 -> e.status() == 0 ? "" : String.valueOf(e.status());
                 case 5 -> e.responseLen() == 0 ? "" : String.valueOf(e.responseLen());
                 case 6 -> e.mimeType();
-                default -> e.title();
+                case 7 -> e.title();
+                case 8 -> e.notes() == null ? "" : e.notes();
+                default -> e.time() == null || "link".equals(e.tool()) ? "" : stamp.format(e.time());
             };
         }
     }
