@@ -651,6 +651,7 @@ public class SequencerTool implements ToolModule {
         opt.sessionTool = "sequencer";
         while (capturing) {
             HttpClient.Result r = client.send(svc, req, opt);
+            ctx.trafficLog().record("sequencer", svc, req, r.response);
             liveRequests.incrementAndGet();
             if (r.ok()) {
                 String token = extractToken(r.response, useCookie, cookieName, start, end);

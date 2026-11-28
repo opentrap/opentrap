@@ -37,25 +37,31 @@ public final class Http2Client {
     private static volatile java.net.http.HttpClient shared;
 
     private static java.net.http.HttpClient client(HttpClient.Options opt) throws Exception {
+        // Without connection reuse every send gets a client, and so connections, of its own.
+        if (!opt.h2Reuse) return build(opt);
         if (shared == null) {
             synchronized (Http2Client.class) {
                 if (shared == null) {
-                    SSLContext ssl = SSLContext.getInstance("TLS");
-                    ssl.init(null, new TrustManager[]{ new X509TrustManager() {
-                        public void checkClientTrusted(X509Certificate[] c, String a) {}
-                        public void checkServerTrusted(X509Certificate[] c, String a) {}
-                        public X509Certificate[] getAcceptedIssuers() { return new X509Certificate[0]; }
-                    }}, new java.security.SecureRandom());
-                    shared = java.net.http.HttpClient.newBuilder()
-                            .version(java.net.http.HttpClient.Version.HTTP_2)
-                            .followRedirects(java.net.http.HttpClient.Redirect.NEVER)
-                            .connectTimeout(Duration.ofMillis(Math.max(1000, opt.connectTimeoutMs)))
-                            .sslContext(ssl)
-                            .build();
+                    shared = build(opt);
                 }
             }
         }
         return shared;
+    }
+
+    private static java.net.http.HttpClient build(HttpClient.Options opt) throws Exception {
+        SSLContext ssl = SSLContext.getInstance("TLS");
+        ssl.init(null, new TrustManager[]{ new X509TrustManager() {
+            public void checkClientTrusted(X509Certificate[] c, String a) {}
+            public void checkServerTrusted(X509Certificate[] c, String a) {}
+            public X509Certificate[] getAcceptedIssuers() { return new X509Certificate[0]; }
+        }}, new java.security.SecureRandom());
+        return java.net.http.HttpClient.newBuilder()
+                .version(java.net.http.HttpClient.Version.HTTP_2)
+                .followRedirects(java.net.http.HttpClient.Redirect.NEVER)
+                .connectTimeout(Duration.ofMillis(Math.max(1000, opt.connectTimeoutMs)))
+                .sslContext(ssl)
+                .build();
     }
 
     public static HttpClient.Result send(HttpService svc, HttpMessage req, HttpClient.Options opt) {
@@ -88,6 +94,10 @@ public final class Http2Client {
                 String v = line.substring(c + 1).trim();
                 String nl = n.toLowerCase(Locale.ROOT);
                 // The JDK owns these; passing them risks a conflict or is disallowed.
+                if (nl.equals("connection") && !opt.h2StripConnection) {
+                    try { b.header(n, v); } catch (Exception ignored) {}
+                    continue;
+                }
                 if (nl.isEmpty() || nl.charAt(0) == ':' || nl.equals("content-length")
                         || nl.equals("transfer-encoding") || nl.equals("connection")
                         || nl.equals("upgrade") || nl.equals("keep-alive") || nl.equals("host")) continue;

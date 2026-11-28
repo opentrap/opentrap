@@ -105,6 +105,11 @@ public class SuiteContext {
     public WebSocketStore wsStore() { return wsStore; }
     public Scope scope()          { return scope; }
     public Settings settings()    { return settings; }
+
+    private final TrafficLog trafficLog = new TrafficLog(settings);
+    { store.addListener(trafficLog); }
+    /** The log files of Settings > Project > Logging. */
+    public TrafficLog trafficLog() { return trafficLog; }
     public opentrap.oast.Collaborator collaborator() { return collaborator; }
     public opentrap.session.SessionManager sessions() { return sessions; }
     public UpstreamProxyManager upstreamProxies() { return upstreamProxies; }

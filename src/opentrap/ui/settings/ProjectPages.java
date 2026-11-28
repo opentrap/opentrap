@@ -182,21 +182,52 @@ public final class ProjectPages {
     public static SettingsPage logging(SuiteContext ctx) {
         Settings s = ctx.settings();
         SettingsPage p = new SettingsPage();
-        String[] tools = {"All tools", "Proxy", "Scanner", "Intruder", "Repeater", "Extensions", "Sequencer"};
-        JPanel grid = new JPanel(new GridLayout(tools.length + 1, 3, 10, 2));
-        grid.setOpaque(false);
-        grid.add(Ui.bold("Tool")); grid.add(Ui.bold("Requests")); grid.add(Ui.bold("Responses"));
-        for (String t : tools) {
-            String k = t.toLowerCase().replace(' ', '-');
-            grid.add(Ui.label(t));
-            grid.add(SettingsPage.check(s, "logging." + k + ".requests", false, ""));
-            grid.add(SettingsPage.check(s, "logging." + k + ".responses", false, ""));
+        String[] names = {"All tools:", "Proxy:", "Scanner:", "Intruder:", "Repeater:", "Sequencer:", "Extensions:"};
+        String[] tools = opentrap.core.TrafficLog.TOOLS;
+        java.util.List<JCheckBox> boxes = new java.util.ArrayList<>();
+        java.util.List<Component> rows = new java.util.ArrayList<>();
+        for (int i = 0; i < tools.length; i++) {
+            JLabel label = opentrap.ui.Sections.caption(names[i]);
+            label.setPreferredSize(new Dimension(82, 18));
+            JCheckBox req = logBox(s, tools[i], false), resp = logBox(s, tools[i], true);
+            req.setPreferredSize(new Dimension(84, 18));
+            boxes.add(req); boxes.add(resp);
+            JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+            row.setOpaque(false);
+            resp.setPreferredSize(new Dimension(resp.getPreferredSize().width, 18));
+            row.add(label); row.add(req); row.add(resp);
+            row.setBorder(Ui.pad(1, 0, 0, 0));   // FlowLayout centres its row, so 1 above is 1 below as well
+            row.setPreferredSize(new Dimension(82 + 84 + resp.getPreferredSize().width, 20));
+            rows.add(row);
+            if (i == 0) rows.add(opentrap.ui.Sections.gap(0));   // "All tools" stands apart from the tools themselves
         }
         p.block("Logging", SettingsPage.Kind.PROJECT,
-                "Write every request and response a tool makes to a log file, in addition to the history the suite keeps. "
-              + "Choose the file under Project > Logging > Select file; nothing is written until a box is ticked.",
-                () -> SettingsPage.clearPrefix(s, "logging."),
-                grid, SettingsPage.pathRow(s, "logging.file", "", false, "Select file ..."));
+                "Use these settings to control logging of HTTP requests and responses to log files.",
+                () -> { SettingsPage.clearPrefix(s, "logging."); for (JCheckBox b : boxes) b.setSelected(false); },
+                rows.toArray(new Component[0]));
         return p;
+    }
+
+    /**
+     * A logging tick box. Ticking it asks which file to log to, as each box
+     * has a file of its own; backing out of the question leaves it unticked.
+     */
+    private static JCheckBox logBox(Settings s, String tool, boolean response) {
+        String key = opentrap.core.TrafficLog.key(tool, response), fileKey = opentrap.core.TrafficLog.fileKey(tool, response);
+        JCheckBox box = Ui.check(response ? "Responses" : "Requests", "true".equals(s.get(key, "false")));
+        Runnable tip = () -> box.setToolTipText(box.isSelected() ? "Logging to " + s.get(fileKey, "") : null);
+        tip.run();
+        box.addActionListener(e -> {
+            if (!box.isSelected()) { s.set(key, "false"); tip.run(); return; }
+            JFileChooser fc = new JFileChooser();
+            fc.setDialogTitle("Select a log file");
+            String before = s.get(fileKey, "");
+            if (!before.isBlank()) fc.setSelectedFile(new java.io.File(before));
+            if (fc.showSaveDialog(SwingUtilities.getWindowAncestor(box)) != JFileChooser.APPROVE_OPTION) { box.setSelected(false); return; }
+            s.set(fileKey, fc.getSelectedFile().getAbsolutePath());
+            s.set(key, "true");
+            tip.run();
+        });
+        return box;
     }
 }

@@ -33,7 +33,20 @@ public class HttpClient {
         public boolean unpackGzip = true;
         public boolean followRedirects = false;
         public int maxRedirects = 5;
+        /** Reuse an idle HTTP/1 connection to the same server when one is open. */
         public boolean keepAlive = false;
+        /** Whether a redirect from the first service to the second is followed; null follows all. */
+        public java.util.function.BiPredicate<HttpService, HttpService> redirectFilter;
+        /** Carry cookies a redirect sets into the request that follows it. */
+        public boolean cookiesInRedirects = false;
+        /** Keep the chosen protocol when a redirect leads to another host; otherwise HTTP/1 is used there. */
+        public boolean modeAcrossHosts = true;
+        /** One HTTP/2 client shared between sends, so its connections are reused. */
+        public boolean h2Reuse = true;
+        /** Leave the Connection header out of an HTTP/2 request. */
+        public boolean h2StripConnection = true;
+        /** How long a streaming response is read for, in milliseconds; 0 reads until it ends, -1 uses the read timeout. */
+        public int streamTimeoutMs = -1;
         /** Optional session-handling hook; null disables session handling for this send. */
         public SessionHook session;
         /** Which tool is sending, so session rules scoped to a tool can match. */
@@ -212,11 +225,12 @@ public class HttpClient {
         HttpMessage req = request.copy();
         long start = System.currentTimeMillis();
 
+        HttpMode mode = opt.mode;
         for (int hop = 0; ; hop++) {
             if (opt.updateContentLength && req.isRequest() && req.body().length > 0) {
                 req.updateContentLength();
             }
-            Result one = sendOnce(cur, req, opt);
+            Result one = sendOnce(cur, req, opt, mode);
             r.remoteIp = one.remoteIp;
             r.error = one.error;
             r.response = one.response;
@@ -235,7 +249,11 @@ public class HttpClient {
                 boolean sec = "https".equalsIgnoreCase(next.getScheme());
                 int port = next.getPort() == -1 ? (sec ? 443 : 80) : next.getPort();
                 if (next.getHost() == null) break;
-                cur = new HttpService(next.getHost(), port, sec);
+                HttpService to = new HttpService(next.getHost(), port, sec);
+                if (opt.redirectFilter != null && !opt.redirectFilter.test(cur, to)) break;
+                if (!opt.modeAcrossHosts && !to.host().equalsIgnoreCase(cur.host())) mode = HttpMode.HTTP_1;
+                String carried = opt.cookiesInRedirects ? mergeCookies(req.header("Cookie"), one.response) : null;
+                cur = to;
                 String target = (next.getRawPath() == null || next.getRawPath().isEmpty()) ? "/" : next.getRawPath();
                 if (next.getRawQuery() != null) target += "?" + next.getRawQuery();
                 HttpMessage nr = req.copy();
@@ -247,6 +265,7 @@ public class HttpClient {
                 }
                 nr.setRequestTarget(target);
                 nr.setHeader("Host", cur.defaultPort() ? cur.host() : cur.host() + ":" + cur.port());
+                if (carried != null && !carried.isEmpty()) nr.setHeader("Cookie", carried);
                 req = nr;
                 r.redirectsFollowed++;
             } catch (Exception e) {
@@ -257,14 +276,98 @@ public class HttpClient {
         return r;
     }
 
-    private Result sendOnce(HttpService svc, HttpMessage request, Options opt) {
-        if (opt.mode != null && opt.mode != HttpMode.HTTP_1) {
-            return Http2Client.send(svc, request, opt);
+    /**
+     * A request whose header lines end in a bare line feed, rewritten to end
+     * in carriage return and line feed. The body is left as it is.
+     */
+    public static byte[] normaliseLineEndings(byte[] raw) {
+        ByteArrayOutputStream out = new ByteArrayOutputStream(raw.length + 16);
+        int i = 0, lineStart = 0;
+        for (; i < raw.length; i++) {
+            byte b = raw[i];
+            if (b != 10) { out.write(b); continue; }
+            boolean hadCr = i > 0 && raw[i - 1] == 13;
+            if (!hadCr) out.write(13);
+            out.write(10);
+            int len = i - lineStart - (hadCr ? 1 : 0);
+            lineStart = i + 1;
+            if (len == 0) { i++; break; }   // the blank line: the body follows untouched
         }
+        if (i < raw.length) out.write(raw, i, raw.length - i);
+        return out.toByteArray();
+    }
+
+    /** The request's cookies with the ones the response sets laid over them, as a Cookie header value. */
+    static String mergeCookies(String existing, HttpMessage response) {
+        java.util.Map<String, String> jar = new java.util.LinkedHashMap<>();
+        if (existing != null) for (String pair : existing.split(";")) {
+            int eq = pair.indexOf('=');
+            if (eq > 0) jar.put(pair.substring(0, eq).trim(), pair.substring(eq + 1).trim());
+        }
+        for (String line : response.headerLines()) {
+            if (!line.regionMatches(true, 0, "Set-Cookie:", 0, 11)) continue;
+            String first = line.substring(11).split(";", 2)[0];
+            int eq = first.indexOf('=');
+            if (eq > 0) jar.put(first.substring(0, eq).trim(), first.substring(eq + 1).trim());
+        }
+        StringBuilder sb = new StringBuilder();
+        for (java.util.Map.Entry<String, String> e : jar.entrySet()) {
+            if (sb.length() > 0) sb.append("; ");
+            sb.append(e.getKey()).append('=').append(e.getValue());
+        }
+        return sb.toString();
+    }
+
+    /** An idle HTTP/1 connection kept for reuse, and when it was put by. */
+    private record Idle(Socket socket, long since) {}
+    private static final java.util.concurrent.ConcurrentHashMap<String, Idle> IDLE = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final long IDLE_MILLIS = 30_000;
+
+    private static String idleKey(HttpService svc, Options opt) {
+        return svc.host().toLowerCase(Locale.ROOT) + ":" + svc.port() + ":" + svc.secure()
+                + (opt.upstream == null ? "" : "@" + opt.upstream.host + ":" + opt.upstream.port);
+    }
+
+    private Result sendOnce(HttpService svc, HttpMessage request, Options opt, HttpMode mode) {
+        if (mode != null && mode != HttpMode.HTTP_1) {
+            if (mode == opt.mode) return Http2Client.send(svc, request, opt);
+            Options other = new Options();
+            copy(opt, other);
+            other.mode = mode;
+            return Http2Client.send(svc, request, other);
+        }
+        // A kept connection is tried first; if it has gone stale the request is sent again on a new one.
+        String key = idleKey(svc, opt);
+        Idle idle = opt.keepAlive ? IDLE.remove(key) : null;
+        if (idle != null && (idle.socket().isClosed() || System.currentTimeMillis() - idle.since() > IDLE_MILLIS)) {
+            try { idle.socket().close(); } catch (IOException ignored) {}
+            idle = null;
+        }
+        if (idle != null) {
+            Result reused = exchange(svc, request, opt, idle.socket(), key);
+            if (reused.ok()) return reused;
+        }
+        return exchange(svc, request, opt, null, key);
+    }
+
+    private static void copy(Options from, Options to) {
+        to.connectTimeoutMs = from.connectTimeoutMs; to.readTimeoutMs = from.readTimeoutMs;
+        to.updateContentLength = from.updateContentLength; to.unpackGzip = from.unpackGzip;
+        to.followRedirects = from.followRedirects; to.maxRedirects = from.maxRedirects; to.keepAlive = from.keepAlive;
+        to.session = from.session; to.sessionTool = from.sessionTool; to.mode = from.mode; to.upstream = from.upstream;
+        to.redirectFilter = from.redirectFilter; to.cookiesInRedirects = from.cookiesInRedirects;
+        to.modeAcrossHosts = from.modeAcrossHosts; to.h2Reuse = from.h2Reuse;
+        to.h2StripConnection = from.h2StripConnection; to.streamTimeoutMs = from.streamTimeoutMs;
+    }
+
+    /** One request and its response on {@code kept} (an idle connection) or, when null, a new connection. */
+    private Result exchange(HttpService svc, HttpMessage request, Options opt, Socket kept, String key) {
         Result r = new Result();
-        Socket sock = null;
+        Socket sock = kept;
+        boolean keep = false;
         try {
-            sock = connect(svc, opt.connectTimeoutMs, opt.readTimeoutMs, opt.upstream);
+            if (sock == null) sock = connect(svc, opt.connectTimeoutMs, opt.readTimeoutMs, opt.upstream);
+            else sock.setSoTimeout(opt.readTimeoutMs);
             try { r.remoteIp = ((InetSocketAddress) sock.getRemoteSocketAddress()).getAddress().getHostAddress(); }
             catch (Exception ignored) {}
 
@@ -272,9 +375,12 @@ public class HttpClient {
             out.write(request.raw());
             out.flush();
 
-            byte[] raw = readResponse(sock.getInputStream(), request.method());
+            boolean[] framed = new boolean[1];
+            byte[] raw = readResponse(sock.getInputStream(), request.method(), sock, opt.streamTimeoutMs, framed);
             if (raw.length == 0) { r.error = "empty response"; return r; }
             HttpMessage resp = new HttpMessage(raw);
+            // Only a response with its own framing leaves the connection fit for another request.
+            keep = opt.keepAlive && framed[0] && !closes(request) && !closes(resp);
             if (opt.unpackGzip) unpack(resp);
             r.response = resp;
             return r;
@@ -289,13 +395,64 @@ public class HttpClient {
         } catch (Exception e) {
             r.error = String.valueOf(e.getMessage());
         } finally {
-            if (sock != null) try { sock.close(); } catch (IOException ignored) {}
+            if (sock != null) {
+                if (keep) {
+                    Idle old = IDLE.put(key, new Idle(sock, System.currentTimeMillis()));
+                    if (old != null) try { old.socket().close(); } catch (IOException ignored) {}
+                } else {
+                    try { sock.close(); } catch (IOException ignored) {}
+                }
+            }
         }
         return r;
     }
 
-    /** Read headers, then body framed by Content-Length, chunked, or close. */
+    private static boolean closes(HttpMessage m) {
+        String c = m.header("Connection");
+        if (c != null && c.toLowerCase(Locale.ROOT).contains("close")) return true;
+        return m.startLine().contains("HTTP/1.0") && (c == null || !c.toLowerCase(Locale.ROOT).contains("keep-alive"));
+    }
+
+    /**
+     * A stream that gives up at a deadline: the socket is polled a quarter of a
+     * second at a time and, once the deadline has passed, the stream reports
+     * its end, so a response that never finishes is returned as far as it got.
+     */
+    private static final class UntilDeadline extends InputStream {
+        private final InputStream in;
+        private final long deadline;
+        UntilDeadline(InputStream in, Socket sock, long deadline) throws IOException {
+            this.in = in;
+            this.deadline = deadline;
+            sock.setSoTimeout(250);
+        }
+        @Override public int read() throws IOException {
+            byte[] one = new byte[1];
+            int k = read(one, 0, 1);
+            return k < 0 ? -1 : one[0] & 0xFF;
+        }
+        @Override public int read(byte[] b, int off, int len) throws IOException {
+            while (true) {
+                try { return in.read(b, off, len); }
+                catch (SocketTimeoutException e) { if (System.currentTimeMillis() >= deadline) return -1; }
+            }
+        }
+    }
+
     public static byte[] readResponse(InputStream in, String requestMethod) throws IOException {
+        return readResponse(in, requestMethod, null, -1, null);
+    }
+
+    /**
+     * Read headers, then body framed by Content-Length, chunked, or close.
+     *
+     * @param sock            the connection, for the streaming timeout; may be null
+     * @param streamTimeoutMs how long a streaming response (an event stream, or one that only ends when the
+     *                        server closes) is read for: 0 for as long as it runs, -1 for the socket's own timeout
+     * @param framed          if not null, element 0 is set when the response carried its own framing
+     */
+    public static byte[] readResponse(InputStream in, String requestMethod, Socket sock, int streamTimeoutMs,
+                                      boolean[] framed) throws IOException {
         ByteArrayOutputStream head = new ByteArrayOutputStream();
         int state = 0;
         while (state < 4) {
@@ -315,7 +472,7 @@ public class HttpClient {
         int status = probe.statusCode();
         boolean noBody = "HEAD".equalsIgnoreCase(requestMethod)
                 || status == 204 || status == 304 || (status >= 100 && status < 200);
-        if (noBody) return headBytes;
+        if (noBody) { if (framed != null) framed[0] = true; return headBytes; }
 
         ByteArrayOutputStream body = new ByteArrayOutputStream();
         // One scratch buffer for every body framing below; sizes claimed in
@@ -323,6 +480,15 @@ public class HttpClient {
         byte[] buf = new byte[8192];
         String te = probe.header("Transfer-Encoding");
         String cl = probe.header("Content-Length");
+        boolean chunked = te != null && te.toLowerCase(Locale.ROOT).contains("chunked");
+        String type = probe.header("Content-Type");
+        boolean streaming = (type != null && type.toLowerCase(Locale.ROOT).contains("text/event-stream"))
+                || (!chunked && cl == null);
+        if (streaming && sock != null && streamTimeoutMs >= 0) {
+            if (streamTimeoutMs == 0) sock.setSoTimeout(0);
+            else in = new UntilDeadline(in, sock, System.currentTimeMillis() + streamTimeoutMs);
+        }
+        if (framed != null) framed[0] = !streaming && (chunked || cl != null);
 
         if (te != null && te.toLowerCase(Locale.ROOT).contains("chunked")) {
             while (true) {

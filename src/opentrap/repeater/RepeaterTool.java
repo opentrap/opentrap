@@ -13,8 +13,6 @@ public class RepeaterTool implements ToolModule {
     private SuiteContext ctx;
     private final JTabbedPane tabs = new JTabbedPane();
     private final AtomicInteger counter = new AtomicInteger(0);
-    private boolean followRedirects = false;
-    private boolean updateContentLength = true;
 
     public RepeaterTool() {}
 
@@ -24,7 +22,7 @@ public class RepeaterTool implements ToolModule {
         this.ctx = ctx;
         ctx.registerSink("repeater", (svc, req, resp, cap) ->
             SwingUtilities.invokeLater(() -> newTab(svc, req, cap)));
-        SettingsDialog.register("Repeater", this::settingsPane);
+        SettingsDialog.register("Repeater", () -> new RepeaterSettingsPanel(ctx.settings()));
         opentrap.ui.TabStrip.tabMenu(tabs, this::tabMenu, c -> renameTab(tabs.indexOfComponent(c)));
         // Remember a closed tab's request so it can be reopened.
         tabs.addContainerListener(new java.awt.event.ContainerAdapter() {
@@ -209,20 +207,6 @@ public class RepeaterTool implements ToolModule {
     }
 
     /** Settings > Repeater: how a reissued request is prepared and followed. */
-    private JComponent settingsPane() {
-        OptionsPage page = new OptionsPage();
-        JCheckBox ucl = Ui.check("update Content-Length", updateContentLength);
-        ucl.addActionListener(e -> updateContentLength = ucl.isSelected());
-        JCheckBox fr = Ui.check("follow redirects", followRedirects);
-        fr.addActionListener(e -> followRedirects = fr.isSelected());
-        page.section("Request handling",
-                Ui.note("Applies to every Repeater tab. Content-Length is recomputed from the "
-                        + "edited body before the request is sent; redirects are followed to "
-                        + "their final response when enabled."),
-                ucl, fr);
-        return page;
-    }
-
     /** A tab as the "+" makes it: no request yet and no target, to be filled in or pasted into. */
     private void newBlankTab() {
         newTab(new HttpService("", 80, false), new HttpMessage(new byte[0]), null);
@@ -323,6 +307,19 @@ public class RepeaterTool implements ToolModule {
             refreshTarget();
         }
 
+        /** This tab's value of a Repeater setting: its own override, else the project's, else the default. */
+        private String setting(String key) {
+            String mine = overrides.get(key);
+            return mine != null ? mine : ctx.settings().get(key, RepeaterSettingsPanel.defaultOf(key));
+        }
+        private boolean on(String key) { return "true".equals(setting(key)); }
+
+        private JCheckBoxMenuItem toggle(String text, String key) {
+            JCheckBoxMenuItem it = new JCheckBoxMenuItem(text, on(key));
+            it.addActionListener(e -> overrides.put(key, String.valueOf(it.isSelected())));
+            return it;
+        }
+
         /** The per-tab settings menu: the project defaults can be overridden here for this tab only. */
         private JPopupMenu tabSettingsMenu() {
             JPopupMenu m = new JPopupMenu();
@@ -331,33 +328,40 @@ public class RepeaterTool implements ToolModule {
             head.setBorder(Ui.pad(4, 10, 4, 10));
             head.add(Ui.bold("Repeater settings for this tab"), BorderLayout.WEST);
             JButton restore = Ui.button("Restore global defaults");
-            restore.addActionListener(e -> { tabUpdateCl = null; tabFollow = null; m.setVisible(false); });
+            restore.addActionListener(e -> { overrides.clear(); m.setVisible(false); });
             head.add(restore, BorderLayout.EAST);
             m.add(head);
             m.addSeparator();
-            JCheckBoxMenuItem ucl = new JCheckBoxMenuItem("Update Content-Length", tabUpdateCl == null ? updateContentLength : tabUpdateCl);
-            ucl.addActionListener(e -> tabUpdateCl = ucl.isSelected());
-            JCheckBoxMenuItem unpack = new JCheckBoxMenuItem("Unpack compressed responses", true);
             JMenu follow = new JMenu("Follow redirections");
             ButtonGroup fg = new ButtonGroup();
-            for (String o : new String[]{"Never", "On-site only", "In-scope only", "Always"}) {
-                JRadioButtonMenuItem r = new JRadioButtonMenuItem(o, o.equals(tabFollow == null ? (followRedirects ? "Always" : "Never") : tabFollow));
-                r.addActionListener(e -> tabFollow = o);
+            for (int i = 0; i < RepeaterSettingsPanel.FOLLOW_VALUES.length; i++) {
+                String value = RepeaterSettingsPanel.FOLLOW_VALUES[i];
+                JRadioButtonMenuItem r = new JRadioButtonMenuItem(RepeaterSettingsPanel.FOLLOW_LABELS[i],
+                        value.equals(setting(RepeaterSettingsPanel.FOLLOW)));
+                r.addActionListener(e -> overrides.put(RepeaterSettingsPanel.FOLLOW, value));
                 fg.add(r); follow.add(r);
             }
-            JCheckBoxMenuItem cookies = new JCheckBoxMenuItem("Process cookies in redirections", false);
-            JCheckBoxMenuItem enforce = new JCheckBoxMenuItem("Enforce protocol choice on cross-domain redirections", false);
-            JCheckBoxMenuItem normalize = new JCheckBoxMenuItem("Normalize HTTP/1 line endings", true);
-            JCheckBoxMenuItem h1reuse = new JCheckBoxMenuItem("Enable HTTP/1 connection reuse", false);
-            JCheckBoxMenuItem h2reuse = new JCheckBoxMenuItem("Enable HTTP/2 connection reuse", true);
-            JCheckBoxMenuItem strip = new JCheckBoxMenuItem("Strip Connection header over HTTP/2", true);
-            JCheckBoxMenuItem alpn = new JCheckBoxMenuItem("Allow HTTP/2 ALPN override", false);
             JMenu timeout = new JMenu("Streaming response timeout");
             ButtonGroup tg = new ButtonGroup();
-            for (String o : new String[]{"30 seconds", "1 minute", "5 minutes", "10 minutes", "Never", "Custom..."}) {
-                JRadioButtonMenuItem r = new JRadioButtonMenuItem(o, "10 minutes".equals(o));
+            String current = setting(RepeaterSettingsPanel.STREAM_TIMEOUT);
+            String[] names = { "30 seconds", "1 minute", "5 minutes", "10 minutes", "Never" };
+            String[] seconds = { "30", "60", "300", "600", "0" };
+            boolean listed = false;
+            for (int i = 0; i < names.length; i++) {
+                String value = seconds[i];
+                JRadioButtonMenuItem r = new JRadioButtonMenuItem(names[i], value.equals(current));
+                listed |= value.equals(current);
+                r.addActionListener(e -> overrides.put(RepeaterSettingsPanel.STREAM_TIMEOUT, value));
                 tg.add(r); timeout.add(r);
             }
+            JRadioButtonMenuItem custom = new JRadioButtonMenuItem(listed ? "Custom..." : "Custom (" + current + " seconds)...", !listed);
+            custom.addActionListener(e -> {
+                String typed = JOptionPane.showInputDialog(ctx.frame(), "Streaming response timeout in seconds (0 for never)", current);
+                if (typed == null) return;
+                try { overrides.put(RepeaterSettingsPanel.STREAM_TIMEOUT, String.valueOf(Math.max(0, Integer.parseInt(typed.trim())))); }
+                catch (NumberFormatException ex) { status.setText("Not a number of seconds: " + typed.trim()); }
+            });
+            tg.add(custom); timeout.add(custom);
             JMenu version = new JMenu("HTTP version");
             ButtonGroup vg = new ButtonGroup();
             for (HttpMode mode : HttpMode.values()) {
@@ -365,7 +369,18 @@ public class RepeaterTool implements ToolModule {
                 r.addActionListener(e -> modeCombo.setSelectedItem(mode));
                 vg.add(r); version.add(r);
             }
-            for (JMenuItem it : new JMenuItem[]{ucl, unpack, follow, cookies, enforce, normalize, h1reuse, h2reuse, strip, alpn, timeout, version}) { it.setFont(Ui.PLAIN); m.add(it); }
+            for (JMenuItem it : new JMenuItem[] {
+                    toggle("Update Content-Length", RepeaterSettingsPanel.UPDATE_LENGTH),
+                    toggle("Unpack compressed responses", RepeaterSettingsPanel.UNPACK),
+                    follow,
+                    toggle("Process cookies in redirections", RepeaterSettingsPanel.REDIRECT_COOKIES),
+                    toggle("Enforce protocol choice on cross-domain redirections", RepeaterSettingsPanel.REDIRECT_PROTOCOL),
+                    toggle("Normalize HTTP/1 line endings", RepeaterSettingsPanel.NORMALISE),
+                    toggle("Enable HTTP/1 connection reuse", RepeaterSettingsPanel.H1_REUSE),
+                    toggle("Enable HTTP/2 connection reuse", RepeaterSettingsPanel.H2_REUSE),
+                    toggle("Strip Connection header over HTTP/2", RepeaterSettingsPanel.STRIP_CONNECTION),
+                    toggle("Allow HTTP/2 ALPN override", RepeaterSettingsPanel.ALPN_OVERRIDE),
+                    timeout, version }) { it.setFont(Ui.PLAIN); m.add(it); }
             return m;
         }
 
@@ -386,8 +401,8 @@ public class RepeaterTool implements ToolModule {
             m.show(anchor, 0, anchor.getHeight());
         }
 
-        private Boolean tabUpdateCl;
-        private String tabFollow;
+        /** Repeater settings this tab has changed for itself, by key. */
+        private final java.util.Map<String, String> overrides = new java.util.concurrent.ConcurrentHashMap<>();
 
         // Per-tab history of sends, with a browser-style position for back/forward.
         private record Snapshot(HttpService svc, byte[] request, HttpMessage response, String status, String size) {}
@@ -549,8 +564,35 @@ public class RepeaterTool implements ToolModule {
                 status.setText("Bad port number");
                 return;
             }
-            HttpMessage req = new HttpMessage(reqEditor.bytes());
-            if ((tabUpdateCl != null ? tabUpdateCl : updateContentLength) && req.body().length > 0) req.updateContentLength();
+            HttpMode chosen = (HttpMode) modeCombo.getSelectedItem();
+            byte[] typed = reqEditor.bytes();
+            if (chosen == HttpMode.HTTP_1 && on(RepeaterSettingsPanel.NORMALISE)) typed = HttpClient.normaliseLineEndings(typed);
+            HttpMessage req = new HttpMessage(typed);
+            boolean updateLength = on(RepeaterSettingsPanel.UPDATE_LENGTH);
+            if (updateLength && req.body().length > 0) req.updateContentLength();
+            // The settings are read here, on the event thread, as they stand when Send is pressed.
+            String follow = setting(RepeaterSettingsPanel.FOLLOW);
+            HttpClient.Options opt = new HttpClient.Options();
+            opt.updateContentLength = updateLength;
+            opt.unpackGzip = on(RepeaterSettingsPanel.UNPACK);
+            opt.followRedirects = !"never".equals(follow);
+            if ("onsite".equals(follow)) {
+                opt.redirectFilter = (from, to) -> from.host().equalsIgnoreCase(to.host()) && from.port() == to.port();
+            } else if ("inscope".equals(follow)) {
+                opt.redirectFilter = (from, to) -> ctx.scope().isInScope(to, "/");
+            }
+            opt.cookiesInRedirects = on(RepeaterSettingsPanel.REDIRECT_COOKIES);
+            opt.modeAcrossHosts = on(RepeaterSettingsPanel.REDIRECT_PROTOCOL);
+            opt.keepAlive = on(RepeaterSettingsPanel.H1_REUSE);
+            opt.h2Reuse = on(RepeaterSettingsPanel.H2_REUSE);
+            opt.h2StripConnection = on(RepeaterSettingsPanel.STRIP_CONNECTION);
+            int seconds;
+            try { seconds = Integer.parseInt(setting(RepeaterSettingsPanel.STREAM_TIMEOUT).trim()); }
+            catch (NumberFormatException ex) { seconds = 600; }
+            opt.streamTimeoutMs = (int) Math.min(Integer.MAX_VALUE, Math.max(0, seconds) * 1000L);
+            opt.session = ctx.sessions();
+            opt.sessionTool = "repeater";
+            opt.mode = chosen == HttpMode.HTTP_2 && on(RepeaterSettingsPanel.ALPN_OVERRIDE) ? HttpMode.HTTP_2_IGNORE_ALPN : chosen;
 
             status.setText("Waiting");
             lengthLabel.setText("");
@@ -559,13 +601,6 @@ public class RepeaterTool implements ToolModule {
 
             worker = new Thread(() -> {
                 try {
-                    HttpClient.Options opt = new HttpClient.Options();
-                    opt.updateContentLength = tabUpdateCl != null ? tabUpdateCl : updateContentLength;
-                    opt.followRedirects = tabFollow != null ? !"Never".equals(tabFollow) : followRedirects;
-                    opt.unpackGzip = true;
-                    opt.session = ctx.sessions();
-                    opt.sessionTool = "repeater";
-                    opt.mode = (HttpMode) modeCombo.getSelectedItem();
                     long t0 = System.currentTimeMillis();
                     HttpClient.Result r = new HttpClient().send(svc, req, opt);
                     long ms = System.currentTimeMillis() - t0;
