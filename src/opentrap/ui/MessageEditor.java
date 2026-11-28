@@ -1176,6 +1176,7 @@ public class MessageEditor extends JPanel {
 
         if ((flags & REQUEST) != 0 && editable) {
             addItem(menu, "Change request method", null, e -> toggleMethod());
+            addItem(menu, "Change body encoding", null, e -> toggleBodyEncoding());
         }
         if ((flags & RESPONSE) != 0 && service != null && haveMessage) {
             addItem(menu, "Open response in browser", null, e -> openResponseInBrowser());
@@ -1189,6 +1190,13 @@ public class MessageEditor extends JPanel {
             String text = (sel == null || sel.isEmpty()) ? activeText().getText() : sel;
             clip(text);
         });
+        if (editable) {
+            int mask = Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
+            addItem(menu, "Cut", KeyStroke.getKeyStroke(KeyEvent.VK_X, mask), e -> activeText().cut());
+            addItem(menu, "Paste", KeyStroke.getKeyStroke(KeyEvent.VK_V, mask), e -> activeText().paste());
+            addItem(menu, "Paste from file", null, e -> pasteFromFile());
+        }
+        addItem(menu, "Copy to file", null, e -> copyToFile());
         if (service != null) {
             addItem(menu, "Copy URL", null, e -> clip(service.url() + (message.isRequest() ? message.requestTarget() : "")));
             if (message.isRequest()) addItem(menu, "Copy as curl command (bash)", null, e -> clip(asCurl()));
@@ -1367,6 +1375,42 @@ public class MessageEditor extends JPanel {
         loadActiveFromMessage();
         refreshViews();
         if (changeListener != null) changeListener.run();
+    }
+
+    /** Switch the body between URL-encoded and multipart form encoding. */
+    private void toggleBodyEncoding() {
+        if (!opentrap.core.BodyEncoding.toggle(message, opentrap.core.BodyEncoding.newBoundary())) return;
+        loadActiveFromMessage();
+        refreshViews();
+        if (changeListener != null) changeListener.run();
+    }
+
+    /** Save the selection, or the whole message when nothing is selected, to a file. */
+    private void copyToFile() {
+        JFileChooser fc = new JFileChooser();
+        fc.setDialogTitle("Copy to file");
+        if (fc.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        String sel = activeText().getSelectedText();
+        byte[] data = sel == null || sel.isEmpty() ? bytes() : sel.getBytes(charsetOf(message));
+        try { java.nio.file.Files.write(fc.getSelectedFile().toPath(), data); }
+        catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Could not write the file: " + ex.getMessage(),
+                    "Copy to file", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    /** Replace the selection (or insert at the caret) with a file's contents. */
+    private void pasteFromFile() {
+        JFileChooser fc = new JFileChooser();
+        fc.setDialogTitle("Paste from file");
+        if (fc.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        try {
+            byte[] data = java.nio.file.Files.readAllBytes(fc.getSelectedFile().toPath());
+            activeText().replaceSelection(new String(data, charsetOf(message)));
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Could not read the file: " + ex.getMessage(),
+                    "Paste from file", JOptionPane.ERROR_MESSAGE);
+        }
     }
 
     public void selectView(String name) {
