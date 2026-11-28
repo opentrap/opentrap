@@ -65,7 +65,7 @@ public final class InstalledPanel extends JPanel {
         });
         remove.addActionListener(e -> {
             int r = table.getSelectedRow();
-            if (r >= 0) { items.remove(r); model.removeRow(r); showSelected(); }
+            if (r >= 0) { items.remove(r); model.removeRow(r); showSelected(); updateTotalImpact(); }
         });
         up.addActionListener(e -> move(-1));
         down.addActionListener(e -> move(1));
@@ -84,7 +84,7 @@ public final class InstalledPanel extends JPanel {
         model.addTableModelListener(e -> {
             int r = e.getFirstRow();
             if (r < 0 || r >= items.size()) return;
-            if (e.getColumn() == 0) items.get(r).enabled = Boolean.TRUE.equals(model.getValueAt(r, 0));
+            if (e.getColumn() == 0) { items.get(r).enabled = Boolean.TRUE.equals(model.getValueAt(r, 0)); updateTotalImpact(); }
             if (e.getColumn() == 4) items.get(r).autoReload = Boolean.TRUE.equals(model.getValueAt(r, 4));
         });
         table.getSelectionModel().addListSelectionListener(e -> { if (!e.getValueIsAdjusting()) showSelected(); });
@@ -143,7 +143,46 @@ public final class InstalledPanel extends JPanel {
         split.setResizeWeight(0.45);
         split.setBorder(null);
         split.setDividerSize(5);
+        add(buildImpactStrip(), BorderLayout.NORTH);
         add(split, BorderLayout.CENTER);
+        updateTotalImpact();
+    }
+
+    private JProgressBar totalImpactBar;
+    private JLabel totalImpactWord;
+
+    /**
+     * The strip the reference shows above the table: the combined estimated
+     * system impact of every loaded extension, as a word and a meter.
+     */
+    private JComponent buildImpactStrip() {
+        JPanel strip = new JPanel(new BorderLayout(10, 0));
+        strip.setBorder(Ui.pad(4, 2, 8, 2));
+        totalImpactWord = Ui.bold("None");
+        totalImpactBar = new JProgressBar(0, 100);
+        totalImpactBar.setBorderPainted(false);
+        totalImpactBar.setPreferredSize(new Dimension(320, 8));
+        JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        left.setOpaque(false);
+        left.add(Ui.label("Total estimated system impact:"));
+        left.add(totalImpactWord);
+        strip.add(left, BorderLayout.WEST);
+        JPanel barWrap = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        barWrap.setOpaque(false);
+        barWrap.add(totalImpactBar);
+        strip.add(barWrap, BorderLayout.CENTER);
+        return strip;
+    }
+
+    /** Recompute the combined impact from the loaded extensions and show it. */
+    private void updateTotalImpact() {
+        if (totalImpactBar == null) return;
+        int total = 0;
+        for (Loaded l : items) if (l.enabled) total += l.impact;
+        total = Math.min(100, total);
+        totalImpactBar.setValue(total);
+        totalImpactBar.setForeground(total < 25 ? Theme.CONTROL : total < 60 ? Ui.SEV_MEDIUM : Ui.SEV_HIGH);
+        totalImpactWord.setText(total == 0 ? "None" : impactLabel(total));
     }
 
     /**
@@ -215,6 +254,7 @@ public final class InstalledPanel extends JPanel {
         l.impact = measureImpact(r.file());
         items.add(l);
         model.addRow(new Object[]{l.enabled, l.type, l.name, l.impact, l.autoReload});
+        updateTotalImpact();
         table.setRowSelectionInterval(items.size() - 1, items.size() - 1);
     }
 
