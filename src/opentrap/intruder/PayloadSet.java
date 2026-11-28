@@ -21,6 +21,10 @@ public class PayloadSet extends JPanel {
             new NullPayloadsGenerator(),
             new CharacterSubstitutionGenerator(),
             new CaseSubstitutionGenerator(),
+            new CustomIteratorGenerator(),
+            new CharacterBlocksGenerator(),
+            new CharacterFrobberGenerator(),
+            new BitFlipperGenerator(),
     };
 
     private final JComboBox<String> typeCombo;
