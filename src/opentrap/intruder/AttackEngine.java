@@ -27,7 +27,7 @@ public class AttackEngine {
     private final AttackType type;
     private final int positions;
     private final List<List<String>> payloadsPerSet;
-    private final List<String> grep;
+    private final ResponseGrep grep;
     private final int threads;
     private final boolean followRedirects;
     private final long throttleMs;
@@ -39,7 +39,7 @@ public class AttackEngine {
     private volatile boolean paused;
 
     public AttackEngine(SuiteContext ctx, HttpService svc, String markedText, AttackType type,
-                        int positions, List<List<String>> payloadsPerSet, List<String> grep,
+                        int positions, List<List<String>> payloadsPerSet, ResponseGrep grep,
                         int threads, boolean followRedirects, long throttleMs, HttpMode mode,
                         ResultsWindow window) {
         this.ctx = ctx;
@@ -48,7 +48,7 @@ public class AttackEngine {
         this.type = type;
         this.positions = positions;
         this.payloadsPerSet = payloadsPerSet;
-        this.grep = grep;
+        this.grep = grep == null ? ResponseGrep.none() : grep;
         this.threads = Math.max(1, threads);
         this.followRedirects = followRedirects;
         this.throttleMs = Math.max(0, throttleMs);
@@ -134,21 +134,11 @@ public class AttackEngine {
         int status = resp != null ? resp.statusCode() : 0;
         int length = resp != null ? resp.length() : 0;
         String error = r.ok() ? null : r.error;
-        boolean[] hits = grepHits(resp);
+        Object[] extra = grep.evaluate(resp, combo.values());
 
         window.addResult(new ResultsWindow.Result(number, combo.label(), svc, req, resp,
-                status, length, ms, error, hits));
+                status, length, ms, error, extra));
         record(req, resp, r.remoteIp, ms, error);
-    }
-
-    private boolean[] grepHits(HttpMessage resp) {
-        boolean[] hits = new boolean[grep.size()];
-        if (resp == null) return hits;
-        String body = Bytes.str(resp.raw()).toLowerCase();
-        for (int i = 0; i < grep.size(); i++) {
-            hits[i] = body.contains(grep.get(i).toLowerCase());
-        }
-        return hits;
     }
 
     private void record(HttpMessage req, HttpMessage resp, String remoteIp, long ms, String error) {

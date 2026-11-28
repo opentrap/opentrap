@@ -169,7 +169,7 @@ public class IntruderTool implements ToolModule {
             return;
         }
 
-        List<String> grep = options.grepExpressions();
+        ResponseGrep grep = options.responseGrep();
         ResultsWindow window = new ResultsWindow(ctx, attackCounter.incrementAndGet(), grep);
         String marked = positions.markedText();
         if (target.updateHostHeader()) marked = withHost(marked, svc);

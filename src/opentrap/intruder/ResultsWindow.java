@@ -22,7 +22,7 @@ public class ResultsWindow extends JFrame {
     /** One row of attack output. */
     public record Result(int number, String payload, HttpService svc, HttpMessage request,
                          HttpMessage response, int status, int length, long millis,
-                         String error, boolean[] grepHits) {}
+                         String error, Object[] extra) {}
 
     private final int fixedColumns;
     private final DefaultTableModel model;
@@ -35,7 +35,7 @@ public class ResultsWindow extends JFrame {
     private final JProgressBar progress = new JProgressBar();
     private java.util.function.Consumer<Boolean> pauseControl;
 
-    public ResultsWindow(SuiteContext ctx, int attackNumber, List<String> grepExpressions) {
+    public ResultsWindow(SuiteContext ctx, int attackNumber, ResponseGrep grep) {
         super("intruder attack " + attackNumber);
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
         addWindowListener(new java.awt.event.WindowAdapter() {
@@ -44,13 +44,14 @@ public class ResultsWindow extends JFrame {
 
         List<String> cols = new ArrayList<>(List.of(
                 "#", "Payload", "Status", "Length", "Time (ms)", "Error"));
-        cols.addAll(grepExpressions);
+        cols.addAll(grep.columnNames());
         fixedColumns = 6;
+        Class<?>[] extraClasses = grep.columnClasses();
 
         model = new DefaultTableModel(cols.toArray(), 0) {
             @Override public boolean isCellEditable(int r, int c) { return false; }
             @Override public Class<?> getColumnClass(int c) {
-                if (c >= fixedColumns) return Boolean.class;
+                if (c >= fixedColumns) return extraClasses[c - fixedColumns];
                 return switch (c) {
                     case 0, 2, 3 -> Integer.class;
                     case 4 -> Long.class;
@@ -212,8 +213,8 @@ public class ResultsWindow extends JFrame {
             row[3] = r.response() != null ? r.length() : null;
             row[4] = r.millis();
             row[5] = r.error() == null ? "" : r.error();
-            for (int i = 0; i < r.grepHits().length && fixedColumns + i < row.length; i++) {
-                row[fixedColumns + i] = r.grepHits()[i];
+            for (int i = 0; i < r.extra().length && fixedColumns + i < row.length; i++) {
+                row[fixedColumns + i] = r.extra()[i];
             }
             model.addRow(row);
             progress.setValue(progress.getValue() + 1);
