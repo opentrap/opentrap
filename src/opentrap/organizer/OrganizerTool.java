@@ -123,13 +123,19 @@ public class OrganizerTool implements ToolModule {
         sub.setFont(Ui.PLAIN);
         sub.addTab("Contents", contentsArea);
 
-        JPanel right = new JPanel(new BorderLayout());
-        right.add(buildCollectionHeader(), BorderLayout.NORTH);
-        right.add(sub, BorderLayout.CENTER);
+        JPanel filled = new JPanel(new BorderLayout());
+        filled.add(buildCollectionHeader(), BorderLayout.NORTH);
+        filled.add(sub, BorderLayout.CENTER);
 
-        JSplitPane outer = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, buildCollections(), right);
+        // An empty collection is the hint alone on white, with no heading or tab above it.
+        rightArea = new JPanel(rightCards);
+        rightArea.add(filled, "filled");
+        rightArea.add(emptyState(), "empty");
+
+        JSplitPane outer = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, buildCollections(), rightArea);
         outer.setDividerSize(1);
-        Ui.balance(outer, 0.18);
+        outer.setBorder(null);
+        outer.setDividerLocation(319);
 
         syncCollections();
         updateEmpty();
@@ -138,10 +144,17 @@ public class OrganizerTool implements ToolModule {
 
     // ---- the collections pane ----------------------------------------------
 
+    private static final int ART_GAP = 40, HINT_DROP = 0, HINT_LIFT = 2;
+
+    private final CardLayout rightCards = new CardLayout();
+    private JPanel rightArea;
+
     private JComponent buildCollections() {
         JButton add = Ui.button("New", "create a collection");
-        add.setIcon(Glyphs.plus(12, Theme.ICON));
-        add.setIconTextGap(5);
+        add.setIcon(Glyphs.trimmed(Glyphs.plus(15, Theme.TEXT)));
+        add.setIconTextGap(11);
+        add.setBorder(Ui.pad(0, 0, 0, 0));
+        add.setPreferredSize(new Dimension(81, 22));
         add.addActionListener(e -> {
             String name = JOptionPane.showInputDialog(collectionList, "Collection name:", "New collection",
                     JOptionPane.PLAIN_MESSAGE);
@@ -163,15 +176,32 @@ public class OrganizerTool implements ToolModule {
         collectionList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         // The chosen collection sits on the control tint with ordinary text, as
         // every other selected row in the suite does.
-        collectionList.setSelectionBackground(Theme.CONTROL_TINT);
+        collectionList.setSelectionBackground(Theme.BG);
         collectionList.setSelectionForeground(Theme.TEXT);
+        collectionList.setBackground(Theme.BG);
+        collectionList.setFixedCellHeight(26);
         collectionList.setCellRenderer(new DefaultListCellRenderer() {
+            private boolean band;
             @Override public Component getListCellRendererComponent(JList<?> l, Object v, int i,
                     boolean sel, boolean focus) {
-                super.getListCellRendererComponent(l, v, i, sel, focus);
-                setIcon(Glyphs.inbox(14, sel ? Theme.CONTROL : Theme.ICON));
-                setBorder(Ui.pad(4, 6, 4, 6));
+                super.getListCellRendererComponent(l, v, i, false, false);
+                band = sel;
+                setOpaque(false);
+                setIcon(Glyphs.inbox(16, Theme.TEXT));
+                setIconTextGap(10);
+                setBorder(Ui.pad(0, 14, 0, 6));
                 return this;
+            }
+            // The chosen row is a rounded band 5px in from each side of the pane.
+            @Override protected void paintComponent(Graphics g) {
+                if (band) {
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    g2.setColor(Theme.ACCENT_LIGHT);
+                    g2.fillRoundRect(5, 0, getWidth() - 10, getHeight(), 8, 8);
+                    g2.dispose();
+                }
+                super.paintComponent(g);
             }
         });
         collectionList.addListSelectionListener(e -> {
@@ -181,19 +211,28 @@ public class OrganizerTool implements ToolModule {
             updateEmpty();
         });
 
-        JPanel head = new JPanel(new BorderLayout(6, 4));
+        // The heading with New at its right, then the search across the pane.
+        JPanel head = new JPanel(new BorderLayout(0, 10));
         head.setOpaque(false);
-        head.setBorder(Ui.pad(6, 6, 4, 6));
-        head.add(Ui.bold("Collections"), BorderLayout.NORTH);
-        JPanel row = new JPanel(new BorderLayout(6, 0));
+        head.setBorder(Ui.pad(10, 10, 10, 10));
+        JPanel row = new JPanel(new BorderLayout());
         row.setOpaque(false);
-        row.add(add, BorderLayout.WEST);
-        row.add(collectionSearch, BorderLayout.CENTER);
-        head.add(row, BorderLayout.SOUTH);
+        row.add(Ui.heading("Collections"), BorderLayout.WEST);
+        row.setPreferredSize(new Dimension(10, 22));
+        row.add(add, BorderLayout.EAST);
+        collectionSearch.setColumns(0);
+        collectionSearch.setPreferredSize(new Dimension(10, 22));
+        head.add(row, BorderLayout.NORTH);
+        head.add(collectionSearch, BorderLayout.CENTER);
 
         JPanel p = new JPanel(new BorderLayout());
+        p.setBackground(Theme.BG);
         p.add(head, BorderLayout.NORTH);
-        p.add(Ui.scroll(collectionList), BorderLayout.CENTER);
+        JScrollPane listScroll = new JScrollPane(collectionList);
+        listScroll.setBorder(null);
+        listScroll.getViewport().setBackground(Theme.BG);
+        p.add(listScroll, BorderLayout.CENTER);
+        p.setMinimumSize(new Dimension(200, 100));
         return p;
     }
 
@@ -300,14 +339,27 @@ public class OrganizerTool implements ToolModule {
 
     /** A centred hint shown while the chosen collection has nothing in it. */
     private JComponent emptyState() {
-        return opentrap.ui.EmptyState.of("Organizer inbox is empty",
-                "To get started, send a message to Organizer from anywhere in OpenTRAP.",
-                opentrap.ui.EmptyState::openDocs);
+        // The illustration stands in a 96px box, and the whole hint sits a
+        // little right of centre, as the reference places it.
+        javax.swing.Icon art = opentrap.ui.EmptyState.art();
+        javax.swing.Icon boxed = new javax.swing.Icon() {
+            @Override public int getIconWidth() { return art.getIconWidth(); }
+            @Override public int getIconHeight() { return 96; }
+            @Override public void paintIcon(Component c, Graphics g, int x, int y) {
+                art.paintIcon(c, g, x, y + (96 - art.getIconHeight()) / 2);
+            }
+        };
+        JPanel hint = opentrap.ui.EmptyState.of(boxed, ART_GAP, "Organizer inbox is empty",
+                "To get started, send a message to Organizer from anywhere in OpenTRAP.", 300, Theme.CONTENT,
+                opentrap.ui.EmptyState.learnMore());
+        hint.setBorder(Ui.pad(HINT_DROP, 15, HINT_LIFT, 0));
+        return hint;
     }
 
     private void updateEmpty() {
         boolean empty = model.getRowCount() == 0;
         if (tableArea != null) tableCards.show(tableArea, empty ? "empty" : "table");
+        if (rightArea != null) rightCards.show(rightArea, empty ? "empty" : "filled");
         if (contentsArea != null) contentsCards.show(contentsArea, empty ? "collection-empty" : "full");
     }
 
