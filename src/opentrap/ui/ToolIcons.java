@@ -8,7 +8,7 @@ import java.awt.image.BufferedImage;
 final class ToolIcons {
     private ToolIcons() {}
 
-    private static final int SZ = 16;
+    private static final int SZ = 18;
 
     private interface Draw { void paint(Graphics2D g); }
 
@@ -16,64 +16,51 @@ final class ToolIcons {
         BufferedImage img = new BufferedImage(SZ, SZ, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = img.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g.setColor(Theme.MUTED);
-        g.setStroke(new BasicStroke(1.4f));
+        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+        g.setColor(Theme.TEXT);
+        g.setStroke(new BasicStroke(1.3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         d.paint(g);
         g.dispose();
         return new ImageIcon(img);
     }
 
-    /** A globe: a circle with one meridian and the equator. */
+    /** A globe: a circle with a narrow meridian and the equator. */
     static Icon browser() {
         return make(g -> {
-            g.drawOval(1, 1, 13, 13);
-            g.drawOval(5, 1, 5, 13);  // meridian ellipse
-            g.drawLine(1, 8, 14, 8);  // equator
-            g.drawLine(8, 1, 8, 14);  // axis
+            g.draw(new java.awt.geom.Ellipse2D.Double(1, 1, 16, 16));
+            g.draw(new java.awt.geom.Ellipse2D.Double(5.5, 1, 7, 16));
+            g.draw(new java.awt.geom.Line2D.Double(1, 9, 17, 9));
         });
     }
 
-    /** A console: a rounded panel with a prompt chevron and a caret line. */
+    /** A console prompt: a chevron and an underscore. */
     static Icon console() {
         return make(g -> {
-            g.drawRoundRect(1, 2, 13, 11, 3, 3);
-            g.drawLine(4, 6, 7, 8);
-            g.drawLine(7, 8, 4, 10);
-            g.drawLine(9, 10, 12, 10);
+            g.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            java.awt.geom.Path2D p = new java.awt.geom.Path2D.Double();
+            p.moveTo(2, 4); p.lineTo(8, 9); p.lineTo(2, 14);
+            g.draw(p);
+            g.draw(new java.awt.geom.Line2D.Double(10, 14.5, 16, 14.5));
         });
     }
 
     /** A magnifier. */
     static Icon search() {
         return make(g -> {
-            g.drawOval(2, 2, 8, 8);
-            g.drawLine(10, 10, 14, 14);
+            g.draw(new java.awt.geom.Ellipse2D.Double(2, 2, 10, 10));
+            g.draw(new java.awt.geom.Line2D.Double(11, 11, 16, 16));
         });
     }
 
     /** An information mark: a circle with a dot and a stem. */
     static Icon info() {
         return make(g -> {
-            g.drawOval(1, 1, 13, 13);
-            g.fillOval(7, 4, 2, 2);
-            g.drawLine(8, 7, 8, 11);
+            g.draw(new java.awt.geom.Ellipse2D.Double(1, 1, 16, 16));
+            g.fill(new java.awt.geom.Ellipse2D.Double(8.1, 4.6, 1.8, 1.8));
+            g.draw(new java.awt.geom.Line2D.Double(9, 8.3, 9, 13));
         });
     }
 
-    /** A gear: a ring with eight teeth and a hub. */
-    static Icon gear() {
-        return make(g -> {
-            double cx = 8, cy = 8;
-            for (int i = 0; i < 8; i++) {
-                double a = Math.PI * i / 4.0;
-                int x1 = (int) Math.round(cx + Math.cos(a) * 5);
-                int y1 = (int) Math.round(cy + Math.sin(a) * 5);
-                int x2 = (int) Math.round(cx + Math.cos(a) * 7);
-                int y2 = (int) Math.round(cy + Math.sin(a) * 7);
-                g.drawLine(x1, y1, x2, y2);
-            }
-            g.drawOval(4, 4, 8, 8);
-            g.drawOval(6, 6, 4, 4);
-        });
-    }
+    /** The settings cog. */
+    static Icon gear() { return Glyphs.gear(SZ, Theme.TEXT); }
 }

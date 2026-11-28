@@ -299,8 +299,8 @@ public final class Theme {
         d.put("Button.disabledText", disabledText);
         d.put("ToggleButton.disabledText", disabledText);
         // The padding lives in the border so the flat shape keeps its size.
-        d.put("Button.border", new javax.swing.plaf.BorderUIResource.EmptyBorderUIResource(3, 14, 3, 14));
-        d.put("ToggleButton.border", new javax.swing.plaf.BorderUIResource.EmptyBorderUIResource(3, 14, 3, 14));
+        d.put("Button.border", new javax.swing.plaf.BorderUIResource.EmptyBorderUIResource(3, 21, 3, 21));
+        d.put("ToggleButton.border", new javax.swing.plaf.BorderUIResource.EmptyBorderUIResource(3, 21, 3, 21));
         d.put("Button.font", new FontUIResource(FONT_BOLD));
         d.put("ToggleButton.font", new FontUIResource(FONT_BOLD));
         d.put("Button.margin", new Insets(0, 0, 0, 0));
@@ -362,6 +362,12 @@ public final class Theme {
         d.put("ComboBox.padding", new Insets(0, 2, 0, 6));
         d.put("CheckBox.icon", new CheckIcon(false));
         d.put("RadioButton.icon", new CheckIcon(true));
+        // A radio or tick box starts at its own left edge and is 22px tall, the
+        // height of a field, so a row of either lines up with the controls beside it.
+        d.put("RadioButton.margin", new javax.swing.plaf.InsetsUIResource(0, 0, 0, 0));
+        d.put("CheckBox.margin", new javax.swing.plaf.InsetsUIResource(0, 0, 0, 0));
+        d.put("RadioButton.border", new javax.swing.plaf.BorderUIResource.EmptyBorderUIResource(3, 0, 3, 0));
+        d.put("CheckBox.border", new javax.swing.plaf.BorderUIResource.EmptyBorderUIResource(3, 0, 3, 0));
         d.put("CheckBox.foreground", text);
         d.put("RadioButton.foreground", text);
 

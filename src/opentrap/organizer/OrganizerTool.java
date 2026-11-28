@@ -300,27 +300,9 @@ public class OrganizerTool implements ToolModule {
 
     /** A centred hint shown while the chosen collection has nothing in it. */
     private JComponent emptyState() {
-        JPanel p = new JPanel(new GridBagLayout());
-        JPanel col = new JPanel();
-        col.setLayout(new BoxLayout(col, BoxLayout.Y_AXIS));
-        col.setOpaque(false);
-        JLabel mark = new JLabel(Glyphs.inbox(44, Theme.BORDER));
-        mark.setAlignmentX(Component.CENTER_ALIGNMENT);
-        JLabel title = new JLabel("This collection is empty");
-        title.setFont(Ui.HEADING.deriveFont(16f));
-        title.setForeground(Theme.TEXT);
-        title.setAlignmentX(Component.CENTER_ALIGNMENT);
-        JLabel hint = new JLabel("To get started, send a message to Organizer from anywhere in OpenTRAP.");
-        hint.setFont(Ui.PLAIN);
-        hint.setForeground(Theme.MUTED);
-        hint.setAlignmentX(Component.CENTER_ALIGNMENT);
-        col.add(mark);
-        col.add(Box.createVerticalStrut(12));
-        col.add(title);
-        col.add(Box.createVerticalStrut(8));
-        col.add(hint);
-        p.add(col);
-        return p;
+        return opentrap.ui.EmptyState.of("Organizer inbox is empty",
+                "To get started, send a message to Organizer from anywhere in OpenTRAP.",
+                opentrap.ui.EmptyState::openDocs);
     }
 
     private void updateEmpty() {

@@ -549,7 +549,7 @@ public final class InterfacePages {
             this.s = s;
             setOpaque(false);
             String cur = s.get("ui.titleActions", "");
-            order.addAll(cur.isEmpty() ? List.of(ALL) : List.of(cur.split("\\|")));
+            order.addAll(cur.isEmpty() ? List.of(ALL[0], ALL[1]) : List.of(cur.split("\\|")));
             rebuild();
         }
         private void save() { s.set("ui.titleActions", String.join("|", order)); }

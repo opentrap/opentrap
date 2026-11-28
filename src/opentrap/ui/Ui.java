@@ -440,8 +440,11 @@ public final class Ui {
     }
 
     public static JPanel row(Component... parts) {
-        JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
+        // 5px between parts and none around them: a row starts exactly where
+        // it is placed, so it shares a left edge with whatever is above it.
+        JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 0));
         p.setOpaque(false);
+        p.setBorder(BorderFactory.createEmptyBorder(0, -5, 0, -5));
         for (Component c : parts) p.add(c);
         return p;
     }
@@ -670,9 +673,9 @@ public final class Ui {
             }
             int available = s.getViewport().getWidth();
             if (available <= 0) return;
-            int wanted = natural <= available
-                    ? JTable.AUTO_RESIZE_SUBSEQUENT_COLUMNS
-                    : JTable.AUTO_RESIZE_OFF;
+            // Columns always share the pane's width, as the reference's do: a
+            // table never scrolls sideways, however many columns it carries.
+            int wanted = JTable.AUTO_RESIZE_SUBSEQUENT_COLUMNS;
             if (t.getAutoResizeMode() != wanted) t.setAutoResizeMode(wanted);
         };
         s.getViewport().addComponentListener(new java.awt.event.ComponentAdapter() {
@@ -700,6 +703,7 @@ public final class Ui {
         s.getVerticalScrollBar().setUnitIncrement(16);
         s.setBorder(BorderFactory.createLineBorder(GRID));
         if (c instanceof JTable t) {
+            s.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
             // The space under the last row reads as part of the table, not a
             // grey hole: same background, and the table paints to the bottom.
             t.setFillsViewportHeight(true);
@@ -822,7 +826,7 @@ public final class Ui {
             c.gridx = 0; c.weightx = 0;
             c.anchor = GridBagConstraints.LINE_START;
             c.fill = GridBagConstraints.NONE;
-            c.insets = new Insets(3, 0, 3, 10);
+            c.insets = new Insets(0, 0, 5, 5);
             Object l = labelThenComponent[i];
             Component labelComponent = l instanceof Component lc ? lc : label(String.valueOf(l));
 
@@ -843,7 +847,7 @@ public final class Ui {
                     && Boolean.TRUE.equals(jc.getClientProperty(NATURAL_WIDTH)));
             c.gridx = 1; c.weightx = 1;
             c.fill = stretch ? GridBagConstraints.HORIZONTAL : GridBagConstraints.NONE;
-            c.insets = new Insets(3, 0, 3, 0);
+            c.insets = new Insets(0, 0, 5, 0);
             p.add(fieldComponent, c);
         }
         return p;

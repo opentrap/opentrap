@@ -520,7 +520,7 @@ public final class SettingsDialog {
     public static void wireLaunchers(JTabbedPane tabs) {
         for (int i = 0; i < tabs.getTabCount(); i++) {
             if (categoryOf(tabs.getComponentAt(i)) != null) {
-                tabs.setIconAt(i, Glyphs.gear(14, Theme.ICON));
+                tabs.setIconAt(i, new LauncherIcon());
             }
         }
         final int[] previous = { tabs.getSelectedIndex() };
@@ -545,5 +545,19 @@ public final class SettingsDialog {
 
     private static String categoryOf(Component c) {
         return c instanceof JComponent jc ? (String) jc.getClientProperty(LAUNCH_CATEGORY) : null;
+    }
+
+    /**
+     * The mark on a "... settings" sub-tab: a vertical divider that parts it
+     * from the real sub-tabs, then the cog. The divider is drawn just outside
+     * the icon's own box so it stands in the gap between the two tabs.
+     */
+    private static final class LauncherIcon implements Icon, opentrap.ui.theme.FlatTabbedPaneUI.Divided {
+        private final Icon cog = Glyphs.gear(18, Theme.TEXT);
+        @Override public int getIconWidth() { return 10 + 18 + 6; }
+        @Override public int getIconHeight() { return 18; }
+        @Override public void paintIcon(Component c, Graphics g, int x, int y) {
+            cog.paintIcon(c, g, x + 10, y);
+        }
     }
 }

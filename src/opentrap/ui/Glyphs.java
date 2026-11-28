@@ -60,16 +60,24 @@ public final class Glyphs {
     public static Icon gear() { return gear(SIZE, null); }
     public static Icon gear(int size, Color c) {
         return make(size, c, (g, s) -> {
-            double cx = s / 2.0, cy = s / 2.0, ri = s * 0.3, ro = s * 0.46;
-            g.setStroke(new BasicStroke(Math.max(1.6f, s / 7f), BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER));
-            for (int a = 0; a < 360; a += 45) {
-                double r = Math.toRadians(a);
-                g.draw(new Line2D.Double(cx + ri * Math.cos(r), cy + ri * Math.sin(r),
-                        cx + ro * Math.cos(r), cy + ro * Math.sin(r)));
+            double cx = s / 2.0, cy = s / 2.0, ro = s * 0.46, rb = s * 0.37, hub = s * 0.16;
+            int teeth = 8;
+            double step = 2 * Math.PI / teeth, half = step * 0.20, slope = step * 0.14;
+            java.awt.geom.Path2D p = new java.awt.geom.Path2D.Double();
+            for (int i = 0; i < teeth; i++) {
+                double a = i * step - Math.PI / 2;
+                double[][] pts = {
+                    { rb, a - half - slope }, { ro, a - half }, { ro, a + half }, { rb, a + half + slope } };
+                for (int k = 0; k < 4; k++) {
+                    double x = cx + pts[k][0] * Math.cos(pts[k][1]), y = cy + pts[k][0] * Math.sin(pts[k][1]);
+                    if (i == 0 && k == 0) p.moveTo(x, y); else p.lineTo(x, y);
+                }
             }
-            g.setStroke(new BasicStroke(Math.max(1.2f, s / 11f)));
-            g.draw(new Ellipse2D.Double(cx - ri, cy - ri, 2 * ri, 2 * ri));
-            g.fill(new Ellipse2D.Double(cx - ri / 2.5, cy - ri / 2.5, ri / 1.25, ri / 1.25));
+            p.closePath();
+            g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+            g.setStroke(new BasicStroke(Math.max(1.2f, s / 14f), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.draw(p);
+            g.draw(new Ellipse2D.Double(cx - hub, cy - hub, 2 * hub, 2 * hub));
         });
     }
 

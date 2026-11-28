@@ -48,8 +48,8 @@ public class SuiteFrame extends JFrame {
     private final JLabel statusLabel = new JLabel(" ");
     private final JLabel memoryLabel = new JLabel();
     private final MemoryMeter memoryMeter = new MemoryMeter();
-    private final JButton eventLogLabel = new JButton("Event log (0)");
-    private final JButton issuesLabel = new JButton("All issues (0)");
+    private final JButton eventLogLabel = new JButton("Event log");
+    private final JButton issuesLabel = new JButton("All issues");
     private AlertsPanel alertsPanel;
     private IssuesPanel issuesPanel;
     private final JSplitPane centreSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT);
@@ -101,7 +101,11 @@ public class SuiteFrame extends JFrame {
         centreSplit.setResizeWeight(1.0);
         add(centreSplit, BorderLayout.CENTER);
         add(buildStatusBar(), BorderLayout.SOUTH);
-        setJMenuBar(menuBar);
+        // The menu merges into the window's own title bar unless Settings >
+        // Display says otherwise; then the desktop draws the title bar and the
+        // menu sits in a strip of its own.
+        if (ctx.settings().getBool("ui.mergeTitleBar", true)) TitleBar.install(this, menuBar);
+        else setJMenuBar(menuBar);
 
         addWindowListener(new WindowAdapter() {
             @Override public void windowClosing(WindowEvent e) { confirmExit(); }
@@ -126,40 +130,44 @@ public class SuiteFrame extends JFrame {
         JPanel p = new JPanel(new BorderLayout());
         p.setBackground(Theme.CHROME);
         p.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(1, 0, 0, 0, Ui.GRID), Ui.pad(2, 10, 2, 10)));
+                BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.BORDER), Ui.pad(0, 14, 0, 14)));
         // 40px in all, as the reference: one hairline and a 39px strip.
         p.setPreferredSize(new Dimension(10, 40));
         statusLabel.setFont(Ui.PLAIN);
         memoryLabel.setFont(Ui.PLAIN);
-        memoryLabel.setForeground(Theme.MUTED);
+        memoryLabel.setForeground(Theme.TEXT);
 
         linkify(eventLogLabel, () -> toggleBottom("Event log", alertsPanel));
         linkify(issuesLabel, () -> toggleBottom("All issues", issuesPanel));
 
-        JPanel west = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
+        JPanel west = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         west.setOpaque(false);
         west.add(eventLogLabel);
+        west.add(Box.createHorizontalStrut(27));
         west.add(issuesLabel);
-        p.add(west, BorderLayout.WEST);
+        p.add(centred(west), BorderLayout.WEST);
 
         // The right-hand side carries the project/save detail and the memory
         // readout together: the project saved note and disk size, the numeric
         // memory in use, then the help glyph and the live meter.
-        JPanel east = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
+        JPanel east = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         east.setOpaque(false);
-        JLabel info = new JLabel(Glyphs.help(16, Theme.MUTED));
+        JLabel info = new JLabel(ToolIcons.info());
         info.setToolTipText("Memory in use by OpenTRAP");
         east.add(statusLabel);
-        east.add(memoryLabel);
+        east.add(Box.createHorizontalStrut(16));
         east.add(info);
+        east.add(Box.createHorizontalStrut(9));
+        east.add(memoryLabel);
+        east.add(Box.createHorizontalStrut(15));
         east.add(memoryMeter);
-        p.add(east, BorderLayout.EAST);
+        p.add(centred(east), BorderLayout.EAST);
 
         // Live counters for the status bar.
         ctx.addAlertListener(a -> SwingUtilities.invokeLater(() ->
-                eventLogLabel.setText("Event log (" + ctx.alerts().size() + ")" + ("Event log".equals(bottomShowing) ? "" : DOT))));
+                eventLogLabel.setToolTipText(ctx.alerts().size() + " events")));
         ctx.addIssueListener(i -> SwingUtilities.invokeLater(() ->
-                issuesLabel.setText("All issues (" + ctx.issues().size() + ")" + ("All issues".equals(bottomShowing) ? "" : DOT))));
+                issuesLabel.setToolTipText(ctx.issues().size() + " issues")));
         return p;
     }
 
@@ -182,8 +190,6 @@ public class SuiteFrame extends JFrame {
             centreSplit.setDividerSize(5);
             centreSplit.setDividerLocation(Math.max(200, centreSplit.getHeight() - 320));
             bottomShowing = name;
-            if ("Event log".equals(name)) eventLogLabel.setText(plainTitle(eventLogLabel.getText()));
-            else issuesLabel.setText(plainTitle(issuesLabel.getText()));
         }
         bottomDock.revalidate();
         centreSplit.revalidate();
@@ -196,24 +202,39 @@ public class SuiteFrame extends JFrame {
         b.setBorder(BorderFactory.createEmptyBorder(1, 2, 1, 2));
         b.setContentAreaFilled(false);
         b.setFocusable(false);
-        b.setForeground(Theme.MUTED);
+        b.setForeground(Theme.TEXT);
         b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         b.addActionListener(e -> action.run());
     }
 
     private void updateMemory() {
         Runtime r = Runtime.getRuntime();
-        long used = (r.totalMemory() - r.freeMemory()) / (1024 * 1024);
-        long max = r.maxMemory() / (1024 * 1024);
-        memoryLabel.setText("Memory: " + used + "MB of " + max + "MB");
+        long used = r.totalMemory() - r.freeMemory();
+        long max = r.maxMemory();
+        memoryLabel.setText("Memory: " + memory(used) + " of " + memory(max));
         memoryMeter.setFraction(max <= 0 ? 0 : (double) used / max);
+    }
+
+    /** A byte count as the reference writes it: "149.8MB" below a gigabyte, "15.61GB" above. */
+    static String memory(long bytes) {
+        double mb = bytes / (1024.0 * 1024.0);
+        if (mb >= 1024) return String.format(java.util.Locale.ROOT, "%.2fGB", mb / 1024.0);
+        return String.format(java.util.Locale.ROOT, "%.1fMB", mb);
+    }
+
+    /** Hold a row at its own height, centred in the bar. */
+    private static JComponent centred(JComponent row) {
+        JPanel p = new JPanel(new GridBagLayout());
+        p.setOpaque(false);
+        p.add(row);
+        return p;
     }
 
     /** A small rounded usage meter shown beside the memory readout. */
     private static final class MemoryMeter extends JComponent {
         private double fraction;
         MemoryMeter() {
-            Dimension d = new Dimension(64, 10);
+            Dimension d = new Dimension(45, 8);
             setPreferredSize(d); setMinimumSize(d); setMaximumSize(d);
         }
         void setFraction(double f) {
@@ -224,15 +245,14 @@ public class SuiteFrame extends JFrame {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             int w = getWidth(), h = getHeight();
-            g2.setColor(Theme.SURFACE_3);
-            g2.fillRoundRect(0, 0, w - 1, h - 1, h, h);
+            g2.setColor(Theme.SURFACE);
+            g2.fillRoundRect(0, 0, w, h, h, h);
             int fill = (int) Math.round(fraction * (w - 1));
             if (fill > 0) {
                 g2.setColor(Theme.ACCENT);
                 g2.fillRoundRect(0, 0, Math.max(h, fill), h - 1, h, h);
             }
-            g2.setColor(Ui.GRID);
-            g2.drawRoundRect(0, 0, w - 1, h - 1, h, h);
+
             g2.dispose();
         }
     }
@@ -481,7 +501,7 @@ public class SuiteFrame extends JFrame {
      * console and search are not yet implemented; the gear opens Settings.
      */
     private JComponent buildCenter() {
-        final JPanel tools = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
+        final JPanel tools = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         tools.setOpaque(false);
         // The order honours Settings > User interface > Display > Title bar actions; the gear is always last.
         java.util.Map<String, JButton> actions = new java.util.LinkedHashMap<>();
@@ -491,7 +511,7 @@ public class SuiteFrame extends JFrame {
         actions.put("Open command palette", palette);
         actions.put("Open search window", iconButton(ToolIcons.search(), "Search", () -> new SearchWindow(ctx).setVisible(true)));
         String order = ctx.settings().get("ui.titleActions", "");
-        java.util.List<String> names = order.isEmpty() ? new java.util.ArrayList<>(actions.keySet()) : java.util.Arrays.asList(order.split("\\|"));
+        java.util.List<String> names = order.isEmpty() ? java.util.List.of("Open browser", "Open command palette") : java.util.Arrays.asList(order.split("\\|"));
         for (String n : names) if (actions.containsKey(n)) tools.add(actions.get(n));
         tools.add(iconButton(ToolIcons.gear(), "Settings", () -> SettingsDialog.open(this, ctx)));
         // Ctrl+K opens the palette from anywhere in the window.
@@ -513,7 +533,7 @@ public class SuiteFrame extends JFrame {
                 Dimension ts = tools.getPreferredSize();
                 int rowH = tabs.getTabCount() > 0
                         ? tabs.getUI().getTabBounds(tabs, 0).height : ts.height;
-                tools.setBounds(w - ts.width - 10, Math.max(0, (rowH - ts.height) / 2), ts.width, ts.height);
+                tools.setBounds(w - ts.width - 11, Math.max(0, (rowH - ts.height) / 2), ts.width, ts.height);
             }
         });
         return layer;
@@ -553,7 +573,7 @@ public class SuiteFrame extends JFrame {
         b.setToolTipText(tip);
         b.setFocusable(false);
         b.setContentAreaFilled(false);
-        b.setBorder(BorderFactory.createEmptyBorder(2, 5, 2, 5));
+        b.setBorder(BorderFactory.createEmptyBorder(2, 5, 2, 4));
         b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         if (action != null) b.addActionListener(e -> action.run());
         return b;
@@ -646,6 +666,14 @@ public class SuiteFrame extends JFrame {
     private void relaunchScaled(double scale) {
         StateIO.saveBeforeRestart(ctx);
         UiScale.changeTo(scale, Main.launchArgs);
+    }
+
+    /** A frame without the desktop's title bar must be told not to cover the desktop's panels. */
+    @Override public synchronized void setExtendedState(int state) {
+        if ((state & MAXIMIZED_BOTH) == MAXIMIZED_BOTH && isUndecorated()) {
+            setMaximizedBounds(GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds());
+        }
+        super.setExtendedState(state);
     }
 
     /** Kept for call-site compatibility; the JVM now handles scaling. */

@@ -16,17 +16,42 @@ public final class TabStrip {
         if (index < 0) return;
         String title = tabs.getTitleAt(index);
         Component comp = tabs.getComponentAt(index);
-        JPanel head = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        head.setOpaque(false);
         JLabel l = new JLabel(title);
         l.setFont(Ui.PLAIN);
-        head.add(l);
-        JButton x = Glyphs.button(Glyphs.cross(12, Theme.MUTED), "Close tab", () -> {
+        l.setForeground(Theme.TAB_TEXT_ON);
+        JButton x = Glyphs.button(Glyphs.cross(14, Theme.TEXT), "Close tab", () -> {
             int i = tabs.indexOfComponent(comp);
             if (i >= 0 && realTabCount(tabs) > 1) tabs.remove(i);
         });
-        x.setBorder(BorderFactory.createEmptyBorder(0, 2, 0, 0));
+        x.setBorder(BorderFactory.createEmptyBorder());
+        // A pill is its title plus room for the close mark, whether or not the
+        // mark is showing: only the selected tab shows it, and the others centre
+        // their title in the same width.
+        JPanel head = new JPanel(null) {
+            @Override public Dimension getPreferredSize() {
+                return new Dimension(Math.max(44, l.getPreferredSize().width + 37), opentrap.ui.theme.PillTabbedPaneUI.HEIGHT);
+            }
+            @Override public void doLayout() {
+                boolean sel = tabs.indexOfTabComponent(this) == tabs.getSelectedIndex();
+                Dimension d = l.getPreferredSize();
+                int h = getHeight(), w = getWidth();
+                x.setVisible(sel);
+                l.setBounds(sel ? 7 : (w - d.width) / 2, (h - 3 - d.height) / 2 + 1, d.width, d.height);
+                x.setBounds(w - 20, (h - 3 - 14) / 2 + 1, 14, 14);
+            }
+        };
+        head.setOpaque(false);
+        head.add(l);
         head.add(x);
+        if (tabs.getClientProperty(SELECTION_KEY) == null) {
+            tabs.putClientProperty(SELECTION_KEY, Boolean.TRUE);
+            tabs.addChangeListener(e -> {
+                for (int k = 0; k < tabs.getTabCount(); k++) {
+                    Component c = tabs.getTabComponentAt(k);
+                    if (c != null) { c.invalidate(); c.validate(); c.repaint(); }
+                }
+            });
+        }
         tabs.setTabComponentAt(index, head);
         // Selecting the tab via its header.
         head.addMouseListener(new java.awt.event.MouseAdapter() {
@@ -54,6 +79,7 @@ public final class TabStrip {
     }
 
     private static final String MENU_KEY = "opentrap.tabMenu";
+    private static final String SELECTION_KEY = "opentrap.tabSelection";
     private static final String RENAME_KEY = "opentrap.tabRename";
 
     @SuppressWarnings("unchecked")
@@ -107,8 +133,13 @@ public final class TabStrip {
         // The "+" tab stays last; choosing it opens a new tab instead.
         JPanel plusBody = new JPanel();
         tabs.addTab("+", plusBody);
-        JLabel plus = new JLabel(Glyphs.plus(14, Theme.ICON));
-        plus.setBorder(BorderFactory.createEmptyBorder(0, 4, 0, 4));
+        tabs.setUI(new opentrap.ui.theme.PillTabbedPaneUI());
+        // A theme switch reinstalls the default delegate; put the pills back.
+        tabs.addPropertyChangeListener("UI", e -> {
+            if (!(tabs.getUI() instanceof opentrap.ui.theme.PillTabbedPaneUI)) tabs.setUI(new opentrap.ui.theme.PillTabbedPaneUI());
+        });
+        JLabel plus = new JLabel(Glyphs.plus(14, Theme.TEXT));
+        plus.setBorder(BorderFactory.createEmptyBorder(0, 4, 3, 4));
         tabs.setTabComponentAt(tabs.getTabCount() - 1, plus);
         tabs.addChangeListener(e -> {
             int i = tabs.getSelectedIndex();
@@ -143,14 +174,18 @@ public final class TabStrip {
             }
         });
 
-        final JPanel marks = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
+        final JPanel marks = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         marks.setOpaque(false);
-        marks.add(Glyphs.button(Glyphs.search(16, Theme.ICON), "Search tabs", () -> {
+        JButton find = Glyphs.button(Glyphs.search(18, Theme.TEXT), "Search tabs", () -> {
             String q = JOptionPane.showInputDialog(tabs, "Tab name or number:");
             if (q == null || q.isBlank()) return;
             for (int i = 0; i < tabs.getTabCount(); i++) if (tabs.getTitleAt(i).toLowerCase().contains(q.toLowerCase())) { tabs.setSelectedIndex(i); return; }
-        }));
-        marks.add(Glyphs.button(Glyphs.chevron(14, Theme.ICON, 2), "Collapse the tab strip", () -> tabs.setTabPlacement(tabs.getTabPlacement() == JTabbedPane.TOP ? JTabbedPane.BOTTOM : JTabbedPane.TOP)));
+        });
+        JButton fold = Glyphs.button(Glyphs.chevron(22, Theme.TEXT, 2), "Collapse the tab strip", () -> tabs.setTabPlacement(tabs.getTabPlacement() == JTabbedPane.TOP ? JTabbedPane.BOTTOM : JTabbedPane.TOP));
+        find.setBorder(BorderFactory.createEmptyBorder());
+        fold.setBorder(BorderFactory.createEmptyBorder());
+        marks.add(find);
+        marks.add(fold);
 
         final JLayeredPane layer = new JLayeredPane();
         layer.setLayout(null);
@@ -162,8 +197,7 @@ public final class TabStrip {
                 tabs.setBounds(0, 0, w, h);
                 tabs.doLayout();
                 Dimension d = marks.getPreferredSize();
-                int rowH = tabs.getTabCount() > 0 ? tabs.getUI().getTabBounds(tabs, 0).height : d.height;
-                marks.setBounds(w - d.width - 8, Math.max(0, (rowH - d.height) / 2), d.width, d.height);
+                marks.setBounds(w - d.width - 8, Math.max(0, (46 - d.height) / 2), d.width, d.height);
             }
         });
         return layer;

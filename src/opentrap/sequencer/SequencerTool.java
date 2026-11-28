@@ -304,8 +304,7 @@ public class SequencerTool implements ToolModule {
         requestModel = new RequestListModel();
         requestTable = new JTable(requestModel);
         Ui.styleTable(requestTable);
-        Ui.newestFirst(requestTable, 0);
-        Ui.distributeWidths(requestTable, 40, 240, 700);
+        Ui.distributeWidths(requestTable, 76, 75, 267);
         requestTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         requestTable.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) selectReceived(requestTable.getSelectedRow());
@@ -315,8 +314,6 @@ public class SequencerTool implements ToolModule {
         JScrollPane reqScroll = Ui.scroll(requestTable);
         // The reference holds this list to a fixed, narrow width with the start
         // arrow beside it, rather than stretching it across the whole tab.
-        reqScroll.setPreferredSize(new Dimension(420, 120));
-        reqScroll.setMaximumSize(new Dimension(420, 130));
         JButton remove = Ui.button("Remove", "remove the selected request");
         JButton clearReq = Ui.button("Clear", "remove every request");
         remove.addActionListener(e -> {
@@ -325,16 +322,8 @@ public class SequencerTool implements ToolModule {
             selectReceived(requestTable.getSelectedRow());
         });
         clearReq.addActionListener(e -> { requestModel.clear(); selectReceived(-1); });
-        // A right-pointing arrow beside the list, as the reference draws it.
-        JLabel captureArrow = new JLabel(opentrap.ui.Glyphs.play(14, opentrap.ui.Theme.MUTED));
-        captureArrow.setBorder(opentrap.ui.Ui.pad(0, 6, 0, 0));
-        JPanel reqRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        reqRow.setOpaque(false);
-        reqRow.add(Ui.buttonColumn(remove, clearReq));
-        reqRow.add(reqScroll);
-        reqRow.add(captureArrow);
-        reqRow.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
-        reqRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 130));
+        JComponent reqRow = opentrap.ui.Sections.besideTable(Ui.buttonColumn(remove, clearReq),
+                opentrap.ui.Sections.withArrow(reqScroll, 420, 150));
 
         startCaptureButton = Ui.primaryButton("Start live capture", "start sampling tokens from the selected request");
         startCaptureButton.setFont(Ui.BOLD);
@@ -343,61 +332,17 @@ public class SequencerTool implements ToolModule {
         captureStatus = Ui.label(" ");
         JPanel startRow = Ui.row(startCaptureButton, captureStatus);
 
-        JTextArea selectNote = Ui.note("Send requests here from other tools to configure a live "
-            + "capture. Select the request to use, configure the other options below, then click "
-            + "\"Start live capture\".");
-        selectNote.setMaximumSize(new Dimension(Integer.MAX_VALUE, selectNote.getPreferredSize().height));
-        JTextArea tokenNote = Ui.note("Select the location in the response where the token appears.");
-        tokenNote.setMaximumSize(new Dimension(Integer.MAX_VALUE, tokenNote.getPreferredSize().height));
-
         buildCaptureOptions();   // the fields live on the Settings page; keep them created
-        JPanel body = Ui.vbox(
-            helpHeading("Select live capture request"),
-            Box.createVerticalStrut(4),
-            indent(selectNote),
-            Box.createVerticalStrut(10),
-            indent(reqRow),
-            Box.createVerticalStrut(10),
-            indent(startRow),
-            Box.createVerticalStrut(22),
-            rule(),
-            Box.createVerticalStrut(14),
-            helpHeading("Token location within response"),
-            Box.createVerticalStrut(4),
-            indent(tokenNote),
-            Box.createVerticalStrut(10),
-            indent(buildTokenLocation()));
-
-        panel.add(body, BorderLayout.NORTH);
-        return Ui.scroll(panel);
-    }
-
-    /** A bold section heading with the help mark before it, as the reference draws them. */
-    private static JComponent helpHeading(String text) {
-        JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
-        p.setOpaque(false);
-        p.add(new JLabel(opentrap.ui.Glyphs.help(20, opentrap.ui.Theme.MUTED)));
-        JLabel h = Ui.heading(text);
-        h.setFont(Ui.HEADING);
-        h.setForeground(opentrap.ui.Theme.TAB_TEXT_ON);
-        p.add(h);
-        p.setMaximumSize(new Dimension(Integer.MAX_VALUE, p.getPreferredSize().height));
-        return p;
-    }
-
-    private static JComponent indent(JComponent c) {
-        JPanel p = new JPanel(new BorderLayout());
-        p.setOpaque(false);
-        p.setBorder(Ui.pad(0, 32, 0, 0));
-        p.add(c, BorderLayout.CENTER);
-        p.setMaximumSize(new Dimension(Integer.MAX_VALUE, c.getPreferredSize().height + 2));
-        return p;
-    }
-
-    private static JComponent rule() {
-        JSeparator s = new JSeparator();
-        s.setMaximumSize(new Dimension(Integer.MAX_VALUE, 1));
-        return s;
+        panel.setBorder(null);
+        panel.add(opentrap.ui.Sections.page(
+            opentrap.ui.Sections.section("Select live capture request",
+                "Send requests here from other tools to configure a live capture. Select the request to use, "
+                + "configure the other options below, then click \"Start live capture\".",
+                reqRow, opentrap.ui.Sections.gap(20), startRow),
+            opentrap.ui.Sections.section("Token location within response",
+                "Select the location in the response where the token appears.",
+                buildTokenLocation())), BorderLayout.CENTER);
+        return panel;
     }
 
     private JComponent buildTokenLocation() {
@@ -430,10 +375,10 @@ public class SequencerTool implements ToolModule {
 
         // The two choosers are as wide as the custom-location row, so the three
         // controls share one right edge as well as one left edge.
-        int w = custom.getPreferredSize().width;
-        cookieCombo.setPreferredSize(new Dimension(customSummary.getPreferredSize().width, cookieCombo.getPreferredSize().height));
-        formCombo.setPreferredSize(new Dimension(customSummary.getPreferredSize().width, formCombo.getPreferredSize().height));
-        JPanel form = Ui.form(rCookie, cookieCombo, rForm, formCombo, rManual, custom);
+        customSummary.setColumns(0);   // a column count would override the width set below
+        for (JComponent c : new JComponent[] { cookieCombo, formCombo, customSummary })
+            c.setPreferredSize(new Dimension(314, 22));
+        JPanel form = Ui.form(rCookie, Ui.natural(cookieCombo), rForm, Ui.natural(formCombo), rManual, custom);
         JPanel panel = new JPanel(new BorderLayout());
         panel.setOpaque(false);
         panel.add(form, BorderLayout.WEST);

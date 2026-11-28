@@ -967,8 +967,8 @@ public class DashboardTool implements ToolModule {
         bar.add(chips, BorderLayout.WEST);
         bar.add(right, BorderLayout.EAST);
 
-        JPanel empty = emptyState(opentrap.ui.Glyphs.search(64, Theme.BORDER), "No event log items to show",
-                "The event log shows key task events, such as start times, alerts, and progress updates.");
+        JPanel empty = opentrap.ui.EmptyState.of("No event log items to show",
+                "The event log shows key task events, such as start times, alerts, and progress updates.", null);
         eventArea.setOpaque(false);
         eventArea.add(empty, "empty");
         JScrollPane sp = new JScrollPane(eventTable);
@@ -980,23 +980,6 @@ public class DashboardTool implements ToolModule {
         p.add(bar, BorderLayout.NORTH);
         p.add(eventArea, BorderLayout.CENTER);
         return p;
-    }
-
-    /** A centred illustration, headline and hint, the reference's empty state. */
-    private static JPanel emptyState(Icon icon, String headline, String hint) {
-        JPanel col = new JPanel();
-        col.setLayout(new BoxLayout(col, BoxLayout.Y_AXIS));
-        col.setOpaque(false);
-        JLabel ic = new JLabel(icon);
-        JLabel h = new JLabel(headline);
-        h.setFont(new Font("Dialog", Font.BOLD, 18));
-        JTextArea t = Ui.note(hint);
-        Ui.sizeNote(t, 460);
-        for (JComponent c : new JComponent[]{ic, h, t}) { c.setAlignmentX(Component.CENTER_ALIGNMENT); col.add(c); col.add(Box.createVerticalStrut(14)); }
-        JPanel wrap = new JPanel(new GridBagLayout());
-        wrap.setOpaque(false);
-        wrap.add(col, new GridBagConstraints());
-        return wrap;
     }
 
     /** Refill the event table from the task's log lines. */
