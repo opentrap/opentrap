@@ -46,6 +46,7 @@ public final class RunTests {
         new opentrap.engine.ScanConfigStoreTest().run();
         new opentrap.ui.SendToComparerTest().run();
         new opentrap.ui.ThemePaletteTest().run();
+        new opentrap.ui.EditorKeysTest().run();
         new opentrap.ui.TabbedPaneListenerTest().run();
         new opentrap.ui.IssueBadgeTest().run();
         new opentrap.ui.FieldUniformityTest().run();
