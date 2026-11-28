@@ -675,6 +675,13 @@ public class ProxyTool implements ToolModule {
                     + "What to do when an item is added to scope is set under Settings > Project.");
             page.section("misc", http10, unpack, logoos, logoosNote);
 
+            page.section("TLS pass through",
+                    Ui.note("Connections to these destinations are relayed directly, without "
+                          + "intercepting their TLS. Use this for hosts whose clients reject the "
+                          + "proxy's certificate. Nothing sent over a passed-through connection "
+                          + "appears in the history."),
+                    new TlsPassThroughPanel(ctx));
+
             // Upstream proxy chaining: a titled section like the others.
             page.section("Upstream proxy servers", new UpstreamProxyPanel(ctx));
 

@@ -324,6 +324,10 @@ public class ProxyServer {
                 try { port = Integer.parseInt(target.substring(c + 1)); } catch (Exception ignored) {}
             }
             tunnelService = new HttpService(host, port, true);
+            if (TlsPassThrough.matches(TlsPassThrough.entries(ctx.settings()), host, port)) {
+                passThrough(host, port, in, out);
+                return;
+            }
             out.write(Bytes.bytes("HTTP/1.1 200 Connection established\r\n\r\n"));
             out.flush();
 
@@ -346,7 +350,15 @@ public class ProxyServer {
                 tls.setSoTimeout(120000);
                 tls.startHandshake();
             } catch (Exception e) {
-                return; // client rejected our certificate, or pinned
+                // The client rejected our certificate, or pins its own. With
+                // auto-add on, its next connection to this host is relayed
+                // untouched instead of failing again.
+                if (TlsPassThrough.autoAdd(ctx.settings())
+                        && TlsPassThrough.add(ctx.settings(), host)) {
+                    ctx.alert("proxy", "TLS negotiation with the client failed for " + host
+                            + "; added it to the TLS pass-through list");
+                }
+                return;
             }
 
             InputStream tin = new BufferedInputStream(tls.getInputStream(), 32768);
@@ -359,6 +371,47 @@ public class ProxyServer {
                 if (!handlePlain(m, tin, tout, true, tunnelService)) break;
             }
             try { tls.close(); } catch (IOException ignored) {}
+        }
+
+        /**
+         * Relay a CONNECT tunnel byte for byte without intercepting its TLS.
+         * The upstream leg honours the upstream proxy settings.
+         */
+        private void passThrough(String host, int port, InputStream in, OutputStream out) throws Exception {
+            Socket upstream;
+            try {
+                upstream = HttpClient.openSocket(new HttpService(host, port, false), 15000, 0);
+            } catch (Exception e) {
+                out.write(Bytes.bytes("HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n"));
+                out.flush();
+                return;
+            }
+            try (Socket up = upstream) {
+                out.write(Bytes.bytes("HTTP/1.1 200 Connection established\r\n\r\n"));
+                out.flush();
+                client.setSoTimeout(0);
+                InputStream uin = up.getInputStream();
+                OutputStream uout = up.getOutputStream();
+                Thread back = new Thread(() -> {
+                    pump(uin, out);
+                    try { client.close(); } catch (IOException ignored) {}
+                }, "proxy-passthrough");
+                back.setDaemon(true);
+                back.start();
+                pump(in, uout);
+                try { up.close(); } catch (IOException ignored) {}
+                back.join(2000);
+            }
+        }
+
+        private void pump(InputStream from, OutputStream to) {
+            byte[] buf = new byte[16384];
+            try {
+                int n;
+                while ((n = from.read(buf)) >= 0) { to.write(buf, 0, n); to.flush(); }
+            } catch (IOException ignored) {
+                // Either side closing ends the relay.
+            }
         }
 
         /** Returns true when the connection may be reused for another request. */
