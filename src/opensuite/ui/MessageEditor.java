@@ -228,7 +228,8 @@ public class MessageEditor extends JPanel {
         // No box around the text: the editor's own hairlines frame it.
         JScrollPane prettyScroll = Ui.scroll(prettyPane);
         prettyScroll.setBorder(null);
-        prettyScroll.setRowHeaderView(new LineGutter(prettyPane));
+        prettyGutter = new LineGutter(prettyPane);
+        prettyScroll.setRowHeaderView(prettyGutter);
         JScrollPane rawScroll = Ui.scroll(rawArea);
         rawScroll.setBorder(null);
         rawScroll.setRowHeaderView(new LineGutter(rawArea));
@@ -382,6 +383,18 @@ public class MessageEditor extends JPanel {
         return dock;
     }
     private boolean dockDetached;
+
+    /**
+     * Offer the Inspector alone beside this editor, with no Notes. With one
+     * panel there is nothing to switch between, so the strip of tabs stands
+     * only while the panel is closed, to open it again.
+     */
+    public void setInspectorOnly() {
+        inspectorOnly = true;
+        if (notesBtn != null) notesBtn.setVisible(false);
+        if (stripWrap != null && flyout != null) stripWrap.setVisible(!flyout.isVisible());
+    }
+    private boolean inspectorOnly;
 
     /** Custom actions are offered only where a message can be sent (Repeater). */
     public void setCustomActionsVisible(boolean visible) {
@@ -604,6 +617,7 @@ public class MessageEditor extends JPanel {
         flyout.add(head, BorderLayout.NORTH);
         flyout.add(content, BorderLayout.CENTER);
         flyout.setVisible(true);
+        if (inspectorOnly && stripWrap != null) stripWrap.setVisible(false);
         if (content == inspector) inspector.rebuild();
         revalidate();
         if (dock != null) dock.revalidate();
@@ -792,6 +806,7 @@ public class MessageEditor extends JPanel {
 
     private void hideFlyout() {
         flyout.setVisible(false);
+        if (stripWrap != null) stripWrap.setVisible(true);
         revalidate();
         repaint();
     }
@@ -1109,11 +1124,15 @@ public class MessageEditor extends JPanel {
         }
     }
     private JPanel stripWrap;
+    private LineGutter prettyGutter;
 
     private void loadActiveFromMessage() {
         updating = true;
         String text = textOf(message);
-        prettyPane.setText(prettyTextOf(message));
+        String pretty = prettyTextOf(message);
+        prettyPane.setText(pretty);
+        // Lines the formatting added carry no number; the message's own lines keep theirs.
+        if (prettyGutter != null) prettyGutter.setNumbers(PrettyPrint.sourceLines(text, pretty));
         applySyntax();
         rawArea.setText(text);
         prettyPane.setCaretPosition(0);

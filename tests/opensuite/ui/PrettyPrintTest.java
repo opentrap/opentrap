@@ -9,6 +9,19 @@ public final class PrettyPrintTest {
     public void run() {
         Harness.suite("pretty print");
 
+        Harness.test("pretty lines are numbered by the message's own lines", () -> {
+            String raw = "HTTP/1.0 200 OK\r\nContent-type: text/html\r\n\r\n<html><body>hello</body></html>\n";
+            String pretty = PrettyPrint.message(raw, "text/html");
+            int[] n = PrettyPrint.sourceLines(raw, pretty);
+            Expect.isTrue(n != null, "an account of the lines is given");
+            Expect.isTrue(n.length == pretty.replace("\r\n", "\n").split("\n", -1).length, "one entry a pretty line");
+            Expect.isTrue(n[0] == 1 && n[1] == 2 && n[2] == 3 && n[3] == 4, "the head and the first body line keep their numbers");
+            for (int k = 4; k < n.length - 1; k++) Expect.isTrue(n[k] == 0, "a line the formatting added has no number");
+            Expect.isTrue(n[n.length - 1] == 5, "the line after the body is the fifth");
+            Expect.isTrue(PrettyPrint.sourceLines(raw, raw) == null, "the same text needs no account");
+            Expect.isTrue(PrettyPrint.sourceLines("a\nb", "a\nc") == null, "text that differs in more than white space gets none");
+        });
+
         Harness.test("JSON is indented one member per line with no space after the colon", () -> {
             String out = PrettyPrint.json("{\"a\": 1, \"b\": [true, null], \"c\": {\"d\": \"x\"}}");
             Expect.equal(out, "{\n  \"a\":1,\n  \"b\":[\n    true,\n    null\n  ],\n  \"c\":{\n    \"d\":\"x\"\n  }\n}", "nested layout");

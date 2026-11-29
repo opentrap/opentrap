@@ -55,6 +55,7 @@ public class LoggerTool implements ToolModule {
 
         reqView = new MessageEditor(ctx, MessageEditor.REQUEST, false);
         respView = new MessageEditor(ctx, MessageEditor.RESPONSE, false);
+        respView.setInspectorOnly();   // the Logger keeps no notes; its side panel is the Inspector alone
         table.getSelectionModel().addListSelectionListener(e -> showSelected());
 
         // Two bars, as in the reference: the capture filter with the logging switch,

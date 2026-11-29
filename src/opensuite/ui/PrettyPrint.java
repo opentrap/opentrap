@@ -37,7 +37,48 @@ public final class PrettyPrint {
         if (ct.contains("json") || trimmed.startsWith("{") || trimmed.startsWith("[")) out = json(body);
         else if (ct.contains("html") || ct.contains("xml") || trimmed.startsWith("<")) out = markup(body);
         else return text;
+        // A body that ended its last line still does: the line after it stays.
+        if (out != null && !out.equals(body) && body.endsWith("\n") && !out.endsWith("\n")) out += "\n";
         return head + out;
+    }
+
+    /**
+     * Which line of the message each line of its pretty form came from, so the
+     * gutter can number the message's own lines and leave the lines the
+     * formatting added without a number: entry {@code i} is the 1-based source
+     * line that pretty line {@code i} begins, or 0 where it continues one
+     * already numbered. Null when the two are the same text, or when they
+     * differ in more than white space and no such account can be given.
+     */
+    public static int[] sourceLines(String raw, String pretty) {
+        if (raw == null || pretty == null) return null;
+        String r = raw.replace("\r\n", "\n"), p = pretty.replace("\r\n", "\n");
+        if (r.equals(p)) return null;
+        String[] rawLines = r.split("\n", -1), lines = p.split("\n", -1);
+        int[] out = new int[lines.length];
+        int ri = 0, rline = 1, cur = 0, last = 0;
+        for (int k = 0; k < lines.length; k++) {
+            String line = lines[k];
+            boolean begun = false;
+            for (int j = 0; j < line.length(); j++) {
+                char c = line.charAt(j);
+                if (Character.isWhitespace(c)) continue;
+                while (ri < r.length() && Character.isWhitespace(r.charAt(ri))) { if (r.charAt(ri) == '\n') rline++; ri++; }
+                if (ri >= r.length() || r.charAt(ri) != c) return null;
+                if (!begun) {
+                    begun = true;
+                    if (rline > last) { out[k] = rline; last = rline; }
+                }
+                ri++;
+                cur = rline;
+            }
+            if (!begun) {
+                // An empty line is the source's own when the next source line is empty too.
+                int next = cur + 1;
+                if (next > last && next <= rawLines.length && rawLines[next - 1].isBlank()) { out[k] = next; last = next; cur = next; }
+            }
+        }
+        return out;
     }
 
     /**

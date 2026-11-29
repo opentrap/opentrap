@@ -46,9 +46,31 @@ public final class LineGutter extends JComponent {
         return text.getDocument().getDefaultRootElement().getElementCount();
     }
 
+    /** The number each line carries, 0 for none; null to count every line. */
+    private int[] numbers;
+
+    /**
+     * Number the lines by a source they were laid out from: entry {@code i} is
+     * the number line {@code i} shows, or 0 for a line that continues the one
+     * above. Null, or a list that no longer fits the text, counts every line.
+     */
+    public void setNumbers(int[] numbers) {
+        this.numbers = numbers;
+        revalidate();
+        repaint();
+    }
+
+    private int highest() {
+        int n = lines();
+        if (numbers == null || numbers.length != n) return n;
+        int top = 1;
+        for (int v : numbers) top = Math.max(top, v);
+        return top;
+    }
+
     @Override public Dimension getPreferredSize() {
         FontMetrics fm = getFontMetrics(getFont());
-        int digits = Math.max(2, String.valueOf(lines()).length());
+        int digits = Math.max(2, String.valueOf(highest()).length());
         // Two digits of room at least, then 7px that end in the rule.
         return new Dimension(fm.charWidth('0') * digits + 7, text.getPreferredSize().height);
     }
@@ -69,14 +91,16 @@ public final class LineGutter extends JComponent {
         Element root = text.getDocument().getDefaultRootElement();
         Rectangle clip = g2.getClipBounds();
         int n = root.getElementCount();
+        int[] shown = numbers != null && numbers.length == n ? numbers : null;
         for (int i = 0; i < n; i++) {
+            if (shown != null && shown[i] == 0) continue;
             try {
                 java.awt.geom.Rectangle2D r = text.modelToView2D(root.getElement(i).getStartOffset());
                 if (r == null) continue;
                 int y = (int) r.getY(), h = (int) r.getHeight();
                 if (y + h < clip.y) continue;
                 if (y > clip.y + clip.height) break;
-                String s = String.valueOf(i + 1);
+                String s = String.valueOf(shown != null ? shown[i] : i + 1);
                 g2.drawString(s, getWidth() - 5 - fm.stringWidth(s), y + fm.getAscent());
             } catch (javax.swing.text.BadLocationException ignore) { }
         }
