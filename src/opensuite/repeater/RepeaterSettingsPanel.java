@@ -63,8 +63,9 @@ public class RepeaterSettingsPanel extends SettingsPage {
         JCheckBox cookies = check(s, REDIRECT_COOKIES, false, "Process cookies in redirects");
         JCheckBox protocol = check(s, REDIRECT_PROTOCOL, false, "Use selected protocol for cross-domain redirects");
         JLabel heading = Sections.caption("Follow redirects");
-        heading.setBorder(opensuite.ui.Ui.pad(2, 0, 0, 0));
-        heading.setPreferredSize(new java.awt.Dimension(heading.getPreferredSize().width, 15));
+        int g = opensuite.ui.Ui.fontGrowth();
+        heading.setBorder(opensuite.ui.Ui.pad(2 + g / 2, 0, 0, 0));
+        heading.setPreferredSize(new java.awt.Dimension(heading.getPreferredSize().width, 15 + g));
         block("Redirects", Kind.PROJECT,
                 "Use these settings to control how Repeater should handle redirection responses.",
                 () -> { s.remove(FOLLOW); s.remove(REDIRECT_COOKIES); s.remove(REDIRECT_PROTOCOL);

@@ -236,8 +236,9 @@ public class SettingsPage extends OptionsPage {
             row.add(radios[i]);
         }
         JLabel head = opensuite.ui.Sections.caption(caption);
-        head.setPreferredSize(new Dimension(head.getPreferredSize().width, Ui.roomy(13)));
-        return opensuite.ui.Sections.column(0, head, opensuite.ui.Sections.gap(14), row);
+        // Measured: the caption is 13px with 14 beneath it, 17 and 15 at the usual 13px.
+        head.setPreferredSize(new Dimension(head.getPreferredSize().width, 13 + 2 * Ui.fontGrowth()));
+        return opensuite.ui.Sections.column(0, head, opensuite.ui.Sections.gap(14 + Ui.fontGrowth() / 2), row);
     }
 
     /** The upright rule between two radio groups on one line. */
