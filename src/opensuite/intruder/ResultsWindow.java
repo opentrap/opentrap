@@ -254,10 +254,12 @@ public class ResultsWindow extends JFrame {
         if (!done) {
             String how = s == null ? "ask" : s.get(IntruderSettingsPanel.CLOSE_RUNNING, "ask");
             if ("ask".equals(how)) {
-                Object[] choices = { "Continue in the background", "Delete the attack", "Cancel" };
-                int pick = JOptionPane.showOptionDialog(this, "This attack is still running. What would you like to do with it?",
-                        "Close attack", JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null, choices, choices[0]);
-                how = pick == 0 ? "background" : pick == 1 ? "delete" : "cancel";
+                opensuite.ui.NoticeDialog.Answer a = opensuite.ui.NoticeDialog.ask(this, opensuite.ui.NoticeDialog.Kind.INFO,
+                        "Close attack?", "This attack is still running. In the background it carries on, and stays listed under "
+                                + "Intruder > Attack results.", null, null, "Remember my choice", 1,
+                        "Continue in background", "Discard");
+                how = a.button() == 0 ? "background" : a.button() == 1 ? "delete" : "cancel";
+                if (a.ticked() && !a.dismissed() && s != null) s.set(IntruderSettingsPanel.CLOSE_RUNNING, how);
             }
             if ("background".equals(how)) setVisible(false);   // still listed under Intruder > Attack results
             else if ("delete".equals(how)) discard();
@@ -265,10 +267,12 @@ public class ResultsWindow extends JFrame {
         }
         String how = s == null ? "ask" : s.get(IntruderSettingsPanel.CLOSE_FINISHED, "ask");
         if ("ask".equals(how)) {
-            Object[] choices = { "Save the attack", "Keep in memory", "Delete the attack", "Cancel" };
-            int pick = JOptionPane.showOptionDialog(this, "This attack has finished. What would you like to do with its results?",
-                    "Close attack", JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, choices, choices[2]);
-            how = pick == 0 ? "save" : pick == 1 ? "memory" : pick == 2 ? "delete" : "cancel";
+            opensuite.ui.NoticeDialog.Answer a = opensuite.ui.NoticeDialog.ask(this, opensuite.ui.NoticeDialog.Kind.INFO,
+                    "Save attack?", "If you keep the attack in memory, you can open it again from Intruder > Attack results "
+                            + "until you close Open Suite.", null, null, "Remember my choice", 2,
+                    "Save to project file", "Keep in memory", "Discard");
+            how = a.button() == 0 ? "save" : a.button() == 1 ? "memory" : a.button() == 2 ? "delete" : "cancel";
+            if (a.ticked() && !a.dismissed() && s != null) s.set(IntruderSettingsPanel.CLOSE_FINISHED, how);
         }
         if ("save".equals(how)) { if (saveWithProject()) discard(); }
         else if ("memory".equals(how)) setVisible(false);
