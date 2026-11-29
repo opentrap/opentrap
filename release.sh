@@ -46,7 +46,13 @@ echo "Unpacking vendored jars..."
 if ls engine/zap-*.jar >/dev/null 2>&1; then
     echo "Embedding scan engine..."
     mkdir -p build/opensuite/engine
-    ( cd engine && zip -qr -1 "$DIR/build/opensuite/engine/engine.zip" . )
+    # zip when it is installed; otherwise the JDK's own jar tool, which writes
+    # the same format (M: no manifest) and is always present for a build.
+    if command -v zip >/dev/null 2>&1; then
+        ( cd engine && zip -qr -1 "$DIR/build/opensuite/engine/engine.zip" . )
+    else
+        jar cfM "$DIR/build/opensuite/engine/engine.zip" -C engine .
+    fi
     ZV="$(ls engine/zap-*.jar | head -1 | sed -E 's#.*/zap-([0-9.]+)\.jar#\1#')"
     printf '%s' "$ZV" > build/opensuite/engine/VERSION
     echo "  engine $ZV embedded ($(du -h build/opensuite/engine/engine.zip | cut -f1))"
