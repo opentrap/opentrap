@@ -26,6 +26,9 @@ public class HttpClient {
         defaultReadTimeoutMs = readSeconds <= 0 ? Integer.MAX_VALUE : (int) Math.min(Integer.MAX_VALUE, readSeconds * 1000L);
     }
 
+    /** Settings > Network > HTTP > HTTP/1: whether connections are kept and reused unless a tool says otherwise. */
+    public static volatile boolean defaultKeepAlive = false;
+
     public static class Options {
         public int connectTimeoutMs = defaultConnectTimeoutMs;
         public int readTimeoutMs = defaultReadTimeoutMs;
@@ -34,7 +37,7 @@ public class HttpClient {
         public boolean followRedirects = false;
         public int maxRedirects = 5;
         /** Reuse an idle HTTP/1 connection to the same server when one is open. */
-        public boolean keepAlive = false;
+        public boolean keepAlive = defaultKeepAlive;
         /** Whether a redirect from the first service to the second is followed; null follows all. */
         public java.util.function.BiPredicate<HttpService, HttpService> redirectFilter;
         /** Carry cookies a redirect sets into the request that follows it. */
@@ -64,6 +67,8 @@ public class HttpClient {
         public long millis;
         public String error = "";
         public int redirectsFollowed;
+        /** A 100 Continue the server sent before the response, when it is kept rather than removed. */
+        public byte[] interim;
         public HttpService finalService;
         public HttpMessage finalRequest;
         public boolean ok() { return error.isEmpty() && response != null; }
@@ -244,14 +249,17 @@ public class HttpClient {
             r.remoteIp = one.remoteIp;
             r.error = one.error;
             r.response = one.response;
+            if (one.interim != null) r.interim = one.interim;
             r.finalService = cur;
             r.finalRequest = req;
             if (!one.ok()) break;
 
             if (!opt.followRedirects || hop >= opt.maxRedirects) break;
             int sc = one.response.statusCode();
-            String loc = one.response.header("Location");
-            if (sc < 300 || sc > 399 || loc == null || loc.isBlank()) break;
+            // Settings > Network > HTTP > Allowed redirect types.
+            String loc = NetworkConfig.redirectTarget(one.response);
+            if (loc == null || loc.isBlank()) break;
+            boolean status3xx = sc >= 300 && sc <= 399;
 
             try {
                 URI base = URI.create(cur.url() + req.path());
@@ -267,7 +275,7 @@ public class HttpClient {
                 String target = (next.getRawPath() == null || next.getRawPath().isEmpty()) ? "/" : next.getRawPath();
                 if (next.getRawQuery() != null) target += "?" + next.getRawQuery();
                 HttpMessage nr = req.copy();
-                if (sc == 303 || ((sc == 301 || sc == 302) && !nr.method().equalsIgnoreCase("GET"))) {
+                if (sc == 303 || ((sc == 301 || sc == 302 || !status3xx) && !nr.method().equalsIgnoreCase("GET"))) {
                     nr.setMethod("GET");
                     nr.setBody(new byte[0]);
                     nr.removeHeader("Content-Length");
@@ -385,10 +393,18 @@ public class HttpClient {
             out.write(request.raw());
             out.flush();
 
-            boolean[] framed = new boolean[1];
-            byte[] raw = readResponse(sock.getInputStream(), request.method(), sock, opt.streamTimeoutMs, framed);
+            boolean[] framed = new boolean[2];
+            boolean streamUrl = NetworkConfig.streams(svc, request.path());
+            byte[] raw = readResponse(sock.getInputStream(), request.method(), sock, opt.streamTimeoutMs, framed, streamUrl);
+            // Settings > Network > HTTP > Status 100 response handling: the real response follows the interim one.
+            for (int n = 0; n < 5 && raw.length > 0 && NetworkConfig.understands100() && new HttpMessage(raw).statusCode() == 100; n++) {
+                if (!NetworkConfig.removes100()) r.interim = raw;
+                raw = readResponse(sock.getInputStream(), request.method(), sock, opt.streamTimeoutMs, framed, streamUrl);
+            }
             if (raw.length == 0) { r.error = "empty response"; return r; }
             HttpMessage resp = new HttpMessage(raw);
+            // A streaming response that is not to be stored keeps its headers only.
+            if (framed[1] && !NetworkConfig.storesStreams() && resp.body().length > 0) resp.setBody(new byte[0]);
             // Only a response with its own framing leaves the connection fit for another request.
             keep = opt.keepAlive && framed[0] && !closes(request) && !closes(resp);
             if (opt.unpackGzip) unpack(resp);
@@ -463,6 +479,15 @@ public class HttpClient {
      */
     public static byte[] readResponse(InputStream in, String requestMethod, Socket sock, int streamTimeoutMs,
                                       boolean[] framed) throws IOException {
+        return readResponse(in, requestMethod, sock, streamTimeoutMs, framed, false);
+    }
+
+    /**
+     * As above; {@code streamUrl} says the URL is one of those listed as returning a streaming response.
+     * If {@code framed} has a second element it is set when the response was read as a stream.
+     */
+    public static byte[] readResponse(InputStream in, String requestMethod, Socket sock, int streamTimeoutMs,
+                                      boolean[] framed, boolean streamUrl) throws IOException {
         ByteArrayOutputStream head = new ByteArrayOutputStream();
         int state = 0;
         while (state < 4) {
@@ -492,13 +517,20 @@ public class HttpClient {
         String cl = probe.header("Content-Length");
         boolean chunked = te != null && te.toLowerCase(Locale.ROOT).contains("chunked");
         String type = probe.header("Content-Type");
-        boolean streaming = (type != null && type.toLowerCase(Locale.ROOT).contains("text/event-stream"))
-                || (!chunked && cl == null);
+        boolean endless = streamUrl || (NetworkConfig.eventStreamsStream() && type != null
+                && type.toLowerCase(Locale.ROOT).contains("text/event-stream"));
+        boolean streaming = endless || (!chunked && cl == null);
         if (streaming && sock != null && streamTimeoutMs >= 0) {
             if (streamTimeoutMs == 0) sock.setSoTimeout(0);
             else in = new UntilDeadline(in, sock, System.currentTimeMillis() + streamTimeoutMs);
+        } else if (streaming && sock != null) {
+            // A tool that does not follow streams: one that never ends is given a moment and then left;
+            // an open-ended response is read until the server has been quiet for the open-ended timeout.
+            if (endless) in = new UntilDeadline(in, sock, System.currentTimeMillis() + 2000);
+            else { int quiet = NetworkConfig.openEndedMs(); if (quiet > 0) sock.setSoTimeout(quiet); }
         }
         if (framed != null) framed[0] = !streaming && (chunked || cl != null);
+        if (framed != null && framed.length > 1) framed[1] = endless;
 
         if (te != null && te.toLowerCase(Locale.ROOT).contains("chunked")) {
             while (true) {

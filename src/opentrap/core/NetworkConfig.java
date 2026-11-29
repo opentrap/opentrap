@@ -56,7 +56,9 @@ public final class NetworkConfig {
         settings = s;
         CONTEXTS.clear();
         applyRuntime(s);
+        HttpClient.defaultKeepAlive = s != null && s.getBool("http.keepAlive", false);
         if (s != null) s.addListener(key -> {
+            if (key == null || key.equals("http.keepAlive")) HttpClient.defaultKeepAlive = s.getBool("http.keepAlive", false);
             if (key == null || key.startsWith("tls.")) CONTEXTS.clear();
             if (key == null || key.equals(DNS_FAILED)) applyRuntime(s);
         });
@@ -192,6 +194,88 @@ public final class NetworkConfig {
             rx.append(java.util.regex.Pattern.quote(piece));
         }
         return h.matches(rx.toString());
+    }
+
+    // ---- HTTP ----
+
+    private static volatile java.util.function.BiPredicate<HttpService, String> streamTest;
+
+    /** How the suite tells that a URL is listed under Streaming responses. */
+    public static void setStreamTest(java.util.function.BiPredicate<HttpService, String> test) { streamTest = test; }
+
+    /** Whether the URL is one of those listed as returning a response that does not end. */
+    public static boolean streams(HttpService svc, String path) {
+        java.util.function.BiPredicate<HttpService, String> t = streamTest;
+        try { return t != null && settings != null && t.test(svc, path); } catch (RuntimeException e) { return false; }
+    }
+
+    public static boolean eventStreamsStream() { Settings s = settings; return s == null || s.getBool("http.streaming.eventStream", true); }
+    public static boolean storesStreams()      { Settings s = settings; return s == null || s.getBool("http.streaming.store", true); }
+    public static boolean understands100()     { Settings s = settings; return s == null || s.getBool("http.100.understand", true); }
+    public static boolean removes100()         { Settings s = settings; return s != null && s.getBool("http.100.remove", false); }
+
+    /** How long an open-ended response may go quiet before it is taken as finished, in milliseconds; 0 for the socket's own timeout. */
+    public static int openEndedMs() {
+        Settings s = settings;
+        if (s == null) return 0;
+        long seconds = s.getInt("timeout.openEnded", 10);
+        return seconds <= 0 ? 0 : (int) Math.min(Integer.MAX_VALUE, seconds * 1000L);
+    }
+
+    private static final java.util.regex.Pattern REFRESH = java.util.regex.Pattern.compile("^\\s*\\d+\\s*[;,]\\s*(?:url\\s*=\\s*)?[\"']?([^\"'>\\s][^\"'>]*)", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final String QUOTED = "(?:\"([^\"]+)\"|'([^']+)')";
+    private static final java.util.regex.Pattern META = java.util.regex.Pattern.compile(
+            "<meta[^>]+http-equiv\\s*=\\s*[\"']?refresh[\"']?[^>]*content\\s*=\\s*" + QUOTED, java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final java.util.regex.Pattern META_REVERSED = java.util.regex.Pattern.compile(
+            "<meta[^>]+content\\s*=\\s*" + QUOTED + "[^>]*http-equiv\\s*=\\s*[\"']?refresh", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final java.util.regex.Pattern SCRIPT = java.util.regex.Pattern.compile(
+            "(?:window\\.|document\\.|top\\.|self\\.)?location(?:\\.href)?\\s*=\\s*[\"']([^\"']+)[\"']"
+          + "|location\\.(?:replace|assign)\\(\\s*[\"']([^\"']+)[\"']\\s*\\)");
+
+    /**
+     * Where a response redirects to, by the kinds of redirection allowed
+     * (Settings &gt; Network &gt; HTTP &gt; Allowed redirect types), or null.
+     */
+    public static String redirectTarget(HttpMessage response) {
+        Settings s = settings;
+        boolean status = s == null || s.getBool("http.redirect.3xx", true);
+        boolean any = s != null && s.getBool("http.redirect.anyLocation", false);
+        boolean refresh = s != null && s.getBool("http.redirect.refreshHeader", true);
+        boolean meta = s != null && s.getBool("http.redirect.metaRefresh", true);
+        boolean script = s != null && s.getBool("http.redirect.javascript", false);
+        if (response == null) return null;
+        int sc = response.statusCode();
+        String location = response.header("Location");
+        if (location != null && !location.isBlank() && (any || (status && sc >= 300 && sc <= 399))) return location.trim();
+        if (refresh) {
+            String h = response.header("Refresh");
+            if (h != null) {
+                java.util.regex.Matcher m = REFRESH.matcher(h);
+                if (m.find()) return m.group(1).trim();
+            }
+        }
+        if (!meta && !script) return null;
+        String type = response.header("Content-Type");
+        if (type != null && !type.toLowerCase(Locale.ROOT).contains("html")) return null;
+        byte[] body = response.body();
+        if (body == null || body.length == 0) return null;
+        // Only the start of the page is searched: a redirecting page says so at once.
+        String text = new String(body, 0, Math.min(body.length, 64 * 1024), java.nio.charset.StandardCharsets.ISO_8859_1);
+        if (meta) {
+            for (java.util.regex.Pattern p : new java.util.regex.Pattern[]{ META, META_REVERSED }) {
+                java.util.regex.Matcher m = p.matcher(text);
+                if (m.find()) {
+                    String content = m.group(1) != null ? m.group(1) : m.group(2);
+                    java.util.regex.Matcher r = REFRESH.matcher(content.replace("&amp;", "&"));
+                    if (r.find()) return r.group(1).trim();
+                }
+            }
+        }
+        if (script) {
+            java.util.regex.Matcher m = SCRIPT.matcher(text);
+            if (m.find()) return (m.group(1) != null ? m.group(1) : m.group(2)).trim();
+        }
+        return null;
     }
 
     // ---- TLS ----

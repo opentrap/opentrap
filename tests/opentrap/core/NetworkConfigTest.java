@@ -77,6 +77,54 @@ public final class NetworkConfigTest {
             Expect.isTrue(NetworkConfig.clientRow("", "other.test") == null, "no rows");
         });
 
+        Harness.test("a redirect is followed only if its kind is allowed", () -> {
+            Settings s = new Settings();
+            String[] keys = { "http.redirect.3xx", "http.redirect.anyLocation", "http.redirect.refreshHeader", "http.redirect.metaRefresh", "http.redirect.javascript" };
+            HttpMessage found = response("HTTP/1.1 302 Found\r\nLocation: /next", "");
+            HttpMessage created = response("HTTP/1.1 201 Created\r\nLocation: /made", "");
+            HttpMessage header = response("HTTP/1.1 200 OK\r\nRefresh: 0; url=/by-header", "");
+            HttpMessage meta = response("HTTP/1.1 200 OK\r\nContent-Type: text/html", "<html><head><meta http-equiv=\"refresh\" content=\"0;URL='/by-meta?a=1&amp;b=2'\"></head></html>");
+            HttpMessage script = response("HTTP/1.1 200 OK\r\nContent-Type: text/html", "<script>window.location.href = '/by-script';</script>");
+            HttpMessage json = response("HTTP/1.1 200 OK\r\nContent-Type: application/json", "{\"x\":\"location = '/not-a-page'\"}");
+            try {
+                NetworkConfig.bind(s);
+                Expect.isTrue("/next".equals(NetworkConfig.redirectTarget(found)), "3xx with Location, on by default");
+                Expect.isTrue(NetworkConfig.redirectTarget(created) == null, "any status with Location, off by default");
+                Expect.isTrue("/by-header".equals(NetworkConfig.redirectTarget(header)), "Refresh header, on by default");
+                Expect.isTrue("/by-meta?a=1&b=2".equals(NetworkConfig.redirectTarget(meta)), "meta refresh, on by default: " + NetworkConfig.redirectTarget(meta));
+                Expect.isTrue(NetworkConfig.redirectTarget(script) == null, "JavaScript-driven, off by default");
+                s.setBool("http.redirect.javascript", true);
+                s.setBool("http.redirect.anyLocation", true);
+                Expect.isTrue("/by-script".equals(NetworkConfig.redirectTarget(script)), "JavaScript-driven once allowed");
+                Expect.isTrue(NetworkConfig.redirectTarget(json) == null, "but only in a page");
+                Expect.isTrue("/made".equals(NetworkConfig.redirectTarget(created)), "any status once allowed");
+                s.setBool("http.redirect.3xx", false);
+                s.setBool("http.redirect.anyLocation", false);
+                s.setBool("http.redirect.refreshHeader", false);
+                s.setBool("http.redirect.metaRefresh", false);
+                Expect.isTrue(NetworkConfig.redirectTarget(found) == null && NetworkConfig.redirectTarget(header) == null
+                        && NetworkConfig.redirectTarget(meta) == null, "each kind can be switched off");
+            } finally { for (String k : keys) s.remove(k); NetworkConfig.bind(null); }
+        });
+
+        Harness.test("a 100 Continue is passed over for the response that follows it", () -> {
+            try (java.net.ServerSocket server = new java.net.ServerSocket(0, 1, java.net.InetAddress.getLoopbackAddress())) {
+                Thread t = new Thread(() -> {
+                    try (java.net.Socket c = server.accept()) {
+                        c.getInputStream().read(new byte[2048]);
+                        c.getOutputStream().write("HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok".getBytes());
+                        c.getOutputStream().flush();
+                    } catch (Exception ignored) { }
+                });
+                t.setDaemon(true);
+                t.start();
+                HttpMessage req = new HttpMessage("POST / HTTP/1.1\r\nHost: x\r\nExpect: 100-continue\r\nContent-Length: 1\r\n\r\na".getBytes());
+                HttpClient.Result r = new HttpClient().send(new HttpService("127.0.0.1", server.getLocalPort(), false), req, new HttpClient.Options());
+                Expect.isTrue(r.ok() && r.response.statusCode() == 200, "the real response: " + r.error);
+                Expect.isTrue(r.interim != null && new String(r.interim).startsWith("HTTP/1.1 100"), "and the interim one is kept beside it");
+            } catch (java.io.IOException e) { throw new IllegalStateException(e); }
+        });
+
         Harness.test("verification is off unless asked for, and then uses a checking context", () -> {
             Settings s = new Settings();
             try {
@@ -88,6 +136,10 @@ public final class NetworkConfigTest {
                 Expect.isTrue(NetworkConfig.verifies() && NetworkConfig.special("a.test") && checking != open, "a context of its own when verifying");
             } finally { s.remove(NetworkConfig.TLS_VERIFY); NetworkConfig.bind(null); }
         });
+    }
+
+    private static HttpMessage response(String head, String body) {
+        return new HttpMessage((head + "\r\nContent-Length: " + body.length() + "\r\n\r\n" + body).getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
     }
 
     private interface Throwing<T> { T get() throws Exception; }

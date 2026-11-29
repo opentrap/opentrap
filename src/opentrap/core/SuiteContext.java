@@ -102,6 +102,7 @@ public class SuiteContext {
 
     {
         HttpClient.setGate(this::dropReason);
+        NetworkConfig.setStreamTest((svc, path) -> !streaming.scope().isEmpty() && streaming.scope().isInScope(svc, path));
     }
     // The Organizer's shelf of saved items, persisted with the project.
     private final opentrap.organizer.OrganizerStore organizer = new opentrap.organizer.OrganizerStore();
