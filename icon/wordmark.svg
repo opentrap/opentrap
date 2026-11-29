@@ -1,9 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 392 80" width="392" height="80" role="img" aria-label="OpenTRAP">
-  <svg x="8" y="8" width="56" height="56" viewBox="3 3.5 18 18" overflow="visible">
-    <g transform="translate(-524,438)" fill="#db612f">
-      <path d="m 534,-427 -6,4.5 6,4.5 c -0.004,-0.003 0,-1.3333 0,-2 l 3,0 0,-2.1875 0,-0.8125 0,-2 -3,0 z"/>
-      <path d="m 538,-424 6,-4.5 -6,-4.5 c 0.004,0.003 0,1.3333 0,2 l -3,0 0,2.1875 0,0.8125 0,2 3,0 z"/>
-    </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 80" width="400" height="80" role="img" aria-label="Open Suite">
+  <svg x="4" y="6" width="68" height="68" viewBox="0 0 400 400">
+    <defs>
+      <g id="cloud" transform="translate(0 2.5)">
+        <circle cx="92" cy="248" r="62"/>
+        <circle cx="142" cy="190" r="58"/>
+        <circle cx="211" cy="180" r="95"/>
+        <circle cx="300" cy="241" r="69"/>
+        <rect x="92" y="200" width="208" height="110"/>
+      </g>
+      <clipPath id="left"><rect x="0" y="0" width="140" height="400"/></clipPath>
+      <clipPath id="right"><rect x="152" y="0" width="248" height="400"/></clipPath>
+    </defs>
+    <use href="#cloud" fill="#414143" clip-path="url(#left)"/>
+    <use href="#cloud" fill="#EC673A" clip-path="url(#right)"/>
   </svg>
-  <text x="74" y="54" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="52" font-weight="700" fill="#db612f" letter-spacing="-1">OpenTRAP</text>
+  <text x="84" y="56" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="52" font-weight="700" fill="#EC673A" letter-spacing="-1">Open Suite</text>
 </svg>

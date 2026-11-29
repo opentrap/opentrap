@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Report whether the tools OpenTRAP bundles have newer upstream releases.
+# Report whether the tools Open Suite bundles have newer upstream releases.
 #
 # For developers, run before a release cycle. It does not change anything; it
 # prints the pinned version, the latest upstream version, and whether an
@@ -17,7 +17,7 @@ flag() {
     else echo "up to date"; fi
 }
 
-echo "OpenTRAP bundled tool versions:"
+echo "Open Suite bundled tool versions:"
 echo
 
 # ZAP engine: latest GitHub release tag.

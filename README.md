@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="icon/wordmark.svg" alt="OpenTRAP" height="56">
+<img src="icon/wordmark.svg" alt="Open Suite" height="56">
 
 <p><strong>Open Traffic Replay and Analysis Proxy</strong><br>
 A free and open-source alternative to Burp Suite, built on the trusted OWASP ZAP engine.</p>
@@ -13,18 +13,18 @@ A free and open-source alternative to Burp Suite, built on the trusted OWASP ZAP
 </p>
 
 <p>
-<a href="https://github.com/opentrap/opentrap/releases/latest/download/opentrap-x86_64.appimage"><img src="https://img.shields.io/badge/Download-AppImage%20for%20Linux-3fb950?style=for-the-badge&logo=linux&logoColor=white" alt="Download the latest AppImage for Linux"></a>
+<a href="https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-x86_64.appimage"><img src="https://img.shields.io/badge/Download-AppImage%20for%20Linux-3fb950?style=for-the-badge&logo=linux&logoColor=white" alt="Download the latest AppImage for Linux"></a>
 &nbsp;
-<a href="https://github.com/opentrap/opentrap/stargazers"><img src="https://img.shields.io/github/stars/opentrap/opentrap?style=for-the-badge&logo=github&logoColor=white&label=Star&color=e5484d" alt="Star on GitHub"></a>
+<a href="https://github.com/scottsturrock/open-suite/stargazers"><img src="https://img.shields.io/github/stars/opensuite/opensuite?style=for-the-badge&logo=github&logoColor=white&label=Star&color=e5484d" alt="Star on GitHub"></a>
 &nbsp;
-<a href="https://github.com/opentrap/opentrap/releases/latest"><img src="https://img.shields.io/badge/All%20releases-30363d?style=for-the-badge&logo=github&logoColor=white" alt="All releases"></a>
+<a href="https://github.com/scottsturrock/open-suite/releases/latest"><img src="https://img.shields.io/badge/All%20releases-30363d?style=for-the-badge&logo=github&logoColor=white" alt="All releases"></a>
 </p>
 
 <sub><b>Share:</b>
-<a href="https://twitter.com/intent/tweet?text=OpenTRAP%2C%20an%20open-source%20web%20security%20testing%20suite&url=https%3A%2F%2Fgithub.com%2Fopentrap%2Fopentrap">X</a> &middot;
-<a href="https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fgithub.com%2Fopentrap%2Fopentrap">LinkedIn</a> &middot;
-<a href="https://www.reddit.com/submit?url=https%3A%2F%2Fgithub.com%2Fopentrap%2Fopentrap&title=OpenTRAP">Reddit</a> &middot;
-<a href="https://news.ycombinator.com/submitlink?u=https%3A%2F%2Fgithub.com%2Fopentrap%2Fopentrap&t=OpenTRAP">Hacker News</a>
+<a href="https://twitter.com/intent/tweet?text=Open Suite%2C%20an%20open-source%20web%20security%20testing%20suite&url=https%3A%2F%2Fgithub.com%2Fopensuite%2Fopensuite">X</a> &middot;
+<a href="https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fgithub.com%2Fopensuite%2Fopensuite">LinkedIn</a> &middot;
+<a href="https://www.reddit.com/submit?url=https%3A%2F%2Fgithub.com%2Fopensuite%2Fopensuite&title=Open Suite">Reddit</a> &middot;
+<a href="https://news.ycombinator.com/submitlink?u=https%3A%2F%2Fgithub.com%2Fopensuite%2Fopensuite&t=Open Suite">Hacker News</a>
 </sub>
 
 </div>
@@ -32,12 +32,12 @@ A free and open-source alternative to Burp Suite, built on the trusted OWASP ZAP
 <p align="center"><b>One command to download and run it:</b></p>
 
 ```
-wget https://github.com/opentrap/opentrap/releases/latest/download/opentrap-x86_64.appimage && chmod +x opentrap-x86_64.appimage && ./opentrap-x86_64.appimage
+wget https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-x86_64.appimage && chmod +x opensuite-x86_64.appimage && ./opensuite-x86_64.appimage
 ```
 
 <div align="center">
 
-<a href="docs/images/dashboard.png"><img src="docs/images/dashboard.png" width="100%" alt="OpenTRAP dashboard with a crawl and an audit finished, their cards showing locations found and issues by severity, and the live table of the most serious vulnerabilities found"></a>
+<a href="docs/images/dashboard.png"><img src="docs/images/dashboard.png" width="100%" alt="Open Suite dashboard with a crawl and an audit finished, their cards showing locations found and issues by severity, and the live table of the most serious vulnerabilities found"></a>
 
 <p><sub>The Dashboard after a scan: the crawl's locations and requests, the audit's findings by severity, and the most serious vulnerabilities as they were confirmed.</sub></p>
 
@@ -47,9 +47,9 @@ wget https://github.com/opentrap/opentrap/releases/latest/download/opentrap-x86_
 
 ## Free and open source
 
-OpenTRAP is free and open source software, released under the GNU AGPL v3.0 with
+Open Suite is free and open source software, released under the GNU AGPL v3.0 with
 no licence gate on anything. We stand with the organisations that make free and
-open source software possible - if OpenTRAP is useful to you, consider supporting them.
+open source software possible - if Open Suite is useful to you, consider supporting them.
 
 <p align="center">
 <a href="https://www.fsf.org/"><img src="docs/images/orgs/fsf.png" height="32" alt="Free Software Foundation"></a>
@@ -70,7 +70,7 @@ open source software possible - if OpenTRAP is useful to you, consider supportin
 The most capable intercepting proxies, such as Burp Suite, are commercial and
 closed, with their most useful features behind a paid licence. OWASP ZAP is a
 powerful open engine, but its interface is unfamiliar to the many testers who work
-proxy-first. OpenTRAP brings the two together: a familiar Burp-style workflow on
+proxy-first. Open Suite brings the two together: a familiar Burp-style workflow on
 top of the trusted OWASP ZAP detection engine, open and familiar to anyone who has
 worked with an intercepting proxy before.
 
@@ -100,33 +100,33 @@ licence.
 </td>
 <td width="50%" valign="top">
 <a href="docs/images/logger.png"><img src="docs/images/logger.png" alt="Logger tab with a filterable table of every request made by the crawl, with request and response viewers below"></a>
-<br><sub><b>Logger</b><br>A complete, filterable record of every request OpenTRAP and the scan engine make, newest first and tagged by the tool that sent it.</sub>
+<br><sub><b>Logger</b><br>A complete, filterable record of every request Open Suite and the scan engine make, newest first and tagged by the tool that sent it.</sub>
 </td>
 </tr>
 </table>
 
 More screenshots are on the
-[project site](https://opentrap.github.io/opentrap/#screenshots).
+[project site](https://scottsturrock.github.io/open-suite/#screenshots).
 
-## Help build OpenTRAP
+## Help build Open Suite
 
-OpenTRAP is a community project and contributions are welcome. If you can fix a
+Open Suite is a community project and contributions are welcome. If you can fix a
 bug, patch a rough edge, sharpen the UI, add a feature or improve the docs, your
 contribution is wanted. You do not need permission to improve it.
 
 - Every change is reviewed, merged and **credited** to its author.
 - One-line fixes are as welcome as whole new features.
 - Bug reports and concrete ideas help too.
-- Found a security problem in OpenTRAP itself? [SECURITY.md](SECURITY.md)
+- Found a security problem in Open Suite itself? [SECURITY.md](SECURITY.md)
   explains how to report it privately.
 
-If OpenTRAP is useful to you, star the repository and share it (buttons at the
+If Open Suite is useful to you, star the repository and share it (buttons at the
 top). See [CONTRIBUTING.md](CONTRIBUTING.md) to get started, then open an issue or
 a pull request.
 
 ## Roadmap
 
-OpenTRAP is built in the open, and so is its to-do list. Every feature that is
+Open Suite is built in the open, and so is its to-do list. Every feature that is
 laid out in the interface but not implemented yet is in **[ROADMAP.md](ROADMAP.md)**,
 each with a stable reference code such as `OT-INTRUDER-RESPOOL`. Using one of those
 features in the app opens a dialog that names the same code, explains how to
@@ -138,16 +138,16 @@ credit. To discuss a feature or ask for it to be prioritised, open an issue.
 
 There are no AI features on the roadmap, by design. A security tool runs in
 environments where sending traffic to a third-party model is not acceptable, so
-OpenTRAP ships none and will not add any.
+Open Suite ships none and will not add any.
 
 ## Scanning and detection
 
-Point OpenTRAP at a target and it crawls the application, maps what it finds, and
+Point Open Suite at a target and it crawls the application, maps what it finds, and
 audits it for real vulnerabilities: injection, cross-site scripting, broken access
 control, information disclosure, misconfiguration and more. Findings land in a
 clear issue view with the request, response and the matched evidence highlighted,
 ready to triage or hand straight to a developer. The detection is built on the
-proven OWASP ZAP engine, so what OpenTRAP reports holds up.
+proven OWASP ZAP engine, so what Open Suite reports holds up.
 
 Choose how hard a scan digs with a scan configuration: Lightweight, Fast,
 Balanced or Deep. Every tier tests the same ground, so they differ only in how
@@ -179,7 +179,7 @@ exposing crawl depth, attack strength, the input points tested and more.
 | **Target** | Site map tree with a padlock per host, a full filter, and the suite-wide scope (URL prefixes, or regex rules) that governs every tool and binds the scan engine |
 | **Proxy** | Intercept, filtered HTTP history, WebSocket capture, HTTP and WebSocket match and replace, per-host certificate authority |
 | **Scanner** | Configure the engine's active and passive rules (enable, disable, threshold) |
-| **Logger** | A complete record of every request OpenTRAP and the engine make |
+| **Logger** | A complete record of every request Open Suite and the engine make |
 | **Intruder** | Four attack types with payload sets and processing |
 | **Repeater** | Edit and reissue a request, one numbered tab at a time |
 | **Collaborator** | Out-of-band interaction capture for blind vulnerabilities |
@@ -193,7 +193,7 @@ Right-click any request or response to send it between tools. Settings for every
 tool live in one Settings dialog (the gear in the top bar), including session
 handling rules, the testing browser and the scan configuration library.
 
-Open or create a project when OpenTRAP starts, kick off a crawl-and-audit scan
+Open or create a project when Open Suite starts, kick off a crawl-and-audit scan
 through a step-by-step wizard, and let in-scope proxy traffic be passively
 audited as you browse.
 
@@ -202,21 +202,21 @@ audited as you browse.
 Download the one file and run it. There is nothing to install: the AppImage
 carries its own Java runtime and the scan engine inside it.
 
-**[Download the latest AppImage](https://github.com/opentrap/opentrap/releases/latest/download/opentrap-x86_64.appimage)** - this link always points at the newest release.
+**[Download the latest AppImage](https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-x86_64.appimage)** - this link always points at the newest release.
 
 Linux does not let a freshly downloaded file run until you allow it, so the
 first time you need to mark it runnable. The quickest way, no terminal needed:
 
-1. Right-click the downloaded **opentrap-x86_64.appimage** and choose **Properties**.
+1. Right-click the downloaded **opensuite-x86_64.appimage** and choose **Properties**.
 2. On the **Permissions** tab, tick **Allow executing file as a program**.
-3. Close, then **double-click** the file to launch OpenTRAP.
+3. Close, then **double-click** the file to launch Open Suite.
 
 Prefer the terminal? Three lines do the same:
 
 ```
-wget https://github.com/opentrap/opentrap/releases/latest/download/opentrap-x86_64.appimage
-chmod +x opentrap-x86_64.appimage
-./opentrap-x86_64.appimage
+wget https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-x86_64.appimage
+chmod +x opensuite-x86_64.appimage
+./opensuite-x86_64.appimage
 ```
 
 The download is complete: the Java runtime and the scan engine are inside the
@@ -227,7 +227,7 @@ so the release stays small.
 
 The fastest way to test a target is the built-in browser: on the **Proxy** tab
 click **open browser**. It launches a bundled Chromium in an isolated profile,
-already routed through the proxy and already trusting OpenTRAP's certificate
+already routed through the proxy and already trusting Open Suite's certificate
 authority, so there is nothing to configure and no certificate to install.
 
 ## Build from source
@@ -256,21 +256,21 @@ only on the build host. See `DEPENDENCIES.md`.
 ## FAQ
 
 **Is there a free, open-source alternative to Burp Suite?**
-Yes. OpenTRAP gives you the intercepting-proxy workflow Burp users know, with Proxy,
+Yes. Open Suite gives you the intercepting-proxy workflow Burp users know, with Proxy,
 Repeater, Intruder, Collaborator, Sequencer, Decoder and Comparer, under the AGPL-3.0
 with no paid tier and no feature gate.
 
-**What is the difference between OpenTRAP and OWASP ZAP?**
-OpenTRAP uses the OWASP ZAP engine for crawling and scanning, and puts a familiar,
+**What is the difference between Open Suite and OWASP ZAP?**
+Open Suite uses the OWASP ZAP engine for crawling and scanning, and puts a familiar,
 Burp-style interface and workflow on top of it. If you trust ZAP's detection but want
-a proxy-first workspace, OpenTRAP is that front end.
+a proxy-first workspace, Open Suite is that front end.
 
 **Does it have Repeater, Intruder and a Collaborator?**
 Yes, along with HTTP history, a target site map and scope, a sequencer, a decoder, a
 comparer and a full traffic logger, all in one window.
 
 **Which platforms does it run on?**
-Today OpenTRAP ships as a single self-contained Linux AppImage. It needs nothing
+Today Open Suite ships as a single self-contained Linux AppImage. It needs nothing
 installed: the Java runtime and the scan engine are inside the file.
 
 **How big do project files get?**
@@ -284,18 +284,18 @@ Project size shows where the bytes go, and Project > Save copy writes a smaller 
 with in-scope items only or fewer tools.
 
 **Is it really free?**
-Yes. OpenTRAP is released under the GNU AGPL v3.0. Every capability is open, with
+Yes. Open Suite is released under the GNU AGPL v3.0. Every capability is open, with
 nothing reserved for a paid edition.
 
 ## Licence
 
-OpenTRAP is released under the **GNU Affero General Public License v3.0**. You are
+Open Suite is released under the **GNU Affero General Public License v3.0**. You are
 free to use, study, modify and share it; if you distribute a modified version or
 run one as a network service, you release your changes under the same licence, so
 improvements stay open for everyone. The full text is in [LICENSE](LICENSE).
 
 ---
 
-<sub>OpenTRAP is independent open-source software. It bundles third-party
+<sub>Open Suite is independent open-source software. It bundles third-party
 open-source components under their respective licences; see
 [CREDITS.md](CREDITS.md).</sub>

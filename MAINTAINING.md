@@ -1,4 +1,4 @@
-# Maintaining OpenTRAP
+# Maintaining Open Suite
 
 Notes for building, releasing, and picking the project back up on a fresh clone.
 For contributing changes, see [CONTRIBUTING.md](CONTRIBUTING.md); for the bundled
@@ -23,7 +23,7 @@ re-run the matching fetch script.
 ## Build and run
 
 ```
-./build.sh      # lean dev jar  -> dist/opentrap.jar
+./build.sh      # lean dev jar  -> dist/opensuite.jar
 ./run.sh        # launch the dev jar (auto HiDPI scale; ./run.sh 2 to force)
 ./test.sh       # run the test suite
 ```
@@ -31,13 +31,13 @@ re-run the matching fetch script.
 ## Roadmap
 
 `ROADMAP.md` is generated, never edited by hand. Its single source is the registry
-of not-yet-implemented features in `src/opentrap/ui/Unbuilt.java`, which also
+of not-yet-implemented features in `src/opensuite/ui/Unbuilt.java`, which also
 drives the Roadmap tab under Discover and the dialog each placeholder opens.
 After changing the registry, rebuild and regenerate the file:
 
 ```
 ./build.sh
-java -cp build opentrap.ui.Unbuilt ROADMAP.md
+java -cp build opensuite.ui.Unbuilt ROADMAP.md
 ```
 
 Commit the regenerated file with the change, so the repository and the interface
@@ -46,7 +46,7 @@ never disagree about what is open.
 ## Release (the AppImage is the only published artefact)
 
 ```
-./package-appimage.sh    # builds the release jar, then the AppImage -> dist/opentrap-x86_64.appimage
+./package-appimage.sh    # builds the release jar, then the AppImage -> dist/opensuite-x86_64.appimage
 ```
 
 Test the AppImage by hand, then publish:
@@ -56,15 +56,15 @@ Test the AppImage by hand, then publish:
 ```
 
 - `<timestamp>` is the build **embedded in the AppImage**. `package-appimage.sh`
-  calls `release.sh`, which stamps a fresh `opentrap_<timestamp>.jar`, so the
+  calls `release.sh`, which stamps a fresh `opensuite_<timestamp>.jar`, so the
   timestamp to publish is the jar inside the AppImage, not an earlier one left in
   `dist/`. Find it with:
-  `./dist/opentrap-x86_64.appimage --appimage-extract 'usr/lib/app/*'` then
+  `./dist/opensuite-x86_64.appimage --appimage-extract 'usr/lib/app/*'` then
   `ls squashfs-root/usr/lib/app/`.
 - `publish.sh` creates the GitHub release, uploads the AppImage under the fixed
-  name `opentrap-x86_64.appimage`, marks it latest, and verifies that the
+  name `opensuite-x86_64.appimage`, marks it latest, and verifies that the
   permanent link
-  `https://github.com/opentrap/opentrap/releases/latest/download/opentrap-x86_64.appimage`
+  `https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-x86_64.appimage`
   resolves to the new tag.
 
 ## Critical: AppImage portability (glibc)
@@ -85,7 +85,7 @@ Verify portability after building: every binary in the AppImage should require n
 newer than `GLIBC_2.17`:
 
 ```
-dist/opentrap-x86_64.appimage --appimage-extract >/dev/null
+dist/opensuite-x86_64.appimage --appimage-extract >/dev/null
 find squashfs-root -type f \( -name '*.so*' -o -perm -u+x \) \
   -exec sh -c 'readelf -V "$1" 2>/dev/null | grep -oE "GLIBC_[0-9]+\.[0-9]+"' _ {} \; \
   | sort -V | tail -1
@@ -96,17 +96,17 @@ find squashfs-root -type f \( -name '*.so*' -o -perm -u+x \) \
 A few parts are non-obvious and worth knowing before changing them.
 
 **The scan engine runs as a separate process.** The release jar embeds the trimmed
-OWASP ZAP engine as a resource (`/opentrap/engine/engine.zip`, put there by
-`release.sh`). On first use `opentrap.engine.ZapEngine` extracts it once to
-`~/.opentrap/engine`, then launches it **headless as its own Java process** using
-the bundled runtime (`java.home/bin/java`). OpenTRAP never links ZAP in-process; it
-drives it over ZAP's local HTTP API (`opentrap.engine.ZapApi`, e.g.
+OWASP ZAP engine as a resource (`/opensuite/engine/engine.zip`, put there by
+`release.sh`). On first use `opensuite.engine.ZapEngine` extracts it once to
+`~/.opensuite/engine`, then launches it **headless as its own Java process** using
+the bundled runtime (`java.home/bin/java`). Open Suite never links ZAP in-process; it
+drives it over ZAP's local HTTP API (`opensuite.engine.ZapApi`, e.g.
 `http://127.0.0.1:8090`). This is why the bundled runtime must keep `bin/java` and
 a full module set: the engine is a second JVM, not a library call.
 
 **The engine is bound to the suite scope through a context.** Before each scan
-job, `opentrap.engine.ZapScanner.applyScope` rebuilds one engine context
-("OpenTRAP scope") from the current `Scope` rules, each rule turned into a
+job, `opensuite.engine.ZapScanner.applyScope` rebuilds one engine context
+("Open Suite scope") from the current `Scope` rules, each rule turned into a
 whole-URL regex by `Scope.Rule.urlRegex`, flags it as the engine's scope, and
 starts the crawler, the AJAX crawler and the active scan inside it. The engine
 refuses a seed outside the context and never requests or attacks anything the
@@ -120,38 +120,38 @@ recorded it already. The read position lives on the shared `ZapEngine`, so a
 second scan carries on from where the first stopped.
 
 **The testing browser is not bundled in the release.** It is large (~680 MB), so
-the release stays small. `opentrap.proxy.EmbeddedBrowser` uses a Chromium found in
+the release stays small. `opensuite.proxy.EmbeddedBrowser` uses a Chromium found in
 the product `browser/` folder (populated by `fetch-browser.sh`, or by the optional
 in-app download) or one already on the system `PATH`. It launches with an isolated
-profile under `~/.opentrap/browser`, pointed at the proxy
+profile under `~/.opensuite/browser`, pointed at the proxy
 (`--proxy-server=http://127.0.0.1:<port>`) and trusting the proxy CA, so TLS
 interception works with nothing to configure. It is launched with its own window
-class (`--class=opentrap-browser`), and `opentrap.proxy.BrowserDesktopEntry`
+class (`--class=opensuite-browser`), and `opensuite.proxy.BrowserDesktopEntry`
 installs a hidden desktop entry plus an icon set under `~/.local/share` that the
 desktop maps to that class. Panels that take the icon a window advertises
 itself (XFCE, Cinnamon, most X11 taskbars) ignore that mapping, so
-`opentrap.proxy.BrowserWindowIcon` also watches the browser process and rewrites
+`opensuite.proxy.BrowserWindowIcon` also watches the browser process and rewrites
 the `_NET_WM_ICON` property of every window of that class, through `xprop`, as
-each one opens. Either way the taskbar shows OpenTRAP's own orange globe rather
+each one opens. Either way the taskbar shows Open Suite's own orange globe rather
 than the browser vendor's logo; only windows of that class are ever touched.
 The browser is launched with `--ozone-platform=x11` on purpose: from Chrome 140
 it picks Wayland automatically on a Wayland desktop, and as a native Wayland
 client it pushes its vendor icon to the compositor itself (Chrome 135+) and does
 not carry the class, so nothing above would attach. Through XWayland it does.
-The helper's activity is recorded in `~/.opentrap/browser/window-icon.log`.
+The helper's activity is recorded in `~/.opensuite/browser/window-icon.log`.
 
 **HiDPI scaling works by relaunching the JVM.** Java fixes `sun.java2d.uiScale` at
 startup, so the UI scales uniformly only if the factor is set before any window is
-built. `opentrap.ui.UiScale` picks the factor (the `-Dopentrap.scale` flag, else the
+built. `opensuite.ui.UiScale` picks the factor (the `-Dopensuite.scale` flag, else the
 saved preference, else a value detected from the screen) and, when it differs from
 the running JVM, relaunches a fresh JVM with the factor applied via
 `JAVA_TOOL_OPTIONS`. Inside the AppImage that relaunch is avoided: `AppRun` calls
-`OpenTRAP --print-scale` (a headless probe that prints the factor and exits) and
+`Open Suite --print-scale` (a headless probe that prints the factor and exits) and
 sets the scale up front, because relaunching would tear down the AppImage mount and
 kill the app.
 
 **A project file is one serialised object graph in a zip, and it is slimmed on the
-way out.** `opentrap.ui.StateIO` writes format version 6: the history, scope,
+way out.** `opensuite.ui.StateIO` writes format version 6: the history, scope,
 settings, session state, organizer, issues, tool states and scan cards. Every
 version from 1 still opens. On write, `StateIO.historyToSave` filters the history
 by the `SaveOptions` (scope, tools) and calls `LogEntry.slim`: an entry tagged with
@@ -172,7 +172,7 @@ startup, so both launchers (`AppRun` written by `package-appimage.sh`, and
 has not set it already. The in-app scale relaunch inherits the environment.
 
 **The build identifier is the jar manifest version.** `release.sh` stamps
-`Implementation-Version` with the UTC build timestamp; `opentrap.ui.Main.VERSION`
+`Implementation-Version` with the UTC build timestamp; `opensuite.ui.Main.VERSION`
 reads it back (a dev build reports `dev`). It appears in the title bar and About
 box, and it is the release tag.
 
@@ -184,14 +184,14 @@ box, and it is the release tag.
 - **The AppImage requires glibc 2.17 or newer** (see above), which covers
   mainstream distributions from roughly 2014 onward.
 - **The testing browser is a separate, optional download**, not part of the
-  release; without it OpenTRAP falls back to a system Chromium if one is installed.
-- **Local state lives in `~/.opentrap/`** (the extracted engine, the browser
+  release; without it Open Suite falls back to a system Chromium if one is installed.
+- **Local state lives in `~/.opensuite/`** (the extracted engine, the browser
   profile, saved settings). Deleting it returns the app to first-run behaviour.
 
 ## Where things are
 
-- `src/opentrap/` - application source (Java)
-- `icon/opentrap.svg`, `src/opentrap/ui/icons/` - the logo (README, launcher, app window)
+- `src/opensuite/` - application source (Java)
+- `icon/opensuite.svg`, `src/opensuite/ui/icons/` - the logo (README, launcher, app window)
 - `docs/` - the GitHub Pages site (`index.md`) and README screenshots (`images/`)
 - `tools/versions` - pinned versions of the JDK, ZAP engine, testing browser and vendored libraries
 - `lib/` - vendored compile-time libraries (BouncyCastle, Brotli decoder)

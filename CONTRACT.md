@@ -1,4 +1,4 @@
-# OpenTRAP module contract
+# Open Suite module contract
 
 Source root `src` in the repository root. Compile check, from the repository
 root: `javac -d build -cp "lib/*:build" $(find src -name '*.java')`
@@ -9,7 +9,7 @@ BouncyCastle (already used by the proxy only).
 ## Implement this
 
 ```java
-package opentrap.core;
+package opensuite.core;
 public interface ToolModule {
     String name();                       // lower-case tab caption
     ToolModule.Tab[] tabs();             // one entry = no inner tab bar
@@ -21,7 +21,7 @@ public interface ToolModule {
 }
 ```
 
-## opentrap.core.SuiteContext  (passed to init)
+## opensuite.core.SuiteContext  (passed to init)
 
 ```java
 MessageStore store();        Scope scope();       Settings settings();
@@ -39,7 +39,7 @@ interface SiteMapListener { void siteMapChanged(LogEntry e); }
 interface ScopeListener { void scopeChanged(); }
 ```
 
-## opentrap.core.HttpMessage
+## opensuite.core.HttpMessage
 
 Always retains raw bytes; parsing is advisory.
 ```java
@@ -54,13 +54,13 @@ int statusCode();  String statusText();  String contentType();  String mimeType(
 List<Param> parameters();  boolean hasParameters();
 ```
 
-`opentrap.core.Param`: `String name(); String value(); Param.Type type(); int nameStart(); int nameEnd(); int valueStart(); int valueEnd(); String typeLabel();`
+`opensuite.core.Param`: `String name(); String value(); Param.Type type(); int nameStart(); int nameEnd(); int valueStart(); int valueEnd(); String typeLabel();`
 `Param.Type` = URL, BODY, COOKIE, MULTIPART, XML, JSON, HEADER.
 
-## opentrap.core.HttpService
+## opensuite.core.HttpService
 `new HttpService(String host,int port,boolean secure)`; `host() port() secure() protocol() url()`; `HttpService.parse(String url)`.
 
-## opentrap.core.HttpClient
+## opensuite.core.HttpClient
 ```java
 HttpClient.Options o = new HttpClient.Options();
   // connectTimeoutMs readTimeoutMs updateContentLength unpackGzip followRedirects maxRedirects
@@ -68,27 +68,27 @@ HttpClient.Result r = new HttpClient().send(svc, requestMessage, o);
   // r.ok() r.response (HttpMessage) r.error (String) r.millis r.remoteIp r.redirectsFollowed
 ```
 
-## opentrap.core.LogEntry
+## opensuite.core.LogEntry
 `number() tool() service() request() response() time() url() pathAndQuery() status() responseLen() mimeType() title() error() durationMillis() notes() highlight() edited() remoteIp()`
 setters: `setResponse setRequest setError setDurationMillis setNotes setHighlight setEdited setRemoteIp`.
 Construct: `new LogEntry(String tool, HttpService svc, HttpMessage request)`.
 
-## opentrap.core.MessageStore
+## opensuite.core.MessageStore
 `add(LogEntry) all() size() get(i) clear() remove(e) replaceAll(list) addListener(MessageStore.Listener)`
 `interface Listener { void entryAdded(LogEntry e); void entryUpdated(LogEntry e); }`
 
-## opentrap.core.WebSocketStore
+## opensuite.core.WebSocketStore
 `add(WebSocketMessage) all() recent(n) size() get(i) clear() replaceAll(list) addListener(WebSocketStore.Listener)`
 `interface Listener { void messageAdded(WebSocketMessage m); default messageRemoved(m) reloaded(list) }`
 
-## opentrap.core.Scope
+## opensuite.core.Scope
 `boolean isInScope(HttpService svc, String path)`, `isInScope(LogEntry)`, `include()`, `exclude()` (List<Scope.Rule>), `includeUrl(svc,path,wholeHost)`, `excludeUrl(...)`.
 
-## opentrap.core.Bytes
+## opensuite.core.Bytes
 `indexOf concat slice str(byte[]) bytes(String) lines(String) isPrintableText toHex`
 `Bytes.str` / `Bytes.bytes` use ISO-8859-1 so byte round-trips are lossless. Use them, never `new String(b)`.
 
-## opentrap.ui.Ui  (use these so everything looks consistent)
+## opensuite.ui.Ui  (use these so everything looks consistent)
 ```java
 Ui.PLAIN Ui.BOLD Ui.MONO Ui.HEADING            // fonts
 Ui.ACCENT Ui.GRID Ui.ERROR_RED Ui.ZEBRA        // colours
@@ -100,7 +100,7 @@ Ui.filterBar(JButton, comps...)                  // shared-height filter or sear
 Ui.styleTable(JTable) Ui.setWidths(JTable,int...) Ui.scroll(Component) Ui.truncate(s,max)
 ```
 
-## opentrap.ui.MessageEditor
+## opensuite.ui.MessageEditor
 ```java
 new MessageEditor(ctx, MessageEditor.REQUEST, editable)    // views: raw params headers hex
 new MessageEditor(ctx, MessageEditor.RESPONSE, editable)   // views: raw headers hex render
@@ -111,7 +111,7 @@ void addActionProvider(ActionProvider p);  JPopupMenu buildMenu();  void selectV
 ```
 It already provides the "send to <tool>" menu from `ctx.sinkNames()`.
 
-## opentrap.ui.OptionsPage
+## opensuite.ui.OptionsPage
 ```java
 OptionsPage p = new OptionsPage();
 p.section("heading", component1, component2, ...);   // stacked, rule between sections
@@ -120,11 +120,11 @@ OptionsPage.fieldRow("label", jTextField, "suffix");
 OptionsPage.indent(component, px);
 ```
 
-## opentrap.ui.ScopeEditor
+## opensuite.ui.ScopeEditor
 `new ScopeEditor(ctx, ctx.scope())` or any other Scope instance.
 
 ## Rules
-- Package per tool: `opentrap.decoder`, `opentrap.comparer`, etc. One public class implementing `ToolModule`.
+- Package per tool: `opensuite.decoder`, `opensuite.comparer`, etc. One public class implementing `ToolModule`.
 - No `System.exit`, no static mutable singletons, no printing to stdout.
 - Long work goes on a background thread; touch Swing only via `SwingUtilities.invokeLater`.
 - Register a sink in `init` if your tool can receive messages: `ctx.registerSink("decoder", (svc,req,resp,cap) -> {...})`.

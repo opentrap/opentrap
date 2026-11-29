@@ -1,35 +1,25 @@
 # Icon credits
 
-The OpenTRAP application icon (`icon/opentrap.svg` and the rasterised copies
-under `src/opentrap/ui/icons/`) is based on the **knemo-monitor** icon from the
-**Flat Remix** icon theme.
-
-- Author: Daniel Ruiz de Alegria
-- Source: https://github.com/daniruiz/flat-remix
-- Licence: GNU General Public License v3
-
-The only modification is pinning the fill colour to the theme's orange so the icon
-stays visible on any desktop colour scheme instead of being recoloured by it.
-
-Flat Remix is GPL-3.0, which is compatible with OpenTRAP's AGPL-3.0 licence. In
-line with the GPL, this credit and the licence are retained. The full GPL-3.0
-text is at https://www.gnu.org/licenses/gpl-3.0.html and is also shipped with
-most systems under `/usr/share/common-licenses/GPL-3`.
+The Open Suite application icon (`icon/opensuite.svg`, the wordmark and the
+rasterised copies under `src/opensuite/ui/icons/`) is the project's own drawing:
+a cloud in two tones, dark grey on the left and orange on the right. It is
+released under the same licence as the rest of the project.
 
 # Bundled tools
 
-OpenTRAP drives these external tools, fetched on demand into the product rather
+Open Suite drives these external tools, fetched on demand into the product rather
 than packed into the jar:
 
 - **OWASP ZAP** (Zed Attack Proxy), by the ZAP dev team / Checkmarx, licensed
-  Apache 2.0. Source: https://github.com/zaproxy/zaproxy. OpenTRAP runs ZAP with
+  Apache 2.0. Source: https://github.com/zaproxy/zaproxy. Open Suite runs ZAP with
   no user interface, as a headless scan engine on the loopback: its crawler
-  (spider) and active-scan rules power OpenTRAP's crawl and audit, and its
-  findings are mapped into OpenTRAP's own issue model and shown in OpenTRAP's UI.
+  (spider) and active-scan rules power Open Suite's crawl and audit, and its
+  findings are mapped into Open Suite's own issue model and shown in Open Suite's UI.
   Nothing of ZAP's interface is shown to the user. The engine is fetched by
-  `fetch-zap.sh`. Apache 2.0 is compatible with OpenTRAP's AGPL-3.0 licence.
+  `fetch-zap.sh`. Apache 2.0 is compatible with Open Suite's AGPL-3.0 licence.
 - **Chromium**, the embedded testing browser, BSD-licensed open-source build,
-  fetched by `fetch-browser.sh`.
+  fetched by `fetch-browser.sh`, or by the application itself the first time
+  the browser is opened on a machine that has none.
 
 # Organisation logos
 
@@ -47,6 +37,6 @@ their respective owners.
 
 # Contributors
 
-OpenTRAP is built by its community, and every contribution is credited. The
+Open Suite is built by its community, and every contribution is credited. The
 list of contributors and issue reporters lives in
 [CONTRIBUTORS.md](CONTRIBUTORS.md), which is the single place it is kept.

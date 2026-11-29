@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Build a single-file, self-contained OpenTRAP AppImage for Linux.
+# Build a single-file, self-contained Open Suite AppImage for Linux.
 #
-# The result (dist/opentrap-x86_64.appimage) bundles a Java runtime and the scan
+# The result (dist/opensuite-x86_64.appimage) bundles a Java runtime and the scan
 # engine, so a user downloads one file and runs it, with nothing installed, no
 # Java, no terminal. It works across distributions.
 #
@@ -22,13 +22,13 @@ export PATH="$DIR/jdk/bin:$PATH"
 
 echo ">> building the self-contained release jar"
 ./release.sh
-JAR="$(ls -t dist/opentrap_*.jar | head -1)"
+JAR="$(ls -t dist/opensuite_*.jar | head -1)"
 JARNAME="$(basename "$JAR")"
 
 # appimagetool is executed as part of this build, so it is fetched pinned to
 # the version and sha256 in tools/versions and cached per version under
-# ~/.cache/opentrap. An unverified download is never run.
-AIT="$HOME/.cache/opentrap/appimagetool-x86_64-${APPIMAGETOOL_VERSION}.AppImage"
+# ~/.cache/opensuite. An unverified download is never run.
+AIT="$HOME/.cache/opensuite/appimagetool-x86_64-${APPIMAGETOOL_VERSION}.AppImage"
 if [ ! -x "$AIT" ]; then
     echo ">> fetching appimagetool ${APPIMAGETOOL_VERSION}"
     mkdir -p "$(dirname "$AIT")"
@@ -58,17 +58,17 @@ rm -rf build/runtime/lib/src.zip build/runtime/include build/runtime/man \
        build/runtime/demo build/runtime/sample build/runtime/jmods
 
 echo ">> jpackage: self-contained app image using that runtime"
-jpackage --type app-image --name OpenTRAP \
-    --input build/otin --main-jar "$JARNAME" --main-class opentrap.ui.Main \
-    --icon src/opentrap/ui/icons/opentrap_256.png \
+jpackage --type app-image --name OpenSuite \
+    --input build/otin --main-jar "$JARNAME" --main-class opensuite.ui.Main \
+    --icon src/opensuite/ui/icons/opensuite_256.png \
     --runtime-image build/runtime --java-options "-XX:MaxRAMPercentage=50 -XX:+UseG1GC -XX:G1PeriodicGCInterval=300000" \
     --dest build/appimage
 
 echo ">> assembling AppDir (with a scale-probing launcher)"
 rm -rf AppDir
 mkdir -p AppDir/usr
-cp -a build/appimage/OpenTRAP/. AppDir/usr/
-cp src/opentrap/ui/icons/opentrap_256.png AppDir/opentrap.png
+cp -a build/appimage/OpenSuite/. AppDir/usr/
+cp src/opensuite/ui/icons/opensuite_256.png AppDir/opensuite.png
 # The launcher picks a HiDPI scale with a quick headless probe and sets it before
 # the real JVM starts. This matters inside an AppImage: the in-app relaunch the
 # plain jar uses to apply the scale would tear down the AppImage mount and kill
@@ -87,33 +87,33 @@ if [ -z "${_JAVA_AWT_WM_NONREPARENTING+x}" ]; then
     esac
   done
 fi
-SCALE="$("$HERE/usr/bin/OpenTRAP" --print-scale 2>/dev/null | tr -d '[:space:]')"
+SCALE="$("$HERE/usr/bin/OpenSuite" --print-scale 2>/dev/null | tr -d '[:space:]')"
 case "$SCALE" in
-  1.25|1.5|2|2.0|3|3.0) export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:+$JAVA_TOOL_OPTIONS }-Dsun.java2d.uiScale=$SCALE -Dopentrap.scaled=$SCALE" ;;
+  1.25|1.5|2|2.0|3|3.0) export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:+$JAVA_TOOL_OPTIONS }-Dsun.java2d.uiScale=$SCALE -Dopensuite.scaled=$SCALE" ;;
 esac
 # Settings > Suite > Performance > Maximum memory usage: a custom limit is left
 # in this file as a number of megabytes. Without it, half of system memory.
-if [ -r "$HOME/.opentrap/memory-mb" ]; then
-  MB="$(tr -cd '0-9' < "$HOME/.opentrap/memory-mb" | cut -c1-7)"
+if [ -r "$HOME/.opensuite/memory-mb" ]; then
+  MB="$(tr -cd '0-9' < "$HOME/.opensuite/memory-mb" | cut -c1-7)"
   if [ -n "$MB" ] && [ "$MB" -ge 256 ]; then export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:+$JAVA_TOOL_OPTIONS }-Xmx${MB}m"; fi
 fi
-exec "$HERE/usr/bin/OpenTRAP" "$@"
+exec "$HERE/usr/bin/OpenSuite" "$@"
 RUN
 chmod +x AppDir/AppRun
-cat > AppDir/OpenTRAP.desktop <<'DESK'
+cat > AppDir/OpenSuite.desktop <<'DESK'
 [Desktop Entry]
 Type=Application
-Name=OpenTRAP
+Name=Open Suite
 Comment=Open web security testing proxy
-Exec=OpenTRAP
-Icon=opentrap
+Exec=OpenSuite
+Icon=opensuite
 Categories=Development;Network;Security;
 Terminal=false
 DESK
 
 echo ">> packing the AppImage"
-ARCH=x86_64 "$AIT" --appimage-extract-and-run AppDir dist/opentrap-x86_64.appimage
+ARCH=x86_64 "$AIT" --appimage-extract-and-run AppDir dist/opensuite-x86_64.appimage
 
 echo
-echo "Built dist/opentrap-x86_64.appimage"
-echo "Run it with:  chmod +x dist/opentrap-x86_64.appimage && ./dist/opentrap-x86_64.appimage"
+echo "Built dist/opensuite-x86_64.appimage"
+echo "Run it with:  chmod +x dist/opensuite-x86_64.appimage && ./dist/opensuite-x86_64.appimage"

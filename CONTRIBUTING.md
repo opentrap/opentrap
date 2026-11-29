@@ -1,6 +1,6 @@
-# Contributing to OpenTRAP
+# Contributing to Open Suite
 
-Thanks for considering a contribution. OpenTRAP is a community project and changes
+Thanks for considering a contribution. Open Suite is a community project and changes
 of any size are welcome, from a one-line fix to a whole tool.
 
 ## How to contribute a change
@@ -12,9 +12,9 @@ Changes come in as pull requests from your own fork of the repository.
 2. **Clone your fork** and add the main repository as `upstream`, so you can
    keep your copy current:
 
-       git clone https://github.com/<your-user>/opentrap.git
-       cd opentrap
-       git remote add upstream https://github.com/opentrap/opentrap.git
+       git clone https://github.com/<your-user>/opensuite.git
+       cd opensuite
+       git remote add upstream https://github.com/scottsturrock/open-suite.git
 
 3. **Create a branch** for the change, starting from an up-to-date `main`:
 
@@ -28,7 +28,7 @@ Changes come in as pull requests from your own fork of the repository.
 
        git push -u origin my-change
 
-6. **Open a pull request** from that branch to `main` on `opentrap/opentrap`.
+6. **Open a pull request** from that branch to `main` on `opensuite/opensuite`.
    After the push, GitHub shows a "Compare & pull request" button on your fork.
    Say what the change does and why.
 
@@ -44,7 +44,7 @@ naming, comment density and idioms. Do not reformat unrelated code.
 
 ## Building
 
-    ./build.sh      # compiles src/ and repacks dist/opentrap.jar
+    ./build.sh      # compiles src/ and repacks dist/opensuite.jar
     ./run.sh        # launches the app
     ./test.sh       # compiles and runs the test suite
 
@@ -60,14 +60,14 @@ bundled tools are pinned and updated across releases, and run
 
 ## How the code is organised
 
-The source lives under `src/opentrap/`:
+The source lives under `src/opensuite/`:
 
 - `core` - shared services: the suite context, message store, scope, scan tasks,
   issues, HTTP primitives.
 - `engine` - drives the bundled OWASP ZAP scan engine, run headless: starting it,
-  running crawl-and-audit, mapping ZAP's findings into OpenTRAP issues and its
+  running crawl-and-audit, mapping ZAP's findings into Open Suite issues and its
   traffic into the logger, and configuring ZAP's rules. All detection is ZAP's;
-  OpenTRAP keeps none of its own.
+  Open Suite keeps none of its own.
 - `ui` - the main window, menus, shared Swing helpers, HiDPI scaling, bootstrap.
 - `proxy` - the intercepting proxy, the per-host certificate authority, and the
   embedded browser launcher.
@@ -79,7 +79,7 @@ The source lives under `src/opentrap/`:
 
 ## Architecture at a glance
 
-OpenTRAP is a shell that hosts independent tools around one shared context.
+Open Suite is a shell that hosts independent tools around one shared context.
 
 - **`SuiteContext` is the hub.** It holds the state every tool reads and writes:
   the message store (all captured traffic), the target scope, settings, the issue
@@ -89,7 +89,7 @@ OpenTRAP is a shell that hosts independent tools around one shared context.
   `Bootstrap.registerTools` in tab order.
 - **Traffic flows one way.** The proxy captures an exchange into `ctx.store()`;
   the store notifies listeners; the site map, logger and dashboard update from it.
-- **Scanning is delegated to the engine** (`opentrap.engine`), which crawls and
+- **Scanning is delegated to the engine** (`opensuite.engine`), which crawls and
   audits and returns findings mapped into `ctx`'s issue list.
 - **`Ui` holds the shared Swing helpers and look and feel**, so every tool matches.
 
@@ -97,15 +97,15 @@ To understand any tool, read its `*Tool.java`: that one file is the whole of it.
 
 ## Add a tool in a few minutes
 
-A tool is one class implementing `opentrap.core.ToolModule`, plus one line in
+A tool is one class implementing `opensuite.core.ToolModule`, plus one line in
 `Bootstrap`. This is a complete, working tool:
 
 ```java
-package opentrap.hello;
+package opensuite.hello;
 
-import opentrap.core.SuiteContext;
-import opentrap.core.ToolModule;
-import opentrap.ui.Ui;
+import opensuite.core.SuiteContext;
+import opensuite.core.ToolModule;
+import opensuite.ui.Ui;
 import javax.swing.*;
 
 public class HelloTool implements ToolModule {
@@ -119,10 +119,10 @@ public class HelloTool implements ToolModule {
 }
 ```
 
-Register it in `src/opentrap/ui/Bootstrap.java`:
+Register it in `src/opensuite/ui/Bootstrap.java`:
 
 ```java
-frame.register(new opentrap.hello.HelloTool());
+frame.register(new opensuite.hello.HelloTool());
 ```
 
 Then `./build.sh && ./run.sh`, and a "hello" tab appears. That is the whole
@@ -136,7 +136,7 @@ scope, issues) is on `SuiteContext`.
   is laid out in the interface but not built yet, each with a reference code such
   as `OT-INTRUDER-RESPOOL`; the Discover > Roadmap tab shows the same list in the
   app. Quote the code in your pull request title. When you implement one, remove
-  its entry from the registry in `src/opentrap/ui/Unbuilt.java`, take the
+  its entry from the registry in `src/opensuite/ui/Unbuilt.java`, take the
   placeholder out of the tool, and regenerate the file (see MAINTAINING.md).
 - **Deeper ZAP engine integration.** Surface more of the engine through the UI:
   the AJAX spider for single-page apps, active-rule and scan-policy configuration,

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <title>Open Suite</title>
+  <defs>
+    <g id="cloud" transform="translate(0 2.5)">
+      <circle cx="92" cy="248" r="62"/>
+      <circle cx="142" cy="190" r="58"/>
+      <circle cx="211" cy="180" r="95"/>
+      <circle cx="300" cy="241" r="69"/>
+      <rect x="92" y="200" width="208" height="110"/>
+    </g>
+    <clipPath id="left"><rect x="0" y="0" width="140" height="400"/></clipPath>
+    <clipPath id="right"><rect x="152" y="0" width="248" height="400"/></clipPath>
+  </defs>
+  <use href="#cloud" fill="#414143" clip-path="url(#left)"/>
+  <use href="#cloud" fill="#EC673A" clip-path="url(#right)"/>
+</svg>

@@ -7,7 +7,7 @@
 /browser/
 
 # Local app data, if ever created inside the tree
-/.opentrap/
+/.opensuite/
 
 # Saved project files: full request/response history including session
 # cookies and tokens. Never commit one.

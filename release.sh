@@ -3,9 +3,9 @@
 #
 # Unlike build.sh (a lean ~10 MB dev jar), this embeds the trimmed OWASP ZAP scan
 # engine inside the jar as a resource. On first run the app extracts it once to
-# ~/.opentrap/engine and runs it headless, so the single jar is self-contained:
-# download one file, `java -jar opentrap.jar`, and scanning works. The local
-# file keeps the timestamp in its name; publish.sh uploads it as opentrap.jar.
+# ~/.opensuite/engine and runs it headless, so the single jar is self-contained:
+# download one file, `java -jar opensuite.jar`, and scanning works. The local
+# file keeps the timestamp in its name; publish.sh uploads it as opensuite.jar.
 #
 # The build is identified by a UTC timestamp (YYYYMMDD-HHMMSS) used for both the
 # filename and the jar's Implementation-Version, which the app shows in its title.
@@ -36,8 +36,8 @@ echo "Compiling..."
 javac -d build -cp "lib/*:build" $(find src -name '*.java')
 
 echo "Copying resources..."
-mkdir -p build/opentrap/ui/icons
-cp src/opentrap/ui/icons/*.png build/opentrap/ui/icons/ 2>/dev/null || true
+mkdir -p build/opensuite/ui/icons
+cp src/opensuite/ui/icons/*.png build/opensuite/ui/icons/ 2>/dev/null || true
 
 echo "Unpacking vendored jars..."
 ( cd build && for j in ../lib/*.jar; do jar xf "$j"; done
@@ -45,19 +45,19 @@ echo "Unpacking vendored jars..."
 
 if ls engine/zap-*.jar >/dev/null 2>&1; then
     echo "Embedding scan engine..."
-    mkdir -p build/opentrap/engine
-    ( cd engine && zip -qr -1 "$DIR/build/opentrap/engine/engine.zip" . )
+    mkdir -p build/opensuite/engine
+    ( cd engine && zip -qr -1 "$DIR/build/opensuite/engine/engine.zip" . )
     ZV="$(ls engine/zap-*.jar | head -1 | sed -E 's#.*/zap-([0-9.]+)\.jar#\1#')"
-    printf '%s' "$ZV" > build/opentrap/engine/VERSION
-    echo "  engine $ZV embedded ($(du -h build/opentrap/engine/engine.zip | cut -f1))"
+    printf '%s' "$ZV" > build/opensuite/engine/VERSION
+    echo "  engine $ZV embedded ($(du -h build/opensuite/engine/engine.zip | cut -f1))"
 else
     echo "WARNING: no engine/ present. Run ./fetch-zap.sh first, or the release jar"
     echo "         will fall back to a system ZAP at runtime if one is installed."
 fi
 
-printf 'Main-Class: opentrap.ui.Main\nImplementation-Version: %s\n' "$TS" > /tmp/opentrap-manifest.txt
-OUT="dist/opentrap_${TS}.jar"
-jar cfm "$OUT" /tmp/opentrap-manifest.txt -C build .
+printf 'Main-Class: opensuite.ui.Main\nImplementation-Version: %s\n' "$TS" > /tmp/opensuite-manifest.txt
+OUT="dist/opensuite_${TS}.jar"
+jar cfm "$OUT" /tmp/opensuite-manifest.txt -C build .
 
 echo
 echo "Built $OUT ($(du -h "$OUT" | cut -f1))"

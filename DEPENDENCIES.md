@@ -1,6 +1,6 @@
 # Bundled tools and dependencies
 
-OpenTRAP drives a few external tools and vendors a couple of libraries. This is
+Open Suite drives a few external tools and vendors a couple of libraries. This is
 how they are tracked and kept current across release cycles. It is for
 developers; a user never has to think about it.
 
@@ -13,13 +13,13 @@ developers; a user never has to think about it.
 | BouncyCastle (CA) | `tools/versions` | `lib/` | jar in `lib/` | MIT |
 | Brotli decoder | `tools/versions` | `lib/` | jar in `lib/` | MIT |
 
-ZAP is the crawl and active-scan engine: OpenTRAP runs it **headless** (no UI)
+ZAP is the crawl and active-scan engine: Open Suite runs it **headless** (no UI)
 as a child process on the loopback and drives it over its JSON API, mapping its
-findings into OpenTRAP's own issue model. The user never sees ZAP. It is fetched
-on demand (the Core package, no bundled JRE, since OpenTRAP runs on a JVM) rather
+findings into Open Suite's own issue model. The user never sees ZAP. It is fetched
+on demand (the Core package, no bundled JRE, since Open Suite runs on a JVM) rather
 than packed into the jar. Chromium is the embedded testing browser. BouncyCastle
 and the Brotli decoder are small jars vendored under `lib/` and unpacked into
-`dist/opentrap.jar` by the build.
+`dist/opensuite.jar` by the build.
 
 ## Single source of truth
 

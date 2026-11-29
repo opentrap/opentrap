@@ -17,8 +17,8 @@ echo "Compiling..."
 mapfile -t SRCS < <(find src -name '*.java')
 javac -d build -cp "lib/*:build" "${SRCS[@]}"
 echo "Copying resources..."
-mkdir -p build/opentrap/ui/icons
-cp src/opentrap/ui/icons/*.png build/opentrap/ui/icons/ 2>/dev/null || true
+mkdir -p build/opensuite/ui/icons
+cp src/opensuite/ui/icons/*.png build/opensuite/ui/icons/ 2>/dev/null || true
 echo "Unpacking BouncyCastle into the jar..."
 cd build
 for j in ../lib/*.jar; do jar xf "$j"; done
@@ -26,6 +26,6 @@ rm -rf META-INF/*.SF META-INF/*.DSA META-INF/*.RSA 2>/dev/null || true
 cd ..
 MANIFEST="$(mktemp)"
 trap 'rm -f "$MANIFEST"' EXIT
-echo "Main-Class: opentrap.ui.Main" > "$MANIFEST"
-jar cfm dist/opentrap.jar "$MANIFEST" -C build .
-echo "Built dist/opentrap.jar ($(du -h dist/opentrap.jar | cut -f1))"
+echo "Main-Class: opensuite.ui.Main" > "$MANIFEST"
+jar cfm dist/opensuite.jar "$MANIFEST" -C build .
+echo "Built dist/opensuite.jar ($(du -h dist/opensuite.jar | cut -f1))"

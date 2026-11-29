@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Download the OWASP ZAP engine that OpenTRAP drives as its crawl + audit backend.
+# Download the OWASP ZAP engine that Open Suite drives as its crawl + audit backend.
 #
-# OpenTRAP runs ZAP (Apache 2.0, by the ZAP dev team / Checkmarx) with NO user
+# Open Suite runs ZAP (Apache 2.0, by the ZAP dev team / Checkmarx) with NO user
 # interface, purely as a headless scan engine on the loopback. Nothing of ZAP is
-# shown to the user; its crawler and active scanner power OpenTRAP's own UI. See
+# shown to the user; its crawler and active scanner power Open Suite's own UI. See
 # CREDITS.md for attribution.
 #
 # This fetches the pinned version into engine/. Updating to a new ZAP release is
 # just: bump ZAP_VERSION in tools/versions, re-run this. The Core package is used
-# (no bundled JRE) because OpenTRAP already runs on a JVM.
+# (no bundled JRE) because Open Suite already runs on a JVM.
 set -euo pipefail
 DIR="$(cd "$(dirname "$0")" && pwd)"
 DEST="$DIR/engine"
@@ -49,7 +49,7 @@ inner="$(ls -d "$tmp"/ZAP_* 2>/dev/null | head -1)"
 rm -rf "$DEST"; mkdir -p "$DEST"
 cp -a "$inner"/. "$DEST"/
 
-# Keep only the add-ons OpenTRAP actually drives (active + passive scan rules, the
+# Keep only the add-ons Open Suite actually drives (active + passive scan rules, the
 # spider, and the required infrastructure) and drop the rest, so the bundled engine
 # stays small. A clean checkout reproduces the exact engine the release ships.
 KEEP="ascanrules ascanrulesBeta pscan pscanrules pscanrulesBeta spider spiderAjax selenium retire oast directorylistv1 commonlib network database callhome"
