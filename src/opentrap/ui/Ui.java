@@ -505,6 +505,11 @@ public final class Ui {
         sp.setOpaque(false);
         sp.getViewport().setOpaque(false);
         sp.getVerticalScrollBar().setUnitIncrement(16);
+        // A column opens at its top: text set inside it while it was hidden must not leave it part way down.
+        sp.addHierarchyListener(e -> {
+            if ((e.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) != 0 && sp.isShowing())
+                SwingUtilities.invokeLater(() -> sp.getViewport().setViewPosition(new Point(0, 0)));
+        });
         return sp;
     }
 
