@@ -22,7 +22,13 @@ public class ResultsWindow extends JFrame {
     /** One row of attack output. */
     public record Result(int number, String payload, HttpService svc, HttpMessage request,
                          HttpMessage response, int status, int length, long millis,
-                         String error, Object[] extra) {}
+                         String error, Object[] extra, long sentAt, long firstByte) {
+        /** A result whose sending time and time to the first byte are not known. */
+        public Result(int number, String payload, HttpService svc, HttpMessage request,
+                      HttpMessage response, int status, int length, long millis, String error, Object[] extra) {
+            this(number, payload, svc, request, response, status, length, millis, error, extra, 0, -1);
+        }
+    }
 
     /** The columns every attack has, before any the response matching adds. */
     private static final int FIXED = 11;
@@ -212,11 +218,10 @@ public class ResultsWindow extends JFrame {
      * and its payloads, resource pool and settings in panes at the side.
      *
      * @param config the attack tab's configuration, as {@code AttackTab.config()} gives it
-     * @param again  starts the same attack once more, for Attack &gt; Repeat
+     * @param again  starts an attack from this window's own panes as they now stand, for Attack &gt; Repeat
      */
     void setAttack(AttackType type, HttpService svc, String marked, boolean updateHost,
-                   java.util.Map<String, String> config, Runnable again) {
-        this.repeat = again;
+                   java.util.Map<String, String> config, java.util.function.Consumer<IntruderTool.AttackSource> again) {
         this.attackConfig = config == null ? null : new java.util.LinkedHashMap<>(config);
         PositionsPanel positions = new PositionsPanel();
         TargetPanel target = new TargetPanel();
@@ -238,6 +243,9 @@ public class ResultsWindow extends JFrame {
         opensuite.ui.FormState.apply(pool, under(config, "pool/"));
         opensuite.ui.FormState.apply(options, under(config, "settings/"));
         payloads.setAttack(type, positions.positionCount());   // count again now the lists are filled
+        // Whatever has been changed here since goes into the attack that Repeat starts.
+        this.repeat = again == null ? null
+                : () -> again.accept(new IntruderTool.AttackSource(target, positions, payloads, options, pool));
 
         body.remove(mainView);
         body.add(opensuite.ui.SideDock.build(mainView, List.of(
@@ -741,8 +749,10 @@ public class ResultsWindow extends JFrame {
             row[0] = r.number();
             row[1] = r.payload();
             row[2] = r.status() > 0 ? r.status() : null;
-            row[3] = java.time.LocalDateTime.now().format(TIME_OF_DAY);
-            row[4] = r.response() != null ? r.millis() : null;
+            // When the request went out; how long the first byte took, and the whole response.
+            row[3] = (r.sentAt() > 0 ? java.time.LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(r.sentAt()),
+                    java.time.ZoneId.systemDefault()) : java.time.LocalDateTime.now()).format(TIME_OF_DAY);
+            row[4] = r.response() != null ? (r.firstByte() >= 0 ? Math.min(r.firstByte(), r.millis()) : r.millis()) : null;
             row[5] = r.response() != null ? r.millis() : null;
             boolean failed = r.error() != null && !r.error().isEmpty();
             boolean timedOut = failed && r.error().toLowerCase().contains("timed out");

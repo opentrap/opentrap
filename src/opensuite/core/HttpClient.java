@@ -65,6 +65,10 @@ public class HttpClient {
         public HttpMessage response;
         public String remoteIp = "";
         public long millis;
+        /** When the request was written, in epoch milliseconds; 0 when it never was. */
+        public long sentAt;
+        /** Milliseconds from the request being written to the first byte of the response; -1 when not measured. */
+        public long firstByteMillis = -1;
         public String error = "";
         public int redirectsFollowed;
         /** A 100 Continue the server sent before the response, when it is kept rather than removed. */
@@ -256,6 +260,8 @@ public class HttpClient {
                 one = PlatformAuth.answer(cur, req, one, m -> sendOnce(to, m, kept, HttpMode.HTTP_1));
             }
             r.remoteIp = one.remoteIp;
+            r.sentAt = one.sentAt;
+            r.firstByteMillis = one.firstByteMillis;
             r.error = one.error;
             r.response = one.response;
             if (one.interim != null) r.interim = one.interim;
@@ -401,14 +407,23 @@ public class HttpClient {
             OutputStream out = sock.getOutputStream();
             out.write(request.raw());
             out.flush();
+            final long sent = System.currentTimeMillis();
+            r.sentAt = sent;
+            // The moment the first byte of the response arrives is noted as it is read.
+            InputStream timed = new java.io.FilterInputStream(sock.getInputStream()) {
+                private void seen(int n) { if (n > 0 && r.firstByteMillis < 0) r.firstByteMillis = System.currentTimeMillis() - sent; }
+                @Override public int read() throws IOException { int b = super.read(); seen(b >= 0 ? 1 : 0); return b; }
+                @Override public int read(byte[] b, int off, int len) throws IOException { int n = super.read(b, off, len); seen(n); return n; }
+                @Override public void close() { }   // the socket is closed or kept by its owner
+            };
 
             boolean[] framed = new boolean[2];
             boolean streamUrl = NetworkConfig.streams(svc, request.path());
-            byte[] raw = readResponse(sock.getInputStream(), request.method(), sock, opt.streamTimeoutMs, framed, streamUrl);
+            byte[] raw = readResponse(timed, request.method(), sock, opt.streamTimeoutMs, framed, streamUrl);
             // Settings > Network > HTTP > Status 100 response handling: the real response follows the interim one.
             for (int n = 0; n < 5 && raw.length > 0 && NetworkConfig.understands100() && new HttpMessage(raw).statusCode() == 100; n++) {
                 if (!NetworkConfig.removes100()) r.interim = raw;
-                raw = readResponse(sock.getInputStream(), request.method(), sock, opt.streamTimeoutMs, framed, streamUrl);
+                raw = readResponse(timed, request.method(), sock, opt.streamTimeoutMs, framed, streamUrl);
             }
             if (raw.length == 0) { r.error = "empty response"; return r; }
             HttpMessage resp = new HttpMessage(raw);

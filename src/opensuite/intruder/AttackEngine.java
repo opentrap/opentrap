@@ -206,7 +206,8 @@ public class AttackEngine {
         if (!opts.dosMode) {
             HttpMessage storedResp = opts.storeResponses ? resp : null;
             window.addResult(new ResultsWindow.Result(number, storedPayload(combo.label(), opts.storeFullPayloads), svc,
-                    opts.storeRequests ? req : null, storedResp, status, length, ms, error, extra));
+                    opts.storeRequests ? req : null, storedResp, status, length, ms, error, extra,
+                    r.sentAt > 0 ? r.sentAt : t0, r.firstByteMillis));
         }
         if (opts.autoPause && !paused && grepFlagged(resp) == !opts.pauseOnMissing) {
             setPaused(true);

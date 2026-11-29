@@ -152,5 +152,22 @@ public final class HttpClientOptionsTest {
                 Expect.isTrue(took >= 500 && took < 3000, "and it stopped at the timeout, took " + took + " ms");
             } catch (Exception e) { throw new RuntimeException(e); }
         });
+
+        Harness.test("the time to the first byte is told apart from the time to the whole response", () -> {
+            try (Server s = new Server((req, out) -> {
+                out.write("HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\n".getBytes(StandardCharsets.ISO_8859_1));
+                out.flush();
+                Thread.sleep(400);
+                out.write("body".getBytes(StandardCharsets.ISO_8859_1));
+                out.flush();
+            })) {
+                long before = System.currentTimeMillis();
+                HttpClient.Result r = new HttpClient().send(s.service(), get("/slow"), new HttpClient.Options());
+                Expect.isTrue(r.ok() && "body".equals(Bytes.str(r.response.body())), "the response arrives whole: " + r.error);
+                Expect.isTrue(r.sentAt >= before && r.sentAt <= System.currentTimeMillis(), "the sending time is noted");
+                Expect.isTrue(r.firstByteMillis >= 0 && r.firstByteMillis < 300, "the first byte came at once, after " + r.firstByteMillis + " ms");
+                Expect.isTrue(r.millis >= 350, "and the whole took the server's pause, " + r.millis + " ms");
+            } catch (Exception e) { throw new RuntimeException(e); }
+        });
     }
 }

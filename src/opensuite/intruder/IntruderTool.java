@@ -110,14 +110,7 @@ public class IntruderTool implements ToolModule {
         }
 
         /** The attack's configuration (type, payloads, resource pool, settings), not its target or request. */
-        java.util.Map<String, String> config() {
-            java.util.Map<String, String> m = new java.util.LinkedHashMap<>();
-            m.put("attackType", positions.attackType().name());
-            for (java.util.Map.Entry<String, String> e : opensuite.ui.FormState.capture(payloads).entrySet()) m.put("payloads/" + e.getKey(), e.getValue());
-            for (java.util.Map.Entry<String, String> e : opensuite.ui.FormState.capture(resourcePool).entrySet()) m.put("pool/" + e.getKey(), e.getValue());
-            for (java.util.Map.Entry<String, String> e : opensuite.ui.FormState.capture(options).entrySet()) m.put("settings/" + e.getKey(), e.getValue());
-            return m;
-        }
+        java.util.Map<String, String> config() { return source().config(); }
 
         void applyConfig(java.util.Map<String, String> m) {
             try { positions.setAttackType(AttackType.valueOf(m.getOrDefault("attackType", positions.attackType().name()))); }
@@ -137,15 +130,34 @@ public class IntruderTool implements ToolModule {
         }
 
         /** Concurrency from the chosen resource pool. */
-        int poolThreads() {
-            opensuite.core.ResourcePool p = resourcePool.selected();
-            return Math.max(1, p.effectiveConcurrent());
-        }
+        int poolThreads() { return source().threads(); }
 
         /** Pacing: the pool's delay when it has one. */
-        long poolThrottle() {
-            opensuite.core.ResourcePool p = resourcePool.selected();
+        long poolThrottle() { return source().throttle(); }
+
+        AttackSource source() { return new AttackSource(target, positions, payloads, options, resourcePool); }
+    }
+
+    /**
+     * The panes an attack is started from: those of a tab, or those at the side
+     * of an attack's own window when it is repeated.
+     */
+    record AttackSource(TargetPanel target, PositionsPanel positions, PayloadsPanel payloads, OptionsPanel options,
+                        opensuite.ui.ResourcePoolPanel pool) {
+        int threads() { return Math.max(1, pool.selected().effectiveConcurrent()); }
+
+        long throttle() {
+            opensuite.core.ResourcePool p = pool.selected();
             return p.delayOn() ? p.delayMs() : 0;
+        }
+
+        java.util.Map<String, String> config() {
+            java.util.Map<String, String> m = new java.util.LinkedHashMap<>();
+            m.put("attackType", positions.attackType().name());
+            for (java.util.Map.Entry<String, String> e : opensuite.ui.FormState.capture(payloads).entrySet()) m.put("payloads/" + e.getKey(), e.getValue());
+            for (java.util.Map.Entry<String, String> e : opensuite.ui.FormState.capture(pool).entrySet()) m.put("pool/" + e.getKey(), e.getValue());
+            for (java.util.Map.Entry<String, String> e : opensuite.ui.FormState.capture(options).entrySet()) m.put("settings/" + e.getKey(), e.getValue());
+            return m;
         }
     }
 
@@ -501,11 +513,14 @@ public class IntruderTool implements ToolModule {
         }
     }
 
-    private void startAttack(AttackTab tab) {
-        final TargetPanel target = tab.target;
-        final PositionsPanel positions = tab.positions;
-        final PayloadsPanel payloads = tab.payloads;
-        final OptionsPanel options = tab.options;
+    private void startAttack(AttackTab tab) { startAttack(tab.source()); }
+
+    /** Start an attack from a tab's panes, or from those of an attack window being repeated. */
+    private void startAttack(AttackSource tab) {
+        final TargetPanel target = tab.target();
+        final PositionsPanel positions = tab.positions();
+        final PayloadsPanel payloads = tab.payloads();
+        final OptionsPanel options = tab.options();
         final int positionCount = positions.positionCount();
         // Everything wrong with the configuration is gathered and shown at once,
         // with the choice of going back to put it right or starting regardless.
@@ -536,15 +551,14 @@ public class IntruderTool implements ToolModule {
         final String marked = target.updateHostHeader() ? withHost(text, svc) : text;
         final AttackEngine.Options engineOptions = options.engineOptions();
         final boolean follow = options.followRedirects();
-        final int threads = tab.poolThreads();
-        final long throttle = tab.poolThrottle();
+        final int threads = tab.threads();
+        final long throttle = tab.throttle();
         final AttackType type = positions.attackType();
         final java.util.Map<String, String> config = tab.config();
         final boolean updateHost = target.updateHostHeader();
-        final java.util.concurrent.atomic.AtomicReference<java.util.function.Consumer<HttpMode>> again = new java.util.concurrent.atomic.AtomicReference<>();
         java.util.function.Consumer<HttpMode> launch = mode -> {
             ResultsWindow window = new ResultsWindow(ctx, attackCounter.incrementAndGet(), grep, svc);
-            window.setAttack(type, svc, marked, updateHost, config, () -> again.get().accept(mode));
+            window.setAttack(type, svc, marked, updateHost, config, this::startAttack);
             AttackEngine engine = new AttackEngine(ctx, svc, marked, type, positionCount, materialised, grep,
                     threads, follow, throttle, mode, window, engineOptions);
             window.setSaveToProject(engineOptions.saveToProject);
@@ -553,7 +567,6 @@ public class IntruderTool implements ToolModule {
             window.setVisible(true);
             engine.start();
         };
-        again.set(launch);
         // HTTP/2 is used where it is preferred and the server speaks it. Finding
         // that out means asking the server, which is not done on the event thread.
         if (!svc.secure() || !options.prefersHttp2(ctx.settings())) { launch.accept(HttpMode.HTTP_1); return; }
