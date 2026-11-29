@@ -57,6 +57,11 @@ public final class ScanAuth {
         /** The logged-out answer, as seen when the check was tried without the session; -1 until then. */
         public int outStatus = -1, outLength = -1;
         public String outLocation = "";
+        /** What trying it on the application showed, in words, and whether that makes it fit to use. */
+        public String measured = "";
+        public boolean usable;
+        /** The session headers it was found to depend on, as {@link Header#key()} gives them. */
+        public final Set<String> needs = new java.util.LinkedHashSet<>();
 
         public Check() {}
         public Check(HttpService service, HttpMessage request, int status) {
@@ -89,8 +94,8 @@ public final class ScanAuth {
     public final List<Header> extra = new ArrayList<>();
     /** Take up a newer session when the browser gets one while the scan runs. */
     public boolean follow = true;
-    /** The session check, or null to have one worked out when the scan starts. */
-    public Check check;
+    /** The session checks the user settled on, or empty to have them worked out when the scan starts. */
+    public final List<Check> checks = new ArrayList<>();
     /** Leave links that log out alone. */
     public boolean skipLogout = true;
     /** Addresses the scan leaves alone as well, one pattern each; * stands for anything. */
@@ -135,7 +140,7 @@ public final class ScanAuth {
     public ScanAuth copy() {
         ScanAuth a = new ScanAuth();
         a.mode = mode; a.headers.addAll(headers); a.extra.addAll(extra); a.follow = follow;
-        a.check = check; a.skipLogout = skipLogout; a.username = username; a.password = password;
+        a.checks.addAll(checks); a.skipLogout = skipLogout; a.username = username; a.password = password;
         a.avoid.addAll(avoid); a.dropCookies.addAll(dropCookies); a.monitor = monitor; a.pauseOnLoss = pauseOnLoss; a.inProof = inProof; a.outProof = outProof;
         a.checkEach = checkEach; a.loginUrl = loginUrl; a.relogin = relogin;
         return a;
@@ -385,9 +390,6 @@ public final class ScanAuth {
                     + (location.isEmpty() ? "" : " and sent to " + location) + ", as it does without a session");
         if (status == c.status && (c.length < 0 || near(len, c.length)))
             return new Verdict(State.IN, status, len, location, why);
-        // Never tried without a session: a refusal or a redirect is taken as one.
-        if (c.outStatus < 0 && (status == 401 || status == 403 || (status >= 300 && status < 400)))
-            return new Verdict(State.OUT, status, len, location, why);
         return new Verdict(State.UNKNOWN, status, len, location, why + ", which is like neither a logged-in nor a logged-out answer");
     }
 
@@ -429,16 +431,102 @@ public final class ScanAuth {
         c.outStatus = outStatus; c.outLength = outLen; c.outLocation = outLocation == null ? "" : outLocation;
         if (outStatus != with.status()) {
             c.length = -1;
-            return "Good: " + with.status() + " with the session, " + outStatus + " without";
+            return "Good: this application answered " + with.status() + " with the session and " + outStatus + " without it";
         }
         if (!c.text.isEmpty()) return "Good: \"" + c.text + "\" is there only with the session";
         if (!c.outText.isEmpty() && outBody.contains(c.outText)) return "Good: \"" + c.outText + "\" is there only without the session";
         if (!near(with.length(), outLen)) {
             c.length = with.length();
-            return "Good: " + with.length() + " bytes with the session, " + outLen + " without";
+            return "Good: this application answered with " + with.length() + " bytes with the session and " + outLen + " without it";
         }
         c.outStatus = -1; c.outLength = -1; c.outLocation = "";
-        return "Failed: the answer is the same with and without the session, so it cannot tell when the session ends";
+        return "Failed: this application answered the same with and without the session, so it cannot tell when the session ends";
+    }
+
+    /**
+     * Try a check on the application: send it with and without the session,
+     * record what came back, and find which of the session's headers it
+     * depends on by sending it with each one left out in turn. Nothing about
+     * the application is assumed; a check is usable only when the two answers
+     * were seen to differ.
+     */
+    public static void measure(Check c, List<Header> session, List<Header> extra) {
+        List<Header> all = new ArrayList<>(extra);
+        all.addAll(session);
+        String said = distinguishes(c, all);
+        c.usable = said.startsWith("Good");
+        c.measured = said.substring(said.indexOf(':') + 1).trim();
+        c.needs.clear();
+        if (!c.usable) return;
+        List<Header> own = new ArrayList<>();
+        for (Header h : session) if (h.site().isEmpty() || h.site().equals(c.service.url())) own.add(h);
+        if (own.size() == 1) { c.needs.add(own.get(0).key()); return; }
+        for (Header h : own) {
+            List<Header> rest = new ArrayList<>(all);
+            rest.remove(h);
+            if (run(c, rest).state() != State.IN) c.needs.add(h.key());
+        }
+    }
+
+    /** A copy of a check carrying the proof texts given for the scan. */
+    public static Check withProof(Check from, String inProof, String outProof) {
+        Check c = new Check(from.service, from.request, from.status);
+        c.text = !from.text.isEmpty() ? from.text : inProof == null ? "" : inProof.trim();
+        c.outText = outProof == null ? "" : outProof.trim();
+        c.length = from.length;
+        return c;
+    }
+
+    /**
+     * From requests the session was seen to work on, the checks to use: each
+     * is tried on the application, and one is kept for every session header
+     * that some request was found to depend on, so that each host and each
+     * cookie or token is watched by a request of its own where there is one.
+     * With {@code each} off, the first usable one is taken alone.
+     */
+    public static List<Check> choose(List<Check> candidates, List<Header> session, List<Header> extra,
+                                     boolean each, String inProof, String outProof) {
+        List<Check> out = new ArrayList<>();
+        Set<String> covered = new java.util.LinkedHashSet<>();
+        for (Check candidate : candidates) {
+            if (each && !out.isEmpty()) {
+                // Nothing left to learn from a host whose headers are all watched already.
+                boolean more = false;
+                for (Header h : session)
+                    if ((h.site().isEmpty() || h.site().equals(candidate.service.url())) && !covered.contains(h.key())) more = true;
+                if (!more) continue;
+            }
+            Check c = withProof(candidate, inProof, outProof);
+            measure(c, session, extra);
+            if (!c.usable) continue;
+            if (!each) { out.add(c); break; }
+            if (out.isEmpty() || !covered.containsAll(c.needs)) { out.add(c); covered.addAll(c.needs); }
+            if (covered.size() >= session.size()) break;
+        }
+        return out;
+    }
+
+    /** The session headers that none of the checks depends on: their ending would not be noticed. */
+    public static List<Header> unwatched(List<Check> checks, List<Header> session) {
+        Set<String> covered = new java.util.HashSet<>();
+        for (Check c : checks) if (c.usable) covered.addAll(c.needs);
+        List<Header> out = new ArrayList<>();
+        for (Header h : session) if (!covered.contains(h.key())) out.add(h);
+        return out;
+    }
+
+    /**
+     * Candidates from every one of the sites, a few from each and taken in
+     * turn, so that an application spread over many hosts has each of them
+     * looked at and not only the one browsed last.
+     */
+    public static List<Check> candidatesAcross(List<LogEntry> history, Collection<String> sites, int perSite) {
+        List<List<Check>> bySite = new ArrayList<>();
+        for (String site : sites) bySite.add(candidates(history, Set.of(site), perSite));
+        List<Check> out = new ArrayList<>();
+        for (int i = 0; i < perSite; i++)
+            for (List<Check> l : bySite) if (i < l.size()) out.add(l.get(i));
+        return out;
     }
 
     /**

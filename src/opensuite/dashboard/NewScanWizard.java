@@ -417,29 +417,59 @@ public class NewScanWizard extends JDialog {
 
     // ---- icons ----
 
+    /**
+     * The scan mark, in a box 16 units square: a sweep opening to the right
+     * from a point on the left, with a short trace across it. Drawn with the
+     * stroke and colour already set.
+     */
+    static void drawScanMark(Graphics2D g) {
+        java.awt.geom.Path2D.Double sweep = new java.awt.geom.Path2D.Double();
+        sweep.moveTo(1.3, 8.0);
+        sweep.lineTo(12.0, 1.7);
+        sweep.quadTo(16.4, 8.0, 12.0, 14.3);
+        sweep.closePath();
+        g.draw(sweep);
+        java.awt.geom.Path2D.Double trace = new java.awt.geom.Path2D.Double();
+        trace.moveTo(6.1, 8.9); trace.lineTo(7.9, 7.3); trace.lineTo(8.9, 9.0); trace.lineTo(10.9, 7.4);
+        g.draw(trace);
+    }
+
+    /** A step's icon for the rail, drawn as it is painted so it stays sharp at any size. */
     static Icon railIcon(String kind, Color col) {
-        int s = 22;
-        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = img.createGraphics();
+        final double f = (20 + Ui.fontGrowth() / 2.0) / 22.0;
+        final int size = (int) Math.round(22 * f);
+        return new Icon() {
+            @Override public int getIconWidth() { return size; }
+            @Override public int getIconHeight() { return size; }
+            @Override public void paintIcon(java.awt.Component c, java.awt.Graphics gr, int x, int y) {
+                Graphics2D g = (Graphics2D) gr.create();
+                g.translate(x, y);
+                g.scale(f, f);
+                paintRail(g, kind, col);
+                g.dispose();
+            }
+        };
+    }
+
+    private static void paintRail(Graphics2D g, String kind, Color col) {
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
         g.setColor(col);
-        g.setStroke(new BasicStroke(1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.setStroke(new BasicStroke(1.45f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         switch (kind) {
             case "type" -> {
-                java.awt.geom.Path2D.Float horn = new java.awt.geom.Path2D.Float();
-                horn.moveTo(3, 8.5); horn.lineTo(7, 8.5); horn.lineTo(12, 4.5); horn.lineTo(12, 17.5);
-                horn.lineTo(7, 13.5); horn.lineTo(3, 13.5); horn.closePath();
+                // A speaker with two waves: what kind of scan to send out.
+                java.awt.geom.Path2D.Double horn = new java.awt.geom.Path2D.Double();
+                horn.moveTo(3.2, 8.6); horn.lineTo(6.8, 8.6); horn.lineTo(11.2, 4.8); horn.lineTo(11.2, 17.2);
+                horn.lineTo(6.8, 13.4); horn.lineTo(3.2, 13.4); horn.closePath();
                 g.draw(horn);
-                g.draw(new java.awt.geom.Arc2D.Float(10f, 6.5f, 8f, 9f, -50, 100, java.awt.geom.Arc2D.OPEN));
-                g.draw(new java.awt.geom.Arc2D.Float(10f, 3.5f, 13f, 15f, -50, 100, java.awt.geom.Arc2D.OPEN));
+                g.draw(new java.awt.geom.Arc2D.Double(9.6, 7.4, 7.2, 7.2, -48, 96, java.awt.geom.Arc2D.OPEN));
+                g.draw(new java.awt.geom.Arc2D.Double(8.2, 4.4, 12.0, 13.2, -48, 96, java.awt.geom.Arc2D.OPEN));
             }
             case "details" -> {
-                java.awt.geom.Path2D.Float kite = new java.awt.geom.Path2D.Float();
-                kite.moveTo(11, 2.5); kite.lineTo(19, 9); kite.lineTo(11, 19.5); kite.lineTo(3, 9); kite.closePath();
-                g.draw(kite);
-                g.drawLine(8, 10, 10, 12);
-                g.drawLine(10, 12, 14, 8);
+                g.translate(2.6, 2.6);
+                g.scale(1.05, 1.05);
+                drawScanMark(g);
             }
             case "config" -> {
                 java.awt.geom.Path2D.Float gear = new java.awt.geom.Path2D.Float();
@@ -473,7 +503,5 @@ public class NewScanWizard extends JDialog {
                 g.drawLine(9, 11, 13, 11);
             }
         }
-        g.dispose();
-        return new ImageIcon(img);
     }
 }

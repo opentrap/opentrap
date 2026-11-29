@@ -172,10 +172,27 @@ public final class ScanAuthTest {
             Expect.equal(ScanAuth.judge(proof, 200, 10, "", "Welcome").state(), ScanAuth.State.OUT, "the logged-in text is gone");
             Expect.equal(ScanAuth.judge(proof, 502, 10, "", "Please log in").state(), ScanAuth.State.UNKNOWN, "a failing target proves nothing");
 
-            // Never tried without a session: a refusal or a redirect is taken as logged out.
+            // Never tried without a session: nothing is assumed about what logged out looks like.
             ScanAuth.Check bare = new ScanAuth.Check(app, c.request, 200);
-            Expect.equal(ScanAuth.judge(bare, 401, 0, "", "").state(), ScanAuth.State.OUT, "refused");
+            Expect.equal(ScanAuth.judge(bare, 401, 0, "", "").state(), ScanAuth.State.UNKNOWN, "a refusal is not assumed to mean logged out");
+            Expect.equal(ScanAuth.judge(bare, 302, 0, "/login", "").state(), ScanAuth.State.UNKNOWN, "nor is a redirect");
             Expect.equal(ScanAuth.judge(bare, 404, 0, "", "").state(), ScanAuth.State.UNKNOWN, "missing is not logged out");
+        });
+
+        Harness.test("checks left unwatched are told", () -> {
+            ScanAuth.Header cookie = new ScanAuth.Header(app.url(), "Cookie", "s=1");
+            ScanAuth.Header token = new ScanAuth.Header("https://api.test", "Authorization", "Bearer x");
+            ScanAuth.Check c = new ScanAuth.Check(app, new HttpMessage(Bytes.bytes("GET /account HTTP/1.1\r\nHost: app.test\r\n\r\n")), 200);
+            c.usable = true;
+            c.needs.add(cookie.key());
+            List<ScanAuth.Header> bare = ScanAuth.unwatched(List.of(c), List.of(cookie, token));
+            Expect.equal(bare.size(), 1, "one header has no check");
+            Expect.equal(bare.get(0).site(), "https://api.test", "the token on the other host");
+            c.usable = false;
+            Expect.equal(ScanAuth.unwatched(List.of(c), List.of(cookie, token)).size(), 2, "a check that is not usable watches nothing");
+            ScanAuth.Check p = ScanAuth.withProof(c, " Alice ", "Please log in");
+            Expect.equal(p.text, "Alice", "proof text is carried, trimmed");
+            Expect.equal(p.outText, "Please log in", "and the logged-out text");
         });
 
         Harness.test("proof is text only one answer has", () -> {

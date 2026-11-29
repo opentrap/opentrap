@@ -480,25 +480,22 @@ public class DashboardTool implements ToolModule {
         if (keep != null && taskTabs.indexOfComponent(keep) >= 0) taskTabs.setSelectedComponent(keep);
     }
 
-    /** The mark before the task title: a small arrowhead pointing back to the list. */
+    /** The mark before the task title: the scan mark, the same one the wizard's Scan details step carries. */
     private static javax.swing.Icon backIcon() {
         return new javax.swing.Icon() {
             private final double f = (17 + Ui.fontGrowth() / 2.0) / 17.0;
-            @Override public int getIconWidth() { return (int) Math.round(15 * f); }
+            @Override public int getIconWidth() { return (int) Math.round(16 * f); }
             @Override public int getIconHeight() { return (int) Math.round(17 * f); }
             @Override public void paintIcon(Component c, Graphics g, int px, int py) {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.translate(px, py);
                 g2.scale(f, f);
-                int x = 0, y = 0;
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                 g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
                 g2.setColor(Theme.TEXT);
                 g2.setStroke(new BasicStroke(1.3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-                java.awt.geom.Path2D p = new java.awt.geom.Path2D.Double();
-                p.moveTo(x + 0.8, y + 8.5); p.lineTo(x + 13.6, y + 1.2); p.lineTo(x + 10.2, y + 8.5);
-                p.lineTo(x + 13.6, y + 15.8); p.closePath();
-                g2.draw(p);
+                g2.translate(0, 0.5);
+                NewScanWizard.drawScanMark(g2);
                 g2.dispose();
             }
         };

@@ -156,7 +156,8 @@ public final class SessionGuard {
                 task.log("No session check could be found, so the scan cannot tell if the session ends. "
                         + "Choose one under Application login to be told.");
             } else {
-                for (ScanAuth.Check c : checks) task.log("Session check: " + c.label());
+                for (ScanAuth.Check c : checks) task.log("Session check: " + c.request.method() + " " + c.service.url()
+                        + c.request.requestTarget() + (c.measured.isEmpty() ? "" : " (" + c.measured + ")"));
                 ScanAuth.Verdict v = verdict(live);
                 if (v.state() == ScanAuth.State.OUT) {
                     if (auth.mode == ScanAuth.Mode.CREDENTIALS) throw new Exception("logged in, but the session check " + v.detail());
@@ -173,48 +174,29 @@ public final class SessionGuard {
     }
 
     /**
-     * Choose the session checks. The one the user chose is used alone. Else
-     * requests the session was seen to work on are tried, and one is kept for
-     * each of the session's headers that some request depends on, so that a
-     * cookie ending is not hidden by a token that still works.
+     * Settle the session checks. The ones the user settled on are tried again
+     * now and used where they still tell logged in from logged out. With none
+     * given, requests the session was seen to work on, from every host, are
+     * tried and one kept for each session header some request depends on.
      */
     private void settleChecks(List<ScanAuth.Check> offered) {
-        if (auth.check != null) {
-            ScanAuth.Check c = proofed(auth.check);
-            String said = ScanAuth.distinguishes(c, sent(live));
-            if (said.startsWith("Good") || !c.text.isEmpty() || !c.outText.isEmpty()) checks.add(c);
-            else task.log("The chosen session check is not being used. " + said.substring(said.indexOf(':') + 1).trim());
-            return;
-        }
-        List<ScanAuth.Check> candidates = new ArrayList<>(offered);
-        candidates.addAll(ScanAuth.candidates(ctx.store().all(), sites, 6));
-        Set<String> covered = new LinkedHashSet<>();
-        for (ScanAuth.Check candidate : candidates) {
-            ScanAuth.Check c = proofed(candidate);
-            if (!ScanAuth.distinguishes(c, sent(live)).startsWith("Good")) continue;
-            if (!auth.checkEach || live.size() < 2) { checks.add(c); break; }
-            Set<String> needs = new LinkedHashSet<>();
-            for (ScanAuth.Header h : live) {
-                List<ScanAuth.Header> rest = new ArrayList<>(live);
-                rest.remove(h);
-                if (ScanAuth.run(c, sent(rest)).state() != ScanAuth.State.IN) needs.add(h.key());
+        if (!auth.checks.isEmpty()) {
+            for (ScanAuth.Check given : auth.checks) {
+                ScanAuth.Check c = ScanAuth.withProof(given, auth.inProof, auth.outProof);
+                ScanAuth.measure(c, live, auth.extra);
+                if (c.usable || !c.text.isEmpty() || !c.outText.isEmpty()) checks.add(c);
+                else task.log("Session check not used: " + c.request.method() + " " + c.service.url() + c.request.requestTarget()
+                        + ". " + c.measured);
             }
-            if (checks.isEmpty() || !covered.containsAll(needs)) { checks.add(c); covered.addAll(needs); }
-            if (covered.size() >= live.size()) break;
+        } else {
+            List<ScanAuth.Check> candidates = new ArrayList<>(offered);
+            candidates.addAll(ScanAuth.candidatesAcross(ctx.store().all(), sites, 6));
+            checks.addAll(ScanAuth.choose(candidates, live, auth.extra, auth.checkEach, auth.inProof, auth.outProof));
         }
-        if (auth.checkEach && live.size() > 1 && !checks.isEmpty())
-            for (ScanAuth.Header h : live)
-                if (!covered.contains(h.key()))
-                    task.log("No request was found that depends on " + h.name() + ", so its ending alone will not be noticed");
-    }
-
-    /** A copy of the check carrying the proof texts the user gave. */
-    private ScanAuth.Check proofed(ScanAuth.Check from) {
-        ScanAuth.Check c = new ScanAuth.Check(from.service, from.request, from.status);
-        c.text = !from.text.isEmpty() ? from.text : auth.inProof == null ? "" : auth.inProof.trim();
-        c.outText = auth.outProof == null ? "" : auth.outProof.trim();
-        c.length = from.length;
-        return c;
+        if (!checks.isEmpty())
+            for (ScanAuth.Header h : ScanAuth.unwatched(checks, live))
+                task.log("Not watched: " + h.name() + (h.site().isEmpty() ? "" : " on " + h.site())
+                        + ". No session check depends on it, so its ending alone will not be noticed");
     }
 
     /** All the checks together: out when any is, in when all are, and unknown otherwise. */
