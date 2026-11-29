@@ -552,6 +552,11 @@ public class ProxyTool implements ToolModule {
             table.moveColumn(17, 16);
             // #, host, method, URL, params, edited, status, length, MIME, ext, title, notes, TLS, IP, cookies, time, port, timer
             Ui.exactWidths(table, 40, 172, 54, 206, 54, 54, 82, 56, 68, 68, 137, 103, 40, 109, 109, 82, 82, 82);
+            if (Ui.fontGrowth() > 0) {
+                // As measured at the usual 13px on a 1920px screen; other widths keep these proportions.
+                int[] at13 = { 49, 204, 66, 246, 66, 68, 98, 66, 82, 82, 164, 122, 49, 131, 131, 98, 98, 100 };
+                for (int i = 0; i < at13.length; i++) table.getColumnModel().getColumn(i).setPreferredWidth(at13[i]);
+            }
             Ui.centerCells(table);
             TableRowSorter<HistoryModel> sorter = new TableRowSorter<>(model);
             table.setRowSorter(sorter);
@@ -570,7 +575,7 @@ public class ProxyTool implements ToolModule {
             tableScroll.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.BORDER));
             JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, tableScroll, detail);
             split.setDividerSize(1);
-            Ui.balance(split, 0.3125);
+            Ui.balance(split, Ui.fontGrowth() > 0 ? 0.3146 : 0.3125);
             add(split, BorderLayout.CENTER);
 
             table.getSelectionModel().addListSelectionListener(e -> showSelected());
@@ -618,6 +623,13 @@ public class ProxyTool implements ToolModule {
                     "Every request that passed through the proxy, newest at the top.\nClick the filter bar to choose what is shown.",
                     "HTTP history", JOptionPane.INFORMATION_MESSAGE));
             JButton kebab = opensuite.ui.Glyphs.menuButton("Table layout and custom columns", () -> opensuite.ui.TableLayoutMenu.build(table));
+            if (Ui.fontGrowth() > 0) {
+                // At the usual 13px the bar is as tall as its search field and no taller.
+                int h = urlSearch.getPreferredSize().height;
+                for (JComponent c : new JComponent[]{ filterOn, help, kebab }) {
+                    c.setPreferredSize(new Dimension(c.getPreferredSize().width, Math.min(h, c.getPreferredSize().height)));
+                }
+            }
             return Ui.filterBar(filterButton, urlSearch, filterOn, help, kebab);
         }
 
