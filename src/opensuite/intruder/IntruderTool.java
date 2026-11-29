@@ -39,7 +39,7 @@ public class IntruderTool implements ToolModule {
         final PositionsPanel positions = new PositionsPanel();
         final PayloadsPanel payloads = new PayloadsPanel();
         final OptionsPanel options = new OptionsPanel();
-        final ResourcePoolPanel resourcePool = new ResourcePoolPanel();
+        final ResourcePoolPanel resourcePool = new ResourcePoolPanel("attack");
         /** The Payloads pane: an introduction until there is a position to fill, then the payloads themselves. */
         final CardLayout payloadCards = new CardLayout();
         final JPanel payloadPane = new JPanel(payloadCards);

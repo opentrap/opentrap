@@ -41,7 +41,7 @@ public class OptionsPanel extends OptionsPage {
     // Attack results.
     private final JCheckBox storeRequests = Ui.check("store requests", true);
     private final JCheckBox storeResponses = Ui.check("store responses", true);
-    private final JCheckBox storeFullPayloads = Ui.check("Store full payloads", true);
+    private final JCheckBox storeFullPayloads = Ui.check("Store full payloads", false);   // off by default, as the reference
     private final JCheckBox saveToProject = Ui.check("Save attack to project file", false);
     private final JCheckBox baselineRequest = Ui.check("make unmodified baseline request", true);
     private final JCheckBox dosMode = Ui.check("use denial-of-service mode (no results)", false);
@@ -118,7 +118,7 @@ public class OptionsPanel extends OptionsPage {
                 Ui.note("These settings control how Intruder handles network errors during the attack."),
                 OptionsPage.fieldRow("Number of retries on network failure:", retries, ""),
                 OptionsPage.fieldRow("Pause before retry (milliseconds):", retryPause, ""));
-        restore = () -> { storeRequests.setSelected(true); storeResponses.setSelected(true); storeFullPayloads.setSelected(true);
+        restore = () -> { storeRequests.setSelected(true); storeResponses.setSelected(true); storeFullPayloads.setSelected(false);
                           baselineRequest.setSelected(true); dosMode.setSelected(false); };
         section("Attack results",
                 Ui.note("These settings control what information is captured in attack results. A baseline "

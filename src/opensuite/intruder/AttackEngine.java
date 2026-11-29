@@ -58,7 +58,7 @@ public class AttackEngine {
         public boolean storeRequests = true;
         public boolean storeResponses = true;
         /** Keep each result's payload whole; otherwise a long payload is kept by its start only. */
-        public boolean storeFullPayloads = true;
+        public boolean storeFullPayloads = false;
         /** Write the attack beside the project file when it finishes. */
         public boolean saveToProject = false;
         public boolean baselineRequest = false;

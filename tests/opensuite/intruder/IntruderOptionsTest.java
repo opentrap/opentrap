@@ -26,9 +26,9 @@ public final class IntruderOptionsTest {
             Expect.isFalse(o.autoPause, "auto-pause off");
         });
 
-        Harness.test("full payloads are stored and the attack is not saved unless asked", () -> {
+        Harness.test("long payloads are shortened in the results and the attack is not saved unless asked", () -> {
             AttackEngine.Options o = new OptionsPanel().engineOptions();
-            Expect.isTrue(o.storeFullPayloads, "full payloads by default");
+            Expect.isFalse(o.storeFullPayloads, "full payloads off by default, as the reference leaves it");
             Expect.isFalse(o.saveToProject, "not saved to the project by default");
         });
 

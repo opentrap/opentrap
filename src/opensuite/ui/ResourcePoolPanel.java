@@ -35,7 +35,10 @@ public final class ResourcePoolPanel extends JPanel {
     private final JCheckBox tOther = Ui.check("Other", false);
     private final JTextField tOtherCodes = Ui.field("");
 
-    public ResourcePoolPanel() {
+    public ResourcePoolPanel() { this("task"); }
+
+    /** @param what the thing that will run in the pool, as the opening line names it: a task, or an attack */
+    public ResourcePoolPanel(String what) {
         super(new BorderLayout());
         setBackground(Theme.BG);
         ButtonGroup mode = new ButtonGroup();
@@ -49,7 +52,7 @@ public final class ResourcePoolPanel extends JPanel {
         table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
         int[] widths = { 58, 136, 116, 84, 92, 104, 96 };
         for (int k = 0; k < widths.length; k++) {
-            table.getColumnModel().getColumn(k).setPreferredWidth(widths[k]);
+            table.getColumnModel().getColumn(k).setPreferredWidth(Ui.em(widths[k]));   // in proportion to the font
             table.getColumnModel().getColumn(k).setMinWidth(24);
         }
         table.getColumnModel().getColumn(0).setCellRenderer(new SelectedRenderer());
@@ -61,7 +64,7 @@ public final class ResourcePoolPanel extends JPanel {
         sp.setBorder(BorderFactory.createLineBorder(Ui.GRID));
         sp.getViewport().setBackground(table.getBackground());
         table.setFillsViewportHeight(true);
-        sp.setPreferredSize(new Dimension(200, 254));
+        sp.setPreferredSize(new Dimension(200, 254 + 40 * Ui.fontGrowth()));   // measured: 334 at the usual 13px
         ResourcePool.addListener(() -> SwingUtilities.invokeLater(() -> {
             int sel = table.getSelectedRow();
             model.fireTableDataChanged();
@@ -86,11 +89,11 @@ public final class ResourcePoolPanel extends JPanel {
         for (AbstractButton b : new AbstractButton[] { useExisting, createNew, fixed, random, throttleOn, t429, t503, tOther,
                 limitConcurrent, delayOn, increment }) {
             b.setBorder(Ui.pad(0, 2, 0, 0));
-            b.setPreferredSize(new Dimension(b.getPreferredSize().width + 2, 20));
+            b.setPreferredSize(new Dimension(b.getPreferredSize().width + 2, Ui.tall(20)));
         }
         tOtherCodes.setColumns(0);
         JPanel col = Sections.column(0,
-                Sections.text("Specify the resource pool in which the task will be run. Resource pools are used to "
+                Sections.text("Specify the resource pool in which the " + what + " will be run. Resource pools are used to "
                         + "manage the usage of system resources across multiple tasks."),
                 Sections.gap(15),
                 useExisting, Sections.gap(10),
@@ -157,7 +160,7 @@ public final class ResourcePoolPanel extends JPanel {
         JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         p.setOpaque(false);
         p.setBorder(Ui.pad(0, Math.max(0, indent - 2), 0, 0));
-        lead.setPreferredSize(new Dimension(204 - Math.max(0, indent - 2), Ui.tall(22)));
+        lead.setPreferredSize(new Dimension(204 + Math.round(10.5f * Ui.fontGrowth()) - Math.max(0, indent - 2), Ui.tall(22)));
         p.add(lead);
         p.add(field);
         if (unit != null) {
