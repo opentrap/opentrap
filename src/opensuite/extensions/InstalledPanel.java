@@ -130,9 +130,9 @@ public final class InstalledPanel extends JPanel {
         JPanel buttons = new JPanel(new GridLayout(4, 1, 0, 5));
         buttons.setOpaque(false);
         buttons.add(add); buttons.add(remove); buttons.add(up); buttons.add(down);
-        buttons.setPreferredSize(new Dimension(87, 103));
+        buttons.setPreferredSize(Ui.buttonBlock(4));
         JScrollPane sp = Ui.scroll(table);
-        sp.setPreferredSize(new Dimension(600, 103));
+        sp.setPreferredSize(new Dimension(600, 103 + Math.round(23.5f * Ui.fontGrowth())));   // 150 at 13px, as measured
         JPanel tableRow = new JPanel(new BorderLayout(10, 0));
         tableRow.setOpaque(false);
         tableRow.add(buttons, BorderLayout.WEST);
@@ -204,7 +204,7 @@ public final class InstalledPanel extends JPanel {
     private static final class Meter extends JComponent {
         int value;
         Color fill = Theme.CONTROL;
-        Meter() { setPreferredSize(new Dimension(324, 10)); }
+        Meter() { setPreferredSize(new Dimension(324 + Math.round(24.5f * Ui.fontGrowth()), 10)); }
         @Override protected void paintComponent(Graphics g) {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -250,15 +250,17 @@ public final class InstalledPanel extends JPanel {
         JPanel strip = new JPanel(null) {
             @Override public void doLayout() {
                 int n = 0;
-                int[] xs = { 15, 39, 219, 259 };
+                // At the usual 13px: 15, 41, 248 and 295, in a band two pixels shorter.
+                int g = Ui.fontGrowth(), band = 50 - g;
+                int[] xs = { 15, 39 + g, 219 + Math.round(14.5f * g), 259 + 18 * g };
                 for (Component c : getComponents()) {
                     Dimension d = c.getPreferredSize();
-                    c.setBounds(xs[n++], (50 - d.height) / 2, n == 2 ? 175 : d.width, d.height);
+                    c.setBounds(xs[n++], (band - d.height) / 2, n == 2 ? 175 + 15 * g : d.width, d.height);
                 }
             }
         };
         strip.setOpaque(false);
-        strip.setPreferredSize(new Dimension(10, 51));
+        strip.setPreferredSize(new Dimension(10, 51 - Ui.fontGrowth()));
         strip.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER));
         totalImpactWord = Ui.bold("None");
         totalImpactWord.setForeground(Theme.TEXT);

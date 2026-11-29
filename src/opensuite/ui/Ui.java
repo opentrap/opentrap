@@ -960,6 +960,14 @@ public final class Ui {
         return Math.round((widthAt11 + 2) * Theme.FONT_SIZE / (float) Theme.DEFAULT_FONT_SIZE) - widthAt11;
     }
 
+    /**
+     * The size of a column of {@code n} standard buttons, 5px apart: 87 by 22
+     * each at the smallest font, 95 by 24 at the usual 13px.
+     */
+    public static Dimension buttonBlock(int n) {
+        return new Dimension(87 + 4 * fontGrowth(), n * tall(22) + (n - 1) * 5);
+    }
+
     /** How many pixels larger the font is than the reference's smallest (11px). */
     public static int fontGrowth() { return Theme.FONT_SIZE - Theme.DEFAULT_FONT_SIZE; }
 

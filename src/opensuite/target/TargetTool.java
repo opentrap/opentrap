@@ -357,7 +357,7 @@ public class TargetTool implements ToolModule {
         treeScroll.getVerticalScrollBar().setUnitIncrement(16);
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, treeScroll, rightmost);
         split.setDividerSize(1);
-        split.setDividerLocation(291);
+        split.setDividerLocation(291 + 23 * Ui.fontGrowth());   // 337 at 13px, as measured
 
         // The contents table's heading carries its layout menu, and with it the
         // choice of showing the issues pane beside the contents or not.

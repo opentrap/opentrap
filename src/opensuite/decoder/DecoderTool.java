@@ -19,8 +19,9 @@ import java.util.List;
  */
 public class DecoderTool implements ToolModule {
 
-    private static final int CONTROL_WIDTH = 172;
-    private static final int STAGE_HEIGHT = 129;
+    private static final int CONTROL_WIDTH = 172 + Math.round(9.5f * Ui.fontGrowth());   // 191 at 13px, as measured
+    private static final int RADIO_ROW = Ui.roomy(21);
+    private static final int STAGE_HEIGHT = RADIO_ROW + 5 + 4 * Ui.tall(22) + 15;   // 129, or 140 at 13px
 
     private final JPanel root = new JPanel(new BorderLayout(0, 6));
     private final JPanel column = new JPanel();
@@ -293,17 +294,18 @@ public class DecoderTool implements ToolModule {
             JPanel radios = new JPanel(null);
             radios.setOpaque(false);
             for (JRadioButton r : new JRadioButton[] { text, hex }) { r.setBorder(null); r.setOpaque(false); radios.add(r); }
-            text.setBounds(0, 0, 50, 21);
-            hex.setBounds(50, 0, 60, 21);
+            int g = Ui.fontGrowth();
+            text.setBounds(0, 0, 50 + 3 * g, RADIO_ROW);
+            hex.setBounds(50 + Math.round(3.5f * g), 0, 60 + 3 * g, RADIO_ROW);
             if (first) {
                 JButton help = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.help(21, opensuite.ui.Theme.TEXT), "About Decoder", () ->
                         JOptionPane.showMessageDialog(panel, "Type or paste into the top pane, then choose a decoding, encoding or hash.\n"
                                 + "Each result opens a new pane beneath; the text it came from is highlighted above.", "Decoder", JOptionPane.INFORMATION_MESSAGE));
                 help.setBorder(null);
-                help.setBounds(123, 0, 21, 21);
+                help.setBounds(123 + 8 * g, 0, RADIO_ROW, RADIO_ROW);
                 radios.add(help);
             }
-            radios.setPreferredSize(new Dimension(CONTROL_WIDTH, 21));
+            radios.setPreferredSize(new Dimension(CONTROL_WIDTH, RADIO_ROW));
             for (JComponent c : new JComponent[] { decode, encode, hash, smart }) {
                 c.setPreferredSize(new Dimension(CONTROL_WIDTH, Ui.tall(22)));
             }

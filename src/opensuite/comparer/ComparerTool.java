@@ -193,7 +193,7 @@ public class ComparerTool implements ToolModule {
 
         for (JButton b : new JButton[] { paste, load, remove, clear, words, bytes }) b.setBorder(Ui.pad(0, 0, 0, 0));
         JPanel actions = new JPanel(new GridLayout(4, 1, 0, 5));
-        actions.setPreferredSize(new Dimension(87, 103));
+        actions.setPreferredSize(Ui.buttonBlock(4));
         actions.setOpaque(false);
         actions.add(paste);
         actions.add(load);
@@ -201,8 +201,8 @@ public class ComparerTool implements ToolModule {
         actions.add(clear);
 
         JPanel compares = new JPanel(new GridLayout(2, 1, 0, 5));
-        compares.setPreferredSize(new Dimension(87, 49));
-        compares.setMaximumSize(new Dimension(87, 49));
+        compares.setPreferredSize(Ui.buttonBlock(2));
+        compares.setMaximumSize(Ui.buttonBlock(2));
         compares.setAlignmentX(Component.LEFT_ALIGNMENT);
         compares.setOpaque(false);
         compares.add(words);

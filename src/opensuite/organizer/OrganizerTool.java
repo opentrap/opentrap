@@ -135,7 +135,7 @@ public class OrganizerTool implements ToolModule {
         JSplitPane outer = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, buildCollections(), rightArea);
         outer.setDividerSize(1);
         outer.setBorder(null);
-        outer.setDividerLocation(319);
+        outer.setDividerLocation(319 + 32 * Ui.fontGrowth());   // 383 at 13px, as measured
 
         syncCollections();
         updateEmpty();
@@ -179,7 +179,7 @@ public class OrganizerTool implements ToolModule {
         collectionList.setSelectionBackground(Theme.BG);
         collectionList.setSelectionForeground(Theme.TEXT);
         collectionList.setBackground(Theme.BG);
-        collectionList.setFixedCellHeight(26);
+        collectionList.setFixedCellHeight(Ui.tall(26));
         collectionList.setCellRenderer(new DefaultListCellRenderer() {
             private boolean band;
             @Override public Component getListCellRendererComponent(JList<?> l, Object v, int i,
