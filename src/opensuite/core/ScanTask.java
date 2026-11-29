@@ -13,7 +13,7 @@ public class ScanTask {
     private static final AtomicInteger SEQ = new AtomicInteger(0);
 
     public final int number;
-    private final Type type;
+    private volatile Type type;
     private volatile String title;
     private volatile String configuration;
     private volatile String scope = "";
@@ -89,6 +89,8 @@ public class ScanTask {
     }
 
     public Type type()            { return type; }
+    /** A crawl that goes on to audit what it found becomes an audit, as the one task. */
+    public void setType(Type t)   { this.type = t; }
     public String title()         { return title; }
     public void setTitle(String t){ this.title = t; }
     public String configuration() { return configuration; }

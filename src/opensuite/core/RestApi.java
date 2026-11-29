@@ -233,7 +233,8 @@ public final class RestApi {
             int requests = 0, total = 0, done = 0;
             boolean any = false, running = false, paused = false;
             for (ScanTask t : ctx.tasks()) {
-                if (t.number <= st.afterTask() || t.type() != ScanTask.Type.AUDIT) continue;
+                // A scan is one task: a crawl while it crawls, an audit once it goes on to audit.
+                if (t.number <= st.afterTask() || t.type() == ScanTask.Type.LIVE_PASSIVE) continue;
                 any = true;
                 requests += t.requests(); total += t.itemsTotal(); done += t.itemsDone();
                 running |= t.state() == ScanTask.State.RUNNING;

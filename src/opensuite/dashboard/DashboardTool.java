@@ -1988,9 +1988,15 @@ public class DashboardTool implements ToolModule {
 
         /** The status word shown beside the state icon. */
         private String statusText(boolean finished, boolean crawl) {
-            if (!finished) return task.stateLabel();
-            return crawl ? "Crawl finished"
-                    : (task.type() == ScanTask.Type.AUDIT ? "Audit finished" : "Finished");
+            boolean audit = task.type() == ScanTask.Type.AUDIT;
+            // A running scan says which half of its work it is on.
+            if (!finished) {
+                if (task.state() != ScanTask.State.RUNNING || task == liveCrawl) return task.stateLabel();
+                return crawl ? "Crawling" : audit ? "Auditing" : task.stateLabel();
+            }
+            if (crawl) return "Crawl finished";
+            if (!audit) return "Finished";
+            return task.title().startsWith("Crawl and audit") ? "Crawl and audit finished" : "Audit finished";
         }
 
         /** Flip the task between running and paused, driving live scanning too. */
@@ -2391,7 +2397,11 @@ public class DashboardTool implements ToolModule {
         rightCards.show(rightBody, "scan");
         applyIssueTables();
 
-        cfgType.setText(t == liveCrawl ? "Live passive crawl" : typeLabel(t.type()));
+        // A scan started from New scan names its own kind before the configuration,
+        // e.g. "Crawl and audit - Balanced", and keeps that kind through both halves.
+        int dash = t.configuration() == null ? -1 : t.configuration().indexOf(" - ");
+        boolean named = rerun.containsKey(t) && dash > 0;
+        cfgType.setText(t == liveCrawl ? "Live passive crawl" : named ? t.configuration().substring(0, dash) : typeLabel(t.type()));
         boolean liveKind = t.type() == ScanTask.Type.LIVE_PASSIVE;
         cfgScope.setText(t.scope().isEmpty() ? (liveKind ? "Proxy (all traffic)" : "-") : t.scope());
         cfgConfig.setText(t.configuration());

@@ -162,24 +162,25 @@ public final class ZapScanner {
         crawlTask.log(crawlTask.cancelled()
                 ? "Crawl stopped"
                 : "Crawl finished: " + crawlTask.requests() + " request(s)");
-        crawlTask.setState(ScanTask.State.FINISHED);
-        ctx.taskChanged(crawlTask);
+        // A crawl on its own ends here, and a deleted one does not go on to audit.
+        if (crawlTask.cancelled() || !thenAudit) {
+            crawlTask.setState(ScanTask.State.FINISHED);
+            ctx.taskChanged(crawlTask);
+            return;
+        }
 
-        // A deleted crawl does not go on to start an audit.
-        if (crawlTask.cancelled() || !thenAudit) return;
-
-        // ---- audit: one task over every seed -----------------------------
-        ScanTask auditTask = new ScanTask(ScanTask.Type.AUDIT,
-                "Audit of " + targetLabel(seeds), "Audit - " + cfg.name());
-        auditTask.setScope(seeds.size() == 1 ? seeds.get(0).service().url() : seeds.size() + " targets");
-        auditTask.setDiscoveredLocations(crawlTask.discoveredLocations());
+        // ---- audit: the same task goes on to audit what it crawled -------
+        // One job is one task, as in the reference: the card that said it was
+        // crawling now says it is auditing and carries the issue counts.
+        final ScanTask auditTask = crawlTask;
+        auditTask.setType(ScanTask.Type.AUDIT);
         try {
             int rules = 0;
             for (JsonValue s : api.activeScanners())
                 if ("true".equals(ZapApi.str(s, "enabled"))) rules++;
             auditTask.setAuditItemsTotal(rules);
         } catch (Exception ignore) { /* leave at 0 if ZAP cannot report it */ }
-        ctx.addTask(auditTask);
+        ctx.taskChanged(auditTask);
         try {
             // Apply the tier's audit settings once before starting.
             try {

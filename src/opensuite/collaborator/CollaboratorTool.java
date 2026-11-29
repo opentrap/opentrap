@@ -35,6 +35,8 @@ public class CollaboratorTool implements ToolModule {
     private Collaborator collab;
     private InteractionTableModel model;
     private JTable table;
+    /** The interactions that have been selected at least once; the rest are shown in bold. */
+    private final java.util.Set<Interaction> viewed = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
     private JLabel statusLabel;
     private JTextField payloadField;
     private JTabbedPane detailTabs;
@@ -77,7 +79,15 @@ public class CollaboratorTool implements ToolModule {
 
     private JComponent buildMain() {
         model = new InteractionTableModel();
-        table = new JTable(model);
+        // An interaction stays in bold until it has been looked at, as in the reference.
+        table = new JTable(model) {
+            @Override public Component prepareRenderer(javax.swing.table.TableCellRenderer r, int row, int col) {
+                Component c = super.prepareRenderer(r, row, col);
+                Interaction i = model.at(convertRowIndexToModel(row));
+                c.setFont(i != null && !viewed.contains(i) ? Ui.BOLD : Ui.PLAIN);
+                return c;
+            }
+        };
         Ui.styleTable(table);
         sorter = new javax.swing.table.TableRowSorter<>(model);
         table.setRowSorter(sorter);
@@ -348,6 +358,7 @@ public class CollaboratorTool implements ToolModule {
         if (row < 0) return;
         Interaction i = model.at(table.convertRowIndexToModel(row));
         if (i == null) return;
+        if (viewed.add(i)) table.repaint();
 
         // Description, phrased like the commercial tool and naming the query type
         // for a DNS lookup.
@@ -459,7 +470,7 @@ public class CollaboratorTool implements ToolModule {
             fireTableRowsInserted(from, rows.size() - 1);
         }
 
-        void clearAll() { rows.clear(); fireTableDataChanged(); }
+        void clearAll() { rows.clear(); viewed.clear(); fireTableDataChanged(); }
 
         Interaction at(int row) { return (row >= 0 && row < rows.size()) ? rows.get(row) : null; }
 
