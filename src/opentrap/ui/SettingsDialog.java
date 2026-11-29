@@ -166,6 +166,7 @@ public final class SettingsDialog {
         final JPanel right = new JPanel(cards);
         right.setBackground(Theme.BG);
         Map<String, JComponent> built = new LinkedHashMap<>();
+        lastBuilt = built;
         Map<String, Page> byPath = new LinkedHashMap<>();
         for (Page p : pages) byPath.put(p.path(), p);
         // What the window added to hosted pages, undone when it closes.
@@ -567,28 +568,46 @@ public final class SettingsDialog {
     /** User settings > Restore defaults / Load / Save; Project settings > Restore defaults > ... / Load / Save. */
     private static JPopupMenu manageMenu(Window d, SuiteContext ctx, Map<String, JComponent> built) {
         JPopupMenu m = new JPopupMenu();
+        m.add(userSettingsMenu(d, ctx, built));
+        m.add(projectSettingsMenu(d, ctx, built));
+        return m;
+    }
+
+    /** The pages of the settings window that is open, or was open last; empty before the first. */
+    private static Map<String, JComponent> lastBuilt = new LinkedHashMap<>();
+
+    /** "User settings" as the application menu shows it: Restore defaults, Load, Save. */
+    public static JMenu userSettingsMenu(Window d, SuiteContext ctx) { return userSettingsMenu(d, ctx, null); }
+
+    /** "Project settings" as the Project menu shows it. */
+    public static JMenu projectSettingsMenu(Window d, SuiteContext ctx) { return projectSettingsMenu(d, ctx, null); }
+
+    private static JMenu userSettingsMenu(Window d, SuiteContext ctx, Map<String, JComponent> built) {
         JMenu userMenu = new JMenu("User settings");
         userMenu.setFont(Ui.PLAIN);
-        userMenu.add(item("Restore defaults", () -> restoreDefaults(ctx, built, "User interface", "Suite", "Extensions", "Tools")));
+        userMenu.add(item("Restore defaults", () -> restoreDefaults(ctx, built == null ? lastBuilt : built, "User interface", "Suite", "Extensions", "Tools")));
         userMenu.add(item("Load user settings", () -> load(d, ctx)));
         userMenu.add(item("Save user settings", () -> save(d, ctx, "user")));
+        return userMenu;
+    }
+
+    private static JMenu projectSettingsMenu(Window d, SuiteContext ctx, Map<String, JComponent> given) {
         JMenu projectMenu = new JMenu("Project settings");
         projectMenu.setFont(Ui.PLAIN);
         JMenu restore = new JMenu("Restore defaults");
         restore.setFont(Ui.PLAIN);
-        restore.add(item("All", () -> restoreDefaults(ctx, built, "Project", "Network", "Sessions", "Tools")));
-        restore.add(item("Target", () -> restoreDefaults(ctx, built, "Project > Scope")));
-        restore.add(item("Proxy", () -> restoreDefaults(ctx, built, "Tools > Proxy")));
-        restore.add(item("Repeater", () -> restoreDefaults(ctx, built, "Tools > Repeater")));
-        restore.add(item("Sequencer", () -> restoreDefaults(ctx, built, "Tools > Sequencer")));
-        restore.add(item("Logger", () -> restoreDefaults(ctx, built, "Project > Logging")));
-        restore.add(item("Other project settings", () -> restoreDefaults(ctx, built, "Project", "Network")));
+        java.util.function.Supplier<Map<String, JComponent>> built = () -> given == null ? lastBuilt : given;
+        restore.add(item("All", () -> restoreDefaults(ctx, built.get(), "Project", "Network", "Sessions", "Tools")));
+        restore.add(item("Target", () -> restoreDefaults(ctx, built.get(), "Project > Scope")));
+        restore.add(item("Proxy", () -> restoreDefaults(ctx, built.get(), "Tools > Proxy")));
+        restore.add(item("Repeater", () -> restoreDefaults(ctx, built.get(), "Tools > Repeater")));
+        restore.add(item("Sequencer", () -> restoreDefaults(ctx, built.get(), "Tools > Sequencer")));
+        restore.add(item("Logger", () -> restoreDefaults(ctx, built.get(), "Project > Logging")));
+        restore.add(item("Other project settings", () -> restoreDefaults(ctx, built.get(), "Project", "Network")));
         projectMenu.add(restore);
         projectMenu.add(item("Load project settings", () -> load(d, ctx)));
         projectMenu.add(item("Save project settings", () -> save(d, ctx, "project")));
-        m.add(userMenu);
-        m.add(projectMenu);
-        return m;
+        return projectMenu;
     }
 
     private static JMenuItem item(String text, Runnable r) {

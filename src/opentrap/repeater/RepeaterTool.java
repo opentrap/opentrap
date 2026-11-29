@@ -175,35 +175,48 @@ public class RepeaterTool implements ToolModule {
 
     @Override public boolean alwaysTabbed() { return false; }
 
+    /** The reference's Repeater menu: the front tab's settings, then its request's actions. Filled each time it opens. */
     @Override public JMenu[] menus() {
         JMenu menu = new JMenu("repeater");
-        JMenuItem nt = new JMenuItem("New tab");
-        nt.addActionListener(e -> newBlankTab());
-        JMenuItem dt = new JMenuItem("Delete tab");
-        dt.addActionListener(e -> { if (tabs.getTabCount() > 1) tabs.remove(tabs.getSelectedIndex()); });
-        JMenuItem rt = new JMenuItem("Rename tab");
-        rt.addActionListener(e -> renameTab(tabs.getSelectedIndex()));
-        JMenuItem dup = new JMenuItem("Duplicate tab");
-        dup.addActionListener(e -> {
-            if (tabs.getSelectedComponent() instanceof RepeaterTab t)
-                newTab(t.service(), new HttpMessage(t.reqEditor.bytes()), null);
+        menu.addMenuListener(new javax.swing.event.MenuListener() {
+            @Override public void menuSelected(javax.swing.event.MenuEvent e) { fillMenu(menu); }
+            @Override public void menuDeselected(javax.swing.event.MenuEvent e) { }
+            @Override public void menuCanceled(javax.swing.event.MenuEvent e) { }
         });
-        JMenuItem reopen = new JMenuItem("Reopen closed tab");
-        reopen.addActionListener(e -> reopenClosed());
+        fillMenu(menu);
+        return new JMenu[]{ menu };
+    }
+
+    /** Move a popup's rows into a menu, from the row at {@code from}. */
+    private static void move(JPopupMenu from, int first, JMenu into) {
+        java.awt.Component[] rows = from.getComponents();
+        for (int k = first; k < rows.length; k++) {
+            if (rows[k] instanceof JMenuItem mi) { mi.setFont(Ui.PLAIN); into.add(mi); }
+            else if (rows[k] instanceof JSeparator) into.addSeparator();
+        }
+    }
+
+    private void fillMenu(JMenu menu) {
+        menu.removeAll();
+        if (tabs.getSelectedComponent() instanceof RepeaterTab t) {
+            // The first two rows of the tab's own menu are its heading; the last is the HTTP version, which the tab shows as a chip.
+            JPopupMenu settings = t.tabSettingsMenu();
+            java.awt.Component[] rows = settings.getComponents();
+            for (int k = 2; k < rows.length - 1; k++) if (rows[k] instanceof JMenuItem mi) menu.add(mi);
+            menu.addSeparator();
+            JMenu action = new JMenu("Action");
+            action.setFont(Ui.PLAIN);
+            move(t.reqEditor.buildMenu(), 0, action);
+            menu.add(action);
+            menu.addSeparator();
+        }
         JMenuItem seq = new JMenuItem("Send all tabs in sequence (separate connections)");
         seq.addActionListener(e -> sendAllInSequence());
         JMenuItem par = new JMenuItem("Send all tabs in parallel");
         par.addActionListener(e -> sendAllInParallel());
-        JMenuItem st = new JMenuItem("Repeater settings");
-        st.addActionListener(e -> SettingsDialog.open(
-                ctx.frame() instanceof Window w ? w : null, ctx, "Repeater"));
-        for (JMenuItem m : new JMenuItem[]{nt, dt, rt, dup, reopen, seq, par, st}) m.setFont(Ui.PLAIN);
-        menu.add(nt); menu.add(dt); menu.add(rt); menu.add(dup); menu.add(reopen);
-        menu.addSeparator();
-        menu.add(seq); menu.add(par);
-        menu.addSeparator();
-        menu.add(st);
-        return new JMenu[]{ menu };
+        JMenuItem reopen = new JMenuItem("Reopen closed tab");
+        reopen.addActionListener(e -> reopenClosed());
+        for (JMenuItem m : new JMenuItem[]{ seq, par, reopen }) { m.setFont(Ui.PLAIN); menu.add(m); }
     }
 
     /** Settings > Repeater: how a reissued request is prepared and followed. */

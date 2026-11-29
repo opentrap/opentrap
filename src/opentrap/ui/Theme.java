@@ -445,14 +445,20 @@ public final class Theme {
             d.put(k + ".acceleratorSelectionForeground", text);
             d.put(k + ".acceleratorDelimiter", "+");
             d.put(k + ".acceleratorFont", font);
+            // Swing rounds a row's height up to an odd number unless told not to; the reference's rows are 22px.
+            d.put(k + ".evenHeight", Boolean.TRUE);
         }
-        d.put("Menu.arrowIcon", Glyphs.chevron(12, TEXT, 0));
+        d.put("Menu.arrowIcon", new MenuChevron());
         d.put("MenuItem.background", bg);
         d.put("MenuItem.selectionBackground", sel);
         d.put("MenuItem.selectionForeground", text);
-        d.put("MenuItem.border", BorderFactory.createEmptyBorder(3, 23, 3, 10));
-        d.put("CheckBoxMenuItem.border", BorderFactory.createEmptyBorder(3, 10, 3, 10));
-        d.put("RadioButtonMenuItem.border", BorderFactory.createEmptyBorder(3, 10, 3, 10));
+        d.put("MenuItem.border", BorderFactory.createEmptyBorder(3, 24, 3, 0));
+        // A ticked row shows a bare tick in the gutter and its text on the same edge as every other row.
+        d.put("CheckBoxMenuItem.border", BorderFactory.createEmptyBorder(3, 24, 3, 0));
+        d.put("RadioButtonMenuItem.border", BorderFactory.createEmptyBorder(3, 24, 3, 0));
+        d.put("PopupMenuSeparatorUI", MenuRule.class.getName());
+        d.put("CheckBoxMenuItem.checkIcon", new MenuTick());
+        d.put("RadioButtonMenuItem.checkIcon", new MenuTick());
         d.put("CheckBoxMenuItem.background", bg);
         d.put("RadioButtonMenuItem.background", bg);
         d.put("CheckBoxMenuItem.selectionBackground", sel);
@@ -519,10 +525,62 @@ public final class Theme {
      * popup (a row that opens a submenu) it takes the same gutter and height as
      * an ordinary item, so every row of a menu starts on one edge.
      */
+    /** The rule between groups of menu rows: one pixel, with no space of its own, as the reference draws it. */
+    public static final class MenuRule extends javax.swing.plaf.basic.BasicPopupMenuSeparatorUI {
+        public static javax.swing.plaf.ComponentUI createUI(JComponent c) { return new MenuRule(); }
+        @Override public Dimension getPreferredSize(JComponent c) { return new Dimension(0, 1); }
+        @Override public void paint(Graphics g, JComponent c) {
+            g.setColor(BORDER);
+            g.fillRect(0, 0, c.getWidth(), 1);
+        }
+    }
+
+    /** The chevron on a row that opens a submenu: 6 by 10, standing 7px in from the menu's right edge. */
+    private static final class MenuChevron implements Icon, javax.swing.plaf.UIResource {
+        @Override public int getIconWidth() { return 11; }
+        @Override public int getIconHeight() { return 10; }
+        @Override public void paintIcon(Component c, Graphics g, int x, int y) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+            g2.setColor(c.isEnabled() ? TEXT : MUTED);
+            g2.setStroke(new BasicStroke(1.2f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER));
+            java.awt.geom.Path2D.Float p = new java.awt.geom.Path2D.Float();
+            p.moveTo(x + 4.8f, y + 0.6f);
+            p.lineTo(x + 9.4f, y + 5f);
+            p.lineTo(x + 4.8f, y + 9.4f);
+            g2.draw(p);
+            g2.dispose();
+        }
+    }
+
+    /** The mark on a ticked menu row: no box, drawn in the gutter to the left of where the icon would sit. */
+    private static final class MenuTick implements Icon, javax.swing.plaf.UIResource {
+        @Override public int getIconWidth() { return 0; }
+        @Override public int getIconHeight() { return 9; }
+        @Override public void paintIcon(Component c, Graphics g, int x, int y) {
+            if (!(c instanceof AbstractButton b) || !b.isSelected()) return;
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+            g2.setColor(c.isEnabled() ? TEXT : MUTED);
+            g2.setStroke(new BasicStroke(1.9f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER));
+            int left = x - 18, top = y;
+            java.awt.geom.Path2D.Float tick = new java.awt.geom.Path2D.Float();
+            tick.moveTo(left + 0.8f, top + 4.6f);
+            tick.lineTo(left + 3.6f, top + 7.6f);
+            tick.lineTo(left + 9.2f, top + 0.8f);
+            g2.draw(tick);
+            g2.dispose();
+        }
+    }
+
     private static final class MenuBorder extends javax.swing.border.AbstractBorder implements javax.swing.plaf.UIResource {
         @Override public Insets getBorderInsets(Component c, Insets in) {
             boolean top = !(c instanceof JMenu m) || m.isTopLevelMenu();
-            if (top) in.set(4, 8, 4, 8); else in.set(3, 23, 3, 10);
+            // In the title bar a menu's name is lit over the bar's whole height, as the reference's is.
+            boolean inTitle = top && SwingUtilities.getAncestorOfClass(TitleBar.class, c) != null;
+            if (inTitle) in.set(9, 8, 9, 8); else if (top) in.set(4, 8, 4, 8); else in.set(3, 24, 3, 0);
             return in;
         }
         @Override public Insets getBorderInsets(Component c) { return getBorderInsets(c, new Insets(0, 0, 0, 0)); }

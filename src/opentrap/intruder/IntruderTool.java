@@ -335,18 +335,178 @@ public class IntruderTool implements ToolModule {
         }
     }
 
+    /** The attack configuration as text, one {@code key=value} to a line, for a file or the configuration library. */
+    static String configText(java.util.Map<String, String> config) {
+        java.util.Properties p = new java.util.Properties();
+        p.putAll(config);
+        java.io.StringWriter w = new java.io.StringWriter();
+        try { p.store(w, "OpenTRAP Intruder attack configuration"); } catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
+        return w.toString();
+    }
+
+    /** The reverse of {@link #configText}; text that is not a configuration gives an empty map. */
+    static java.util.Map<String, String> configFrom(String text) {
+        java.util.Properties p = new java.util.Properties();
+        try { p.load(new java.io.StringReader(text == null ? "" : text)); } catch (java.io.IOException | IllegalArgumentException e) { return new java.util.LinkedHashMap<>(); }
+        java.util.Map<String, String> m = new java.util.TreeMap<>();
+        for (String k : p.stringPropertyNames()) m.put(k, p.getProperty(k));
+        return m;
+    }
+
+    private static final String CONFIG_KIND = "intruder-attack";
+
+    private JMenuItem item(String text, Runnable run) {
+        JMenuItem mi = new JMenuItem(text);
+        mi.setFont(Ui.PLAIN);
+        mi.addActionListener(e -> run.run());
+        return mi;
+    }
+
+    private JMenu sub(String text) {
+        JMenu m = new JMenu(text);
+        m.setFont(Ui.PLAIN);
+        return m;
+    }
+
+    /** A group of radio rows that set one settings key. */
+    private void radios(JMenu into, String key, String def, String[] values, String... labels) {
+        ButtonGroup g = new ButtonGroup();
+        String now = ctx.settings().get(key, def);
+        for (int k = 0; k < values.length; k++) {
+            final String value = values[k];
+            JRadioButtonMenuItem r = new JRadioButtonMenuItem(labels[k], value.equals(now));
+            r.setFont(Ui.PLAIN);
+            r.addActionListener(e -> ctx.settings().set(key, value));
+            g.add(r);
+            into.add(r);
+        }
+    }
+
+    private void saveConfigToFile() {
+        AttackTab t = current();
+        if (t == null) return;
+        JFileChooser fc = new JFileChooser();
+        fc.setSelectedFile(new java.io.File("intruder-attack-config.properties"));
+        if (fc.showSaveDialog(ctx.frame()) != JFileChooser.APPROVE_OPTION) return;
+        try { java.nio.file.Files.writeString(fc.getSelectedFile().toPath(), configText(t.config())); }
+        catch (java.io.IOException e) { JOptionPane.showMessageDialog(ctx.frame(), "Could not save: " + e.getMessage(), "Save attack config", JOptionPane.ERROR_MESSAGE); }
+    }
+
+    private void loadConfigFromFile() {
+        AttackTab t = current();
+        if (t == null) return;
+        JFileChooser fc = new JFileChooser();
+        if (fc.showOpenDialog(ctx.frame()) != JFileChooser.APPROVE_OPTION) return;
+        try {
+            java.util.Map<String, String> m = configFrom(java.nio.file.Files.readString(fc.getSelectedFile().toPath()));
+            if (m.isEmpty()) { JOptionPane.showMessageDialog(ctx.frame(), "That file holds no attack configuration.", "Load attack config", JOptionPane.WARNING_MESSAGE); return; }
+            t.applyConfig(m);
+        } catch (java.io.IOException e) {
+            JOptionPane.showMessageDialog(ctx.frame(), "Could not read: " + e.getMessage(), "Load attack config", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void saveConfigToLibrary() {
+        AttackTab t = current();
+        if (t == null) return;
+        String name = JOptionPane.showInputDialog(ctx.frame(), "Name for this attack configuration", "Save attack config", JOptionPane.PLAIN_MESSAGE);
+        if (name == null || name.isBlank()) return;
+        opentrap.ui.LibraryDialog.write(CONFIG_KIND, name.trim(), configText(t.config()));
+    }
+
+    private void loadConfigFromLibrary() {
+        AttackTab t = current();
+        if (t == null) return;
+        String name = opentrap.ui.LibraryDialog.pick(ctx.frame(), CONFIG_KIND, "Load attack config");
+        if (name == null) return;
+        java.util.Map<String, String> m = configFrom(opentrap.ui.LibraryDialog.read(CONFIG_KIND, name));
+        if (!m.isEmpty()) t.applyConfig(m);
+    }
+
+    private void sendToRepeater() {
+        AttackTab t = current();
+        if (t == null) return;
+        // The request as it stands with the position markers taken out.
+        String plain = t.positions.markedText().replace("\u00a7", "");
+        byte[] raw = plain.replace("\r\n", "\n").replace("\n", "\r\n").getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
+        ctx.sendTo("repeater", t.target.service(), new opentrap.core.HttpMessage(raw), null, null);
+    }
+
+    private void choosePayloadLists() {
+        opentrap.core.Settings s = ctx.settings();
+        Object[] options = { "Use the built-in lists", "Choose a directory...", "Cancel" };
+        String dir = s.get(IntruderSettingsPanel.LISTS_DIR, "");
+        boolean custom = "custom".equals(s.get(IntruderSettingsPanel.LISTS, "builtin")) && !dir.isBlank();
+        int pick = JOptionPane.showOptionDialog(ctx.frame(),
+                "Predefined payload lists come from " + (custom ? dir : "the built-in lists") + ".\n"
+              + "A custom directory offers each text file in it as a list, one payload to a line.",
+                "Configure predefined payload lists", JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, options, options[2]);
+        if (pick == 0) { s.set(IntruderSettingsPanel.LISTS, "builtin"); return; }
+        if (pick != 1) return;
+        JFileChooser fc = new JFileChooser(dir.isBlank() ? null : new java.io.File(dir));
+        fc.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+        if (fc.showOpenDialog(ctx.frame()) != JFileChooser.APPROVE_OPTION) return;
+        s.set(IntruderSettingsPanel.LISTS_DIR, fc.getSelectedFile().getAbsolutePath());
+        s.set(IntruderSettingsPanel.LISTS, "custom");
+    }
+
+    /** The reference's Intruder menu; built afresh each time it opens, so its ticks and tab list are current. */
     @Override public JMenu[] menus() {
         JMenu menu = new JMenu("intruder");
-        JMenuItem start = new JMenuItem("Start attack");
-        start.addActionListener(e -> { if (current() != null) startAttack(current()); });
-        JMenuItem clear = new JMenuItem("Clear positions");
-        clear.addActionListener(e -> { if (current() != null) current().positions.clearPositions(); });
-        JMenuItem nt = new JMenuItem("New tab");
-        nt.addActionListener(e -> newTab(null));
-        JMenuItem open = new JMenuItem("Open saved attack...");
-        open.addActionListener(e -> ResultsWindow.openSaved(ctx, ctx.frame()));
-        for (JMenuItem mi : new JMenuItem[]{ start, open, clear, nt }) { mi.setFont(Ui.PLAIN); menu.add(mi); }
+        menu.addMenuListener(new javax.swing.event.MenuListener() {
+            @Override public void menuSelected(javax.swing.event.MenuEvent e) { fillMenu(menu); }
+            @Override public void menuDeselected(javax.swing.event.MenuEvent e) { }
+            @Override public void menuCanceled(javax.swing.event.MenuEvent e) { }
+        });
+        fillMenu(menu);
         return new JMenu[]{ menu };
+    }
+
+    private void fillMenu(JMenu menu) {
+        menu.removeAll();
+        AttackTab cur = current();
+        menu.add(item("Start attack", () -> { if (current() != null) startAttack(current()); }));
+        menu.add(item("Open saved attack", () -> ResultsWindow.openSaved(ctx, ctx.frame())));
+        menu.add(item("Send to Repeater", this::sendToRepeater));
+        menu.addSeparator();
+        JMenu save = sub("Save attack config");
+        save.add(item("To file", this::saveConfigToFile));
+        save.add(item("To configuration library", this::saveConfigToLibrary));
+        menu.add(save);
+        JMenu load = sub("Load attack config");
+        load.add(item("From file", this::loadConfigFromFile));
+        load.add(item("From configuration library", this::loadConfigFromLibrary));
+        menu.add(load);
+        JMenu copy = sub("Copy attack config");
+        for (AttackTab t : attackTabs()) {
+            if (t == cur) continue;
+            copy.add(item("To tab " + tabs.getTitleAt(tabs.indexOfComponent(t)), () -> { if (current() != null) t.applyConfig(current().config()); }));
+        }
+        if (copy.getItemCount() > 0) copy.addSeparator();
+        copy.add(item("To a new tab", () -> {
+            AttackTab from = current();
+            if (from == null) return;
+            java.util.Map<String, String> config = from.config();
+            newTab(null).applyConfig(config);
+        }));
+        menu.add(copy);
+        menu.addSeparator();
+        JMenu tab = sub("New tab behavior");
+        radios(tab, IntruderSettingsPanel.NEW_TAB, "default", new String[]{ "default", "first", "last" },
+                "Use default attack config", "Copy config from first tab", "Copy config from last tab");
+        menu.add(tab);
+        JMenu auto = sub("Automatic payload positions");
+        radios(auto, IntruderSettingsPanel.AUTO_PLACE, "replace", new String[]{ "replace", "append" },
+                "Replace base parameter value", "Append to base parameter value");
+        menu.add(auto);
+        menu.addSeparator();
+        menu.add(item("Configure predefined payload lists", this::choosePayloadLists));
+        menu.add(item("Close attack results preferences", () -> opentrap.ui.SettingsDialog.open(
+                ctx.frame() instanceof Window w ? w : null, ctx, "Intruder")));
+        for (int k = 0; k < menu.getItemCount(); k++) {
+            JMenuItem mi = menu.getItem(k);
+            if (mi != null && cur == null && k != 1 && k < 6) mi.setEnabled(false);
+        }
     }
 
     private void startAttack(AttackTab tab) {

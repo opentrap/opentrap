@@ -341,28 +341,32 @@ public class SuiteFrame extends JFrame {
     private void buildMenus() {
         menuBar.removeAll();
 
+        // The reference's entries in the reference's order; what only OpenTRAP has comes after them.
         JMenu suite = new JMenu("OpenTRAP");
         suite.setFont(Ui.PLAIN);
-        // Search is built into the places it belongs: the quick URL box and the
-        // filter popup on the proxy history and the target site map. It is no
-        // longer a separate window reached from this menu.
-        addItem(suite, "settings", e -> SettingsDialog.open(this, ctx));
+        addItem(suite, "Search", e -> new SearchWindow(ctx).setVisible(true));
         suite.addSeparator();
-        addItem(suite, "save state", e -> StateIO.saveDialog(ctx, this));
-        addItem(suite, "restore state", e -> StateIO.restoreDialog(ctx, this));
+        addItem(suite, "Settings", e -> SettingsDialog.open(this, ctx));
+        addItem(suite, "Configuration library", e -> SettingsDialog.open(this, ctx, "Configuration library"));
+        suite.add(SettingsDialog.userSettingsMenu(this, ctx));
         suite.addSeparator();
-        addItem(suite, "session handling...", e -> SettingsDialog.open(this, ctx, "Sessions"));
+        addItem(suite, "Clickjacking proof of concept", e -> new opentrap.clickjack.ClickjackWindow(ctx, null, null).setVisible(true));
+        addItem(suite, "Collaborator client", e -> selectTool("collaborator"));
         suite.addSeparator();
-        addItem(suite, "exit", e -> confirmExit());
+        addItem(suite, "Save state", e -> StateIO.saveDialog(ctx, this));
+        addItem(suite, "Restore state", e -> StateIO.restoreDialog(ctx, this));
+        suite.addSeparator();
+        addItem(suite, "Exit", e -> confirmExit());
         menuBar.add(suite);
 
         JMenu project = new JMenu("Project");
         project.setFont(Ui.PLAIN);
-        addItem(project, "project settings", e -> SettingsDialog.open(this, ctx, "Project"));
-        addItem(project, "rename project", e -> renameProject());
-        addItem(project, "save copy", e -> saveProjectCopy());
-        addItem(project, "project size", e -> ProjectSizeDialog.show(this, ctx));
-        addItem(project, "import project file", e -> StateIO.restoreDialog(ctx, this));
+        project.add(SettingsDialog.projectSettingsMenu(this, ctx));
+        addItem(project, "Rename", e -> renameProject());
+        addItem(project, "Save copy", e -> saveProjectCopy());
+        addItem(project, "Import project file", e -> StateIO.restoreDialog(ctx, this));
+        project.addSeparator();
+        addItem(project, "Project size", e -> ProjectSizeDialog.show(this, ctx));
         menuBar.add(project);
 
         for (ToolModule m : modules) {
@@ -373,48 +377,61 @@ public class SuiteFrame extends JFrame {
 
         JMenu view = new JMenu("View");
         view.setFont(Ui.PLAIN);
+        addItem(view, "Restore default tab layout", e -> { if (bottomShowing != null) toggleBottom(bottomShowing, null); tabs.setSelectedIndex(0); });
+        view.addSeparator();
+        // The tools by name, alphabetically, as the reference lists them.
+        java.util.TreeMap<String, Integer> byName = new java.util.TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        for (int i = 0; i < tabs.getTabCount(); i++) byName.put(capitalise(plainTitle(tabs.getTitleAt(i))), i);
+        for (java.util.Map.Entry<String, Integer> t : byName.entrySet()) {
+            final int idx = t.getValue();
+            addItem(view, t.getKey(), e -> tabs.setSelectedIndex(idx));
+        }
+        view.addSeparator();
         // Changing scale relaunches the JVM; the session is written to its
         // project file on the way past, exactly as on exit.
+        JMenu size = new JMenu("Text size");
+        size.setFont(Ui.PLAIN);
+        int shortcut = java.awt.Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
         JMenuItem bigger = new JMenuItem("Increase text size");
-        bigger.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_EQUALS,
-                java.awt.Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()));
+        bigger.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_EQUALS, shortcut));
         bigger.addActionListener(e -> relaunchScaled(currentScale() + 0.25));
         JMenuItem smaller = new JMenuItem("Decrease text size");
-        smaller.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_MINUS,
-                java.awt.Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()));
+        smaller.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_MINUS, shortcut));
         smaller.addActionListener(e -> relaunchScaled(currentScale() - 0.25));
         JMenuItem reset = new JMenuItem("Reset text size");
-        reset.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_0,
-                java.awt.Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()));
+        reset.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_0, shortcut));
         reset.addActionListener(e -> relaunchScaled(1.0));
-        bigger.setFont(Ui.PLAIN); smaller.setFont(Ui.PLAIN); reset.setFont(Ui.PLAIN);
-        view.add(bigger); view.add(smaller); view.add(reset);
-        view.addSeparator();
+        for (JMenuItem mi : new JMenuItem[]{ bigger, smaller, reset }) { mi.setFont(Ui.PLAIN); size.add(mi); }
+        size.addSeparator();
         for (double f : new double[]{1.0, 1.25, 1.5, 2.0}) {
             final double ff = f;
             JMenuItem mi = new JMenuItem((int) (f * 100) + "%");
             mi.setFont(Ui.PLAIN);
             mi.addActionListener(e -> relaunchScaled(ff));
-            view.add(mi);
+            size.add(mi);
         }
+        view.add(size);
         menuBar.add(view);
-
-        view.addSeparator();
-        JMenuItem restoreLayout = new JMenuItem("Restore default tab layout");
-        restoreLayout.setFont(Ui.PLAIN);
-        restoreLayout.addActionListener(e -> { if (bottomShowing != null) toggleBottom(bottomShowing, null); tabs.setSelectedIndex(0); });
-        view.add(restoreLayout);
-        view.addSeparator();
-        for (int i = 0; i < tabs.getTabCount(); i++) {
-            final int idx = i;
-            addItem(view, capitalise(plainTitle(tabs.getTitleAt(i))), e -> tabs.setSelectedIndex(idx));
-        }
 
         JMenu help = new JMenu("Help");
         help.setFont(Ui.PLAIN);
-        addItem(help, "proxy setup instructions", e -> showProxyHelp());
-        addItem(help, "roadmap", e -> selectTool("discover"));
-        addItem(help, "about", e -> AboutDialog.show(this));
+        addItem(help, "OpenTRAP documentation", e -> AboutDialog.open(Unbuilt.PROJECT_URL + "#readme"));
+        addItem(help, "Getting started", e -> showProxyHelp());
+        addItem(help, "Using OpenTRAP", e -> selectTool("discover"));
+        help.addSeparator();
+        addItem(help, "Support Center", e -> AboutDialog.open(Unbuilt.PROJECT_URL + "/issues"));
+        addItem(help, "Release notes", e -> AboutDialog.open(Unbuilt.PROJECT_URL + "/releases"));
+        addItem(help, "Report bug", e -> AboutDialog.open(Unbuilt.PROJECT_URL + "/issues/new"));
+        addItem(help, "Diagnostics", e -> HelpActions.showDiagnostics(this));
+        addItem(help, "Health check for OpenTRAP's browser", e -> {
+            opentrap.proxy.ProxyServer server = null;
+            for (ToolModule m : modules) if (m instanceof opentrap.proxy.ProxyTool p) { server = p.server(); break; }
+            HelpActions.showBrowserHealth(this, server != null && server.anyRunning(), server != null && server.ca() != null);
+        });
+        help.addSeparator();
+        addItem(help, "About", e -> AboutDialog.show(this));
+        addItem(help, "Check for updates", e -> AboutDialog.open(Unbuilt.PROJECT_URL + "/releases/latest"));
+        addItem(help, "Clean OpenTRAP from computer", e -> HelpActions.cleanFromComputer(this, ctx));
         menuBar.add(help);
     }
 
