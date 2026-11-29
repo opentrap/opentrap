@@ -1,20 +1,36 @@
 package opentrap.ui;
 
+import opentrap.comparer.ComparerTool;
 import opentrap.core.*;
+import opentrap.decoder.DecoderTool;
+import opentrap.intruder.IntruderTool;
+import opentrap.organizer.OrganizerItem;
+import opentrap.repeater.RepeaterTool;
+import opentrap.session.Cookie;
+import opentrap.session.Extraction;
+import opentrap.session.Macro;
+import opentrap.session.SessionRule;
+import opentrap.target.TargetTool;
 import opentrap.testkit.Expect;
 import opentrap.testkit.Harness;
 
 import java.io.BufferedOutputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.InvalidClassException;
 import java.io.ObjectOutputStream;
 import java.io.RandomAccessFile;
+import java.io.Serializable;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Properties;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -40,6 +56,69 @@ public final class ProjectFileTest {
         File f = Files.createTempFile("opentrap-projfile", ".otrap").toFile();
         f.delete();   // bindNew/open create it fresh
         return f;
+    }
+
+    private interface ThrowingAction {
+        void run() throws Exception;
+    }
+
+    private static byte[] serialize(Object o) throws Exception {
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        try (ObjectOutputStream oos = new ObjectOutputStream(baos)) {
+            oos.writeObject(o);
+        }
+        return baos.toByteArray();
+    }
+
+    private static void assertRejected(ThrowingAction action, String message) throws Exception {
+        boolean rejected = false;
+        try {
+            action.run();
+        } catch (InvalidClassException expected) {
+            rejected = true;
+        }
+        Expect.isTrue(rejected, message);
+    }
+
+    private static Map<String, ToolModule> registerTools(SuiteContext ctx) {
+        TargetTool target = new TargetTool();
+        target.init(ctx);
+        ComparerTool comparer = new ComparerTool();
+        DecoderTool decoder = new DecoderTool();
+        IntruderTool intruder = new IntruderTool(ctx);
+        RepeaterTool repeater = new RepeaterTool();
+        repeater.init(ctx);
+        repeater.tabs();
+        ctx.registerTool(target);
+        ctx.registerTool(comparer);
+        ctx.registerTool(decoder);
+        ctx.registerTool(intruder);
+        ctx.registerTool(repeater);
+        Map<String, ToolModule> byName = new LinkedHashMap<>();
+        for (ToolModule t : ctx.tools()) {
+            byName.put(t.name(), t);
+        }
+        return byName;
+    }
+
+    private static void assertSessionStatePreserved(
+            SuiteContext restored, Map<String, ToolModule> tools, int expectedExcludes, String prefix) {
+        Expect.equal(restored.scope().include().size(), 1, prefix + " scope include preserved");
+        Expect.equal(restored.scope().exclude().size(), expectedExcludes, prefix + " scope exclude preserved");
+        Expect.equal(restored.settings().get("filter.test.key", ""), "ok", prefix + " settings preserved");
+        Expect.equal(restored.sessions().jar().size(), 1, prefix + " cookie jar preserved");
+        Expect.equal(restored.sessions().rules().size(), 1, prefix + " session rule preserved");
+        Expect.equal(restored.sessions().macros().size(), 1, prefix + " macro preserved");
+        Expect.equal(restored.organizer().all().size(), 1, prefix + " organizer item preserved");
+        Expect.equal(restored.issues().size(), 1, prefix + " issue preserved");
+        Expect.equal(restored.issues().get(0).locationCount(), 2, prefix + " issue locations preserved");
+        Expect.equal(restored.tasks().size(), 1, prefix + " scan task snapshot preserved");
+        Expect.notNull(tools.get("target").saveState(), prefix + " target state restored");
+        Expect.notNull(tools.get("comparer").saveState(), prefix + " comparer state restored");
+        Expect.equal(tools.get("decoder").saveState(), "decoded-input", prefix + " decoder state restored");
+        Expect.equal(tools.get("intruder").saveState(),
+                "GET /?x=§1§ HTTP/1.1\r\nHost: example.com\r\n\r\n", prefix + " intruder state restored");
+        Expect.notNull(tools.get("repeater").saveState(), prefix + " repeater tab state restored");
     }
 
     /** Wait for the frame offloader to spill every payload, as the disk tests do. */
@@ -202,6 +281,164 @@ public final class ProjectFileTest {
                 }
                 back.store().closeStore();
             } catch (Exception e) { throw new RuntimeException(e); }
+        });
+
+        Harness.test("all session state types round-trip through the object input filter", () -> {
+            try {
+                SuiteContext ctx = new SuiteContext();
+                ctx.scope().includeUrl(SVC, "/api", true);
+                ctx.scope().exclude().add(new Scope.Rule("https", "example\\.com", "443", "^/logout$"));
+                ctx.settings().set("filter.test.key", "ok");
+
+                ctx.sessions().jar().set(new Cookie("sid", "xyz", "example.com", "/", true, 0));
+                SessionRule sr = new SessionRule();
+                sr.name = "r1";
+                sr.tools.add("repeater");
+                sr.macroName = "login";
+                ctx.sessions().rules().add(sr);
+                Macro macro = new Macro("login");
+                macro.items.add(new Macro.Item(SVC, entry("/login", 10).request()));
+                macro.extractions.add(new Extraction("csrf", Extraction.From.REGEX, "tok=([a-z]+)"));
+                ctx.sessions().macros().add(macro);
+
+                LogEntry orgEntry = entry("/org", 20);
+                ctx.organizer().add(new OrganizerItem(
+                        SVC, orgEntry.request(), orgEntry.response(), "interesting", "proxy"));
+
+                LogEntry issueEntry = entry("/x", 10);
+                Issue issue = Issue.builder("XSS")
+                        .high().certain().service(SVC).path("/x").param("q")
+                        .tags("owasp-a03", "xss")
+                        .dedupe(Issue.Dedupe.SITE)
+                        .request(issueEntry.request())
+                        .response(issueEntry.response())
+                        .build();
+                issue.setSource("Scan 1");
+                issue.addLocation("/y", "p");
+                ctx.addIssue(issue);
+
+                ScanTask task = new ScanTask(ScanTask.Type.AUDIT, "Audit of example.com", "Balanced");
+                task.setScope("https://example.com");
+                task.log("done");
+                task.setState(ScanTask.State.FINISHED);
+                ctx.addTask(task);
+
+                ctx.store().add(entry("/a", 100));
+                ctx.wsStore().add(new WebSocketMessage(1, "example.com",
+                        WebSocketMessage.Direction.C2S, WebSocketMessage.Op.TEXT,
+                        "hi".getBytes(StandardCharsets.UTF_8), false));
+
+                Map<String, ToolModule> tools = registerTools(ctx);
+                tools.get("comparer").restoreState(new ArrayList<>(List.of("cmp-data".getBytes(StandardCharsets.UTF_8))));
+                tools.get("decoder").restoreState("decoded-input");
+                tools.get("intruder").restoreState("GET /?x=§1§ HTTP/1.1\r\nHost: example.com\r\n\r\n");
+
+                int expectedExcludes = ctx.scope().exclude().size();
+
+                // 1. v7 snapshot + store round-trip
+                File v7 = tmp();
+                try {
+                    StateIO.save(ctx, v7);
+                    SuiteContext back = new SuiteContext();
+                    Map<String, ToolModule> backTools = registerTools(back);
+                    int count = StateIO.restore(back, v7);
+                    Expect.equal(count, 1, "v7 history entry reopened");
+                    Expect.equal(back.wsStore().size(), 1, "v7 websocket frame preserved");
+                    assertSessionStatePreserved(back, backTools, expectedExcludes, "v7");
+                    back.wsStore().closeStore();
+                    back.store().closeStore();
+                } finally {
+                    v7.delete();
+                }
+
+                // 2. Non-null v6 zip archive round-trip
+                File v6 = tmp();
+                try {
+                    Map<String, Serializable> toolStates = new LinkedHashMap<>();
+                    for (ToolModule t : ctx.tools()) {
+                        Serializable s = t.saveState();
+                        if (s != null) toolStates.put(t.name(), s);
+                    }
+                    try (ZipOutputStream zos = new ZipOutputStream(new BufferedOutputStream(new FileOutputStream(v6)))) {
+                        zos.putNextEntry(new ZipEntry("opentrap"));
+                        ObjectOutputStream oos = new ObjectOutputStream(zos);
+                        oos.writeInt(6);
+                        oos.writeObject(new ArrayList<>(ctx.store().all()));
+                        oos.writeObject(ctx.scope());
+                        oos.writeObject(ctx.settings().snapshot());
+                        oos.writeObject(ctx.sessions().snapshot());
+                        oos.writeObject(ctx.organizer().snapshot());
+                        oos.writeObject(new ArrayList<>(ctx.issues()));
+                        oos.writeObject(toolStates);
+                        oos.writeObject(new ArrayList<>(ctx.taskSnapshots()));
+                        oos.flush();
+                        zos.closeEntry();
+                    }
+                    SuiteContext backV6 = new SuiteContext();
+                    Map<String, ToolModule> backV6Tools = registerTools(backV6);
+                    int n = StateIO.restore(backV6, v6);
+                    Expect.equal(n, 1, "v6 archive entry restored");
+                    assertSessionStatePreserved(backV6, backV6Tools, expectedExcludes, "v6");
+                    backV6.wsStore().closeStore();
+                    backV6.store().closeStore();
+                } finally {
+                    v6.delete();
+                }
+            } catch (Exception e) { throw new RuntimeException(e); }
+        });
+
+        Harness.test("project deserialization rejects non-allowlisted classes", () -> {
+            try {
+                byte[] badObj = serialize(new Properties());
+
+                assertRejected(() -> StateIO.applySessionState(new SuiteContext(), badObj),
+                        "applySessionState rejects non-allowlisted class with InvalidClassException");
+                assertRejected(() -> StateIO.applySessionState(new SuiteContext(), serialize(ResourcePool.defaultPool())),
+                        "applySessionState rejects removed unused domain class ResourcePool");
+
+                File badZip = tmp();
+                try {
+                    try (ZipOutputStream zos = new ZipOutputStream(new BufferedOutputStream(new FileOutputStream(badZip)))) {
+                        zos.putNextEntry(new ZipEntry("opentrap"));
+                        ObjectOutputStream oos = new ObjectOutputStream(zos);
+                        oos.writeInt(6);
+                        ArrayList<Object> nested = new ArrayList<>();
+                        nested.add(new Properties());
+                        oos.writeObject(nested);
+                        oos.flush();
+                        zos.closeEntry();
+                    }
+                    assertRejected(() -> StateIO.restoreV6(new SuiteContext(), badZip),
+                            "restoreV6 rejects non-allowlisted nested class with InvalidClassException");
+                } finally {
+                    badZip.delete();
+                }
+
+                assertRejected(() -> LogEntry.fromIndex(badObj, null),
+                        "LogEntry.fromIndex rejects non-allowlisted class with InvalidClassException");
+                assertRejected(() -> LogEntry.fromIndex(serialize(new Scope()), null),
+                        "LogEntry.fromIndex rejects snapshot-only class Scope");
+                assertRejected(() -> WebSocketMessage.fromIndex(badObj, null),
+                        "WebSocketMessage.fromIndex rejects non-allowlisted class with InvalidClassException");
+                assertRejected(() -> WebSocketMessage.fromIndex(serialize(entry("/x", 1)), null),
+                        "WebSocketMessage.fromIndex rejects entry-only class LogEntry");
+
+                File badV7 = tmp();
+                try {
+                    try (ProjectStore ps = new ProjectStore(badV7.toPath(), 1024 * 1024)) {
+                        ps.append(ProjectStore.ENTRY, badObj);
+                        ps.sync();
+                    }
+                    assertRejected(() -> StateIO.restore(new SuiteContext(), badV7),
+                            "openV7 propagates InvalidClassException for rejected ENTRY record");
+                } finally {
+                    badV7.delete();
+                }
+            } catch (AssertionError ae) {
+                throw ae;
+            } catch (Exception e) {
+                throw new AssertionError("expected InvalidClassException, got: " + e, e);
+            }
         });
     }
 }
