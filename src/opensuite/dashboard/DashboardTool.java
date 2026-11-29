@@ -270,44 +270,60 @@ public class DashboardTool implements ToolModule {
         accentise(newLiveTask);
         newScan.setBorder(Ui.pad(0, 0, 0, 0));
         newLiveTask.setBorder(Ui.pad(0, 0, 0, 0));
-        newScan.setPreferredSize(new Dimension(85, 26));
-        newLiveTask.setPreferredSize(new Dimension(106, 26));
+        newScan.setPreferredSize(new Dimension(Ui.column(85, newScan.getFont(), "New scan"), Ui.tall(26)));
+        newLiveTask.setPreferredSize(new Dimension(Ui.column(106, newLiveTask.getFont(), "New live task"), Ui.tall(26)));
         newScan.addActionListener(e -> newScan());
         newLiveTask.addActionListener(e -> newLiveTask());
 
         JPanel header = new JPanel(new BorderLayout());
         header.setOpaque(false);
         header.setBorder(Ui.pad(15, 15, 0, 15));
-        header.add(Ui.heading("Tasks"), BorderLayout.WEST);
+        JLabel tasksTitle = Ui.heading("Tasks");
+        tasksTitle.setBorder(Ui.pad(0, 0, Ui.fontGrowth(), 0));   // the title keeps its place as the buttons beside it grow
+        header.add(tasksTitle, BorderLayout.WEST);
         JPanel btns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         btns.setOpaque(false);
         btns.add(newScan);
         btns.add(Box.createHorizontalStrut(10));
         btns.add(newLiveTask);
-        btns.add(Box.createHorizontalStrut(20));
-        btns.add(new HeaderIconButton("pause", 21, "Pause all tasks", () -> {
+        int mark = 21 + Ui.fontGrowth() / 2;
+        JPanel marks = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        marks.setOpaque(false);
+        marks.add(new HeaderIconButton("pause", mark, "Pause all tasks", () -> {
             if (ctx == null) return;
             pauseAllTasks();
         }));
-        btns.add(Box.createHorizontalStrut(10));
-        btns.add(new HeaderIconButton("gear", 21, "Task settings", () -> {
+        marks.add(Box.createHorizontalStrut(10 + Ui.fontGrowth()));
+        marks.add(new HeaderIconButton("gear", mark, "Task settings", () -> {
             if (ctx != null) opensuite.ui.SettingsDialog.open(ownerFrame(), ctx, "Project > Tasks");
         }));
-        btns.add(Box.createHorizontalStrut(10));
-        btns.add(new HeaderIconButton("help", 21, "Getting started",
+        marks.add(Box.createHorizontalStrut(10 + Ui.fontGrowth()));
+        marks.add(new HeaderIconButton("help", mark, "Getting started",
                 () -> { if (ctx != null && ctx.frame() instanceof opensuite.ui.SuiteFrame sf) sf.selectTool("discover"); }));
-        header.add(btns, BorderLayout.EAST);
+        // The pane is 400 wide. When the title, the two buttons and the three
+        // marks do not fit on one line (they do not at the usual desktop font
+        // size), the marks drop to a line of their own, as in the reference.
+        int oneLine = Ui.heading("Tasks").getPreferredSize().width + 20 + btns.getPreferredSize().width + 20 + marks.getPreferredSize().width;
+        if (oneLine <= 400 - 30) {
+            btns.add(Box.createHorizontalStrut(20));
+            btns.add(marks);
+            header.add(btns, BorderLayout.EAST);
+        } else {
+            header.add(btns, BorderLayout.EAST);
+            marks.setBorder(Ui.pad(13, 1, 0, 0));
+            header.add(marks, BorderLayout.SOUTH);
+        }
 
         // Filter popup (state and kind chips) and the search box.
         searchField = Ui.searchField(14);
         searchField.setColumns(0);
-        searchField.setPreferredSize(new Dimension(133, 22));
+        searchField.setPreferredSize(new Dimension(133 + 11 * Ui.fontGrowth(), Ui.tall(22)));
         searchField.getDocument().addDocumentListener(new DocumentListener() {
             @Override public void insertUpdate(DocumentEvent e)  { rebuildTasks(); }
             @Override public void removeUpdate(DocumentEvent e)  { rebuildTasks(); }
             @Override public void changedUpdate(DocumentEvent e) { rebuildTasks(); }
         });
-        JButton filterBtn = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.funnel(17, Theme.TEXT), "Filter tasks", null);
+        JButton filterBtn = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.funnel(Ui.em(17), Theme.TEXT), "Filter tasks", null);
         filterBtn.setText("Filter");
         filterBtn.setFont(Ui.PLAIN);
         filterBtn.setBorder(null);
@@ -341,7 +357,7 @@ public class DashboardTool implements ToolModule {
         });
         JPanel filterRow = new JPanel(new BorderLayout());
         filterRow.setOpaque(false);
-        filterRow.setBorder(Ui.pad(15, 15, 0, 16));
+        filterRow.setBorder(Ui.pad(Ui.roomy(15), 15, 0, 16));
         JPanel fl = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         fl.setOpaque(false);
         fl.add(filterBtn);
