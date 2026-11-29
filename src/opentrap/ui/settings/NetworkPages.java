@@ -15,14 +15,17 @@ public final class NetworkPages {
         Settings s = ctx.settings();
         SettingsPage p = new SettingsPage();
         p.block("Platform authentication", SettingsPage.Kind.BOTH,
-                "Credentials the suite presents to servers that ask for HTTP authentication (Basic, NTLM, Digest), per destination host.",
+                "You can configure OpenTRAP to carry out platform authentication to destination web servers automatically (Basic, NTLM, Digest). Use these settings to manage your platform authentication credentials, per destination host.",
                 () -> { s.setBool("auth.platform", true); s.set("auth.platform.rows", ""); s.setBool("auth.prompt", false); },
                 SettingsPage.overrideRow(s, "auth.overrideProject"),
                 SettingsPage.check(s, "auth.platform", true, "Do platform authentication"),
-                new KeyedTable(s, "auth.platform.rows", new String[]{"Enabled", "Destination host", "Type", "Username", "Password", "Domain", "Domain hostname"}, 120),
+                opentrap.ui.Sections.gap(5),
+                new KeyedTable(s, "auth.platform.rows", new String[]{"Enabled", "Destination host", "Type", "Username", "Password", "Domain", "Domain hostname"}, 150)
+                        .hide("Password").size(510, 150).buttons(87, 32, 10).widths(60, 149, 72, 60, 60, 109),
+                opentrap.ui.Sections.gap(5),
                 SettingsPage.check(s, "auth.prompt", false, "Prompt for credentials on platform authentication failure"));
         p.block("Timeouts", SettingsPage.Kind.PROJECT,
-                "How long the tools wait, in seconds, before giving up on a connection or a response. 0 or blank means never time out.",
+                "Use these settings to specify the timeouts to be used for various network tasks. Values are in seconds. If an option is set to zero or left blank, then that function will never time out, however long it takes.",
                 () -> { s.setInt("timeout.connect", 120); s.setInt("timeout.read", 120); s.setInt("timeout.openEnded", 10); s.setInt("timeout.dns", 300); s.setInt("timeout.dnsFailed", 60); },
                 OptionsPage.fieldRow("Connect:", SettingsPage.number(s, "timeout.connect", 120, 6), ""),
                 OptionsPage.fieldRow("Normal:", SettingsPage.number(s, "timeout.read", 120, 6), ""),

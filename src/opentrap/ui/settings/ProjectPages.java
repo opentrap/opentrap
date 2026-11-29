@@ -87,16 +87,20 @@ public final class ProjectPages {
         Settings s = ctx.settings();
         SettingsPage p = new SettingsPage();
         p.block("Resource pools", SettingsPage.Kind.PROJECT,
-                "A resource pool limits how many requests its tasks have in flight at once and how they are paced. "
-              + "Every task picks a pool when it is created.",
+                "A resource pool is a grouping of tasks that share a quota of network resources. Each resource pool can have its own throttling "
+              + "settings, controlling the number of concurrent requests that can be made, the rate at which those requests can be made, or both.",
                 null, new PoolsTable());
         JRadioButton[] r = SettingsPage.radios(s, "tasks.autostart", "start", new String[]{"start", "pause"}, "Start tasks", "Pause tasks");
+        JPanel pause = OptionsPage.indent(r[1], 0);
+        pause.setBorder(Ui.pad(4, 0, 0, 0));
+        pause.setPreferredSize(new Dimension(r[1].getPreferredSize().width, r[1].getPreferredSize().height + 3));
         p.block("New task auto-start", SettingsPage.Kind.PROJECT,
-                "Whether a newly created task starts running at once or waits paused until you resume it.",
-                () -> s.set("tasks.autostart", "start"), Ui.row(r[0], r[1]));
+                "Use this setting to control whether tasks automatically start when they are created.",
+                () -> { s.set("tasks.autostart", "start"); r[0].setSelected(true); }, r[0], pause);
         p.block("Schedule tasks", SettingsPage.Kind.PROJECT,
-                "Run a task at a set time, once or on a repeat.",
-                null, new KeyedTable(s, "tasks.schedule", new String[]{"Time", "Repeat", "Task"}, 120, "Add", "Edit", "Remove"));
+                "Use these settings to specify defined times at which tasks are performed.",
+                null, new KeyedTable(s, "tasks.schedule", new String[]{"Time", "Repeat", "Task"}, 150, "Add", "Edit", "Remove")
+                        .size(450, 150).widths(75, 75, 298));
         return p;
     }
 
@@ -114,21 +118,21 @@ public final class ProjectPages {
             }
         };
         PoolsTable() {
-            super(new BorderLayout(8, 0));
+            super(new BorderLayout(5, 0));
             setOpaque(false);
             JTable t = new JTable(model);
             Ui.styleTable(t);
+            t.putClientProperty(Ui.KEEP_WIDTHS, Boolean.TRUE);
             t.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-            Ui.distributeWidths(t, 170, 90, 120, 100, 90, 110, 90);
+            Ui.exactWidths(t, 119, 84, 113, 84, 84, 95, 79);
             JButton neu = Ui.button("New..."), edit = Ui.button("Edit"), del = Ui.button("Delete");
             neu.addActionListener(e -> { ResourcePool x = dialog(null); if (x != null) ResourcePool.add(x); });
             edit.addActionListener(e -> { int i = t.getSelectedRow(); if (i >= 0) { ResourcePool x = ResourcePool.all().get(i); if (dialog(x) != null) ResourcePool.changed(); } });
             del.addActionListener(e -> { int i = t.getSelectedRow(); if (i >= 0) ResourcePool.remove(ResourcePool.all().get(i)); });
             ResourcePool.addListener(() -> SwingUtilities.invokeLater(model::fireTableDataChanged));
+            for (JButton b : new JButton[] { neu, edit, del }) b.setPreferredSize(new Dimension(79, 22));
             add(Ui.buttonColumn(neu, edit, del), BorderLayout.WEST);
-            JScrollPane sp = Ui.scroll(t);
-            sp.setPreferredSize(new Dimension(600, 110));
-            add(sp, BorderLayout.CENTER);
+            add(opentrap.ui.Sections.withArrow(Ui.scroll(t), 660, 150), BorderLayout.CENTER);
         }
         private ResourcePool dialog(ResourcePool editing) {
             ResourcePool x = editing == null ? new ResourcePool("") : editing;

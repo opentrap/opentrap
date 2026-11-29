@@ -63,7 +63,6 @@ public final class KeyedTable extends JPanel {
         load();
         Ui.styleTable(table);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        if (enabledColumn) table.getColumnModel().getColumn(0).setMaxWidth(70);
         List<JButton> bs = new ArrayList<>();
         for (String b : buttons.length == 0 ? new String[]{"Add", "Edit", "Remove"} : buttons) {
             JButton btn = Ui.button(b);
@@ -94,10 +93,46 @@ public final class KeyedTable extends JPanel {
             }
             bs.add(btn);
         }
-        add(Ui.buttonColumn(bs.toArray(new JButton[0])), BorderLayout.WEST);
-        JScrollPane sp = Ui.scroll(table);
-        sp.setPreferredSize(new Dimension(560, height));
-        add(sp, BorderLayout.CENTER);
+        this.buttonList = bs;
+        this.scroll = Ui.scroll(table);
+        this.height = height < 150 ? 150 : height;
+        table.putClientProperty(Ui.KEEP_WIDTHS, Boolean.TRUE);
+        arrange();
+    }
+
+    private final List<JButton> buttonList;
+    private final JScrollPane scroll;
+    private int width = 540, height, buttonWidth = 87, pitch = 27, gap = 5;
+
+    /** The table's size on the page; its arrow doubles the height to show more rows. */
+    public KeyedTable size(int width, int height) { this.width = width; this.height = height; arrange(); return this; }
+
+    /** How wide the buttons are, how far apart their tops stand, and how far the table is from them. */
+    public KeyedTable buttons(int width, int pitch, int gap) { this.buttonWidth = width; this.pitch = pitch; this.gap = gap; arrange(); return this; }
+
+    /** The widths of the columns as shown, in order. */
+    public KeyedTable widths(int... widths) { Ui.exactWidths(table, widths); return this; }
+
+    /** Keep a column out of the table; it is still asked for when a row is added or edited. */
+    public KeyedTable hide(String column) {
+        for (int i = 0; i < table.getColumnModel().getColumnCount(); i++) {
+            javax.swing.table.TableColumn c = table.getColumnModel().getColumn(i);
+            if (column.equals(cols[c.getModelIndex()])) { table.removeColumn(c); break; }
+        }
+        return this;
+    }
+
+    private void arrange() {
+        removeAll();
+        setLayout(new BorderLayout(gap, 0));
+        JPanel column = new JPanel(new GridLayout(buttonList.size(), 1, 0, pitch - 22));
+        column.setOpaque(false);
+        for (JButton b : buttonList) { b.setPreferredSize(new Dimension(buttonWidth, 22)); column.add(b); }
+        JPanel top = new JPanel(new BorderLayout());
+        top.setOpaque(false);
+        top.add(column, BorderLayout.NORTH);
+        add(top, BorderLayout.WEST);
+        add(opentrap.ui.Sections.withArrow(scroll, width, height), BorderLayout.CENTER);
     }
 
     private String[] blank() {
