@@ -88,6 +88,32 @@ public final class SessionGuard {
         return out;
     }
 
+    /**
+     * Say in the task's log which pages this scan leaves alone, and warn when
+     * a logged-in scan has nothing to stop it ending its own session: no page
+     * was put out of scope and no log out link is known for the target.
+     */
+    public void logLeftAlone() {
+        for (String page : auth.avoid) task.log("Out of scope for this scan: " + page);
+        if (auth.mode == ScanAuth.Mode.NONE || !auth.avoid.isEmpty()) return;
+        boolean known = false;
+        if (auth.skipLogout) {
+            List<java.util.regex.Pattern> guesses = new ArrayList<>();
+            for (String site : sites) guesses.add(java.util.regex.Pattern.compile(logoutGuess(site)));
+            List<opensuite.core.LogEntry> all = ctx.store().all();
+            for (int i = all.size() - 1, looked = 0; i >= 0 && looked < 5000 && !known; i--, looked++) {
+                opensuite.core.LogEntry e = all.get(i);
+                try {
+                    if (e.service() == null || !sites.contains(e.service().url())) continue;
+                    String url = e.service().url() + e.request().path();
+                    for (java.util.regex.Pattern g : guesses) if (g.matcher(url).matches()) known = true;
+                } catch (RuntimeException ignored) { }
+            }
+        }
+        if (!known) task.log("No page is out of scope for this scan and no log out link has been seen at the target. "
+                + "If the scan requests a page that ends the session, it will log itself out: select such pages under Application login.");
+    }
+
     /** The pattern that guesses a site's log-out links by their names. */
     public static String logoutGuess(String site) {
         return "(?i)" + regex(site) + "/[^?#]*(log[-_]?out|sign[-_]?out|log[-_]?off|sign[-_]?off)[^?#]*(\\?.*)?";

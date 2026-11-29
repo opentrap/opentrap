@@ -2702,6 +2702,7 @@ public class DashboardTool implements ToolModule {
                     return;
                 }
                 opensuite.engine.ZapScanner zs = new opensuite.engine.ZapScanner(ctx, ze);
+                guard.logLeftAlone();
                 zs.setAvoid(guard.logoutPatterns());
                 zs.crawlAndAudit(fseeds, thenAudit, cfg, task);
             } catch (Exception ex) {

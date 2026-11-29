@@ -181,7 +181,7 @@ public final class ZapScanner {
         for (String re : avoid) { api.excludeFromContext(SCOPE_CONTEXT, re); exc++; }
         api.setContextInScope(SCOPE_CONTEXT, true);
         task.log("Scope applied to the engine: " + inc + " include rule(s), " + exc + " exclude rule(s)"
-                + (avoid.isEmpty() ? "" : ", log out links among them"));
+                + (avoid.isEmpty() ? "" : ", among them the pages this scan leaves alone"));
         return id;
     }
 

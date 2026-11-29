@@ -122,6 +122,8 @@ public final class ApplicationLoginPanel extends JPanel {
     private String inProof = "", outProof = "";
     private final List<String> avoid = new ArrayList<>();
     private final JLabel optionsLabel = Ui.label("");
+    private final DefaultListModel<String> avoidModel = new DefaultListModel<>();
+    private final JList<String> avoidList = new JList<>(avoidModel);
 
     private final CardLayout cards = new CardLayout();
     private final JPanel body = new JPanel(cards);
@@ -430,13 +432,76 @@ public final class ApplicationLoginPanel extends JPanel {
         optionsRow.add(optionsLabel, BorderLayout.CENTER);
         optionsRow.add(options, BorderLayout.EAST);
         showOptionsLabel();
-        JPanel p = Ui.vbox(checkRow, checkNote, optionsRow, Box.createVerticalStrut(6),
+        JButton select = Ui.button("Select...", "pick the pages this scan is not to request");
+        JButton unselect = Ui.button("Remove", "let the scan request the selected page again");
+        select.addActionListener(e -> selectAvoid());
+        unselect.addActionListener(e -> {
+            for (String v : avoidList.getSelectedValuesList()) { avoid.remove(v); avoidModel.removeElement(v); }
+        });
+        avoidList.setFont(Ui.PLAIN);
+        avoidList.setVisibleRowCount(3);
+        JScrollPane avoidScroll = Ui.scroll(avoidList);
+        avoidScroll.setPreferredSize(new Dimension(200, 58));
+        JPanel avoidHead = new JPanel(new BorderLayout(8, 0));
+        avoidHead.setOpaque(false);
+        avoidHead.add(Ui.bold("Out of scope for this scan"), BorderLayout.WEST);
+        avoidHead.add(Ui.row(select, unselect), BorderLayout.EAST);
+        JPanel avoidRow = new JPanel(new BorderLayout(0, 4));
+        avoidRow.setOpaque(false);
+        avoidRow.add(avoidHead, BorderLayout.NORTH);
+        avoidRow.add(avoidScroll, BorderLayout.CENTER);
+        JLabel avoidNote = Ui.label("Select the log out pages, and anything else that ends your session, so the scan does not lose it.");
+        avoidNote.setForeground(Theme.MUTED);
+        JPanel p = Ui.vbox(avoidRow, avoidNote, Box.createVerticalStrut(6), checkRow, checkNote, optionsRow, Box.createVerticalStrut(6),
                 Ui.bold("Extra headers on the scanner's requests"), Box.createVerticalStrut(3), extraRow);
         p.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, Ui.GRID), Ui.pad(8, 0, 0, 0)));
         return p;
     }
 
     private void checkChanged() { showCheck(); }
+
+    /**
+     * Pick the pages this scan is not to request, from the pages seen at its
+     * targets. Pages whose names say they end a session are offered first and
+     * already picked. The choice holds for this scan only; the suite's own
+     * scope is not touched.
+     */
+    private void selectAvoid() {
+        Set<String> sites = sites();
+        java.util.TreeSet<String> pages = new java.util.TreeSet<>();
+        List<LogEntry> all = ctx.store().all();
+        for (int i = all.size() - 1, looked = 0; i >= 0 && looked < 20000; i--, looked++) {
+            LogEntry e = all.get(i);
+            try {
+                if (e.service() == null || !sites.contains(e.service().url())) continue;
+                String path = e.request().path();
+                if (path != null && !path.isEmpty() && !path.equals("/")) pages.add(e.service().url() + path);
+            } catch (RuntimeException ignored) { }
+        }
+        pages.removeAll(avoid);
+        if (pages.isEmpty()) {
+            JOptionPane.showMessageDialog(this, sites.isEmpty() ? "Enter the URLs to scan first."
+                    : "No page of the target has been seen yet. Browse the application first, log out page included, then select again.",
+                    "Out of scope for this scan", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        List<String> ordered = new ArrayList<>();
+        java.util.regex.Pattern ends = java.util.regex.Pattern.compile("(?i)log[-_]?out|sign[-_]?out|log[-_]?off|sign[-_]?off");
+        for (String pg : pages) if (ends.matcher(pg).find()) ordered.add(pg);
+        int likely = ordered.size();
+        for (String pg : pages) if (!ordered.contains(pg)) ordered.add(pg);
+        JList<String> list = new JList<>(ordered.toArray(new String[0]));
+        list.setFont(Ui.PLAIN);
+        if (likely > 0) list.setSelectionInterval(0, likely - 1);
+        JScrollPane sp = Ui.scroll(list);
+        sp.setPreferredSize(new Dimension(Ui.em(560), Ui.em(280)));
+        JPanel p = new JPanel(new BorderLayout(0, 8));
+        p.add(Ui.note("A scan requests every page it finds. Select the pages it must not request: log out, and anything else that ends "
+                + "your session or changes the account. Hold Ctrl to select several."), BorderLayout.NORTH);
+        p.add(sp, BorderLayout.CENTER);
+        if (JOptionPane.showConfirmDialog(this, p, "Out of scope for this scan", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return;
+        for (String v : list.getSelectedValuesList()) if (!avoid.contains(v)) { avoid.add(v); avoidModel.addElement(v); }
+    }
 
     /** The session as the scan would send it now: the ticked headers. Empty when the scan logs in by itself. */
     private List<ScanAuth.Header> sessionNow() {
@@ -458,11 +523,8 @@ public final class ApplicationLoginPanel extends JPanel {
                 : useCredentials.isSelected() && relogin ? "If the session ends, the scan logs in again."
                 : pauseOnLoss ? "If the session ends, the scan pauses until there is a new one."
                 : "If the session ends, the scan carries on and says so.";
-        List<String> left = new ArrayList<>();
-        if (skipLogout.isSelected()) left.add("log out links");
-        if (!avoid.isEmpty()) left.add(avoid.size() == 1 ? "1 address" : avoid.size() + " addresses");
-        String alone = left.isEmpty() ? " No address is left alone." : " Left alone: " + String.join(" and ", left) + ".";
-        optionsLabel.setText(useNone.isSelected() ? (avoid.isEmpty() ? "No address is left alone." : alone.strip()) : watch + alone);
+        optionsLabel.setText(useNone.isSelected() ? " " : watch
+                + (skipLogout.isSelected() ? " Links named log out or sign out are left alone." : ""));
     }
 
     /** The window where each part of keeping the scan logged in is switched on or off. */
@@ -476,8 +538,6 @@ public final class ApplicationLoginPanel extends JPanel {
         JCheckBox again = Ui.check("Log in again when the session ends (username and password only)", relogin);
         JTextField in = Ui.field(inProof, 30), out = Ui.field(outProof, 30);
         JButton suggest = Ui.button("Suggest", "send the session check with and without the session, and offer text found only in one");
-        JTextArea left = new JTextArea(String.join("\n", avoid), 4, 40);
-        left.setFont(Ui.PLAIN);
         JCheckBox logout = Ui.check("Leave log out links alone (addresses with log out, sign out, log off or sign off in them)", skipLogout.isSelected());
         Runnable enable = () -> {
             for (Component c : new Component[] {pause, carryOn, each, again, in, out, suggest}) c.setEnabled(watch.isSelected());
@@ -491,9 +551,7 @@ public final class ApplicationLoginPanel extends JPanel {
                 Ui.note("Proof is optional. With none, a logged-out answer is one that looks like what the session check gives without the session."),
                 Ui.form("A logged-in answer contains:", in, "A logged-out answer contains:", out), Ui.row(suggest));
         indent.setBorder(Ui.pad(0, 18, 0, 0));
-        JPanel p = Ui.vbox(watch, indent, Box.createVerticalStrut(10), Ui.bold("Addresses the scan leaves alone"), logout,
-                Ui.note("One on each line: a path such as /account/delete, or a whole address. * stands for anything."),
-                Ui.scroll(left));
+        JPanel p = Ui.vbox(watch, indent, Box.createVerticalStrut(10), logout);
         if (JOptionPane.showConfirmDialog(this, p, "Session options", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return;
         monitor = watch.isSelected();
         pauseOnLoss = pause.isSelected();
@@ -502,8 +560,6 @@ public final class ApplicationLoginPanel extends JPanel {
         inProof = in.getText().strip();
         outProof = out.getText().strip();
         skipLogout.setSelected(logout.isSelected());
-        avoid.clear();
-        for (String line : left.getText().split("\n")) if (!line.isBlank()) avoid.add(line.strip());
         showOptionsLabel();
         checkChanged();
     }
