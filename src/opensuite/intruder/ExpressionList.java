@@ -38,6 +38,7 @@ final class ExpressionList {
         JButton clear = Ui.button("Clear");
         JButton add = Ui.button("Add");
         entry.putClientProperty("JTextField.placeholderText", "Enter a new item");
+        entry.putClientProperty(Ui.ITALIC_PLACEHOLDER, Boolean.TRUE);
         entry.setColumns(0);
         add.addActionListener(e -> addEntry());
         entry.addActionListener(e -> addEntry());

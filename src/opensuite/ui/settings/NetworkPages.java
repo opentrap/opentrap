@@ -105,6 +105,7 @@ public final class NetworkPages {
         list.setFont(Ui.PLAIN);
         JTextField entry = Ui.field("");
         entry.putClientProperty("JTextField.placeholderText", "Enter a new item");
+        entry.putClientProperty(Ui.ITALIC_PLACEHOLDER, Boolean.TRUE);
         JButton paste = Ui.button("Paste"), load = Ui.button("Load..."), remove = Ui.button("Remove"), clear = Ui.button("Clear"), add = Ui.button("Add");
         paste.addActionListener(e -> {
             try { addAll.accept((String) java.awt.Toolkit.getDefaultToolkit().getSystemClipboard().getData(java.awt.datatransfer.DataFlavor.stringFlavor)); }

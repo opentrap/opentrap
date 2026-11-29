@@ -84,8 +84,9 @@ public class PayloadProcessor extends JPanel {
 
         Ui.styleTable(table);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        table.getColumnModel().getColumn(0).setMinWidth(114);
-        table.getColumnModel().getColumn(0).setMaxWidth(114);
+        int enabledWidth = Ui.fontGrowth() > 0 ? 102 : 114;   // each as measured
+        table.getColumnModel().getColumn(0).setMinWidth(enabledWidth);
+        table.getColumnModel().getColumn(0).setMaxWidth(enabledWidth);
         table.setAutoResizeMode(JTable.AUTO_RESIZE_LAST_COLUMN);
         // The Enabled title carries a tick box that switches every rule at once.
         table.getColumnModel().getColumn(0).setHeaderRenderer(new EnabledHeader());

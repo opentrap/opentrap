@@ -179,6 +179,21 @@ public final class Glyphs {
     /** @param dir 0 right, 1 down, 2 up, 3 left */
     public static Icon chevron(int size, Color c, int dir) { return chevronShape(size, c, dir, 0f); }
 
+    /**
+     * The mark that folds a section away: a broad, shallow chevron in a 16px
+     * box, as measured at the usual 13px (11 across, 5 down), pointing up
+     * while the section is open and down while it is shut.
+     */
+    public static Icon fold(Color c, boolean up) {
+        return make(16, c, (g, s) -> {
+            g.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            double tip = up ? 7.25 : 10.75, ends = up ? 10.75 : 7.25;
+            Path2D p = new Path2D.Double();
+            p.moveTo(4.25, ends); p.lineTo(8.5, tip); p.lineTo(12.75, ends);
+            g.draw(p);
+        });
+    }
+
     private static Icon chevronShape(int size, Color c, int dir, float stroke) {
         return make(size, c, (g, s) -> {
             if (stroke > 0) g.setStroke(new BasicStroke(stroke, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));

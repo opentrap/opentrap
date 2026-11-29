@@ -36,6 +36,7 @@ class SimpleListGenerator extends AbstractGenerator {
         JButton dedupe = Ui.button("Deduplicate", "remove repeated items, keeping the first of each");
 
         entry.putClientProperty("JTextField.placeholderText", "Enter a new item");
+        entry.putClientProperty(Ui.ITALIC_PLACEHOLDER, Boolean.TRUE);
         add.addActionListener(e -> addEntry());
         entry.addActionListener(e -> addEntry());
         load.addActionListener(e -> load());

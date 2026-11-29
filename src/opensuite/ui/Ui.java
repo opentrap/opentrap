@@ -313,6 +313,14 @@ public final class Ui {
         return f;
     }
 
+    /** A section's fold mark: the broad one at the larger font sizes, the small chevron at the fallback size. */
+    private static Icon foldMark(boolean open) {
+        return fontGrowth() > 0 ? Glyphs.fold(Theme.TEXT, open) : Glyphs.chevron(16, Theme.TEXT, open ? 2 : 1, 1.5f);
+    }
+
+    /** Client property: Boolean.TRUE sets a field's placeholder in italics, as the reference does for "Enter a new item". */
+    public static final String ITALIC_PLACEHOLDER = "opensuite.placeholder.italic";
+
     /**
      * A text field that paints the "JTextField.placeholderText" client property
      * in muted text while it is empty, as every search box in the suite does.
@@ -326,7 +334,7 @@ public final class Ui {
             Graphics2D g2 = (Graphics2D) g.create();
             opensuite.ui.Theme.textSmoothing(g2);
             g2.setColor(Theme.MUTED);
-            g2.setFont(getFont());
+            g2.setFont(Boolean.TRUE.equals(getClientProperty(ITALIC_PLACEHOLDER)) ? getFont().deriveFont(Font.ITALIC) : getFont());
             Insets in = getInsets();
             FontMetrics fm = g2.getFontMetrics();
             g2.drawString(String.valueOf(ph), in.left, (getHeight() - fm.getHeight()) / 2 + fm.getAscent());
@@ -944,12 +952,12 @@ public final class Ui {
         JLabel heading = new JLabel(title);
         heading.setFont(PLAIN);
         heading.setForeground(Theme.TEXT);
-        JButton fold = Glyphs.button(Glyphs.chevron(16, Theme.TEXT, 2, 1.5f), "Collapse this section", null);
+        JButton fold = Glyphs.button(foldMark(true), "Collapse this section", null);
         fold.setBorder(pad(0, 4, 0, 1));
         fold.addActionListener(e -> {
             boolean show = !inner.isVisible();
             inner.setVisible(show);
-            fold.setIcon(Glyphs.chevron(16, Theme.TEXT, show ? 2 : 1, 1.5f));
+            fold.setIcon(foldMark(show));
             fold.setToolTipText(show ? "Collapse this section" : "Expand this section");
             p.revalidate();
         });
