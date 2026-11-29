@@ -510,10 +510,7 @@ public class ProxyServer {
                 return false;
             }
 
-            if (stripProxyHeaders) {
-                request.removeHeader("Proxy-Connection");
-                request.removeHeader("Proxy-Authorization");
-            }
+            if (stripProxyHeaders) stripProxyHeaders(request);
             if (closeRequests) request.setHeader("Connection", "close");
             if (removeUnsupportedEncodings && request.header("Accept-Encoding") != null) {
                 String kept = supportedEncodings(request.header("Accept-Encoding"));
@@ -842,6 +839,22 @@ public class ProxyServer {
             request.setHeader("Content-Length", String.valueOf(plain.length));
         } catch (java.io.IOException ignored) {
             // Not what it claimed to be: left as it arrived.
+        }
+    }
+
+    /**
+     * Take out the headers meant for the proxy itself. A client that asked the
+     * proxy to keep its connection open, and said nothing of the connection to
+     * the server, is taken to want the same there: the request goes on with
+     * "Connection: keep-alive", as the reference sends it.
+     */
+    static void stripProxyHeaders(HttpMessage request) {
+        String kept = request.header("Proxy-Connection");
+        request.removeHeader("Proxy-Connection");
+        request.removeHeader("Proxy-Authorization");
+        if (kept != null && kept.toLowerCase(java.util.Locale.ROOT).contains("keep-alive")
+                && request.header("Connection") == null) {
+            request.setHeader("Connection", "keep-alive");
         }
     }
 

@@ -27,6 +27,25 @@ public final class ProxyOptionsTest {
     public void run() {
         Harness.suite("proxy options");
 
+        Harness.test("a kept-alive proxy connection goes on as Connection: keep-alive", () -> {
+            HttpMessage m = new HttpMessage(("GET http://example.test/ HTTP/1.1\r\nHost: example.test\r\n"
+                    + "Proxy-Connection: Keep-Alive\r\nProxy-Authorization: Basic eDp5\r\nAccept: */*\r\n\r\n")
+                    .getBytes(StandardCharsets.ISO_8859_1));
+            ProxyServer.stripProxyHeaders(m);
+            Expect.isTrue(m.header("Proxy-Connection") == null, "Proxy-Connection removed");
+            Expect.isTrue(m.header("Proxy-Authorization") == null, "Proxy-Authorization removed");
+            Expect.isTrue("keep-alive".equals(m.header("Connection")), "Connection: keep-alive added");
+
+            HttpMessage own = new HttpMessage(("GET / HTTP/1.1\r\nHost: example.test\r\n"
+                    + "Proxy-Connection: Keep-Alive\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.ISO_8859_1));
+            ProxyServer.stripProxyHeaders(own);
+            Expect.isTrue("close".equals(own.header("Connection")), "the client's own Connection header is left alone");
+
+            HttpMessage none = new HttpMessage("GET / HTTP/1.1\r\nHost: example.test\r\n\r\n".getBytes(StandardCharsets.ISO_8859_1));
+            ProxyServer.stripProxyHeaders(none);
+            Expect.isTrue(none.header("Connection") == null, "nothing added when the client did not ask");
+        });
+
         Harness.test("encodings the suite cannot unpack are taken out of Accept-Encoding", () -> {
             Expect.equal(ProxyServer.supportedEncodings("gzip, deflate, br, zstd"), "gzip, deflate", "br and zstd removed");
             Expect.equal(ProxyServer.supportedEncodings("br"), "", "nothing left");
