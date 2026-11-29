@@ -218,17 +218,67 @@ public final class EmbeddedBrowser {
         cmd.add(startUrl == null || startUrl.isBlank() ? "http://opensuite/" : startUrl);
 
         try {
-            running = new ProcessBuilder(cmd)
+            // What the browser says as it starts is kept, so that one which
+            // gives up at once can be explained rather than vanish unremarked.
+            final java.io.File said = java.io.File.createTempFile("opensuite-browser", ".log");
+            said.deleteOnExit();
+            final long began = System.currentTimeMillis();
+            final Process started = new ProcessBuilder(cmd)
                     .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-                    .redirectError(ProcessBuilder.Redirect.DISCARD)
+                    .redirectError(said)
                     .start();
+            running = started;
             BrowserWindowIcon.watch(running);
-            // A profile that is not stored goes when the browser does.
-            if (!keep) running.onExit().thenRun(() -> deleteTree(used.toFile()));
+            started.onExit().thenRun(() -> {
+                String why = null;
+                if (System.currentTimeMillis() - began < EARLY_EXIT_MS) {
+                    String text = "";
+                    try { text = new String(java.nio.file.Files.readAllBytes(said.toPath()), java.nio.charset.StandardCharsets.UTF_8); }
+                    catch (java.io.IOException ignored) { }
+                    why = startFailure(started.exitValue(), text);
+                }
+                said.delete();
+                // A profile that is not stored goes when the browser does.
+                if (!keep) deleteTree(used.toFile());
+                if (why != null) onStartFailure.accept(why);
+            });
             return null;
         } catch (Exception e) {
             return "Failed to launch the browser: " + e.getMessage();
         }
+    }
+
+    /** A browser that ends this soon after starting never came up. */
+    private static final long EARLY_EXIT_MS = 8000;
+
+    /** Told why the browser gave up as it started; by default, the user is shown it. */
+    static volatile java.util.function.Consumer<String> onStartFailure = why ->
+            javax.swing.SwingUtilities.invokeLater(() -> javax.swing.JOptionPane.showMessageDialog(
+                    java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().getActiveWindow(),
+                    why, "Open browser", javax.swing.JOptionPane.WARNING_MESSAGE));
+
+    /**
+     * Why a browser that ended straight after starting did so, from its exit
+     * code and what it wrote; null when it ended without complaint (as it does
+     * on handing the page to a window that is already open).
+     */
+    static String startFailure(int exitCode, String said) {
+        if (exitCode == 0) return null;
+        String text = said == null ? "" : said;
+        if (text.contains("No usable sandbox") || text.contains("setuid sandbox") || text.contains("namespace sandbox")) {
+            return "Open Suite's browser could not start because this system does not let it use its sandbox.\n"
+                    + "Some Linux systems restrict the feature the sandbox relies on.\n\n"
+                    + "To run the browser here, turn on \"Allow Open Suite's browser to run without a sandbox\"\n"
+                    + "at Settings > Tools > Browser, or allow unprivileged user namespaces for it on this system.\n\n"
+                    + "Without the sandbox, browsing hostile websites puts this computer at greater risk.";
+        }
+        String first = "";
+        for (String line : text.split("\n")) {
+            String t = line.strip();
+            if (!t.isEmpty() && !t.startsWith("#")) { first = t.length() > 300 ? t.substring(0, 300) : t; break; }
+        }
+        return "Open Suite's browser stopped as it started (exit code " + exitCode + ")."
+                + (first.isEmpty() ? "" : "\n\n" + first);
     }
 
     /** Remove cached responses so every navigation reaches the proxy. */

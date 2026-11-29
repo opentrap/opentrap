@@ -37,6 +37,17 @@ public final class BrowserInstallerTest {
     public void run() {
         Harness.suite("browser installer");
 
+        Harness.test("a browser that gives up as it starts is explained", () -> {
+            Expect.isTrue(EmbeddedBrowser.startFailure(0, "anything") == null, "a clean exit is no failure");
+            String sandbox = EmbeddedBrowser.startFailure(134,
+                    "[1:1:FATAL:zygote_host_impl_linux.cc:144] No usable sandbox! If you are running on Ubuntu 23.10+\n#0 0x1 base::debug");
+            Expect.isTrue(sandbox != null && sandbox.contains("without a sandbox") && sandbox.contains("Settings > Tools > Browser"),
+                    "a refused sandbox points at the setting");
+            String other = EmbeddedBrowser.startFailure(1, "\n#0 trace\nerror while loading shared libraries: libnss3.so\n");
+            Expect.isTrue(other != null && other.contains("exit code 1") && other.contains("libnss3.so"), "any other end quotes its first line");
+            Expect.isTrue(EmbeddedBrowser.startFailure(2, null) != null, "silence is still reported");
+        });
+
         Harness.test("the pinned build is the one tools/versions names", () -> {
             String v = unchecked(() -> Files.readString(Path.of("tools/versions")));
             Expect.isTrue(v.contains("CHROMIUM_REVISION=" + BrowserInstaller.REVISION), "revision");
