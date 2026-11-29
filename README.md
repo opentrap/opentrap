@@ -127,11 +127,11 @@ a pull request.
 ## Roadmap
 
 Open Suite is built in the open, and so is its to-do list. Every feature that is
-laid out in the interface but not implemented yet is in **[ROADMAP.md](ROADMAP.md)**,
-each with a stable reference code such as `OT-INTRUDER-RESPOOL`. Using one of those
-features in the app opens a dialog that names the same code, explains how to
-contribute it, and offers a one-click copy of a short build anchor. The
-**Discover > Roadmap** tab shows the same list inside the app.
+laid out in the interface but not finished behind it yet is in
+**[ROADMAP.md](ROADMAP.md)**, each with a stable reference code such as
+`OT-EXT-SCANCHECK`. The list is short: the tools themselves are built, and what
+remains is mostly in Extensions. The **Discover > Roadmap** tab shows the same
+list inside the app.
 
 Pick an item, quote its code in your pull request, and it is merged with full
 credit. To discuss a feature or ask for it to be prioritised, open an issue.
@@ -186,7 +186,7 @@ exposing crawl depth, attack strength, the input points tested and more.
 | **Organizer** | Stash and annotate interesting requests for later |
 | **Sequencer** | Token randomness analysis with entropy tests |
 | **Decoder / Comparer** | Chained encode/decode/hash transforms, and item diffs |
-| **Extensions** | Laid out and on the roadmap: loading, the catalogue and custom checks are open for contribution |
+| **Extensions** | Browse the engine's add-on catalogue, read the module API, and keep a library of scripts and custom scan checks; running extensions and scripts is on the roadmap |
 | **Discover** | A getting-started guide and the live roadmap |
 
 Right-click any request or response to send it between tools. Settings for every

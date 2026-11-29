@@ -32,7 +32,7 @@ re-run the matching fetch script.
 
 `ROADMAP.md` is generated, never edited by hand. Its single source is the registry
 of not-yet-implemented features in `src/opensuite/ui/Unbuilt.java`, which also
-drives the Roadmap tab under Discover and the dialog each placeholder opens.
+drives the Roadmap tab under Discover.
 After changing the registry, rebuild and regenerate the file:
 
 ```

@@ -227,8 +227,8 @@ public class DiscoverTool implements ToolModule {
         head.setOpaque(false);
         JLabel h = Ui.heading("Roadmap");
         h.setAlignmentX(Component.LEFT_ALIGNMENT);
-        JComponent intro = Ui.note("Open Suite is built in the open. The features below "
-                + "are planned but not yet implemented, each with a reference code. "
+        JComponent intro = Ui.note("Open Suite is built in the open. The features below are laid out "
+                + "in the interface but not finished behind it yet, each with a reference code. "
                 + "Pick one and open a pull request on the main project to build it - "
                 + "accepted work is merged with full credit. To discuss a feature or "
                 + "ask for it to be prioritised, open an issue on the project.");

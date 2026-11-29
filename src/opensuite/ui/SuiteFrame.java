@@ -540,8 +540,9 @@ public class SuiteFrame extends JFrame {
      * The tab strip with the top-right tool icons on its tab row, as in the
      * reference: a globe (browser), a console, a magnifier (search) and a gear
      * (settings). The tab UI reserves the right end of the row for them, so the
-     * tabs wrap before that point and never sit under the icons. The browser,
-     * console and search are not yet implemented; the gear opens Settings.
+     * tabs wrap before that point and never sit under the icons. The globe
+     * opens the browser, the console the command palette, the magnifier the
+     * search window and the gear Settings.
      */
     private JComponent buildCenter() {
         final JPanel tools = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));

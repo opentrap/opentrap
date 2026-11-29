@@ -10,11 +10,11 @@ import java.util.List;
  * The shared "not yet implemented" affordance, and the source of the roadmap.
  *
  * <p>Open Suite lays out the full interface for a feature before the behaviour
- * behind it exists. A control for an unbuilt feature stays enabled and, when
- * used, opens this panel instead of doing nothing: it names the feature, invites
- * the user to contribute it to the project, and gives them a one-click copy of a
- * short anchor to paste to an AI (or their own notes) to start building it. Whole
- * empty areas embed {@link #panel()} directly.
+ * behind it exists. Every such feature has an entry here, and the entries are
+ * what ROADMAP.md and the Roadmap tab under Discover list. A control may also
+ * be given the dialog with {@link #attach}: it names the feature, invites the
+ * user to contribute it to the project, and offers a copy of a short anchor
+ * for their notes. Whole empty areas can embed {@link #panel()} directly.
  *
  * <p>Each entry carries two facts only, both certain: a stable reference code
  * ({@code OT-<TOOL>-<FEATURE>}) and where the feature lives. We deliberately do
@@ -47,6 +47,14 @@ public final class Unbuilt {
     // ---- Registry of unbuilt features = the roadmap ------------------------
     // Declaration order is the order shown on the roadmap, grouped by tool.
 
+    public static final Unbuilt EXT_RUN = of("OT-EXT-RUN", "Extensions > Installed > Running a loaded Java extension as a tool");
+    public static final Unbuilt EXT_RUNTIMES = of("OT-EXT-RUNTIMES", "Extensions > Installed > Python and Ruby extensions");
+    public static final Unbuilt EXT_STORE = of("OT-EXT-STORE", "Extensions > Store > Installing an add-on from inside the suite");
+    public static final Unbuilt EXT_SCANCHECK = of("OT-EXT-SCANCHECK", "Extensions > Custom scan checks > Running saved checks during an audit");
+    public static final Unbuilt EXT_SCRIPTS = of("OT-EXT-SCRIPTS", "Extensions > Script library > Running saved scripts from the tools");
+    public static final Unbuilt MSG_CUSTOMACTION = of("OT-MSG-CUSTOMACTION", "Message editor > Custom actions > Running an action on the shown message");
+    public static final Unbuilt DECODER_BROTLI = of("OT-DECODER-BROTLI", "Decoder > Encoding as brotli");
+
 
     public String code()     { return code; }
     public String location() { return location; }
@@ -78,8 +86,7 @@ public final class Unbuilt {
         StringBuilder b = new StringBuilder();
         b.append("# Roadmap\n\n");
         b.append("Open Suite is built in the open. Every feature below is laid out in the interface ")
-         .append("but not implemented yet; using it in the app opens a dialog that names the same ")
-         .append("reference code. Pick one and open a pull request on ")
+         .append("but not finished behind it yet. Pick one and open a pull request on ")
          .append("[the main project](").append(PROJECT_URL).append(") to build it. Accepted work is ")
          .append("merged with full credit. To discuss a feature or ask for it to be prioritised, ")
          .append("[open an issue](").append(PROJECT_URL).append("/issues).\n\n");
