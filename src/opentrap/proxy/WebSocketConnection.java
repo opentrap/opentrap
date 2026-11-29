@@ -29,6 +29,20 @@ public final class WebSocketConnection {
 
     /** Global toggle, driven by the WebSocket tool's intercept checkbox. */
     public static volatile boolean intercepting = false;
+    /** Settings > Tools > Proxy > WebSocket interception rules. */
+    public static volatile boolean interceptClientToServer = true, interceptServerToClient = true, interceptInScopeOnly = false;
+    /** Says whether a host is in the target scope, for "Only intercept in-scope messages". */
+    public static volatile java.util.function.Predicate<String> inScope;
+
+    private boolean held(Direction dir) { return holds(dir == Direction.C2S, host()); }
+
+    /** Whether a message in that direction, to or from that host, is one the interception rules stall. */
+    static boolean holds(boolean clientToServer, String host) {
+        if (clientToServer ? !interceptClientToServer : !interceptServerToClient) return false;
+        if (!interceptInScopeOnly) return true;
+        java.util.function.Predicate<String> test = inScope;
+        try { return test == null || test.test(host); } catch (RuntimeException e) { return true; }
+    }
     private static volatile WsInterceptor interceptor;
 
     public static List<WebSocketConnection> live()            { return LIVE; }
@@ -103,7 +117,7 @@ public final class WebSocketConnection {
                     }
                 }
 
-                if (intercepting && interceptor != null && (op == Op.TEXT || op == Op.BINARY)) {
+                if (intercepting && interceptor != null && (op == Op.TEXT || op == Op.BINARY) && held(dir)) {
                     WebSocketMessage probe = new WebSocketMessage(id, host(), dir, op, payload, false);
                     WsInterceptor.Decision d = interceptor.intercept(probe);
                     if (d != null && d.drop) continue; // drop: do not forward or log

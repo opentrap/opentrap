@@ -21,25 +21,14 @@ public class ListenersPanel extends JPanel {
     public ListenersPanel(SuiteContext ctx, ProxyServer server) {
         super();
         this.server = server;
-        setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
+        setLayout(new BorderLayout());
         setOpaque(false);
-
-        JTextArea blurb = Ui.note("OpenTRAP uses listeners to receive incoming HTTP requests from "
-                + "your browser. You will need to configure your browser to use one of the "
-                + "listeners as its proxy server.");
-        Ui.sizeNote(blurb, 820);
-        blurb.setAlignmentX(LEFT_ALIGNMENT);
-        add(blurb);
-        add(Box.createVerticalStrut(10));
 
         Ui.styleTable(table);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        // running, interface, invisible, redirect, certificate, TLS, HTTP/2
-        Ui.setWidths(table, 70, 150, 70, 110, 100, 110, 110);
+        // running, interface, invisible, redirect, certificate, TLS, HTTP/2: the reference's widths
+        Ui.exactWidths(table, 60, 96, 60, 120, 119, 179, 84);
         table.getColumnModel().getColumn(2).setCellRenderer(new Ui.TickRenderer());
-        JScrollPane sp = Ui.scroll(table);
-        sp.setPreferredSize(new Dimension(820, 120));
-        sp.setMaximumSize(new Dimension(1100, 120));
 
         JButton add = Ui.button("Add", "add a proxy listener");
         JButton edit = Ui.button("Edit", "edit the selected listener");
@@ -53,23 +42,7 @@ public class ListenersPanel extends JPanel {
                 if (e.getClickCount() == 2 && table.columnAtPoint(e.getPoint()) != 0) editSelected();
             }
         });
-
-        JPanel row = new JPanel(new BorderLayout(10, 0));
-        row.setOpaque(false);
-        row.setAlignmentX(LEFT_ALIGNMENT);
-        row.setMaximumSize(new Dimension(1100, 120));
-        row.add(Ui.buttonColumn(add, edit, remove), BorderLayout.WEST);
-        row.add(sp, BorderLayout.CENTER);
-        add(row);
-        add(Box.createVerticalStrut(12));
-
-        JTextArea caNote = Ui.note("Each installation of OpenTRAP generates its own CA certificate "
-                + "that proxy listeners can use when negotiating TLS connections. You can import or "
-                + "export this certificate for use in other tools or another installation.");
-        Ui.sizeNote(caNote, 820);
-        caNote.setAlignmentX(LEFT_ALIGNMENT);
-        add(caNote);
-        add(Box.createVerticalStrut(8));
+        for (JButton b : new JButton[]{ add, edit, remove }) b.setPreferredSize(new Dimension(87, 22));
 
         JButton importExport = Ui.button("Import / export CA certificate",
                 "save this installation's CA certificate, or adopt one");
@@ -77,16 +50,24 @@ public class ListenersPanel extends JPanel {
                 "replace the CA certificate; every client that trusted the old one must trust the new one");
         importExport.addActionListener(e -> CertificateActions.importExport(this, ctx, server));
         regenerate.addActionListener(e -> CertificateActions.regenerate(this, ctx, server));
-        JPanel caRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        importExport.setPreferredSize(new Dimension(208, 22));
+        regenerate.setPreferredSize(new Dimension(187, 22));
+        JPanel caRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         caRow.setOpaque(false);
-        caRow.setAlignmentX(LEFT_ALIGNMENT);
         caRow.add(importExport);
+        caRow.add(Box.createHorizontalStrut(5));
         caRow.add(regenerate);
-        add(caRow);
+
+        add(opentrap.ui.Sections.column(0,
+                opentrap.ui.Sections.besideTable(Ui.buttonColumn(add, edit, remove), opentrap.ui.Sections.withArrow(Ui.scroll(table), 720, 150)),
+                opentrap.ui.Sections.gap(15),
+                opentrap.ui.Sections.text("Each installation of OpenTRAP generates its own CA certificate that Proxy listeners can use when negotiating TLS "
+                        + "connections. You can import or export this certificate for use in other tools or another installation of OpenTRAP."),
+                opentrap.ui.Sections.gap(15),
+                caRow), BorderLayout.CENTER);
 
         server.onListenersChanged(() -> model.fireTableDataChanged());
-        if (model.getRowCount() > 0) table.setRowSelectionInterval(0, 0);
-        setMaximumSize(new Dimension(1100, 340));
+
     }
 
     private void addListener() {

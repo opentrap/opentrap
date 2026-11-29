@@ -2,6 +2,7 @@ package opentrap.proxy;
 
 import opentrap.core.*;
 import opentrap.ui.*;
+import opentrap.ui.settings.SettingsPage;
 
 import javax.swing.*;
 import javax.swing.table.TableRowSorter;
@@ -391,12 +392,15 @@ public class ProxyTool implements ToolModule {
             add(bar, BorderLayout.NORTH);
             add(body, BorderLayout.CENTER);
 
+            // "Default Proxy interception state": on from the start when the setting says so.
+            if (interceptAtStartup(ctx.settings())) SwingUtilities.invokeLater(() -> { if (!toggle.isSelected()) toggle.doClick(); });
             forward.addActionListener(e -> resolve(InterceptQueue.Action.FORWARD));
             drop.addActionListener(e -> resolve(InterceptQueue.Action.DROP));
             toggle.addActionListener(e -> {
                 boolean on = toggle.isSelected();
                 toggle.setText(on ? "Intercept on" : "Intercept off");
                 server.interceptingEnabled = on;
+                ctx.settings().setBool(INTERCEPT_LAST, on);
                 if (!on) server.interceptQueue().releaseAll();
                 if (!on || current == null) showIdle();
             });
@@ -587,100 +591,160 @@ public class ProxyTool implements ToolModule {
     // ---------------- options tab ----------------
 
     static class OptionsPanel extends JPanel {
+
+        /** A tick box kept in the settings under {@code key} and applied to the proxy now and on every change. */
+        private static JCheckBox option(opentrap.core.Settings s, String key, boolean def, String text, java.util.function.Consumer<Boolean> apply) {
+            JCheckBox box = SettingsPage.check(s, "proxy.opt." + key, def, text);
+            apply.accept(box.isSelected());
+            box.addItemListener(e -> apply.accept(box.isSelected()));
+            return box;
+        }
+
+        /** The reference leaves 5px more under a block that ends in tick boxes below a table. */
+        private static JComponent tail() {
+            JPanel p = new JPanel(null);
+            p.setOpaque(false);
+            p.setPreferredSize(new Dimension(1, 0));
+            return p;
+        }
+
         OptionsPanel(SuiteContext ctx, ProxyServer server) {
             super(new BorderLayout());
-            OptionsPage page = new OptionsPage();
+            opentrap.core.Settings s = ctx.settings();
+            SettingsPage page = new SettingsPage();
+            page.setMinWidth(969);
 
-            page.section("Proxy listeners", new ListenersPanel(ctx, server));
+            page.block("Proxy listeners", SettingsPage.Kind.PROJECT,
+                    "OpenTRAP uses listeners to receive incoming HTTP requests from your browser. You will need to configure your browser "
+                  + "to use one of the listeners as its proxy server.",
+                    null, new ListenersPanel(ctx, server));
 
             // The two chains, each with its own switch, as the reference
             // separates them. The chain itself is evaluated by ProxyRule.
-            JCheckBox interceptReq = Ui.check("Intercept requests based on the following rules:",
-                    server.interceptRequests);
-            interceptReq.addActionListener(e -> server.interceptRequests = interceptReq.isSelected());
-            JCheckBox fixNewlines = Ui.check(
-                    "Automatically fix missing or superfluous new lines at end of request",
-                    server.fixRequestNewlines);
-            fixNewlines.addActionListener(e -> server.fixRequestNewlines = fixNewlines.isSelected());
-            JCheckBox clRequest = Ui.check(
-                    "Automatically update Content-Length header when the request is edited",
-                    server.updateContentLengthRequests);
-            clRequest.addActionListener(e -> server.updateContentLengthRequests = clRequest.isSelected());
-            page.section("Request interception rules",
-                    Ui.note("Use these settings to control which requests are stalled for viewing "
-                          + "and editing in the Intercept tab."),
+            JCheckBox interceptReq = option(s, "interceptRequests", true, "Intercept requests based on the following rules:", v -> server.interceptRequests = v);
+            page.block("Request interception rules", SettingsPage.Kind.PROJECT,
+                    "Use these settings to control which requests are stalled for viewing and editing in the Intercept tab.",
+                    null,
                     new InterceptRulesPanel(server, false, interceptReq),
-                    fixNewlines, clRequest);
+                    Sections.gap(5),
+                    option(s, "fixNewlines", false, "Automatically fix missing or superfluous new lines at end of request", v -> server.fixRequestNewlines = v),
+                    option(s, "clRequests", true, "Automatically update Content-Length header when the request is edited", v -> server.updateContentLengthRequests = v),
+                    tail());
 
-            JCheckBox interceptResp = Ui.check("Intercept responses based on the following rules:",
-                    server.interceptResponses);
-            interceptResp.addActionListener(e -> server.interceptResponses = interceptResp.isSelected());
-            JCheckBox clResponse = Ui.check(
-                    "Automatically update Content-Length header when the response is edited",
-                    server.updateContentLengthResponses);
-            clResponse.addActionListener(e -> server.updateContentLengthResponses = clResponse.isSelected());
-            page.section("Response interception rules",
-                    Ui.note("Use these settings to control which responses are stalled for viewing "
-                          + "and editing in the Intercept tab."),
+            JCheckBox interceptResp = option(s, "interceptResponses", false, "Intercept responses based on the following rules:", v -> server.interceptResponses = v);
+            page.block("Response interception rules", SettingsPage.Kind.PROJECT,
+                    "Use these settings to control which responses are stalled for viewing and editing in the Intercept tab.",
+                    null,
                     new InterceptRulesPanel(server, true, interceptResp),
-                    clResponse);
+                    Sections.gap(5),
+                    option(s, "clResponses", true, "Automatically update Content-Length header when the response is edited", v -> server.updateContentLengthResponses = v),
+                    tail());
 
-            JCheckBox unhide = Ui.check("unhide hidden form fields", false);
-            JCheckBox enable = Ui.check("enable disabled form fields", false);
-            JCheckBox limits = Ui.check("remove input field length limits", false);
-            JCheckBox jsval = Ui.check("remove JavaScript form validation", false);
-            JCheckBox alljs = Ui.check("remove all JavaScript", false);
-            JCheckBox objs = Ui.check("remove object tags", false);
-            JCheckBox stripSec = Ui.check(
-                    "strip response security headers (CSP, X-Frame-Options) for PoC",
-                    server.stripSecurityHeaders);
-            unhide.addActionListener(e -> server.unhideHiddenFields = unhide.isSelected());
-            enable.addActionListener(e -> server.enableDisabledFields = enable.isSelected());
-            limits.addActionListener(e -> server.removeLengthLimits = limits.isSelected());
-            jsval.addActionListener(e -> server.removeJsValidation = jsval.isSelected());
-            alljs.addActionListener(e -> server.removeAllJavaScript = alljs.isSelected());
-            objs.addActionListener(e -> server.removeObjectTags = objs.isSelected());
-            stripSec.addActionListener(e -> {
-                server.stripSecurityHeaders = stripSec.isSelected();
-                ctx.alert("proxy", stripSec.isSelected()
-                        ? "stripping response security headers for the browser; the scanner still "
-                          + "audits the server's original response"
-                        : "no longer stripping response security headers");
-            });
-            JTextArea stripNote = Ui.note(
-                "Stripping security headers lets an injected payload actually run in the browser, so "
-                + "you can build and show a working proof of concept. It affects only what the "
-                + "browser receives; the scanner always audits the server's original response, so a "
-                + "stripped header is never mistaken for a missing one.");
-            page.section("response modification", unhide, enable, limits, jsval, alljs, objs, stripSec, stripNote);
+            WebSocketConnection.inScope = host -> {
+                for (boolean secure : new boolean[]{ true, false })
+                    if (ctx.scope().isInScope(new opentrap.core.HttpService(host, secure ? 443 : 80, secure), "/")) return true;
+                return false;
+            };
+            page.block("WebSocket interception rules", SettingsPage.Kind.PROJECT,
+                    "Use these settings to control which WebSocket messages are stalled for viewing and editing in the Intercept tab.",
+                    null,
+                    option(s, "wsClientToServer", true, "Intercept client-to-server messages", v -> WebSocketConnection.interceptClientToServer = v),
+                    option(s, "wsServerToClient", true, "Intercept server-to-client messages", v -> WebSocketConnection.interceptServerToClient = v),
+                    option(s, "wsInScopeOnly", false, "Only intercept in-scope messages", v -> WebSocketConnection.interceptInScopeOnly = v));
 
-            JCheckBox http10 = Ui.check("talk HTTP/1.0 to the server", server.http10);
-            JCheckBox unpack = Ui.check("unpack gzip / deflate", server.unpackGzip);
-            JCheckBox logoos = Ui.check("log out-of-scope traffic", server.logOutOfScope);
-            http10.addActionListener(e -> server.http10 = http10.isSelected());
-            unpack.addActionListener(e -> server.unpackGzip = unpack.isSelected());
-            logoos.addActionListener(e -> ctx.settings().setBool(ProjectOptions.LOG_OUT_OF_SCOPE, logoos.isSelected()));
-            ctx.settings().addListener(key -> {
+            JCheckBox highlight = option(s, "highlightUnhidden", false, "Prominently highlight unhidden fields", v -> server.highlightUnhidden = v);
+            JCheckBox unhide = option(s, "unhide", false, "Unhide hidden form fields", v -> { server.unhideHiddenFields = v; highlight.setEnabled(v); });
+            highlight.setEnabled(unhide.isSelected());
+            JCheckBox stripSec = option(s, "stripSecurityHeaders", false, "Strip response security headers (CSP, X-Frame-Options) for a proof of concept",
+                    v -> server.stripSecurityHeaders = v);
+            stripSec.addActionListener(e -> ctx.alert("proxy", stripSec.isSelected()
+                    ? "stripping response security headers for the browser; the scanner still audits the server's original response"
+                    : "no longer stripping response security headers"));
+            page.block("Response modification rules", SettingsPage.Kind.PROJECT,
+                    "Use these settings to control how OpenTRAP automatically modifies responses.",
+                    null,
+                    unhide,
+                    OptionsPage.indent(highlight, 19),
+                    option(s, "enableDisabled", false, "Enable disabled form fields", v -> server.enableDisabledFields = v),
+                    option(s, "removeLimits", false, "Remove input field length limits", v -> server.removeLengthLimits = v),
+                    option(s, "removeJsValidation", false, "Remove JavaScript form validation", v -> server.removeJsValidation = v),
+                    option(s, "removeAllJs", false, "Remove all JavaScript", v -> server.removeAllJavaScript = v),
+                    option(s, "removeObjects", false, "Remove <object> tags", v -> server.removeObjectTags = v),
+                    option(s, "httpsToHttp", false, "Convert HTTPS links to HTTP", v -> server.httpsLinksToHttp = v),
+                    option(s, "removeSecure", false, "Remove secure flag from cookies", v -> server.removeSecureFlag = v),
+                    stripSec,
+                    Sections.text("Stripping security headers lets an injected payload actually run in the browser, so you can build and show a working "
+                            + "proof of concept. It affects only what the browser receives; the scanner always audits the server's original response."));
+
+            page.block("HTTP match and replace rules", SettingsPage.Kind.PROJECT,
+                    "Use these settings to automatically replace parts of HTTP requests and responses passing through the Proxy.",
+                    null, MatchReplacePanel.block(server, false));
+
+            page.block("WebSocket match and replace rules", SettingsPage.Kind.PROJECT,
+                    "Use these settings to automatically replace parts of WebSocket messages passing through the Proxy.",
+                    null, MatchReplacePanel.block(server, true));
+
+            page.block("TLS pass through", SettingsPage.Kind.PROJECT,
+                    "Use these settings to specify destination web servers for which OpenTRAP will directly pass through TLS connections. No details "
+                  + "about requests or responses made via these connections will be available in the Proxy intercept view or history.",
+                    null, new TlsPassThroughPanel(ctx));
+
+            // What happens to out-of-scope history when something is added to the target scope.
+            JRadioButton[] onScope = SettingsPage.radios(s, ProjectOptions.OUT_OF_SCOPE_CHOICE, "ask", new String[]{ "stop", "ask", "keep" },
+                    "Stop logging out-of-scope items", "Ask the user what to do", "Do nothing");
+            page.block("Proxy history logging", SettingsPage.Kind.PROJECT,
+                    "Use this setting to choose whether OpenTRAP automatically stops sending out-of-scope items to the history and other tools "
+                  + "when you add a target to the scope.",
+                    () -> { s.set(ProjectOptions.OUT_OF_SCOPE_CHOICE, "ask"); onScope[1].setSelected(true); },
+                    onScope[0], onScope[1], onScope[2]);
+
+            JRadioButton[] startup = SettingsPage.radios(s, INTERCEPT_STARTUP, "never", new String[]{ "always", "never", "restore" },
+                    "Always enable", "Always disable", "Restore setting from when OpenTRAP was last closed");
+            page.block("Default Proxy interception state", SettingsPage.Kind.USER,
+                    "Use this setting to choose whether interception is enabled by default when you start OpenTRAP.",
+                    () -> { s.set(INTERCEPT_STARTUP, "never"); startup[1].setSelected(true); },
+                    Sections.caption("Enable interception at startup:"),
+                    startup[0], startup[1], startup[2]);
+
+            // "Don't send items ... if out of scope" is the one switch the scope prompt also sets.
+            JCheckBox notOutOfScope = Ui.check("Don't send items to Proxy history or live tasks, if out of scope", !ProjectOptions.logOutOfScope(s));
+            notOutOfScope.addActionListener(e -> s.setBool(ProjectOptions.LOG_OUT_OF_SCOPE, !notOutOfScope.isSelected()));
+            s.addListener(key -> {
                 if (ProjectOptions.LOG_OUT_OF_SCOPE.equals(key))
-                    SwingUtilities.invokeLater(() -> logoos.setSelected(ProjectOptions.logOutOfScope(ctx.settings())));
+                    SwingUtilities.invokeLater(() -> notOutOfScope.setSelected(!ProjectOptions.logOutOfScope(s)));
             });
-            JTextArea logoosNote = Ui.note(
-                    "Off, the proxy still passes everything through but records only in-scope traffic. "
-                    + "What to do when an item is added to scope is set under Settings > Project.");
-            page.section("misc", http10, unpack, logoos, logoosNote);
-
-            page.section("TLS pass through",
-                    Ui.note("Connections to these destinations are relayed directly, without "
-                          + "intercepting their TLS. Use this for hosts whose clients reject the "
-                          + "proxy's certificate. Nothing sent over a passed-through connection "
-                          + "appears in the history."),
-                    new TlsPassThroughPanel(ctx));
-
-            // Upstream proxy chaining: a titled section like the others.
-            page.section("Upstream proxy servers", new UpstreamProxyPanel(ctx));
+            JCheckBox unpack = SettingsPage.check(s, "http.unpackGzip", true, "Unpack gzip / deflate in responses");
+            page.block("Miscellaneous", SettingsPage.Kind.PROJECT,
+                    "Use these settings to change details of how OpenTRAP Proxy behaves.",
+                    null,
+                    option(s, "http10", false, "Use HTTP/1.0 in requests to server", v -> server.http10 = v),
+                    option(s, "http10Responses", false, "Use HTTP/1.0 in responses to client", v -> server.http10Responses = v),
+                    option(s, "closeResponses", false, "Set response header \"Connection: close\"", v -> server.closeResponses = v),
+                    option(s, "closeRequests", false, "Set \"Connection: close\" on incoming requests", v -> server.closeRequests = v),
+                    option(s, "stripProxyHeaders", true, "Strip Proxy-* headers in incoming requests", v -> server.stripProxyHeaders = v),
+                    option(s, "removeEncodings", true, "Remove unsupported encodings from Accept-Encoding headers in incoming requests", v -> server.removeUnsupportedEncodings = v),
+                    option(s, "stripWsExtensions", true, "Strip Sec-WebSocket-Extensions headers in incoming requests", v -> server.stripWsExtensions = v),
+                    option(s, "unpackRequests", false, "Unpack gzip / deflate in requests", v -> server.unpackRequests = v),
+                    unpack,
+                    option(s, "disableWebInterface", false, "Disable web interface at http://opentrap", v -> server.disableWebInterface = v),
+                    option(s, "suppressErrors", false, "Suppress OpenTRAP error messages in browser", v -> server.suppressErrors = v),
+                    option(s, "dontLog", false, "Don't send items to Proxy history or live tasks", v -> server.dontLog = v),
+                    notOutOfScope);
 
             add(page, BorderLayout.CENTER);
         }
+    }
+
+    /** Settings > Tools > Proxy > Default Proxy interception state. */
+    static final String INTERCEPT_STARTUP = "proxy.intercept.startup", INTERCEPT_LAST = "proxy.intercept.last";
+
+    /** Whether interception starts switched on, by that setting. */
+    static boolean interceptAtStartup(opentrap.core.Settings s) {
+        return switch (s.get(INTERCEPT_STARTUP, "never")) {
+            case "always" -> true;
+            case "restore" -> s.getBool(INTERCEPT_LAST, false);
+            default -> false;
+        };
     }
 
     @Override public JMenu[] menus() { return null; }

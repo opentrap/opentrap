@@ -51,6 +51,37 @@ public class MatchReplacePanel extends JPanel {
                         wsScope, Sections.gap(12), wsRules)), BorderLayout.CENTER);
     }
 
+    /**
+     * One kind's switch and rules table on their own, for the Proxy settings
+     * page. The table rereads the shared rules whenever it comes into view, so
+     * it agrees with the copy on the Proxy's own tab.
+     */
+    static JComponent block(ProxyServer server, boolean ws) {
+        MatchReplacePanel owner = new MatchReplacePanel(server, true);
+        JCheckBox scope = Ui.check("Only apply to in-scope items", ws ? server.wsMatchReplaceInScopeOnly : server.matchReplaceInScopeOnly);
+        scope.addActionListener(e -> { if (ws) server.wsMatchReplaceInScopeOnly = scope.isSelected(); else server.matchReplaceInScopeOnly = scope.isSelected(); });
+        scope.setBorder(Ui.pad(0, 2, 0, 0));
+        scope.setPreferredSize(new Dimension(scope.getPreferredSize().width + 2, 21));
+        Model model = new Model(ws ? server.wsMatchReplace : server.matchReplace, ws);
+        JComponent rules = ws ? owner.rules(model, true, 654, 60, 96, 131, 168, 48, 149)
+                              : owner.rules(model, false, 786, 59, 95, 130, 130, 165, 46, 148);
+        JPanel col = Sections.column(0, scope, Sections.gap(12), rules);
+        col.addHierarchyListener(e -> {
+            if ((e.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) != 0 && col.isShowing()) {
+                scope.setSelected(ws ? server.wsMatchReplaceInScopeOnly : server.matchReplaceInScopeOnly);
+                model.fireTableDataChanged();
+            }
+        });
+        return col;
+    }
+
+    /** Only the server, for {@link #block}. */
+    private MatchReplacePanel(ProxyServer server, boolean bare) {
+        super(new BorderLayout());
+        this.server = server;
+        setOpaque(false);
+    }
+
     /** The gear under a section's help mark: a menu that puts the section back as it shipped. */
     private static JButton options(Runnable restore) {
         JButton b = Glyphs.button(Glyphs.gear(21, Theme.TEXT), "Options", null);

@@ -39,6 +39,7 @@ public final class RunTests {
         new opentrap.organizer.OrganizerTest().run();
         new opentrap.engine.EngineMappingTest().run();
         new opentrap.proxy.ProxyDefaultsTest().run();
+        new opentrap.proxy.ProxyOptionsTest().run();
         new opentrap.proxy.TlsPassThroughTest().run();
         new opentrap.proxy.InterceptExclusionTest().run();
         new opentrap.proxy.WebSocketFrameTest().run();

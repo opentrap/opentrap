@@ -25,7 +25,7 @@ final class InterceptRulesPanel extends JPanel {
         super();
         this.rules = response ? server.responseRules : server.requestRules;
         this.response = response;
-        setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
+        setLayout(new BorderLayout());
         setOpaque(false);
 
         masterNote.setFont(Ui.PLAIN.deriveFont(Font.ITALIC));
@@ -33,21 +33,18 @@ final class InterceptRulesPanel extends JPanel {
         refreshMasterNote(server);
         server.onListenersChanged(() -> refreshMasterNote(server));
 
-        JPanel switchRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        on.setBorder(Ui.pad(0, 2, 0, 0));
+        JPanel switchRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         switchRow.setOpaque(false);
-        switchRow.setAlignmentX(LEFT_ALIGNMENT);
         switchRow.add(on);
+        switchRow.add(Box.createHorizontalStrut(7));
         switchRow.add(masterNote);
-        add(switchRow);
-        add(Box.createVerticalStrut(8));
+        switchRow.setBorder(Ui.pad(2, 0, 0, 0));
+        switchRow.setPreferredSize(new Dimension(700, 22));
 
         Ui.styleTable(table);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        Ui.setWidths(table, 70, 70, 150, 160, 240);
-        JScrollPane sp = Ui.scroll(table);
-        sp.setPreferredSize(new Dimension(760, 120));
-        sp.setMaximumSize(new Dimension(1100, 120));
-
+        Ui.exactWidths(table, 60, 60, 96, 119, 179);
         JButton add = Ui.button("Add", "add a rule to the chain");
         JButton edit = Ui.button("Edit", "edit the selected rule");
         JButton remove = Ui.button("Remove", "delete the selected rule");
@@ -75,13 +72,10 @@ final class InterceptRulesPanel extends JPanel {
             }
         });
 
-        JPanel row = new JPanel(new BorderLayout(10, 0));
-        row.setOpaque(false);
-        row.setAlignmentX(LEFT_ALIGNMENT);
-        row.setMaximumSize(new Dimension(1100, 120));
-        row.add(Ui.buttonColumn(add, edit, remove, up, down), BorderLayout.WEST);
-        row.add(sp, BorderLayout.CENTER);
-        add(row);
+        for (JButton b : new JButton[]{ add, edit, remove, up, down }) b.setPreferredSize(new Dimension(87, 22));
+        add(opentrap.ui.Sections.column(0, switchRow, opentrap.ui.Sections.gap(8),
+                opentrap.ui.Sections.besideTable(Ui.buttonColumn(add, edit, remove, up, down),
+                        opentrap.ui.Sections.withArrow(Ui.scroll(table), 516, 150))), BorderLayout.CENTER);
     }
 
     /** The reference says so in red beside the switch when nothing is being held. */

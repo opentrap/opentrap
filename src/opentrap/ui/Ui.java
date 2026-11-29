@@ -513,8 +513,26 @@ public final class Ui {
         @Override public Dimension getPreferredScrollableViewportSize() { return getPreferredSize(); }
         @Override public int getScrollableUnitIncrement(Rectangle r, int o, int d) { return 16; }
         @Override public int getScrollableBlockIncrement(Rectangle r, int o, int d) { return Math.max(16, r.height - 32); }
-        @Override public boolean getScrollableTracksViewportWidth() { return true; }
+        @Override public boolean getScrollableTracksViewportWidth() {
+            return !(getParent() instanceof JViewport v) || v.getWidth() >= minWidth;
+        }
         @Override public boolean getScrollableTracksViewportHeight() { return false; }
+        int minWidth;
+        @Override public Dimension getPreferredSize() {
+            Dimension d = super.getPreferredSize();
+            return minWidth > 0 ? new Dimension(minWidth, d.height) : d;
+        }
+    }
+
+    /**
+     * Give a pane made by {@link #scrollColumn} a least width: narrower than
+     * that, the column stops shrinking and scrolls sideways instead.
+     */
+    public static void columnMinWidth(JScrollPane sp, int width) {
+        if (!(sp.getViewport().getView() instanceof ColumnHolder h)) return;
+        h.minWidth = width;
+        sp.setHorizontalScrollBarPolicy(width > 0 ? ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED : ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        h.revalidate();
     }
 
     /** Configure a table with the conventions used throughout the suite. */

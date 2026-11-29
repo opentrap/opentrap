@@ -48,6 +48,34 @@ public class ProxyServer {
     public volatile boolean http10 = false;
     public volatile boolean logOutOfScope = true;
     public volatile boolean stripProxyHeaders = true;
+    // Settings > Tools > Proxy > Miscellaneous, each as the reference names it.
+    public volatile boolean http10Responses = false;
+    public volatile boolean closeResponses = false;
+    public volatile boolean closeRequests = false;
+    public volatile boolean removeUnsupportedEncodings = true;
+    public volatile boolean stripWsExtensions = true;
+    public volatile boolean unpackRequests = false;
+    public volatile boolean disableWebInterface = false;
+    public volatile boolean suppressErrors = false;
+    public volatile boolean dontLog = false;
+    // Response modification rules beyond the first six.
+    public volatile boolean highlightUnhidden = false;
+    public volatile boolean httpsLinksToHttp = false;
+    public volatile boolean removeSecureFlag = false;
+
+    /** The encodings the suite can unpack; anything else is taken out of Accept-Encoding so bodies stay readable. */
+    static String supportedEncodings(String acceptEncoding) {
+        if (acceptEncoding == null) return null;
+        StringBuilder sb = new StringBuilder();
+        for (String part : acceptEncoding.split(",")) {
+            String name = part.trim().split(";", 2)[0].trim().toLowerCase(java.util.Locale.ROOT);
+            if (name.equals("gzip") || name.equals("deflate") || name.equals("identity") || name.equals("x-gzip")) {
+                if (sb.length() > 0) sb.append(", ");
+                sb.append(part.trim());
+            }
+        }
+        return sb.toString();
+    }
 
     public final List<ProxyRule> requestRules = new ArrayList<>();
     public final List<ProxyRule> responseRules = new ArrayList<>();
@@ -121,12 +149,15 @@ public class ProxyServer {
         this.ctx = ctx;
         this.ca = new CertificateAuthority(caDir);
         requestRules.add(new ProxyRule(true, "or", "file extension", "does not match",
-                "(^gif$|^jpg$|^jpeg$|^png$|^css$|^js$|^ico$|^svg$|^woff$|^woff2$|^ttf$)"));
+                "(^gif$|^jpg$|^png$|^css$|^js$|^ico$|^svg$|^eot$|^woff$|^woff2$|^ttf$)"));
         requestRules.add(new ProxyRule(false, "or", "request", "contains parameters", ""));
+        requestRules.add(new ProxyRule(false, "or", "HTTP method", "does not match", "(get|post)"));
         requestRules.add(new ProxyRule(false, "and", "URL", "is in target scope", ""));
         responseRules.add(new ProxyRule(true, "or", "content type", "matches", "text"));
         responseRules.add(new ProxyRule(false, "or", "request", "was modified", ""));
+        responseRules.add(new ProxyRule(false, "or", "request", "was intercepted", ""));
         responseRules.add(new ProxyRule(false, "and", "response code", "does not match", "^304$"));
+        responseRules.add(new ProxyRule(false, "and", "URL", "is in target scope", ""));
         listeners.add(new ProxyListener(defaultPort()));
     }
 
@@ -458,6 +489,11 @@ public class ProxyServer {
             // Serve our own CA so the user can install it without a side
             // channel, and the "show in browser" sentinel.
             if (isLocalRequest(request, svc)) {
+                if (disableWebInterface) {
+                    out.write(Bytes.bytes("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"));
+                    out.flush();
+                    return false;
+                }
                 String p = request.path();
                 if (p.startsWith("/show/")) serveShow(out, p);
                 else serveCertificate(out, p);
@@ -478,6 +514,13 @@ public class ProxyServer {
                 request.removeHeader("Proxy-Connection");
                 request.removeHeader("Proxy-Authorization");
             }
+            if (closeRequests) request.setHeader("Connection", "close");
+            if (removeUnsupportedEncodings && request.header("Accept-Encoding") != null) {
+                String kept = supportedEncodings(request.header("Accept-Encoding"));
+                if (kept.isEmpty()) request.removeHeader("Accept-Encoding"); else request.setHeader("Accept-Encoding", kept);
+            }
+            if (stripWsExtensions && isWebSocketUpgrade(request)) request.removeHeader("Sec-WebSocket-Extensions");
+            if (unpackRequests) unpackRequestBody(request);
             if (http10) {
                 String sl = request.startLine().replace("HTTP/1.1", "HTTP/1.0");
                 byte[] rest = Bytes.slice(request.raw(),
@@ -576,6 +619,17 @@ public class ProxyServer {
             entry.setResponse(response);
             logEntry(entry, svc, request);
 
+            // What the browser is handed may differ in protocol and connection handling from what is recorded.
+            if (http10Responses || closeResponses) {
+                response = response.copy();
+                if (closeResponses) response.setHeader("Connection", "close");
+                if (http10Responses && response.startLine().startsWith("HTTP/1.1")) {
+                    byte[] rawResponse = response.raw();
+                    int eol = Bytes.indexOf(rawResponse, Bytes.bytes("\n"));
+                    if (eol > 0) response.setRaw(Bytes.concat(Bytes.bytes(response.startLine().replaceFirst("HTTP/1\\.1", "HTTP/1.0") + "\r\n"),
+                            Bytes.slice(rawResponse, eol + 1, rawResponse.length)));
+                }
+            }
             out.write(response.raw());
             out.flush();
 
@@ -649,6 +703,8 @@ public class ProxyServer {
         }
 
         private void writeError(OutputStream out, String message) {
+            // "Suppress error messages in browser": the connection is closed with nothing said.
+            if (suppressErrors) return;
             try {
                 String body = "<html><body><h2>OpenTRAP proxy error</h2><p>"
                         + message.replace("<", "&lt;") + "</p></body></html>";
@@ -661,12 +717,33 @@ public class ProxyServer {
         }
     }
 
-    private void applyResponseModification(HttpMessage response) {
+    void applyResponseModification(HttpMessage response) {
+        if (removeSecureFlag) {
+            // Cookies the server marks Secure are sent over plain HTTP too once the flag is gone.
+            java.util.List<String> cookies = response.headers("Set-Cookie");
+            boolean changed = false;
+            java.util.List<String> rewritten = new java.util.ArrayList<>();
+            for (String c : cookies) {
+                String r = c.replaceAll("(?i);\\s*secure(?=\\s*(;|$))", "");
+                changed |= !r.equals(c);
+                rewritten.add(r);
+            }
+            if (changed) {
+                response.removeHeader("Set-Cookie");
+                StringBuilder head = new StringBuilder(response.headerText().replaceAll("(\r?\n)+$", ""));
+                for (String c : rewritten) head.append("\r\nSet-Cookie: ").append(c);
+                response.setRaw(Bytes.concat(Bytes.bytes(head + "\r\n\r\n"), response.body()));
+            }
+        }
         if (!unhideHiddenFields && !enableDisabledFields && !removeLengthLimits
-                && !removeJsValidation && !removeAllJavaScript && !removeObjectTags) return;
+                && !removeJsValidation && !removeAllJavaScript && !removeObjectTags && !httpsLinksToHttp) return;
         if (!"HTML".equals(response.mimeType())) return;
         String b = response.bodyText();
-        if (unhideHiddenFields)
+        if (httpsLinksToHttp)
+            b = b.replaceAll("(?i)((?:href|src|action)\\s*=\\s*[\"']?)https://", "$1http://");
+        if (unhideHiddenFields && highlightUnhidden)
+            b = b.replaceAll("(?i)type\\s*=\\s*([\"']?)hidden\\1", "type=$1text$1 style=$1border:2px solid #e8590c;background:#fff4e6$1 title=$1hidden field$1");
+        else if (unhideHiddenFields)
             b = b.replaceAll("(?i)type\\s*=\\s*([\"']?)hidden\\1", "type=$1text$1");
         if (enableDisabledFields)
             b = b.replaceAll("(?i)\\s+disabled(\\s*=\\s*[\"']?[^\"'>\\s]*[\"']?)?", "");
@@ -740,11 +817,32 @@ public class ProxyServer {
      * out-of-scope setting says.
      */
     private void logEntry(LogEntry entry, HttpService svc, HttpMessage request) {
+        if (dontLog) return;
         boolean inScope = ctx.scope().isEmpty() || ctx.scope().isInScope(svc, request.path());
         if (!inScope && !logOutOfScope) return;
         ctx.store().add(entry);
         ctx.siteMapChanged(entry);
         if (observer != null) observer.exchangeLogged(entry);
+    }
+
+    /** A request body sent gzip or deflate encoded, unpacked so it can be read and edited. */
+    static void unpackRequestBody(HttpMessage request) {
+        String enc = request.header("Content-Encoding");
+        if (enc == null || request.body().length == 0) return;
+        String e = enc.trim().toLowerCase(java.util.Locale.ROOT);
+        try {
+            java.io.InputStream in;
+            if (e.equals("gzip") || e.equals("x-gzip")) in = new java.util.zip.GZIPInputStream(new java.io.ByteArrayInputStream(request.body()));
+            else if (e.equals("deflate")) in = new java.util.zip.InflaterInputStream(new java.io.ByteArrayInputStream(request.body()));
+            else return;
+            // Bounded, so a small packed body cannot be made to fill the memory.
+            byte[] plain = in.readNBytes(64 * 1024 * 1024);
+            request.setBody(plain);
+            request.removeHeader("Content-Encoding");
+            request.setHeader("Content-Length", String.valueOf(plain.length));
+        } catch (java.io.IOException ignored) {
+            // Not what it claimed to be: left as it arrived.
+        }
     }
 
     private static boolean isWebSocketUpgrade(HttpMessage request) {

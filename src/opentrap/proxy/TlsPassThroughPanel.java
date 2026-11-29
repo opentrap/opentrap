@@ -19,18 +19,17 @@ class TlsPassThroughPanel extends JPanel {
     private final JTable table = new JTable(model);
 
     TlsPassThroughPanel(SuiteContext ctx) {
-        super(new BorderLayout(8, 6));
+        super(new BorderLayout());
         this.ctx = ctx;
         setOpaque(false);
 
         Ui.styleTable(table);
         JScrollPane sp = Ui.scroll(table);
-        sp.setPreferredSize(new Dimension(420, 110));
 
-        JButton add = Ui.button("add");
-        JButton edit = Ui.button("edit");
-        JButton remove = Ui.button("remove");
-        JButton paste = Ui.button("paste", "add one entry per line from the clipboard");
+        JButton add = Ui.button("Add");
+        JButton edit = Ui.button("Edit");
+        JButton remove = Ui.button("Remove");
+        JButton paste = Ui.button("Paste", "add one entry per line from the clipboard");
         add.addActionListener(e -> prompt(-1));
         edit.addActionListener(e -> prompt(table.getSelectedRow()));
         remove.addActionListener(e -> {
@@ -52,9 +51,12 @@ class TlsPassThroughPanel extends JPanel {
                 TlsPassThrough.autoAdd(ctx.settings()));
         auto.addActionListener(e -> ctx.settings().setBool(TlsPassThrough.AUTO_ADD_KEY, auto.isSelected()));
 
-        add(sp, BorderLayout.CENTER);
-        add(Ui.buttonColumn(add, edit, remove, paste), BorderLayout.EAST);
-        add(auto, BorderLayout.SOUTH);
+        for (JButton b : new JButton[]{ add, edit, remove, paste }) b.setPreferredSize(new Dimension(87, 22));
+        auto.setBorder(Ui.pad(0, 2, 0, 0));
+        auto.setPreferredSize(new Dimension(auto.getPreferredSize().width + 2, 20));
+        add(opentrap.ui.Sections.column(0,
+                opentrap.ui.Sections.besideTable(Ui.buttonColumn(add, edit, remove, paste), opentrap.ui.Sections.withArrow(sp, 516, 150)),
+                opentrap.ui.Sections.gap(5), auto), BorderLayout.CENTER);
 
         ctx.settings().addListener(key -> {
             if (TlsPassThrough.LIST_KEY.equals(key)) SwingUtilities.invokeLater(this::reload);

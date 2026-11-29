@@ -103,6 +103,9 @@ public class OptionsPage extends JPanel {
         page.repaint();
     }
 
+    /** The least width of the page: in a narrower window it scrolls sideways, as the reference's wide pages do. */
+    public void setMinWidth(int width) { Ui.columnMinWidth(scroll, width); }
+
     /** Add an already-built component as its own section. */
     public void addSection(Component c) {
         if (c instanceof JComponent jc) Sections.append(page, jc);
