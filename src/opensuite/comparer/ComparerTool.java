@@ -40,7 +40,10 @@ public class ComparerTool implements ToolModule {
     private final JPanel secondCards = new JPanel(new CardLayout());
     private final JButton words = compareButton("Words");
     private final JButton bytes = compareButton("Bytes");
-    private static final int HEAD_GAP = 7, INTRO_GAP = 14, LIST_GAP = 14, LABEL_H = 16, LABEL_GAP = 6;
+    // As measured at 11px, and at the usual 13px where the rows stand a little further apart.
+    private static final boolean BIG = Ui.fontGrowth() > 0;
+    private static final int HEAD_GAP = BIG ? 8 : 7, INTRO_GAP = BIG ? 15 : 14, LIST_GAP = BIG ? 15 : 14, LABEL_H = 16,
+            LABEL_GAP = BIG ? 7 : 6;
 
     private final JPanel root = new JPanel(new BorderLayout(5, 0));
 
@@ -60,9 +63,9 @@ public class ComparerTool implements ToolModule {
         JLabel title = Ui.heading("Comparer");
         title.setBorder(Ui.pad(0, 0, 2, 0));
         headRow.add(title, BorderLayout.WEST);
-        headRow.add(opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.help(21, opensuite.ui.Theme.TEXT), "About Comparer", () ->
+        headRow.add(opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.help(BIG ? 22 : 21, opensuite.ui.Theme.TEXT), "About Comparer", () ->
                 JOptionPane.showMessageDialog(root, "Pick one item in each list, then compare them by words or by bytes.", "Comparer", JOptionPane.INFORMATION_MESSAGE)), BorderLayout.EAST);
-        headRow.setPreferredSize(new Dimension(10, 21));
+        headRow.setPreferredSize(new Dimension(10, BIG ? 22 : 21));
         headRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 21));
         if (((BorderLayout) headRow.getLayout()).getLayoutComponent(BorderLayout.EAST) instanceof JComponent hb) hb.setBorder(null);
         JPanel head = opensuite.ui.Sections.column(0, opensuite.ui.Sections.fill(headRow),
@@ -74,7 +77,7 @@ public class ComparerTool implements ToolModule {
         lists.add(titled("Select item 2:", secondCards));
 
         root.setBackground(opensuite.ui.Theme.BG);
-        root.setBorder(Ui.pad(10, 10, 10, 10));
+        root.setBorder(BIG ? Ui.pad(11, 10, 9, 10) : Ui.pad(10, 10, 10, 10));
         root.add(head, BorderLayout.NORTH);
         root.add(lists, BorderLayout.CENTER);
         root.add(buttons(), BorderLayout.EAST);

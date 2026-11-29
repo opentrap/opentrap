@@ -115,15 +115,15 @@ public final class InstalledPanel extends JPanel {
         JButton help = Ui.helpButton("Extensions",
                 "An extension is a jar whose classes implement the suite's tool-module contract. "
                 + "Loading one runs its entry point and adds whatever tabs and menus it declares.");
-        help.setIcon(Glyphs.help(Ui.fontGrowth() > 0 ? 23 : 21, Theme.TEXT));
-        help.setBorder(null);
+        help.setIcon(Glyphs.help(Ui.fontGrowth() > 0 ? 22 : 21, Theme.TEXT));
+        help.setBorder(Ui.fontGrowth() > 0 ? Ui.pad(0, 0, 0, 1) : null);
         JPanel headRow = new JPanel(new BorderLayout());
         headRow.setOpaque(false);
         JLabel title = Ui.heading("Open Suite extensions");
-        title.setBorder(Ui.pad(1, 0, 1, 0));
+        title.setBorder(Ui.fontGrowth() > 0 ? Ui.pad(0, 0, 2, 0) : Ui.pad(1, 0, 1, 0));
         headRow.add(title, BorderLayout.WEST);
         headRow.add(help, BorderLayout.EAST);
-        headRow.setPreferredSize(new Dimension(10, 21));
+        headRow.setPreferredSize(new Dimension(10, Ui.fontGrowth() > 0 ? 22 : 21));
         JPanel blurbRow = new JPanel(new BorderLayout());
         blurbRow.setOpaque(false);
         blurb.setBorder(Ui.pad(0, 0, 9, 0));
@@ -148,7 +148,7 @@ public final class InstalledPanel extends JPanel {
         tableRow.add(buttons, BorderLayout.WEST);
         tableRow.add(sp, BorderLayout.CENTER);
 
-        JPanel centre = opensuite.ui.Sections.column(0, opensuite.ui.Sections.fill(headRow), opensuite.ui.Sections.gap(big ? 12 : 10),
+        JPanel centre = opensuite.ui.Sections.column(0, opensuite.ui.Sections.fill(headRow), opensuite.ui.Sections.gap(big ? 11 : 10),
                 opensuite.ui.Sections.fill(blurbRow), opensuite.ui.Sections.gap(15), opensuite.ui.Sections.fill(tableRow));
         centre.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER), Ui.pad(big ? 11 : 10, 15, 17, 15)));
@@ -163,11 +163,11 @@ public final class InstalledPanel extends JPanel {
         });
         JButton loadedHelp = Ui.helpButton("Extension loaded",
                 "Clear the box to turn the extension off without removing it from the list; tick it to load it again.");
-        loadedHelp.setIcon(Glyphs.help(Ui.fontGrowth() > 0 ? 23 : 21, Theme.TEXT));
-        loadedHelp.setBorder(null);
+        loadedHelp.setIcon(Glyphs.help(Ui.fontGrowth() > 0 ? 22 : 21, Theme.TEXT));
+        loadedHelp.setBorder(Ui.fontGrowth() > 0 ? Ui.pad(0, 0, 0, 1) : null);
         JPanel loadedRow = new JPanel(new BorderLayout());
         loadedRow.setOpaque(false);
-        loadedRow.setBorder(big ? Ui.pad(12, 2, 11, 0) : Ui.pad(10, 2, 10, 0));
+        loadedRow.setBorder(big ? Ui.pad(11, 2, 11, 0) : Ui.pad(10, 2, 10, 0));
         loadedRow.add(loadedBox, BorderLayout.WEST);
         loadedRow.add(loadedHelp, BorderLayout.EAST);
         loadedRow.setPreferredSize(new Dimension(10, big ? 44 : 41));

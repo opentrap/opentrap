@@ -151,10 +151,12 @@ public class OrganizerTool implements ToolModule {
 
     private JComponent buildCollections() {
         JButton add = Ui.button("New", "create a collection");
-        add.setIcon(Glyphs.trimmed(Glyphs.plus(15, Theme.TEXT)));
-        add.setIconTextGap(11);
-        add.setBorder(Ui.pad(0, 0, 0, 0));
-        Ui.sized(add, 81);
+        // At the usual 13px the cross is smaller, further from the word, and the button 2px wider.
+        boolean big = Ui.fontGrowth() > 0;
+        add.setIcon(Glyphs.trimmed(Glyphs.plus(big ? 12 : 15, Theme.TEXT)));
+        add.setIconTextGap(big ? 14 : 11);
+        add.setBorder(Ui.pad(0, 0, 0, big ? 8 : 0));
+        Ui.sized(add, big ? 83 : 81);
         add.addActionListener(e -> {
             String name = JOptionPane.showInputDialog(collectionList, "Collection name:", "New collection",
                     JOptionPane.PLAIN_MESSAGE);
@@ -350,9 +352,9 @@ public class OrganizerTool implements ToolModule {
             }
         };
         JPanel hint = opensuite.ui.EmptyState.of(boxed, ART_GAP, "Organizer inbox is empty",
-                "To get started, send a message to Organizer from anywhere in Open Suite.", 300, Theme.CONTENT,
+                "To get started, send a message to Organizer from anywhere in Open Suite.", 280, Theme.CONTENT,
                 opensuite.ui.EmptyState.learnMore());
-        hint.setBorder(Ui.pad(HINT_DROP, 15, HINT_LIFT, 0));
+        hint.setBorder(Ui.pad(HINT_DROP, Ui.fontGrowth() > 0 ? 13 : 15, HINT_LIFT, 0));
         return hint;
     }
 
