@@ -75,6 +75,8 @@ public final class RunTests {
         new opentrap.ui.AutoBackupTest().run();
         new opentrap.ui.HelpActionsTest().run();
         new opentrap.ui.AdvisoryEvidenceTest().run();
+        new opentrap.ui.SearchWindowTest().run();
+        new opentrap.target.IssueDefinitionsTest().run();
         new opentrap.intruder.AttackConfigTextTest().run();
         new opentrap.core.HttpClientOptionsTest().run();
         new opentrap.core.TrafficLogTest().run();

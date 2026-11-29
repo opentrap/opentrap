@@ -35,7 +35,12 @@ trap 'rm -rf "$tmp"' EXIT
 echo "Downloading $URL ..."
 curl -L --fail -o "$tmp/zap.zip" "$URL"
 check "$tmp/zap.zip" "$ZAP_SHA256"
-unzip -q "$tmp/zap.zip" -d "$tmp"
+# unzip is not on every machine; Python's own unpacker does the same job.
+if command -v unzip >/dev/null 2>&1; then
+    unzip -q "$tmp/zap.zip" -d "$tmp"
+else
+    python3 -m zipfile -e "$tmp/zap.zip" "$tmp"
+fi
 
 # The zip contains a single top-level ZAP_<ver>/ directory; flatten into engine/.
 inner="$(ls -d "$tmp"/ZAP_* 2>/dev/null | head -1)"

@@ -79,7 +79,7 @@ public final class AboutDialog {
         catch (Exception e) { return "OWASP ZAP"; }
     }
 
-    static void open(String url) {
+    public static void open(String url) {
         try {
             if (Desktop.isDesktopSupported()
                     && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {

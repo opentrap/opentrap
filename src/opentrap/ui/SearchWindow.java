@@ -13,13 +13,16 @@ import java.util.regex.Pattern;
 public class SearchWindow extends JFrame {
 
     private final SuiteContext ctx;
-    private final JTextField term = Ui.field("");
-    private final JCheckBox caseSensitive = Ui.check("case sensitive", false);
-    private final JCheckBox regex = Ui.check("regex", false);
-    private final JCheckBox reqHeaders = Ui.check("request headers", true);
-    private final JCheckBox respHeaders = Ui.check("response headers", true);
-    private final JCheckBox reqBody = Ui.check("request body", true);
-    private final JCheckBox respBody = Ui.check("response body", true);
+    private final JTextField term = Ui.field("", 32);
+    private final JCheckBox caseSensitive = Ui.check("Case sensitive", false);
+    private final JCheckBox regex = Ui.check("Regex", false);
+    private final JCheckBox inScope = Ui.check("In-scope only", false);
+    private final JCheckBox negative = Ui.check("Negative search", false);
+    private final JCheckBox dynamic = Ui.check("Dynamic update", false);
+    private final JCheckBox reqHeaders = Ui.check("Request headers", true);
+    private final JCheckBox respHeaders = Ui.check("Response headers", true);
+    private final JCheckBox reqBody = Ui.check("Request body", true);
+    private final JCheckBox respBody = Ui.check("Response body", true);
     private final JLabel count = Ui.label("0 results");
     private final List<LogEntry> results = new ArrayList<>();
     private final Model model = new Model();
@@ -28,7 +31,7 @@ public class SearchWindow extends JFrame {
     private final MessageEditor respView;
 
     public SearchWindow(SuiteContext ctx) {
-        super("opentrap search");
+        super("Search");
         this.ctx = ctx;
         this.reqView = new MessageEditor(ctx, MessageEditor.REQUEST, false);
         this.respView = new MessageEditor(ctx, MessageEditor.RESPONSE, false);
@@ -37,15 +40,29 @@ public class SearchWindow extends JFrame {
         JPanel root = new JPanel(new BorderLayout(0, 6));
         root.setBorder(Ui.pad(10, 10, 10, 10));
 
-        JPanel north = new JPanel(new GridLayout(1, 2, 12, 0));
-        JPanel s = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 4));
-        s.setBorder(BorderFactory.createTitledBorder("search"));
-        JButton go = Ui.button("go");
-        s.add(term); s.add(caseSensitive); s.add(regex); s.add(go);
-        JPanel loc = new JPanel(new GridLayout(2, 2));
-        loc.setBorder(BorderFactory.createTitledBorder("locations"));
-        loc.add(reqHeaders); loc.add(respHeaders); loc.add(reqBody); loc.add(respBody);
-        north.add(s); north.add(loc);
+        // Two groups under bold captions, as every other page sets its groups out.
+        JButton go = Ui.button("Go");
+        JPanel termRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        termRow.setOpaque(false);
+        termRow.add(term); termRow.add(Box.createHorizontalStrut(5)); termRow.add(go);
+        JPanel optionRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        optionRow.setOpaque(false);
+        for (JCheckBox c : new JCheckBox[]{ caseSensitive, regex, inScope, negative, dynamic }) { optionRow.add(c); optionRow.add(Box.createHorizontalStrut(12)); }
+        JPanel s = Sections.column(0, Sections.caption("Search"), termRow, optionRow);
+        JPanel locRow = new JPanel(new GridLayout(2, 2, 12, 2));
+        locRow.setOpaque(false);
+        locRow.add(reqHeaders); locRow.add(respHeaders); locRow.add(reqBody); locRow.add(respBody);
+        JPanel loc = Sections.column(0, Sections.caption("Locations"), locRow);
+        JPanel north = new JPanel(new BorderLayout(30, 0));
+        north.setOpaque(false);
+        north.add(s, BorderLayout.WEST);
+        north.add(loc, BorderLayout.CENTER);
+        // "Dynamic update": the search is run again as new items arrive, while the window is open.
+        javax.swing.Timer again = new javax.swing.Timer(2000, e -> { if (dynamic.isSelected() && isShowing() && ctx.store().all().size() != searched) run(); });
+        again.start();
+        addWindowListener(new java.awt.event.WindowAdapter() {
+            @Override public void windowClosed(java.awt.event.WindowEvent e) { again.stop(); }
+        });
         root.add(north, BorderLayout.NORTH);
 
         Ui.styleTable(table);
@@ -81,17 +98,26 @@ public class SearchWindow extends JFrame {
             if (regex.isSelected()) {
                 try { p = Pattern.compile(t, caseSensitive.isSelected() ? 0 : Pattern.CASE_INSENSITIVE); }
                 catch (Exception e) {
-                    JOptionPane.showMessageDialog(this, "invalid regex: " + t, "error", JOptionPane.ERROR_MESSAGE);
+                    JOptionPane.showMessageDialog(this, "Invalid regex: " + t, "Search", JOptionPane.ERROR_MESSAGE);
                     return;
                 }
             }
-            for (LogEntry e : ctx.store().all()) {
-                if (matches(e, t, p)) results.add(e);
+            java.util.List<LogEntry> all = ctx.store().all();
+            searched = all.size();
+            for (LogEntry e : all) {
+                if (inScope.isSelected() && !ctx.scope().isInScope(e)) continue;
+                if (wanted(matches(e, t, p), negative.isSelected())) results.add(e);
             }
         }
         model.fireTableDataChanged();
         count.setText(results.size() + (results.size() == 1 ? " result" : " results"));
     }
+
+    /** How many items the last search looked through, so a dynamic search knows when there is more. */
+    private int searched;
+
+    /** A negative search keeps the items the term is not in. */
+    static boolean wanted(boolean found, boolean negative) { return found != negative; }
 
     private boolean matches(LogEntry e, String t, Pattern p) {
         return hit(e.request() == null ? null : e.request().headerText(), reqHeaders.isSelected(), t, p)
@@ -117,7 +143,7 @@ public class SearchWindow extends JFrame {
     }
 
     private class Model extends AbstractTableModel {
-        private final String[] cols = {"source", "host", "URL", "status", "length"};
+        private final String[] cols = {"Source", "Host", "URL", "Status", "Length"};
         @Override public int getRowCount() { return results.size(); }
         @Override public int getColumnCount() { return cols.length; }
         @Override public String getColumnName(int c) { return cols[c]; }

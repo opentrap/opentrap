@@ -271,7 +271,7 @@ public class TargetTool implements ToolModule {
         return new Tab[]{
                 new Tab("Site map", buildSiteMap()),
                 new Tab("Scope", buildScope()),
-                new Tab("Issues", new IssueDefinitionsPanel()),
+                new Tab("Issues", new IssueDefinitionsPanel(ctx::issues)),
         };
     }
 
