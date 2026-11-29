@@ -47,5 +47,25 @@ public final class ProjectTrustTest {
                 opentrap.core.HttpClient.setGate(null);
             }
         });
+
+        Harness.test("a block travels with the project only while its override switch is on", () -> {
+            java.util.Map<String, String> all = new java.util.LinkedHashMap<>();
+            all.put("socks.host", "10.0.0.1");
+            all.put("socks.overrideProject", "true");
+            all.put("upstream.proxies", "a\tb");
+            all.put("auth.platform.rows", "row");
+            all.put("auth.overrideProject", "false");
+            all.put("tls.client.rows", "cert");
+            all.put("tls.min", "TLSv1.2");
+            all.put("project.name", "p");
+            java.util.Map<String, String> kept = StateIO.projectSettings(all);
+            Expect.equal(kept.get("socks.host"), "10.0.0.1", "overridden block kept");
+            Expect.isFalse(kept.containsKey("upstream.proxies"), "no switch: left out");
+            Expect.isFalse(kept.containsKey("auth.platform.rows"), "switch off: left out");
+            Expect.isFalse(kept.containsKey("tls.client.rows"), "client certificates left out");
+            Expect.equal(kept.get("tls.min"), "TLSv1.2", "the rest of TLS is not an overridable block");
+            Expect.equal(kept.get("project.name"), "p", "project settings kept");
+            Expect.isTrue(StateIO.projectSettings(null).isEmpty(), "nothing in, nothing out");
+        });
     }
 }

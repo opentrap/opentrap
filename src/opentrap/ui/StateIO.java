@@ -247,7 +247,7 @@ public final class StateIO {
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
         ObjectOutputStream oos = new ObjectOutputStream(baos);
         oos.writeObject(ctx.scope());
-        oos.writeObject(ctx.settings().snapshot());
+        oos.writeObject(projectSettings(ctx.settings().snapshot()));
         oos.writeObject(ctx.sessions().snapshot());
         oos.writeObject(ctx.organizer().snapshot());
         List<opentrap.core.Issue> issues = new ArrayList<>();
@@ -413,6 +413,28 @@ public final class StateIO {
         return out;
     }
 
+    /**
+     * The blocks with an "Override options for this project only" switch, by
+     * the prefix their settings share. Each is a user-level block: its values
+     * go into a project file, and come out of one, only while its switch is on.
+     */
+    static final String[] OVERRIDABLE = { "auth.", "upstream.", "socks.", "tls.client.", "oast." };
+
+    /** The settings a project file carries: everything, less the overridable blocks whose switch is off. */
+    static java.util.Map<String, String> projectSettings(java.util.Map<String, String> all) {
+        java.util.Map<String, String> out = new java.util.LinkedHashMap<>();
+        if (all == null) return out;
+        for (java.util.Map.Entry<String, String> e : all.entrySet()) {
+            String k = e.getKey();
+            boolean dropped = false;
+            if (k != null) for (String prefix : OVERRIDABLE) {
+                if (k.startsWith(prefix) && !"true".equals(all.get(prefix + "overrideProject"))) { dropped = true; break; }
+            }
+            if (!dropped) out.put(k, e.getValue());
+        }
+        return out;
+    }
+
     private static final class ProjectOptionsKeys {
         static final String LOG_OUT_OF_SCOPE = opentrap.core.ProjectOptions.LOG_OUT_OF_SCOPE;
         static final String OUT_OF_SCOPE_CHOICE = opentrap.core.ProjectOptions.OUT_OF_SCOPE_CHOICE;
@@ -424,7 +446,8 @@ public final class StateIO {
                                       opentrap.session.SessionManager.State session) {
         if (trusted(ctx, settings)) {
             // The mark of the installation that saved it is theirs, not ours.
-            java.util.Map<String, String> all = settings == null ? null : new java.util.LinkedHashMap<>(settings);
+            // A block the file does not override is left out, so this user's own values for it stand.
+            java.util.Map<String, String> all = settings == null ? null : projectSettings(settings);
             if (all != null) all.remove(INSTALL_ID);
             ctx.settings().restore(all);
             if (session != null) ctx.sessions().restore(session);

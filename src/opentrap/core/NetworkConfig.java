@@ -201,6 +201,55 @@ public final class NetworkConfig {
     private static volatile java.util.function.BiPredicate<HttpService, String> streamTest;
 
     /** How the suite tells that a URL is listed under Streaming responses. */
+    /** Settings > Network > HTTP > HTTP/2: "Default to HTTP/2 if the server supports it". */
+    public static final String HTTP2_DEFAULT = "http.http2";
+
+    /** The protocol a tool starts a new request on: HTTP/2 only when the setting is on, the target is HTTPS and it offers HTTP/2. */
+    public static HttpMode defaultMode(boolean setting, boolean secure, boolean serverSpeaksHttp2) {
+        return setting && secure && serverSpeaksHttp2 ? HttpMode.HTTP_2 : HttpMode.HTTP_1;
+    }
+
+    /** The same for a target, asking the server once (the answer is kept for the session). */
+    public static HttpMode defaultMode(HttpService svc) {
+        Settings s = settings;
+        boolean on = s == null || s.getBool(HTTP2_DEFAULT, true);
+        if (!on || svc == null || !svc.secure()) return HttpMode.HTTP_1;
+        return defaultMode(true, true, speaksHttp2(svc));
+    }
+
+    private static final java.util.Map<String, Boolean> HTTP2_KNOWN = new java.util.concurrent.ConcurrentHashMap<>();
+    private static volatile java.util.function.Predicate<HttpService> http2Probe = NetworkConfig::probeHttp2;
+
+    /** For tests: stand in for the handshake that asks a server whether it speaks HTTP/2. */
+    public static void setHttp2Probe(java.util.function.Predicate<HttpService> probe) {
+        http2Probe = probe == null ? NetworkConfig::probeHttp2 : probe;
+        HTTP2_KNOWN.clear();
+    }
+
+    /** Whether the server at that address chooses HTTP/2 when offered it. */
+    public static boolean speaksHttp2(HttpService svc) {
+        if (svc == null || !svc.secure()) return false;
+        return HTTP2_KNOWN.computeIfAbsent(svc.host().toLowerCase(java.util.Locale.ROOT) + ":" + svc.port(), k -> {
+            try { return http2Probe.test(svc); } catch (RuntimeException e) { return false; }
+        });
+    }
+
+    /** One TLS handshake offering h2 and http/1.1. A server that cannot be reached this way counts as HTTP/1. */
+    private static boolean probeHttp2(HttpService svc) {
+        try (javax.net.ssl.SSLSocket socket = (javax.net.ssl.SSLSocket) context(svc.host()).getSocketFactory().createSocket()) {
+            socket.connect(new java.net.InetSocketAddress(resolve(svc.host()), svc.port()), 5000);
+            socket.setSoTimeout(5000);
+            javax.net.ssl.SSLParameters p = socket.getSSLParameters();
+            p.setApplicationProtocols(new String[]{ "h2", "http/1.1" });
+            p.setServerNames(java.util.List.of(new javax.net.ssl.SNIHostName(svc.host())));
+            socket.setSSLParameters(p);
+            socket.startHandshake();
+            return "h2".equals(socket.getApplicationProtocol());
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     public static void setStreamTest(java.util.function.BiPredicate<HttpService, String> test) { streamTest = test; }
 
     /** Whether the URL is one of those listed as returning a response that does not end. */

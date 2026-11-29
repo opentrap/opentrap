@@ -427,6 +427,18 @@ public class RepeaterTool implements ToolModule {
             reqEditor = new MessageEditor(ctx, MessageEditor.REQUEST, true);
             respEditor = new MessageEditor(ctx, MessageEditor.RESPONSE, false);
             reqEditor.setMessage(svc, req);
+            // "Default to HTTP/2 if the server supports it": asked off the event thread, and
+            // only applied while the tab is still on the protocol it opened with.
+            if (svc != null && svc.secure() && ctx.settings().getBool(NetworkConfig.HTTP2_DEFAULT, true)) {
+                Thread ask = new Thread(() -> {
+                    HttpMode mode = NetworkConfig.defaultMode(svc);
+                    if (mode != HttpMode.HTTP_1) SwingUtilities.invokeLater(() -> {
+                        if (modeCombo.getSelectedItem() == HttpMode.HTTP_1 && history.isEmpty()) modeCombo.setSelectedItem(mode);
+                    });
+                }, "repeater-http2-default");
+                ask.setDaemon(true);
+                ask.start();
+            }
 
             // Layout, as in the reference: Send, gear, Cancel, back / forward with
             // history menus and the AI-free toolbar on the left; the target with

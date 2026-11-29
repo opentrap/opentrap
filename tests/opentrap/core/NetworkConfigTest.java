@@ -136,6 +136,28 @@ public final class NetworkConfigTest {
                 Expect.isTrue(NetworkConfig.verifies() && NetworkConfig.special("a.test") && checking != open, "a context of its own when verifying");
             } finally { s.remove(NetworkConfig.TLS_VERIFY); NetworkConfig.bind(null); }
         });
+
+        Harness.test("a new request starts on HTTP/2 only when asked, over TLS, to a server that speaks it", () -> {
+            Expect.equal(NetworkConfig.defaultMode(true, true, true), HttpMode.HTTP_2, "all three");
+            Expect.equal(NetworkConfig.defaultMode(false, true, true), HttpMode.HTTP_1, "setting off");
+            Expect.equal(NetworkConfig.defaultMode(true, false, true), HttpMode.HTTP_1, "plain HTTP");
+            Expect.equal(NetworkConfig.defaultMode(true, true, false), HttpMode.HTTP_1, "server is HTTP/1 only");
+        });
+
+        Harness.test("the server is asked once and the answer kept", () -> {
+            int[] asked = { 0 };
+            NetworkConfig.setHttp2Probe(svc -> { asked[0]++; return svc.host().equals("h2.test"); });
+            try {
+                HttpService two = new HttpService("h2.test", 443, true), one = new HttpService("h1.test", 443, true);
+                Expect.isTrue(NetworkConfig.speaksHttp2(two) && NetworkConfig.speaksHttp2(two), "speaks it");
+                Expect.isFalse(NetworkConfig.speaksHttp2(one), "does not");
+                Expect.equal(asked[0], 2, "one handshake a server");
+                Expect.isFalse(NetworkConfig.speaksHttp2(new HttpService("h2.test", 80, false)), "plain HTTP is never asked");
+                Expect.equal(asked[0], 2, "still two");
+            } finally {
+                NetworkConfig.setHttp2Probe(null);
+            }
+        });
     }
 
     private static HttpMessage response(String head, String body) {
