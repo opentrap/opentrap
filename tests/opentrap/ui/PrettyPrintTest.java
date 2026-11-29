@@ -30,6 +30,37 @@ public final class PrettyPrintTest {
             Expect.equal(PrettyPrint.json("{\"a\":\"open"), "{\"a\":\"open", "unterminated string");
         });
 
+        Harness.test("a style sheet is set out one declaration to a line", () -> {
+            String out = PrettyPrint.markup("<html><style>html{color-scheme:light dark;background:light-dark(#eee,#222)}\nbody { margin : 0 ; font: 1em 'a;b' }</style></html>");
+            Expect.equal(out, String.join("\n",
+                    "<html>",
+                    "  <style>",
+                    "    html{",
+                    "      color-scheme:light dark;",
+                    "      background:light-dark(#eee,#222)",
+                    "    }",
+                    "    body{",
+                    "      margin:0;",
+                    "      font:1em 'a;b'",
+                    "    }",
+                    "  </style>",
+                    "</html>"), "style sheet");
+        });
+
+        Harness.test("nested rules, comments and urls survive the setting out", () -> {
+            StringBuilder out = new StringBuilder();
+            PrettyPrint.css("@media (min-width:1px){a{b:url(x;y}z)}}/* c;d */p{q:r}", out, 0);
+            Expect.equal(out.toString(), String.join("\n", "",
+                    "@media (min-width:1px){",
+                    "  a{",
+                    "    b:url(x;y}z)",
+                    "  }",
+                    "}",
+                    "/* c;d */p{",
+                    "  q:r",
+                    "}"), "nested");
+        });
+
         Harness.test("markup nests tags and puts text on its own line", () -> {
             String out = PrettyPrint.markup("<!doctype html><html><head><meta charset=utf-8><title>Hi there</title></head><body><p>x</p></body></html>");
             Expect.equal(out, "<!doctype html><html>\n  <head>\n    <meta charset=utf-8>\n    <title>\n      Hi there\n    </title>\n  </head>\n  <body>\n    <p>\n      x\n    </p>\n  </body>\n</html>", "indented document");

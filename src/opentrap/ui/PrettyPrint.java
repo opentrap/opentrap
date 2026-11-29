@@ -105,8 +105,8 @@ public final class PrettyPrint {
 
     /**
      * Re-indent HTML or XML: each tag on its own line, two spaces a level, text
-     * between tags on a line of its own. Script and style content is kept as
-     * written. The document's first line keeps its declaration and root tag
+     * between tags on a line of its own. Script content is kept as written; a
+     * style sheet is set out one declaration to a line. The document's first line keeps its declaration and root tag
      * together, as the reference does.
      */
     public static String markup(String body) {
@@ -147,7 +147,9 @@ public final class PrettyPrint {
                         int close = indexOfIgnoreCase(s, "</" + name, i);
                         if (close < 0) close = s.length();
                         String raw = s.substring(i, close).strip();
-                        if (!raw.isEmpty()) {
+                        if (!raw.isEmpty() && name.equals("style")) {
+                            css(raw, out, depth);
+                        } else if (!raw.isEmpty()) {
                             for (String line : raw.split("\r?\n")) {
                                 newline(out, depth);
                                 out.append(line.strip());
@@ -169,6 +171,72 @@ public final class PrettyPrint {
             }
         }
         return out.toString();
+    }
+
+    /**
+     * A style sheet set out as the reference sets it out: the selector and its
+     * opening brace on one line, one declaration to a line inside, the closing
+     * brace on its own. Strings, comments and bracketed values are passed
+     * through whole, and the space inside a value is kept, so what is shown
+     * still means what was sent.
+     */
+    static void css(String raw, StringBuilder out, int depth) {
+        int level = 0;
+        StringBuilder line = new StringBuilder();
+        int n = raw.length();
+        for (int i = 0; i < n; i++) {
+            char c = raw.charAt(i);
+            if (c == '"' || c == '\'') {
+                int j = i + 1;
+                while (j < n && raw.charAt(j) != c) j += raw.charAt(j) == '\\' ? 2 : 1;
+                j = Math.min(n, j + 1);
+                line.append(raw, i, j);
+                i = j - 1;
+            } else if (c == '/' && i + 1 < n && raw.charAt(i + 1) == '*') {
+                int j = raw.indexOf("*/", i + 2);
+                j = j < 0 ? n : j + 2;
+                line.append(raw, i, j);
+                i = j - 1;
+            } else if (c == '(') {
+                // url(...) and the like: taken whole, so a ; or } inside is not a break.
+                int open = 1, j = i + 1;
+                while (j < n && open > 0) {
+                    char d = raw.charAt(j);
+                    if (d == '(') open++; else if (d == ')') open--;
+                    j++;
+                }
+                line.append(raw.substring(i, j).replaceAll("\\s*\r?\n\\s*", " "));
+                i = j - 1;
+            } else if (c == '{') {
+                cssLine(out, depth + level, line, "{");
+                level++;
+            } else if (c == ';') {
+                cssLine(out, depth + level, line, ";");
+            } else if (c == '}') {
+                if (!line.toString().isBlank()) cssLine(out, depth + level, line, "");
+                level = Math.max(0, level - 1);
+                line.setLength(0);
+                cssLine(out, depth + level, line, "}");
+            } else if (Character.isWhitespace(c)) {
+                // Runs of space collapse to one; none is kept at the start of a line or after a colon or comma.
+                int len = line.length();
+                if (len > 0 && " :,".indexOf(line.charAt(len - 1)) < 0) line.append(' ');
+            } else {
+                if ((c == ':' || c == ',') && line.length() > 0 && line.charAt(line.length() - 1) == ' ' && level > 0) line.setLength(line.length() - 1);
+                line.append(c);
+            }
+        }
+        if (!line.toString().isBlank()) cssLine(out, depth + level, line, "");
+    }
+
+    private static void cssLine(StringBuilder out, int depth, StringBuilder line, String end) {
+        String text = line.toString().strip();
+        line.setLength(0);
+        if (text.isEmpty() && end.isEmpty()) return;
+        // A lone ; after a closing brace adds nothing.
+        if (text.isEmpty() && end.equals(";")) return;
+        newline(out, depth);
+        out.append(text).append(end);
     }
 
     /** One past the closing {@code >} of the tag starting at {@code from}, honouring quoted attribute values. */
