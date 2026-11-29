@@ -183,6 +183,7 @@ public class IntruderTool implements ToolModule {
             t.applyConfig(("first".equals(start) ? before.get(0) : before.get(before.size() - 1)).config());
         }
         String name = title != null && !title.isBlank() ? title : String.valueOf(tabCounter.incrementAndGet());
+        closeIntro();
         tabs.addTab(name, t);
         opensuite.ui.TabStrip.closable(tabs, tabs.indexOfComponent(t));
         tabs.setSelectedComponent(t);
@@ -256,8 +257,34 @@ public class IntruderTool implements ToolModule {
     }
 
     @Override public Tab[] tabs() {
+        // Before anything has been sent here the page that says how to begin is in front.
+        boolean fresh = tabs.getTabCount() == 0 && ctx != null && !ctx.settings().getBool(INTRO_HIDDEN, false);
         if (tabs.getTabCount() == 0) newTab(null);
-        return new Tab[]{ new Tab("intruder", opensuite.ui.TabStrip.wrap(tabs, () -> newTab(null))) };
+        pages.setOpaque(false);
+        pages.add(opensuite.ui.TabStrip.wrap(tabs, () -> newTab(null)), "tabs");
+        pages.add(new opensuite.ui.ToolIntro("Intruder",
+                "Configure automated attacks that send the same request many times, substituting specific values with "
+                        + "predetermined payloads each time.",
+                opensuite.ui.ToolIntro.volley(), 48, 306, this::closeIntro, () -> {
+                    ctx.settings().setBool(INTRO_HIDDEN, true);
+                    closeIntro();
+                }), "intro");
+        introShown = fresh;
+        pageCards.show(pages, fresh ? "intro" : "tabs");
+        return new Tab[]{ new Tab("intruder", pages) };
+    }
+
+    /** Set once "Don't show this again" is chosen on the Intruder's first page. */
+    static final String INTRO_HIDDEN = "intruder.introHidden";
+    private final CardLayout pageCards = new CardLayout();
+    private final JPanel pages = new JPanel(pageCards);
+    private boolean introShown;
+
+    /** Put the tabs in front; anything that arrives in the Intruder does this too. */
+    private void closeIntro() {
+        if (!introShown) return;
+        introShown = false;
+        pageCards.show(pages, "tabs");
     }
 
     /** One saved tab: its title, target, marked request and the Host-header tick. */

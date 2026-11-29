@@ -137,7 +137,9 @@ public class RepeaterTool implements ToolModule {
         if (tabs.getTabCount() == 0) newBlankTab();
         pages.setOpaque(false);
         pages.add(opensuite.ui.TabStrip.wrap(tabs, () -> newBlankTab()), "tabs");
-        pages.add(new RepeaterIntro(this::closeIntro, () -> {
+        pages.add(new opensuite.ui.ToolIntro("Repeater",
+                "Modify and resend individual requests to test how the server's response changes based on your input.",
+                opensuite.ui.ToolIntro.arrows(), 51, 268, this::closeIntro, () -> {
             ctx.settings().setBool(INTRO_HIDDEN, true);
             closeIntro();
         }), "intro");

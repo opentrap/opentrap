@@ -1,9 +1,4 @@
-package opensuite.repeater;
-
-import opensuite.ui.EmptyState;
-import opensuite.ui.Glyphs;
-import opensuite.ui.Theme;
-import opensuite.ui.Ui;
+package opensuite.ui;
 
 import javax.swing.*;
 import java.awt.*;
@@ -11,14 +6,14 @@ import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
 
 /**
- * What the Repeater shows before anything has been sent to it: on the left how
- * a request gets here, on the right what the tool is for, with the way to its
- * documentation and the choice never to see the page again.
+ * What the Repeater and the Intruder show before anything has been sent to
+ * them: on the left how a request gets there, on the right what the tool is
+ * for, with the way to its documentation and the choice never to see the page again.
  *
  * <p>The drawings are our own. The figures are those measured at the usual
  * 13px and scale with the font from there.
  */
-final class RepeaterIntro extends JPanel {
+public final class ToolIntro extends JPanel {
 
     private static final Color PALE = Theme.dark ? new Color(0x2B, 0x33, 0x3C) : new Color(0xEB, 0xF1, 0xF6);
     private static final Color CARD = Theme.dark ? new Color(0x3A, 0x42, 0x4B) : new Color(0xFB, 0xFC, 0xFD);
@@ -29,13 +24,18 @@ final class RepeaterIntro extends JPanel {
     private static int px(float at13) { return Math.round(f(at13)); }
 
     /**
+     * @param tool    the tool's name, as on its tab
+     * @param about   what the tool is for, in a sentence
+     * @param art     the tool's mark, drawn above its name
+     * @param artGap  the space between the mark and the name
+     * @param width   the width the sentence wraps at
      * @param onClose run when the page is closed for now
      * @param onNever run when "Don't show this again" is chosen
      */
-    RepeaterIntro(Runnable onClose, Runnable onNever) {
+    public ToolIntro(String tool, String about, Icon art, int artGap, int width, Runnable onClose, Runnable onNever) {
         super(new GridLayout(1, 2));
         setBackground(Theme.BG);
-        add(new HowTo());
+        add(new HowTo(tool));
 
         JButton more = EmptyState.learnMore();
         JLabel never = new JLabel("Don't show this again");
@@ -45,9 +45,7 @@ final class RepeaterIntro extends JPanel {
         never.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override public void mouseClicked(java.awt.event.MouseEvent e) { onNever.run(); }
         });
-        JPanel state = EmptyState.withFooter(EmptyState.of(arrows(), 51, "Repeater",
-                "Modify and resend individual requests to test how the server's response changes based on your input.",
-                268, Theme.BG, more), never, 30);
+        JPanel state = EmptyState.withFooter(EmptyState.of(art, artGap, tool, about, width, Theme.BG, more), never, 30);
         JButton close = Glyphs.button(Glyphs.cross(21, Theme.TEXT), "Close this page", onClose);
         close.setBorder(BorderFactory.createEmptyBorder());
         JPanel right = new JPanel(null) {
@@ -62,8 +60,8 @@ final class RepeaterIntro extends JPanel {
         add(right);
     }
 
-    /** Our own mark for the tool: one arrow out and one arrow back. */
-    private static Icon arrows() {
+    /** Our own mark for the Repeater: one arrow out and one arrow back. */
+    public static Icon arrows() {
         return new Icon() {
             @Override public int getIconWidth() { return 76; }
             @Override public int getIconHeight() { return 55; }
@@ -94,9 +92,41 @@ final class RepeaterIntro extends JPanel {
         };
     }
 
+    /** Our own mark for the Intruder: a volley of arrows, one after another, at a target's ring. */
+    public static Icon volley() {
+        return new Icon() {
+            @Override public int getIconWidth() { return 70; }
+            @Override public int getIconHeight() { return 58; }
+            @Override public void paintIcon(Component c, Graphics g, int x, int y) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+                g2.translate(x, y);
+                g2.setColor(new Color(0x8F, 0xB0, 0xD3));
+                g2.setStroke(new BasicStroke(4f));
+                g2.draw(new java.awt.geom.Ellipse2D.Double(38, 13, 28, 32));
+                g2.setColor(Theme.ACCENT);
+                g2.fill(new java.awt.geom.Ellipse2D.Double(47, 24, 10, 10));
+                double[] ys = { 14, 29, 44 };
+                double[] from = { 10, 2, 10 };
+                for (int i = 0; i < 3; i++) {
+                    g2.setColor(i == 1 ? Theme.CONTROL : new Color(0x5F, 0x8D, 0xBE));
+                    Path2D.Double p = new Path2D.Double();
+                    double tip = i == 1 ? 46 : 34, yy = ys[i];
+                    p.moveTo(from[i], yy - 3); p.lineTo(tip - 10, yy - 3); p.lineTo(tip - 10, yy - 7.5);
+                    p.lineTo(tip, yy); p.lineTo(tip - 10, yy + 7.5); p.lineTo(tip - 10, yy + 3); p.lineTo(from[i], yy + 3);
+                    p.closePath();
+                    g2.fill(p);
+                }
+                g2.dispose();
+            }
+        };
+    }
+
     /** The left half: the sentence, then a sketch of choosing Send to Repeater on a request. */
     private static final class HowTo extends JPanel {
-        HowTo() { setBackground(PALE); }
+        private final String tool;
+        HowTo(String tool) { this.tool = tool; setBackground(PALE); }
 
         @Override protected void paintComponent(Graphics g) {
             super.paintComponent(g);
@@ -110,7 +140,7 @@ final class RepeaterIntro extends JPanel {
 
             g2.setColor(Theme.TAB_TEXT_ON);
             g2.setFont(Ui.PLAIN.deriveFont(f(22f)));
-            g2.drawString("To get started, send a request to Repeater", x, y + px(16));
+            g2.drawString("To get started, send a request to " + tool, x, y + px(16));
             g2.drawString("from anywhere in Open Suite.", x, y + px(47));
 
             // A list of requests, as a history table has them.
@@ -155,7 +185,7 @@ final class RepeaterIntro extends JPanel {
             g2.fillRect(mx, my + px(54), mw, px(28));
             g2.setColor(Color.WHITE);
             g2.setFont(Ui.PLAIN.deriveFont(f(13.5f)));
-            g2.drawString("Send to Repeater", mx + px(10), my + px(73));
+            g2.drawString("Send to " + tool, mx + px(10), my + px(73));
 
             // From the menu across to where the request ends up.
             g2.setColor(Theme.dark ? new Color(0x6A, 0x72, 0x7B) : new Color(0xC4, 0xCB, 0xD3));
