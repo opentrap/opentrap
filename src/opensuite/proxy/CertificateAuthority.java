@@ -39,6 +39,8 @@ public class CertificateAuthority {
     private static final int LEAF_KEY_SIZE = 2048;
     private static final String SIG_ALG = "SHA256WithRSA";
     private static final char[] PASSWORD = "opensuite".toCharArray();
+    /** What the store was locked with before the product was renamed; such a store is still opened, then re-locked. */
+    private static final char[] OLD_PASSWORD = "opentrap".toCharArray();
 
     private final Path storePath;
     private X509Certificate caCert;
@@ -103,12 +105,33 @@ public class CertificateAuthority {
 
     private void loadCa() throws Exception {
         KeyStore ks = KeyStore.getInstance("PKCS12");
+        char[] opened = PASSWORD;
         try (InputStream in = Files.newInputStream(storePath)) {
             ks.load(in, PASSWORD);
+        } catch (java.io.IOException wrong) {
+            // A store made before the rename: the same authority is kept, so the
+            // certificate already trusted in browsers goes on working.
+            ks = KeyStore.getInstance("PKCS12");
+            try (InputStream in = Files.newInputStream(storePath)) { ks.load(in, OLD_PASSWORD); }
+            opened = OLD_PASSWORD;
         }
         caCert = (X509Certificate) ks.getCertificate("ca");
-        caKey = (PrivateKey) ks.getKey("ca", PASSWORD);
-        if (caCert == null || caKey == null) generateCa();
+        caKey = (PrivateKey) ks.getKey("ca", opened);
+        if (caCert == null || caKey == null) { generateCa(); return; }
+        if (opened == OLD_PASSWORD) saveCa();
+    }
+
+    /** Write the authority's key and certificate to the store. */
+    private void saveCa() throws Exception {
+        KeyStore ks = KeyStore.getInstance("PKCS12");
+        ks.load(null, PASSWORD);
+        ks.setKeyEntry("ca", caKey, PASSWORD, new Certificate[]{caCert});
+        try (OutputStream out = Files.newOutputStream(storePath,
+                StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING)) {
+            ks.store(out, PASSWORD);
+        }
+        try { Files.setPosixFilePermissions(storePath, PosixFilePermissions.fromString("rw-------")); }
+        catch (Exception ignored) {}
     }
 
     private void generateCa() throws Exception {
@@ -133,16 +156,7 @@ public class CertificateAuthority {
         ContentSigner signer = new JcaContentSignerBuilder(SIG_ALG).build(kp.getPrivate());
         caCert = new JcaX509CertificateConverter().getCertificate(b.build(signer));
         caKey = kp.getPrivate();
-
-        KeyStore ks = KeyStore.getInstance("PKCS12");
-        ks.load(null, PASSWORD);
-        ks.setKeyEntry("ca", caKey, PASSWORD, new Certificate[]{caCert});
-        try (OutputStream out = Files.newOutputStream(storePath,
-                StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING)) {
-            ks.store(out, PASSWORD);
-        }
-        try { Files.setPosixFilePermissions(storePath, PosixFilePermissions.fromString("rw-------")); }
-        catch (Exception ignored) {}
+        saveCa();
     }
 
     /** A TLS context presenting a CA-signed certificate valid for this host. */

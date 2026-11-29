@@ -80,5 +80,26 @@ public final class CertificateAuthorityIsolationTest {
                         "the CA key is readable by everyone");
             } finally { delete(dir); }
         });
+
+        check("a store made before the product was renamed still opens, and keeps its authority", () -> {
+            Path dir = Files.createTempDirectory("ca-renamed");
+            try {
+                CertificateAuthority made = new CertificateAuthority(dir);
+                String before = keyFingerprint(made);
+                // Lock the same key and certificate the way the old name did.
+                char[] now = "opensuite".toCharArray(), old = "opentrap".toCharArray();
+                java.security.KeyStore ks = java.security.KeyStore.getInstance("PKCS12");
+                try (var in = Files.newInputStream(made.storePath())) { ks.load(in, now); }
+                java.security.KeyStore relocked = java.security.KeyStore.getInstance("PKCS12");
+                relocked.load(null, old);
+                relocked.setKeyEntry("ca", ks.getKey("ca", now), old, ks.getCertificateChain("ca"));
+                try (var out = Files.newOutputStream(made.storePath())) { relocked.store(out, old); }
+
+                Expect.equal(keyFingerprint(new CertificateAuthority(dir)), before, "the old store opens with the same authority");
+                java.security.KeyStore after = java.security.KeyStore.getInstance("PKCS12");
+                try (var in = Files.newInputStream(made.storePath())) { after.load(in, now); }
+                Expect.isTrue(after.getKey("ca", now) != null, "and is locked the new way from then on");
+            } finally { delete(dir); }
+        });
     }
 }
