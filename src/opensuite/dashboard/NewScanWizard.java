@@ -78,7 +78,7 @@ public class NewScanWizard extends JDialog {
         JPanel railWrap = new JPanel(new BorderLayout());
         railWrap.add(railPanel, BorderLayout.NORTH);
         railWrap.setBackground(Theme.SURFACE);
-        railWrap.setPreferredSize(new Dimension(152, 10));
+        railWrap.setPreferredSize(new Dimension(152 + 8 * Ui.fontGrowth(), 10));
         buildRail();
 
         setLayout(new BorderLayout());
@@ -88,7 +88,7 @@ public class NewScanWizard extends JDialog {
         selectStep(0);
         revealSteps(false);
 
-        setSize(1000, 680);
+        setSize(1000 + 70 * Ui.fontGrowth(), 680 + 40 * Ui.fontGrowth());
         setLocationRelativeTo(owner);
     }
 
@@ -297,7 +297,8 @@ public class NewScanWizard extends JDialog {
 
         isolated.setToolTipText("the scan's findings are kept with the task rather than merged into the site map and issue log");
 
-        JPanel body = new JPanel(new GridBagLayout());
+        // The page is as wide as the window gives it: notes wrap rather than push it sideways.
+        JPanel body = new FitWidth();
         body.setOpaque(false);
         GridBagConstraints c = new GridBagConstraints();
         c.gridx = 0; c.anchor = GridBagConstraints.WEST; c.fill = GridBagConstraints.HORIZONTAL; c.weightx = 1;
@@ -316,6 +317,16 @@ public class NewScanWizard extends JDialog {
         c.gridy = row; c.weighty = 1; c.fill = GridBagConstraints.BOTH; body.add(Box.createGlue(), c);
 
         return stepPanel("URLs to scan", "Define the URLs to scan. Open Suite will begin crawling from these URLs.", Ui.scroll(body));
+    }
+
+    /** A grid that takes the width of the scroll pane it sits in and scrolls only downwards. */
+    private static final class FitWidth extends JPanel implements Scrollable {
+        FitWidth() { super(new GridBagLayout()); }
+        @Override public Dimension getPreferredScrollableViewportSize() { return getPreferredSize(); }
+        @Override public int getScrollableUnitIncrement(Rectangle r, int o, int d) { return 16; }
+        @Override public int getScrollableBlockIncrement(Rectangle r, int o, int d) { return 160; }
+        @Override public boolean getScrollableTracksViewportWidth() { return true; }
+        @Override public boolean getScrollableTracksViewportHeight() { return false; }
     }
 
     private JComponent stepPanel(String title, String subtitle, JComponent body) {
