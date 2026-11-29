@@ -1,20 +1,36 @@
 package opentrap.ui;
 
+import opentrap.comparer.ComparerTool;
 import opentrap.core.*;
+import opentrap.decoder.DecoderTool;
+import opentrap.intruder.IntruderTool;
+import opentrap.organizer.OrganizerItem;
+import opentrap.repeater.RepeaterTool;
+import opentrap.session.Cookie;
+import opentrap.session.Extraction;
+import opentrap.session.Macro;
+import opentrap.session.SessionRule;
+import opentrap.target.TargetTool;
 import opentrap.testkit.Expect;
 import opentrap.testkit.Harness;
 
 import java.io.BufferedOutputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.InvalidClassException;
 import java.io.ObjectOutputStream;
 import java.io.RandomAccessFile;
+import java.io.Serializable;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Properties;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -40,6 +56,61 @@ public final class ProjectFileTest {
         File f = Files.createTempFile("opentrap-projfile", ".otrap").toFile();
         f.delete();   // bindNew/open create it fresh
         return f;
+    }
+
+    private interface ThrowingAction {
+        void run() throws Exception;
+    }
+
+    private static void assertRejected(ThrowingAction action, String message) throws Exception {
+        boolean rejected = false;
+        try {
+            action.run();
+        } catch (InvalidClassException expected) {
+            rejected = true;
+        }
+        Expect.isTrue(rejected, message);
+    }
+
+    private static Map<String, ToolModule> registerTools(SuiteContext ctx) {
+        TargetTool target = new TargetTool();
+        target.init(ctx);
+        ComparerTool comparer = new ComparerTool();
+        DecoderTool decoder = new DecoderTool();
+        IntruderTool intruder = new IntruderTool(ctx);
+        RepeaterTool repeater = new RepeaterTool();
+        repeater.init(ctx);
+        repeater.tabs();
+        ctx.registerTool(target);
+        ctx.registerTool(comparer);
+        ctx.registerTool(decoder);
+        ctx.registerTool(intruder);
+        ctx.registerTool(repeater);
+        Map<String, ToolModule> byName = new LinkedHashMap<>();
+        for (ToolModule t : ctx.tools()) {
+            byName.put(t.name(), t);
+        }
+        return byName;
+    }
+
+    private static void assertSessionStatePreserved(
+            SuiteContext restored, Map<String, ToolModule> tools, int expectedExcludes, String prefix) {
+        Expect.equal(restored.scope().include().size(), 1, prefix + " scope include preserved");
+        Expect.equal(restored.scope().exclude().size(), expectedExcludes, prefix + " scope exclude preserved");
+        Expect.equal(restored.settings().get("filter.test.key", ""), "ok", prefix + " settings preserved");
+        Expect.equal(restored.sessions().jar().size(), 1, prefix + " cookie jar preserved");
+        Expect.equal(restored.sessions().rules().size(), 1, prefix + " session rule preserved");
+        Expect.equal(restored.sessions().macros().size(), 1, prefix + " macro preserved");
+        Expect.equal(restored.organizer().all().size(), 1, prefix + " organizer item preserved");
+        Expect.equal(restored.issues().size(), 1, prefix + " issue preserved");
+        Expect.equal(restored.issues().get(0).locationCount(), 2, prefix + " issue locations preserved");
+        Expect.equal(restored.tasks().size(), 1, prefix + " scan task snapshot preserved");
+        Expect.notNull(tools.get("target").saveState(), prefix + " target state restored");
+        Expect.notNull(tools.get("comparer").saveState(), prefix + " comparer state restored");
+        Expect.equal(tools.get("decoder").saveState(), "decoded-input", prefix + " decoder state restored");
+        Expect.equal(tools.get("intruder").saveState(),
+                "GET /?x=§1§ HTTP/1.1\r\nHost: example.com\r\n\r\n", prefix + " intruder state restored");
+        Expect.notNull(tools.get("repeater").saveState(), prefix + " repeater tab state restored");
     }
 
     /** Wait for the frame offloader to spill every payload, as the disk tests do. */
@@ -211,20 +282,19 @@ public final class ProjectFileTest {
                 ctx.scope().exclude().add(new Scope.Rule("https", "example\\.com", "443", "^/logout$"));
                 ctx.settings().set("filter.test.key", "ok");
 
-                ctx.sessions().jar().set(new opentrap.session.Cookie("sid", "xyz", "example.com", "/", true, 0));
-                opentrap.session.SessionRule sr = new opentrap.session.SessionRule();
+                ctx.sessions().jar().set(new Cookie("sid", "xyz", "example.com", "/", true, 0));
+                SessionRule sr = new SessionRule();
                 sr.name = "r1";
                 sr.tools.add("repeater");
                 sr.macroName = "login";
                 ctx.sessions().rules().add(sr);
-                opentrap.session.Macro macro = new opentrap.session.Macro("login");
-                macro.items.add(new opentrap.session.Macro.Item(SVC, entry("/login", 10).request()));
-                macro.extractions.add(new opentrap.session.Extraction("csrf",
-                        opentrap.session.Extraction.From.REGEX, "tok=([a-z]+)"));
+                Macro macro = new Macro("login");
+                macro.items.add(new Macro.Item(SVC, entry("/login", 10).request()));
+                macro.extractions.add(new Extraction("csrf", Extraction.From.REGEX, "tok=([a-z]+)"));
                 ctx.sessions().macros().add(macro);
 
                 LogEntry orgEntry = entry("/org", 20);
-                ctx.organizer().add(new opentrap.organizer.OrganizerItem(
+                ctx.organizer().add(new OrganizerItem(
                         SVC, orgEntry.request(), orgEntry.response(), "interesting", "proxy"));
 
                 LogEntry issueEntry = entry("/x", 10);
@@ -250,60 +320,23 @@ public final class ProjectFileTest {
                         WebSocketMessage.Direction.C2S, WebSocketMessage.Op.TEXT,
                         "hi".getBytes(StandardCharsets.UTF_8), false));
 
-                var target = new opentrap.target.TargetTool();
-                target.init(ctx);
-                var comparer = new opentrap.comparer.ComparerTool();
-                comparer.restoreState(new ArrayList<>(List.of("cmp-data".getBytes(StandardCharsets.UTF_8))));
-                var decoder = new opentrap.decoder.DecoderTool();
-                decoder.restoreState("decoded-input");
-                var intruder = new opentrap.intruder.IntruderTool(ctx);
-                intruder.restoreState("GET /?x=§1§ HTTP/1.1\r\nHost: example.com\r\n\r\n");
-                var repeater = new opentrap.repeater.RepeaterTool();
-                repeater.init(ctx);
-                repeater.tabs();
-                ctx.registerTool(target);
-                ctx.registerTool(comparer);
-                ctx.registerTool(decoder);
-                ctx.registerTool(intruder);
-                ctx.registerTool(repeater);
+                Map<String, ToolModule> tools = registerTools(ctx);
+                tools.get("comparer").restoreState(new ArrayList<>(List.of("cmp-data".getBytes(StandardCharsets.UTF_8))));
+                tools.get("decoder").restoreState("decoded-input");
+                tools.get("intruder").restoreState("GET /?x=§1§ HTTP/1.1\r\nHost: example.com\r\n\r\n");
+
+                int expectedExcludes = ctx.scope().exclude().size();
 
                 // 1. v7 snapshot + store round-trip
                 File v7 = tmp();
                 try {
                     StateIO.save(ctx, v7);
                     SuiteContext back = new SuiteContext();
-                    var backTarget = new opentrap.target.TargetTool();
-                    backTarget.init(back);
-                    var backComparer = new opentrap.comparer.ComparerTool();
-                    var backDecoder = new opentrap.decoder.DecoderTool();
-                    var backIntruder = new opentrap.intruder.IntruderTool(back);
-                    var backRepeater = new opentrap.repeater.RepeaterTool();
-                    backRepeater.init(back);
-                    backRepeater.tabs();
-                    back.registerTool(backTarget);
-                    back.registerTool(backComparer);
-                    back.registerTool(backDecoder);
-                    back.registerTool(backIntruder);
-                    back.registerTool(backRepeater);
-
+                    Map<String, ToolModule> backTools = registerTools(back);
                     int count = StateIO.restore(back, v7);
                     Expect.equal(count, 1, "v7 history entry reopened");
-                    Expect.equal(back.scope().include().size(), 1, "scope include preserved");
-                    Expect.equal(back.scope().exclude().size(), ctx.scope().exclude().size(), "scope exclude preserved");
-                    Expect.equal(back.settings().get("filter.test.key", ""), "ok", "settings preserved");
-                    Expect.equal(back.sessions().jar().size(), 1, "cookie jar preserved");
-                    Expect.equal(back.sessions().rules().size(), 1, "session rule preserved");
-                    Expect.equal(back.sessions().macros().size(), 1, "macro preserved");
-                    Expect.equal(back.organizer().all().size(), 1, "organizer item preserved");
-                    Expect.equal(back.issues().size(), 1, "issue preserved");
-                    Expect.equal(back.issues().get(0).locationCount(), 2, "issue locations preserved");
-                    Expect.equal(back.tasks().size(), 1, "scan task snapshot preserved");
-                    Expect.equal(back.wsStore().size(), 1, "websocket frame preserved");
-                    Expect.notNull(backComparer.saveState(), "comparer state restored");
-                    Expect.equal(backDecoder.saveState(), "decoded-input", "decoder state restored");
-                    Expect.equal(backIntruder.saveState(), "GET /?x=§1§ HTTP/1.1\r\nHost: example.com\r\n\r\n",
-                            "intruder state restored");
-                    Expect.notNull(backRepeater.saveState(), "repeater tab state restored");
+                    Expect.equal(back.wsStore().size(), 1, "v7 websocket frame preserved");
+                    assertSessionStatePreserved(back, backTools, expectedExcludes, "v7");
                     back.wsStore().closeStore();
                     back.store().closeStore();
                 } finally {
@@ -313,9 +346,9 @@ public final class ProjectFileTest {
                 // 2. Non-null v6 zip archive round-trip
                 File v6 = tmp();
                 try {
-                    java.util.LinkedHashMap<String, java.io.Serializable> toolStates = new java.util.LinkedHashMap<>();
+                    Map<String, Serializable> toolStates = new LinkedHashMap<>();
                     for (ToolModule t : ctx.tools()) {
-                        java.io.Serializable s = t.saveState();
+                        Serializable s = t.saveState();
                         if (s != null) toolStates.put(t.name(), s);
                     }
                     try (ZipOutputStream zos = new ZipOutputStream(new BufferedOutputStream(new FileOutputStream(v6)))) {
@@ -334,11 +367,10 @@ public final class ProjectFileTest {
                         zos.closeEntry();
                     }
                     SuiteContext backV6 = new SuiteContext();
+                    Map<String, ToolModule> backV6Tools = registerTools(backV6);
                     int n = StateIO.restore(backV6, v6);
                     Expect.equal(n, 1, "v6 archive entry restored");
-                    Expect.equal(backV6.issues().size(), 1, "v6 archive issue restored");
-                    Expect.equal(backV6.tasks().size(), 1, "v6 archive task restored");
-                    Expect.equal(backV6.sessions().macros().size(), 1, "v6 archive macro restored");
+                    assertSessionStatePreserved(backV6, backV6Tools, expectedExcludes, "v6");
                     backV6.wsStore().closeStore();
                     backV6.store().closeStore();
                 } finally {
@@ -349,60 +381,37 @@ public final class ProjectFileTest {
 
         Harness.test("project deserialization rejects non-allowlisted classes", () -> {
             try {
-                java.io.ByteArrayOutputStream badPropBytes = new java.io.ByteArrayOutputStream();
+                ByteArrayOutputStream badPropBytes = new ByteArrayOutputStream();
                 try (ObjectOutputStream oos = new ObjectOutputStream(badPropBytes)) {
-                    oos.writeObject(new java.util.Properties());
+                    oos.writeObject(new Properties());
                 }
                 byte[] badObj = badPropBytes.toByteArray();
 
-                // 1. v7 snapshot path (StateIO.applySessionState)
-                boolean snapRejected = false;
-                try {
-                    StateIO.applySessionState(new SuiteContext(), badObj);
-                } catch (java.io.InvalidClassException expected) {
-                    snapRejected = true;
-                }
-                Expect.isTrue(snapRejected, "applySessionState rejects non-allowlisted class with InvalidClassException");
+                assertRejected(() -> StateIO.applySessionState(new SuiteContext(), badObj),
+                        "applySessionState rejects non-allowlisted class with InvalidClassException");
 
-                // 2. v6 zip archive path (StateIO.restoreV6), including disallowed element nested in ArrayList
                 File badZip = tmp();
-                try (ZipOutputStream zos = new ZipOutputStream(new BufferedOutputStream(new FileOutputStream(badZip)))) {
-                    zos.putNextEntry(new ZipEntry("opentrap"));
-                    ObjectOutputStream oos = new ObjectOutputStream(zos);
-                    oos.writeInt(6);
-                    ArrayList<Object> nested = new ArrayList<>();
-                    nested.add(new java.util.Properties());
-                    oos.writeObject(nested);
-                    oos.flush();
-                    zos.closeEntry();
-                }
-                boolean zipRejected = false;
                 try {
-                    StateIO.restoreV6(new SuiteContext(), badZip);
-                } catch (java.io.InvalidClassException expected) {
-                    zipRejected = true;
+                    try (ZipOutputStream zos = new ZipOutputStream(new BufferedOutputStream(new FileOutputStream(badZip)))) {
+                        zos.putNextEntry(new ZipEntry("opentrap"));
+                        ObjectOutputStream oos = new ObjectOutputStream(zos);
+                        oos.writeInt(6);
+                        ArrayList<Object> nested = new ArrayList<>();
+                        nested.add(new Properties());
+                        oos.writeObject(nested);
+                        oos.flush();
+                        zos.closeEntry();
+                    }
+                    assertRejected(() -> StateIO.restoreV6(new SuiteContext(), badZip),
+                            "restoreV6 rejects non-allowlisted nested class with InvalidClassException");
                 } finally {
                     badZip.delete();
                 }
-                Expect.isTrue(zipRejected, "restoreV6 rejects non-allowlisted nested class with InvalidClassException");
 
-                // 3. v7 entry index path (LogEntry.fromIndex)
-                boolean entryRejected = false;
-                try {
-                    LogEntry.fromIndex(badObj, null);
-                } catch (java.io.InvalidClassException expected) {
-                    entryRejected = true;
-                }
-                Expect.isTrue(entryRejected, "LogEntry.fromIndex rejects non-allowlisted class with InvalidClassException");
-
-                // 4. v7 websocket index path (WebSocketMessage.fromIndex)
-                boolean wsRejected = false;
-                try {
-                    WebSocketMessage.fromIndex(badObj, null);
-                } catch (java.io.InvalidClassException expected) {
-                    wsRejected = true;
-                }
-                Expect.isTrue(wsRejected, "WebSocketMessage.fromIndex rejects non-allowlisted class with InvalidClassException");
+                assertRejected(() -> LogEntry.fromIndex(badObj, null),
+                        "LogEntry.fromIndex rejects non-allowlisted class with InvalidClassException");
+                assertRejected(() -> WebSocketMessage.fromIndex(badObj, null),
+                        "WebSocketMessage.fromIndex rejects non-allowlisted class with InvalidClassException");
             } catch (AssertionError ae) {
                 throw ae;
             } catch (Exception e) {
