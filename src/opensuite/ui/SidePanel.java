@@ -23,7 +23,7 @@ public final class SidePanel {
         head.setBackground(Theme.BG);
         head.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER), Ui.pad(0, 10, 0, 4)));
-        head.setPreferredSize(new Dimension(10, 39));
+        head.setPreferredSize(new Dimension(10, 39 + Math.round((Theme.FONT_SIZE - Theme.DEFAULT_FONT_SIZE) * 1.5f)));   // 42 at 13px, as measured
         head.add(Ui.heading(title), BorderLayout.WEST);
         JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         right.setOpaque(false);

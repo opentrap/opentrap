@@ -850,17 +850,20 @@ public class DashboardTool implements ToolModule {
         return b.length() == 0 ? "none" : b.toString();
     }
 
+    private static final int CONFIG_COLUMN = Ui.column(99, Ui.BOLD, "Configuration:");
+    private static final int PROGRESS_COLUMN = Ui.column(144, Ui.BOLD, "Audit items in progress:");
+
     /** One caption and value: an 18px row with the value {@code column} px in, rows 26px apart. */
     private static JPanel kv(JLabel caption, int column, JComponent value) {
         JPanel p = new JPanel(null) {
             @Override public Dimension getPreferredSize() {
-                return new Dimension(column + value.getPreferredSize().width, 26);
+                return new Dimension(column + value.getPreferredSize().width, Ui.tall(26));
             }
             @Override public void doLayout() {
                 // Text sits a pixel high in its row; a switch, being taller, 2px down.
                 int vh = value.getPreferredSize().height;
-                caption.setBounds(0, -1, column, 18);
-                if (value instanceof JLabel) value.setBounds(column, -1, Math.max(0, getWidth() - column), 18);
+                caption.setBounds(0, -1, column, Ui.tall(18));
+                if (value instanceof JLabel) value.setBounds(column, -1, Math.max(0, getWidth() - column), Ui.tall(18));
                 else value.setBounds(column + 2, 2, Math.max(0, getWidth() - column - 2), vh);
             }
         };
@@ -885,21 +888,21 @@ public class DashboardTool implements ToolModule {
         JPanel sw = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         sw.setOpaque(false);
         sw.add(cfgCapturing);
-        cfgCapturingRow = kv(Ui.bold("Capturing"), 99, sw);
+        cfgCapturingRow = kv(Ui.bold("Capturing"), CONFIG_COLUMN, sw);
         return opensuite.ui.Sections.column(0,
-                opensuite.ui.Sections.fill(kv(Ui.bold("Task type:"), 99, cfgType)),
-                opensuite.ui.Sections.fill(kv(Ui.bold("Scope:"), 99, cfgScope)),
-                opensuite.ui.Sections.fill(kv(Ui.bold("Configuration:"), 99, cfgConfig)),
+                opensuite.ui.Sections.fill(kv(Ui.bold("Task type:"), CONFIG_COLUMN, cfgType)),
+                opensuite.ui.Sections.fill(kv(Ui.bold("Scope:"), CONFIG_COLUMN, cfgScope)),
+                opensuite.ui.Sections.fill(kv(Ui.bold("Configuration:"), CONFIG_COLUMN, cfgConfig)),
                 opensuite.ui.Sections.fill(cfgCapturingRow));
     }
 
     /** Task progress: the figures in one aligned column, 144px in. */
     private JPanel progressGrid() {
-        requestsRow = kv(capRequests, 144, progRequests);
+        requestsRow = kv(capRequests, PROGRESS_COLUMN, progRequests);
         return opensuite.ui.Sections.column(0,
-                opensuite.ui.Sections.fill(kv(capTotalItems, 144, progTotalItems)),
-                opensuite.ui.Sections.fill(kv(capItemsActive, 144, progItemsActive)),
-                opensuite.ui.Sections.fill(kv(capItemsDone, 144, progItemsDone)),
+                opensuite.ui.Sections.fill(kv(capTotalItems, PROGRESS_COLUMN, progTotalItems)),
+                opensuite.ui.Sections.fill(kv(capItemsActive, PROGRESS_COLUMN, progItemsActive)),
+                opensuite.ui.Sections.fill(kv(capItemsDone, PROGRESS_COLUMN, progItemsDone)),
                 opensuite.ui.Sections.fill(requestsRow));
     }
 

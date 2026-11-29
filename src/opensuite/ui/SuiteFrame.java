@@ -158,7 +158,7 @@ public class SuiteFrame extends JFrame {
                 BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.BORDER), Ui.pad(0, 13, 0, 14)));
         // 40px in all, as the reference: a hairline, the strip, and the
         // window's own 1px edge beneath it when the title bar is merged.
-        p.setPreferredSize(new Dimension(10, ctx.settings().getBool("ui.mergeTitleBar", true) ? 39 : 40));
+        p.setPreferredSize(new Dimension(10, ctx.settings().getBool("ui.mergeTitleBar", true) ? Ui.tall(39) : Ui.tall(40)));
         statusLabel.setFont(Ui.PLAIN);
         memoryLabel.setFont(Ui.PLAIN);
         memoryLabel.setForeground(Theme.TEXT);

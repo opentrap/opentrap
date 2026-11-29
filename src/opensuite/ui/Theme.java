@@ -238,7 +238,34 @@ public final class Theme {
                     : java.util.prefs.Preferences.userRoot().node("opensuite.v1").get("ui.fontSize", null);
             if (v != null) return Math.max(9, Math.min(24, Integer.parseInt(v.trim())));
         } catch (Exception ignored) {}
-        return DEFAULT_FONT_SIZE;
+        int desktop = desktopFontSize();
+        return desktop > 0 ? desktop : DEFAULT_FONT_SIZE;
+    }
+
+    /**
+     * The desktop's own interface font size in pixels, or 0 when the desktop
+     * does not say. The reference follows it (a 10 point font at 96 dpi is 13
+     * pixels), so on a real desktop both draw at the same size; only a bare
+     * display with no desktop settings falls back to the smaller default.
+     */
+    static int desktopFontSize() {
+        try {
+            Toolkit tk = Toolkit.getDefaultToolkit();
+            Object dpiValue = tk.getDesktopProperty("gnome.Xft/DPI");
+            double dpi = dpiValue instanceof Integer i && i > 0 ? i / 1024.0 : 96.0;
+            return pixelSize(String.valueOf(tk.getDesktopProperty("gnome.Gtk/FontName")), dpi);
+        } catch (RuntimeException | Error e) {
+            return 0;
+        }
+    }
+
+    /** "Noto Sans 10" at 96 dpi is 13 pixels; 0 when the name carries no size. */
+    static int pixelSize(String fontName, double dpi) {
+        if (fontName == null) return 0;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d+(?:\\.\\d+)?)\\s*$").matcher(fontName.trim());
+        if (!m.find()) return 0;
+        double px = Double.parseDouble(m.group(1)) * dpi / 72.0;
+        return px < 9 || px > 24 ? 0 : (int) Math.floor(px + 0.4);
     }
 
     public static final int FONT_SIZE = baseFontSize();

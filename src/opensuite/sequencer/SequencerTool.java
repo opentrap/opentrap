@@ -471,7 +471,7 @@ public class SequencerTool implements ToolModule {
         requestModel = new RequestListModel();
         requestTable = new JTable(requestModel);
         Ui.styleTable(requestTable);
-        Ui.distributeWidths(requestTable, 74, 75, 269);
+        Ui.distributeWidths(requestTable, 74, 75, Ui.wide(420) - 151);
         requestTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         requestTable.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) selectReceived(requestTable.getSelectedRow());
@@ -547,7 +547,7 @@ public class SequencerTool implements ToolModule {
         // controls share one right edge as well as one left edge.
         customSummary.setColumns(0);   // a column count would override the width set below
         for (JComponent c : new JComponent[] { cookieCombo, formCombo, customSummary })
-            c.setPreferredSize(new Dimension(314, 22));
+            c.setPreferredSize(new Dimension(Ui.em(314) + 3, Ui.tall(22)));
         JPanel form = Ui.form(rCookie, Ui.natural(cookieCombo), rForm, Ui.natural(formCombo), rManual, custom);
         JPanel panel = new JPanel(new BorderLayout());
         panel.setOpaque(false);

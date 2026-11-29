@@ -898,7 +898,42 @@ public final class Ui {
      * One row of a side panel: a label in a fixed first column and a control
      * (or a plain value) filling the rest, {@code height} tall.
      */
-    public static JPanel labelled(String label, int labelWidth, JComponent control, int height) {
+    /**
+     * A height measured at the reference's smallest font (11px), as it is at
+     * the font in use. The reference keeps its padding and lets a row grow by
+     * exactly what its text grows: a 22px field at 11px is 24px at 13px.
+     */
+    public static int tall(int at11) { return at11 + Theme.FONT_SIZE - Theme.DEFAULT_FONT_SIZE; }
+
+    /** How many pixels larger the font is than the reference's smallest (11px). */
+    public static int fontGrowth() { return Theme.FONT_SIZE - Theme.DEFAULT_FONT_SIZE; }
+
+    /** A height or inset that grows half as fast again as the font: a 25px heading row is 28px at 13px. */
+    public static int roomy(int at11) { return at11 + Math.round(fontGrowth() * 1.5f); }
+
+    /**
+     * A fixed width the reference sets in its own scaled units: a 420px table
+     * at 11px is 560px at 13px (a third wider for those two pixels of font).
+     */
+    public static int wide(int at11) { return Math.round(at11 * (1 + fontGrowth() / 6f)); }
+
+    /** A size in proportion to the font: a 314px field at 11px is 371px at 13px. */
+    public static int em(int at11) { return Math.round(at11 * Theme.FONT_SIZE / (float) Theme.DEFAULT_FONT_SIZE); }
+
+    /**
+     * A column width measured at 11px for the given widest text, as it is at
+     * the font in use: wider by exactly what that text has grown.
+     */
+    public static int column(int at11, Font font, String widest) {
+        if (Theme.FONT_SIZE == Theme.DEFAULT_FONT_SIZE) return at11;
+        java.awt.font.FontRenderContext frc = new java.awt.font.FontRenderContext(null, true, false);
+        double small = font.deriveFont((float) Theme.DEFAULT_FONT_SIZE).getStringBounds(widest, frc).getWidth();
+        double now = font.deriveFont((float) Theme.FONT_SIZE).getStringBounds(widest, frc).getWidth();
+        return at11 + (int) Math.round(now - small);
+    }
+
+    public static JPanel labelled(String label, int labelWidth, JComponent control, int rowHeight) {
+        int height = tall(rowHeight);
         JLabel l = label(label);
         l.setPreferredSize(new Dimension(labelWidth, height));
         JPanel row = new JPanel(new BorderLayout());

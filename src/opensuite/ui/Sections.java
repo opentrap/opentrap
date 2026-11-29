@@ -24,7 +24,7 @@ public final class Sections {
     /** Space between the page edge and the gutter, and at the right of a rule. */
     public static final int MARGIN = 10;
     /** Width of the icon gutter; content starts at MARGIN + GUTTER. */
-    public static final int GUTTER = 31;
+    public static final int GUTTER = Ui.roomy(31);
     /** The pitch of stacked controls: a 22px control and a 5px gap. */
     public static final int ROW_GAP = 5;
 
@@ -188,7 +188,7 @@ public final class Sections {
         l.setFont(Ui.PLAIN);
         l.setForeground(Theme.TEXT);
         l.setBorder(Ui.pad(0, 9, 1, 9));
-        l.setPreferredSize(new Dimension(l.getPreferredSize().width, 18));
+        l.setPreferredSize(new Dimension(l.getPreferredSize().width, Ui.tall(18)));
         return l;
     }
 
@@ -229,8 +229,9 @@ public final class Sections {
         JPanel gutter = new JPanel(null);
         gutter.setOpaque(false);
         gutter.setPreferredSize(new Dimension(GUTTER, 56));
-        JLabel help = new JLabel(Glyphs.help(21, Theme.TEXT));
-        help.setBounds(0, 2, 21, 21);
+        int mark = 21 + Ui.fontGrowth();
+        JLabel help = new JLabel(Glyphs.help(mark, Theme.TEXT));
+        help.setBounds(0, 2 + Ui.fontGrowth() / 2, mark, mark);
         gutter.add(help);
         if (second != null) {
             // Top-aligned in a taller box, so a mark that sits lower than the
@@ -244,13 +245,13 @@ public final class Sections {
         JPanel head = new JPanel(new BorderLayout());
         head.setOpaque(false);
         // The row is 25px so that a badge can sit 5px down in it; the heading keeps to its top 22.
-        heading.setPreferredSize(new Dimension(heading.getPreferredSize().width, 22));
+        heading.setPreferredSize(new Dimension(heading.getPreferredSize().width, Ui.tall(22)));
         JPanel headingBox = new JPanel(new BorderLayout());
         headingBox.setOpaque(false);
         headingBox.add(heading, BorderLayout.NORTH);
         head.add(headingBox, BorderLayout.WEST);
         if (trailing != null) head.add(trailing, BorderLayout.EAST);
-        head.setPreferredSize(new Dimension(10, 25));
+        head.setPreferredSize(new Dimension(10, Ui.roomy(25)));
         fill(head);
 
         JPanel content = new JPanel(new Stack(0));
@@ -280,7 +281,8 @@ public final class Sections {
      * draws at its right edge. Clicking the arrow grows the table to show more
      * rows, and clicking again puts it back.
      */
-    public static JComponent withArrow(JComponent table, int width, int height) {
+    public static JComponent withArrow(JComponent table, int widthAt11, int height) {
+        int width = Ui.wide(widthAt11);
         table.setPreferredSize(new Dimension(width, height));
         JLabel arrow = new JLabel(new Icon() {
             @Override public int getIconWidth() { return 7; }

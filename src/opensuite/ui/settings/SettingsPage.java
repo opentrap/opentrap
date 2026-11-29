@@ -153,7 +153,7 @@ public class SettingsPage extends OptionsPage {
      */
     public static JComponent[] path(Settings s, String key, String def, boolean folder, String buttonText, int width) {
         JTextField f = text(s, key, def, 40);
-        if (width > 0) f.setPreferredSize(new Dimension(width, 22));
+        if (width > 0) f.setPreferredSize(new Dimension(width, Ui.tall(22)));
         JButton pick = Ui.button(buttonText);
         pick.addActionListener(e -> {
             JFileChooser fc = new JFileChooser(f.getText().isBlank() ? System.getProperty("user.home") : f.getText());

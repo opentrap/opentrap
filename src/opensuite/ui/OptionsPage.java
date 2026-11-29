@@ -64,7 +64,7 @@ public class OptionsPage extends JPanel {
             if (c instanceof JCheckBox || c instanceof JRadioButton) {
                 AbstractButton b = (AbstractButton) c;
                 b.setBorder(Ui.pad(0, 2, 0, 0));
-                b.setPreferredSize(new Dimension(b.getPreferredSize().width, 20));
+                b.setPreferredSize(new Dimension(b.getPreferredSize().width, Ui.tall(20)));
             }
             if (!body.isEmpty()) body.add(Sections.gap(Sections.ROW_GAP));
             body.add(c);
@@ -115,7 +115,7 @@ public class OptionsPage extends JPanel {
         JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         p.setOpaque(false);
         JLabel l = Ui.label(label);
-        l.setPreferredSize(new Dimension(l.getPreferredSize().width, 22));
+        l.setPreferredSize(new Dimension(l.getPreferredSize().width, Ui.tall(22)));
         p.add(l);
         p.add(Box.createHorizontalStrut(5));
         p.add(control);
