@@ -170,6 +170,59 @@ public class ProxyTool implements ToolModule {
      * does, the listener status and an Open browser button) or, while a message
      * is held, the message editor.
      */
+    /**
+     * Shown over the Intercept tab while no proxy listener is running, which is
+     * usually because another program already has the port: a pale band that
+     * says so, with a button that starts the listeners again.
+     */
+    static final class NoListenersBanner extends JPanel {
+        private final JLabel text = Ui.label("No proxy listeners are currently running");
+        private final JButton enable = Ui.button("Enable", "Start the proxy listeners");
+        private static final Color BAND = Theme.dark ? new Color(0x2F, 0x3A, 0x45) : new Color(0xEB, 0xF1, 0xF6);
+
+        NoListenersBanner(SuiteContext ctx, ProxyServer server) {
+            super(null);
+            setBackground(Theme.BG);
+            enable.setBorder(BorderFactory.createEmptyBorder());
+            enable.addActionListener(e -> {
+                for (ProxyListener l : new java.util.ArrayList<>(server.listeners())) server.start(l);
+                // Still nothing listening: the port is taken, so show where it is chosen.
+                if (!server.anyRunning()) opensuite.ui.SettingsDialog.open(SwingUtilities.getWindowAncestor(this), ctx, "Tools > Proxy");
+            });
+            add(text);
+            add(enable);
+            Runnable show = () -> { setVisible(!server.anyRunning()); revalidate(); };
+            server.onListenersChanged(show);
+            show.run();
+        }
+
+        @Override public Dimension getPreferredSize() { return new Dimension(10, 31); }
+
+        @Override public void doLayout() {
+            int c = getWidth() / 2;
+            Dimension t = text.getPreferredSize();
+            text.setBounds(c - 173, 4 + (26 - t.height) / 2, t.width, t.height);
+            enable.setBounds(c + 86, 6, 86, 24);
+        }
+
+        @Override protected void paintComponent(Graphics g) {
+            super.paintComponent(g);
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+            g2.setColor(BAND);
+            g2.fillRect(10, 5, getWidth() - 21, 26);
+            // Our own information mark: a ring with a lower-case i, 19px.
+            int x = getWidth() / 2 - 213, y = 8;
+            g2.setColor(Theme.TEXT);
+            g2.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g2.draw(new java.awt.geom.Ellipse2D.Double(x + 0.75, y + 0.75, 17.5, 17.5));
+            g2.draw(new java.awt.geom.Line2D.Double(x + 9.5, y + 8.7, x + 9.5, y + 13.4));
+            g2.fill(new java.awt.geom.Ellipse2D.Double(x + 8.5, y + 4.8, 2, 2));
+            g2.dispose();
+        }
+    }
+
     static class InterceptPanel extends JPanel implements InterceptQueue.Presenter {
         /** The idle card's illustration: our own signal head with its lower lamp lit, 109 by 77. */
         private static Icon trafficLights() {
@@ -289,19 +342,22 @@ public class ProxyTool implements ToolModule {
             toggle.setFont(Ui.BOLD);
             toggle.setIcon(switchIcon(false));
             toggle.setSelectedIcon(switchIcon(true));
-            toggle.setIconTextGap(8);
+            final boolean usual = Ui.fontGrowth() > 0;
+            toggle.setIconTextGap(usual ? 10 : 8);
+            // At the usual 13px the switch and its words stand 5px left of centre.
+            if (usual) toggle.setBorder(Ui.pad(3, 16, 3, 26));
             toggle.setToolTipText("toggle message interception");
             toggle.setPreferredSize(new Dimension(BUTTON_WIDTH, BUTTON_HEIGHT));
             forward = Ui.button("Forward", "forward the displayed message");
             forward.setFont(Ui.BOLD);
             forward.setIcon(opensuite.ui.Glyphs.arrow(14, Theme.ICON, 0));
-            forward.setIconTextGap(8);
+            forward.setIconTextGap(usual ? 12 : 8);
             drop = Ui.button("Drop", "drop the displayed message");
             drop.setFont(Ui.BOLD);
             action = Ui.button("Action", "perform additional actions");
             forward.setEnabled(false); drop.setEnabled(false); action.setEnabled(false);
             status.setForeground(Theme.MUTED);
-            JButton forwardMenu = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.chevron(14, Theme.MUTED, 1, 1.2f), "Forward options", null);
+            JButton forwardMenu = opensuite.ui.Glyphs.button(usual ? opensuite.ui.Glyphs.fold(Theme.MUTED, false, 1.1f) : opensuite.ui.Glyphs.chevron(14, Theme.MUTED, 1, 1.2f), "Forward options", null);
             forwardMenu.addActionListener(ev -> {
                 JPopupMenu m = new JPopupMenu();
                 JMenuItem all = new JMenuItem("Forward all");
@@ -310,7 +366,7 @@ public class ProxyTool implements ToolModule {
                 m.add(all);
                 m.show(forwardMenu, 0, forwardMenu.getHeight());
             });
-            JButton dropMenu = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.chevron(14, Theme.MUTED, 1, 1.2f), "Drop options", null);
+            JButton dropMenu = opensuite.ui.Glyphs.button(usual ? opensuite.ui.Glyphs.fold(Theme.MUTED, false, 1.1f) : opensuite.ui.Glyphs.chevron(14, Theme.MUTED, 1, 1.2f), "Drop options", null);
             dropMenu.addActionListener(ev -> {
                 JPopupMenu m = new JPopupMenu();
                 JMenuItem all = new JMenuItem("Drop all");
@@ -320,14 +376,14 @@ public class ProxyTool implements ToolModule {
                 m.show(dropMenu, 0, dropMenu.getHeight());
             });
 
-            forwardMenu.setPreferredSize(new Dimension(28, BUTTON_HEIGHT));
-            dropMenu.setPreferredSize(new Dimension(28, BUTTON_HEIGHT));
+            forwardMenu.setPreferredSize(new Dimension(usual ? 30 : 28, BUTTON_HEIGHT));
+            dropMenu.setPreferredSize(new Dimension(usual ? 30 : 28, BUTTON_HEIGHT));
             JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
             left.setOpaque(false);
             left.add(toggle);
             left.add(Box.createHorizontalStrut(10));
-            left.add(splitButton(forward, forwardMenu, BUTTON_WIDTH, true));
-            left.add(Box.createHorizontalStrut(10));
+            left.add(splitButton(forward, forwardMenu, BUTTON_WIDTH + (usual ? 1 : 0), true));
+            left.add(Box.createHorizontalStrut(usual ? 9 : 10));
             left.add(splitButton(drop, dropMenu, BUTTON_WIDTH, false));
             left.add(Box.createHorizontalStrut(10));
             left.add(status);
@@ -382,7 +438,7 @@ public class ProxyTool implements ToolModule {
             body.setOpaque(false);
             body.add(editor, "message");
 
-            add(bar, BorderLayout.NORTH);
+            add(Ui.vbox(new NoListenersBanner(ctx, server), bar), BorderLayout.NORTH);
             add(body, BorderLayout.CENTER);
 
             // "Default Proxy interception state": on from the start when the setting says so.

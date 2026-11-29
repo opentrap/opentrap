@@ -184,9 +184,12 @@ public final class Glyphs {
      * box, as measured at the usual 13px (11 across, 5 down), pointing up
      * while the section is open and down while it is shut.
      */
-    public static Icon fold(Color c, boolean up) {
+    public static Icon fold(Color c, boolean up) { return fold(c, up, 1.5f); }
+
+    /** As {@link #fold(Color, boolean)}, drawn with a line of the given weight. */
+    public static Icon fold(Color c, boolean up, float stroke) {
         return make(16, c, (g, s) -> {
-            g.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.setStroke(new BasicStroke(stroke, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             double tip = up ? 7.25 : 10.75, ends = up ? 10.75 : 7.25;
             Path2D p = new Path2D.Double();
             p.moveTo(4.25, ends); p.lineTo(8.5, tip); p.lineTo(12.75, ends);
