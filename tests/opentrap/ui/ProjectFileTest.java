@@ -203,5 +203,211 @@ public final class ProjectFileTest {
                 back.store().closeStore();
             } catch (Exception e) { throw new RuntimeException(e); }
         });
+
+        Harness.test("all session state types round-trip through the object input filter", () -> {
+            try {
+                SuiteContext ctx = new SuiteContext();
+                ctx.scope().includeUrl(SVC, "/api", true);
+                ctx.scope().exclude().add(new Scope.Rule("https", "example\\.com", "443", "^/logout$"));
+                ctx.settings().set("filter.test.key", "ok");
+
+                ctx.sessions().jar().set(new opentrap.session.Cookie("sid", "xyz", "example.com", "/", true, 0));
+                opentrap.session.SessionRule sr = new opentrap.session.SessionRule();
+                sr.name = "r1";
+                sr.tools.add("repeater");
+                sr.macroName = "login";
+                ctx.sessions().rules().add(sr);
+                opentrap.session.Macro macro = new opentrap.session.Macro("login");
+                macro.items.add(new opentrap.session.Macro.Item(SVC, entry("/login", 10).request()));
+                macro.extractions.add(new opentrap.session.Extraction("csrf",
+                        opentrap.session.Extraction.From.REGEX, "tok=([a-z]+)"));
+                ctx.sessions().macros().add(macro);
+
+                LogEntry orgEntry = entry("/org", 20);
+                ctx.organizer().add(new opentrap.organizer.OrganizerItem(
+                        SVC, orgEntry.request(), orgEntry.response(), "interesting", "proxy"));
+
+                LogEntry issueEntry = entry("/x", 10);
+                Issue issue = Issue.builder("XSS")
+                        .high().certain().service(SVC).path("/x").param("q")
+                        .tags("owasp-a03", "xss")
+                        .dedupe(Issue.Dedupe.SITE)
+                        .request(issueEntry.request())
+                        .response(issueEntry.response())
+                        .build();
+                issue.setSource("Scan 1");
+                issue.addLocation("/y", "p");
+                ctx.addIssue(issue);
+
+                ScanTask task = new ScanTask(ScanTask.Type.AUDIT, "Audit of example.com", "Balanced");
+                task.setScope("https://example.com");
+                task.log("done");
+                task.setState(ScanTask.State.FINISHED);
+                ctx.addTask(task);
+
+                ctx.store().add(entry("/a", 100));
+                ctx.wsStore().add(new WebSocketMessage(1, "example.com",
+                        WebSocketMessage.Direction.C2S, WebSocketMessage.Op.TEXT,
+                        "hi".getBytes(StandardCharsets.UTF_8), false));
+
+                var target = new opentrap.target.TargetTool();
+                target.init(ctx);
+                var comparer = new opentrap.comparer.ComparerTool();
+                comparer.restoreState(new ArrayList<>(List.of("cmp-data".getBytes(StandardCharsets.UTF_8))));
+                var decoder = new opentrap.decoder.DecoderTool();
+                decoder.restoreState("decoded-input");
+                var intruder = new opentrap.intruder.IntruderTool(ctx);
+                intruder.restoreState("GET /?x=§1§ HTTP/1.1\r\nHost: example.com\r\n\r\n");
+                var repeater = new opentrap.repeater.RepeaterTool();
+                repeater.init(ctx);
+                repeater.tabs();
+                ctx.registerTool(target);
+                ctx.registerTool(comparer);
+                ctx.registerTool(decoder);
+                ctx.registerTool(intruder);
+                ctx.registerTool(repeater);
+
+                // 1. v7 snapshot + store round-trip
+                File v7 = tmp();
+                try {
+                    StateIO.save(ctx, v7);
+                    SuiteContext back = new SuiteContext();
+                    var backTarget = new opentrap.target.TargetTool();
+                    backTarget.init(back);
+                    var backComparer = new opentrap.comparer.ComparerTool();
+                    var backDecoder = new opentrap.decoder.DecoderTool();
+                    var backIntruder = new opentrap.intruder.IntruderTool(back);
+                    var backRepeater = new opentrap.repeater.RepeaterTool();
+                    backRepeater.init(back);
+                    backRepeater.tabs();
+                    back.registerTool(backTarget);
+                    back.registerTool(backComparer);
+                    back.registerTool(backDecoder);
+                    back.registerTool(backIntruder);
+                    back.registerTool(backRepeater);
+
+                    int count = StateIO.restore(back, v7);
+                    Expect.equal(count, 1, "v7 history entry reopened");
+                    Expect.equal(back.scope().include().size(), 1, "scope include preserved");
+                    Expect.equal(back.scope().exclude().size(), ctx.scope().exclude().size(), "scope exclude preserved");
+                    Expect.equal(back.settings().get("filter.test.key", ""), "ok", "settings preserved");
+                    Expect.equal(back.sessions().jar().size(), 1, "cookie jar preserved");
+                    Expect.equal(back.sessions().rules().size(), 1, "session rule preserved");
+                    Expect.equal(back.sessions().macros().size(), 1, "macro preserved");
+                    Expect.equal(back.organizer().all().size(), 1, "organizer item preserved");
+                    Expect.equal(back.issues().size(), 1, "issue preserved");
+                    Expect.equal(back.issues().get(0).locationCount(), 2, "issue locations preserved");
+                    Expect.equal(back.tasks().size(), 1, "scan task snapshot preserved");
+                    Expect.equal(back.wsStore().size(), 1, "websocket frame preserved");
+                    Expect.notNull(backComparer.saveState(), "comparer state restored");
+                    Expect.equal(backDecoder.saveState(), "decoded-input", "decoder state restored");
+                    Expect.equal(backIntruder.saveState(), "GET /?x=§1§ HTTP/1.1\r\nHost: example.com\r\n\r\n",
+                            "intruder state restored");
+                    Expect.notNull(backRepeater.saveState(), "repeater tab state restored");
+                    back.wsStore().closeStore();
+                    back.store().closeStore();
+                } finally {
+                    v7.delete();
+                }
+
+                // 2. Non-null v6 zip archive round-trip
+                File v6 = tmp();
+                try {
+                    java.util.LinkedHashMap<String, java.io.Serializable> toolStates = new java.util.LinkedHashMap<>();
+                    for (ToolModule t : ctx.tools()) {
+                        java.io.Serializable s = t.saveState();
+                        if (s != null) toolStates.put(t.name(), s);
+                    }
+                    try (ZipOutputStream zos = new ZipOutputStream(new BufferedOutputStream(new FileOutputStream(v6)))) {
+                        zos.putNextEntry(new ZipEntry("opentrap"));
+                        ObjectOutputStream oos = new ObjectOutputStream(zos);
+                        oos.writeInt(6);
+                        oos.writeObject(new ArrayList<>(ctx.store().all()));
+                        oos.writeObject(ctx.scope());
+                        oos.writeObject(ctx.settings().snapshot());
+                        oos.writeObject(ctx.sessions().snapshot());
+                        oos.writeObject(ctx.organizer().snapshot());
+                        oos.writeObject(new ArrayList<>(ctx.issues()));
+                        oos.writeObject(toolStates);
+                        oos.writeObject(new ArrayList<>(ctx.taskSnapshots()));
+                        oos.flush();
+                        zos.closeEntry();
+                    }
+                    SuiteContext backV6 = new SuiteContext();
+                    int n = StateIO.restore(backV6, v6);
+                    Expect.equal(n, 1, "v6 archive entry restored");
+                    Expect.equal(backV6.issues().size(), 1, "v6 archive issue restored");
+                    Expect.equal(backV6.tasks().size(), 1, "v6 archive task restored");
+                    Expect.equal(backV6.sessions().macros().size(), 1, "v6 archive macro restored");
+                    backV6.wsStore().closeStore();
+                    backV6.store().closeStore();
+                } finally {
+                    v6.delete();
+                }
+            } catch (Exception e) { throw new RuntimeException(e); }
+        });
+
+        Harness.test("project deserialization rejects non-allowlisted classes", () -> {
+            try {
+                java.io.ByteArrayOutputStream badPropBytes = new java.io.ByteArrayOutputStream();
+                try (ObjectOutputStream oos = new ObjectOutputStream(badPropBytes)) {
+                    oos.writeObject(new java.util.Properties());
+                }
+                byte[] badObj = badPropBytes.toByteArray();
+
+                // 1. v7 snapshot path (StateIO.applySessionState)
+                boolean snapRejected = false;
+                try {
+                    StateIO.applySessionState(new SuiteContext(), badObj);
+                } catch (java.io.InvalidClassException expected) {
+                    snapRejected = true;
+                }
+                Expect.isTrue(snapRejected, "applySessionState rejects non-allowlisted class with InvalidClassException");
+
+                // 2. v6 zip archive path (StateIO.restoreV6), including disallowed element nested in ArrayList
+                File badZip = tmp();
+                try (ZipOutputStream zos = new ZipOutputStream(new BufferedOutputStream(new FileOutputStream(badZip)))) {
+                    zos.putNextEntry(new ZipEntry("opentrap"));
+                    ObjectOutputStream oos = new ObjectOutputStream(zos);
+                    oos.writeInt(6);
+                    ArrayList<Object> nested = new ArrayList<>();
+                    nested.add(new java.util.Properties());
+                    oos.writeObject(nested);
+                    oos.flush();
+                    zos.closeEntry();
+                }
+                boolean zipRejected = false;
+                try {
+                    StateIO.restoreV6(new SuiteContext(), badZip);
+                } catch (java.io.InvalidClassException expected) {
+                    zipRejected = true;
+                } finally {
+                    badZip.delete();
+                }
+                Expect.isTrue(zipRejected, "restoreV6 rejects non-allowlisted nested class with InvalidClassException");
+
+                // 3. v7 entry index path (LogEntry.fromIndex)
+                boolean entryRejected = false;
+                try {
+                    LogEntry.fromIndex(badObj, null);
+                } catch (java.io.InvalidClassException expected) {
+                    entryRejected = true;
+                }
+                Expect.isTrue(entryRejected, "LogEntry.fromIndex rejects non-allowlisted class with InvalidClassException");
+
+                // 4. v7 websocket index path (WebSocketMessage.fromIndex)
+                boolean wsRejected = false;
+                try {
+                    WebSocketMessage.fromIndex(badObj, null);
+                } catch (java.io.InvalidClassException expected) {
+                    wsRejected = true;
+                }
+                Expect.isTrue(wsRejected, "WebSocketMessage.fromIndex rejects non-allowlisted class with InvalidClassException");
+            } catch (AssertionError ae) {
+                throw ae;
+            } catch (Exception e) {
+                throw new AssertionError("expected InvalidClassException, got: " + e, e);
+            }
+        });
     }
 }
