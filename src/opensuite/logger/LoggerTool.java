@@ -108,8 +108,8 @@ public class LoggerTool implements ToolModule {
         tableScroll.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.BORDER));
         JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, tableScroll, detail);
         split.setDividerSize(1);
-        // The table has the top three tenths, and the pane beneath is plain until a row is chosen.
-        Ui.balance(split, 0.295);
+        // The table has three tenths of the height, and the pane beneath is plain until a row is chosen.
+        Ui.balance(split, 0.3018);
         detail.setBlankBackground(Theme.BG);
 
         JPanel root = new JPanel(new BorderLayout());
