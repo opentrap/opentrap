@@ -88,38 +88,45 @@ public class HistoryContextMenu {
         boolean single = sel.size() == 1;
         String path = first.request() == null ? "/" : first.request().path();
 
-        JMenuItem title = new JMenuItem(Ui.truncate(first.url(), 60));
+        // The heading is the item's URL in bold black, on the rows' text edge; it is not a row and does not light up.
+        JLabel title = new JLabel(Ui.truncate(first.url(), 60));
         title.setFont(Ui.BOLD);
-        title.setEnabled(false);
+        title.setForeground(Theme.TEXT);
+        title.setBorder(Ui.pad(3, 29, 3, 10));
         menu.add(title);
         menu.addSeparator();
 
         // Scope.
         boolean inScope = single && ctx.scope().isInScope(first);
         if (inScope) {
-            addI(menu, "Remove from scope", Glyphs.cross(14, Theme.ICON), () -> {
+            addK(menu, "Remove from scope", null, () -> {
                 ctx.scope().removeUrl(first.service(), path, false);
                 ctx.scopeChanged();
             });
         } else {
-            addI(menu, single ? "Add to scope" : "Add selection to scope", Glyphs.plus(14, Theme.ICON), () -> {
+            addK(menu, single ? "Add to scope" : "Add selection to scope", null, () -> {
                 for (LogEntry e : sel) ctx.scope().includeUrl(e.service(), e.request() == null ? "/" : e.request().path(), false);
                 ctx.scopeChanged();
             });
         }
 
+        menu.addSeparator();
         // Scanning: the live passive audit covers passive; an active scan of the item goes to the dashboard.
         addK(menu, "Scan", null, () -> scan(sel, true));
         addK(menu, "Passive scan selected message", null, () -> scan(sel, false));
         addK(menu, "Active scan selected message", null, () -> scan(sel, true));
 
-        // Send to each tool, in the reference order, then any others the suite has.
-        List<String> order = List.of("intruder", "repeater", "sequencer", "comparer", "decoder", "organizer");
+        menu.addSeparator();
+        // Send to each tool in the reference's order and then the browser rows; the tools only OpenTRAP sends to follow.
+        List<String> order = List.of("intruder", "repeater", "sequencer", "organizer", "comparer");
         List<String> sinks = ctx.sinkNames();
         List<String> ordered = new ArrayList<>();
         for (String t : order) if (sinks.contains(t)) ordered.add(t);
+        int referenceSends = ordered.size();
         for (String t : sinks) if (!ordered.contains(t) && !isEngagement(t)) ordered.add(t);
-        for (String tool : ordered) {
+        for (int n = 0; n < ordered.size(); n++) {
+            String tool = ordered.get(n);
+            if (n == referenceSends) browserRows(menu, first);
             String label = "Send to " + capitalise(tool);
             String hk = switch (tool) { case "intruder" -> "Ctrl+I"; case "repeater" -> "Ctrl+R"; case "organizer" -> "Ctrl+O"; default -> null; };
             if (ctx.sinkTakesSingleItem(tool)) {
@@ -131,20 +138,8 @@ public class HistoryContextMenu {
             }
         }
 
-        // Record an issue.
-        JMenu record = sub("Record an issue");
-        addI(record, "Create a new issue", Glyphs.plus(14, Theme.ICON), () -> newIssue(first));
-        addI(record, "Add to existing issue", Glyphs.copy(14, Theme.ICON), () -> addToIssue(first));
-        menu.add(record);
-
-        // Browser.
-        if (first.response() != null) addK(menu, "Open response in browser", null,
-                () -> opentrap.ui.MessageActions.openResponseInBrowser(
-                        table, ctx, first.service(), first.request(), first.response()));
-        JMenu inBrowser = sub("Request in browser");
-        addK(inBrowser, "In original session", null, () -> openInBrowser(first));
-        addK(inBrowser, "In current browser session", null, () -> openInBrowser(first));
-        menu.add(inBrowser);
+        if (ordered.size() == referenceSends) browserRows(menu, first);
+        menu.addSeparator();
 
         // Engagement tools.
         JMenu eng = sub("Engagement tools");
@@ -155,9 +150,18 @@ public class HistoryContextMenu {
         }
         addK(eng, "Schedule task", null, () -> JOptionPane.showMessageDialog(table, "Scheduled tasks are managed under Settings > Project > Tasks.", "Schedule task", JOptionPane.INFORMATION_MESSAGE));
         menu.add(eng);
+        JMenu record = sub("Record an issue");
+        addK(record, "Create a new issue", null, () -> newIssue(first));
+        addK(record, "Add to existing issue", null, () -> addToIssue(first));
+        menu.add(record);
+        menu.addSeparator();
+        if (model != null) {
+            addK(menu, "Show new history window", null, () -> newHistoryWindow());
+            menu.addSeparator();
+        }
 
         // Annotate.
-        addI(menu, "Add notes", Glyphs.pencil(14, Theme.ICON), () -> {
+        addK(menu, "Add notes", null, () -> {
             String v = JOptionPane.showInputDialog(table, "Notes:", first.notes());
             if (v != null) { first.setNotes(v); refresh(); }
         });
@@ -175,27 +179,26 @@ public class HistoryContextMenu {
 
         // Delete / clear.
         if (remover != null) {
-            addI(menu, single ? "Delete item" : "Delete selected items", Glyphs.trash(14, Theme.ICON), () -> { for (LogEntry e : sel) remover.accept(e); });
+            addK(menu, single ? "Delete item" : "Delete selected items", null, () -> { for (LogEntry e : sel) remover.accept(e); });
         }
         if (model != null) {
             addK(menu, "Clear history", null, () -> {
                 if (JOptionPane.showConfirmDialog(table, "Clear the whole history?", "Clear history", JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.OK_OPTION) model.clear();
             });
-            addK(menu, "Show new history window", null, () -> newHistoryWindow());
         }
 
         // Copy / save.
-        addI(menu, single ? "Copy URL" : "Copy selected URLs", Glyphs.copy(14, Theme.ICON), () -> {
+        addK(menu, single ? "Copy URL" : "Copy selected URLs", null, () -> {
             StringBuilder sb = new StringBuilder();
             for (LogEntry e : sel) sb.append(e.url()).append('\n');
             clip(sb.toString().trim());
         });
-        addI(menu, "Copy as curl command (bash)", Glyphs.copy(14, Theme.ICON), () -> clip(curl(first)));
-        if (first.response() != null) addI(menu, "Copy links in response", Glyphs.copy(14, Theme.ICON), () -> clip(links(first)));
-        addI(menu, "Save item", Glyphs.export(14, Theme.ICON), () -> saveItem(first));
-        addI(menu, "Add to site map", Glyphs.plus(14, Theme.ICON), () -> { for (LogEntry e : sel) ctx.siteMapChanged(e); });
+        addK(menu, "Copy as curl command (bash)", null, () -> clip(curl(first)));
+        if (first.response() != null) addK(menu, "Copy links in response", null, () -> clip(links(first)));
+        addK(menu, "Save item", null, () -> saveItem(first));
+        addK(menu, "Add to site map", null, () -> { for (LogEntry e : sel) ctx.siteMapChanged(e); });
         menu.addSeparator();
-        addI(menu, "Proxy history documentation", Glyphs.help(14, Theme.ICON), () -> opentrap.ui.Unbuilt.openProject(table));
+        addK(menu, "Proxy history documentation", null, () -> opentrap.ui.Unbuilt.openProject(table));
         return menu;
     }
 
@@ -282,19 +285,23 @@ public class HistoryContextMenu {
 
     private static boolean isEngagement(String t) { return opentrap.ui.Engagement.isEngagement(t); }
     private static String capitalise(String s) { return s.isEmpty() ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1); }
+    /** "Open response in browser" and "Request in browser". */
+    private void browserRows(JPopupMenu menu, LogEntry first) {
+        if (first.response() != null) addK(menu, "Open response in browser", null,
+                () -> opentrap.ui.MessageActions.openResponseInBrowser(
+                        table, ctx, first.service(), first.request(), first.response()));
+        JMenu inBrowser = sub("Request in browser");
+        addK(inBrowser, "In original session", null, () -> openInBrowser(first));
+        addK(inBrowser, "In current browser session", null, () -> openInBrowser(first));
+        menu.add(inBrowser);
+    }
+
     private static void clip(String s) { java.awt.Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(s), null); }
 
     private static JMenu sub(String text) {
         JMenu m = new JMenu(text);
         m.setFont(Ui.PLAIN);
         return m;
-    }
-
-    private void addI(JComponent menu, String label, Icon icon, Runnable action) {
-        JMenuItem mi = new JMenuItem(label, icon);
-        mi.setFont(Ui.PLAIN);
-        mi.addActionListener(e -> action.run());
-        menu.add(mi);
     }
 
     private void addK(JComponent menu, String label, String hotkey, Runnable action) {

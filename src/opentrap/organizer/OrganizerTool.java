@@ -325,7 +325,7 @@ public class OrganizerTool implements ToolModule {
         move.setEnabled(it != null);
         m.add(move);
         m.addSeparator();
-        JMenuItem del = new JMenuItem("Delete item", Glyphs.trash(14, Theme.ICON));
+        JMenuItem del = new JMenuItem("Delete item");
         del.setFont(Ui.PLAIN);
         del.setEnabled(it != null);
         del.addActionListener(e -> { if (it != null) store.remove(it); });
