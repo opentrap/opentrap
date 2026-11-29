@@ -523,7 +523,7 @@ public final class SettingsDialog {
             @Override protected void paintComponent(java.awt.Graphics g) {
                 java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
                 g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING, java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+                opentrap.ui.Theme.textSmoothing(g2);
                 int w = getWidth(), h = getHeight();
                 g2.setColor(isSelected() ? Theme.CONTROL : Theme.BORDER);
                 g2.fillRoundRect(0, 0, w, h, h, h);

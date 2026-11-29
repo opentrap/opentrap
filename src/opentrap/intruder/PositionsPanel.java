@@ -350,7 +350,7 @@ public class PositionsPanel extends JPanel {
         Graphics2D g2 = (Graphics2D) g.create();
         Object hints = Toolkit.getDefaultToolkit().getDesktopProperty("awt.font.desktophints");
         if (hints instanceof java.util.Map<?, ?> m) g2.addRenderingHints(m);
-        else g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        else opentrap.ui.Theme.textSmoothing(g2);
         g2.setFont(area.getFont());
         FontMetrics fm = g2.getFontMetrics();
         int from = s.indexOf(MARK);

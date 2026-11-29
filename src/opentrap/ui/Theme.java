@@ -252,10 +252,48 @@ public final class Theme {
     public static final String PRIMARY = "opentrap.primary";
 
     /** Install the theme. Call once, before any component is created. */
+    /** How text is smoothed: what the desktop asks for (subpixel on an LCD), or plain smoothing when it does not say. */
+    private static Object textAa = RenderingHints.VALUE_TEXT_ANTIALIAS_ON;
+    private static Object lcdContrast;
+
+    /**
+     * Read the desktop's text smoothing, as the reference does. Forcing plain
+     * greyscale instead made every label look lighter and thinner than the
+     * reference on a desktop that uses subpixel rendering.
+     * {@code -Dopentrap.textSmoothing=grey|lcd} overrides it.
+     */
+    static void readTextSmoothing() {
+        Object aa = null;
+        String flag = System.getProperty("opentrap.textSmoothing", "");
+        if (flag.equalsIgnoreCase("lcd")) aa = RenderingHints.VALUE_TEXT_ANTIALIAS_LCD_HRGB;
+        else if (flag.equalsIgnoreCase("grey") || flag.equalsIgnoreCase("gray")) aa = RenderingHints.VALUE_TEXT_ANTIALIAS_ON;
+        else {
+            try {
+                if (Toolkit.getDefaultToolkit().getDesktopProperty("awt.font.desktophints") instanceof java.util.Map<?, ?> hints) {
+                    aa = hints.get(RenderingHints.KEY_TEXT_ANTIALIASING);
+                    lcdContrast = hints.get(RenderingHints.KEY_TEXT_LCD_CONTRAST);
+                }
+            } catch (RuntimeException ignored) {}
+        }
+        if (aa == null || aa == RenderingHints.VALUE_TEXT_ANTIALIAS_OFF || aa == RenderingHints.VALUE_TEXT_ANTIALIAS_DEFAULT)
+            aa = RenderingHints.VALUE_TEXT_ANTIALIAS_ON;
+        textAa = aa;
+    }
+
+    /** Smooth text drawn by hand the way every label and field is smoothed. */
+    public static void textSmoothing(Graphics g) {
+        if (!(g instanceof Graphics2D g2)) return;
+        g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, textAa);
+        if (lcdContrast != null) g2.setRenderingHint(RenderingHints.KEY_TEXT_LCD_CONTRAST, lcdContrast);
+    }
+
     public static void install() {
         configure(darkPreferred());
         MetalLookAndFeel.setCurrentTheme(new Palette());
         try { UIManager.setLookAndFeel(new MetalLookAndFeel()); } catch (Exception ignored) {}
+        readTextSmoothing();
+        UIManager.put(RenderingHints.KEY_TEXT_ANTIALIASING, textAa);
+        if (lcdContrast != null) UIManager.put(RenderingHints.KEY_TEXT_LCD_CONTRAST, lcdContrast);
 
         UIDefaults d = UIManager.getDefaults();
         ColorUIResource bg = new ColorUIResource(BG), surface = new ColorUIResource(SURFACE),

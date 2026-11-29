@@ -677,7 +677,7 @@ public class MessageEditor extends JPanel {
     private static Icon textGlyph(String text, boolean bold, boolean italic) {
         java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(18, 18, java.awt.image.BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = img.createGraphics();
-        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        opentrap.ui.Theme.textSmoothing(g);
         g.setFont(new Font("Dialog", (bold ? Font.BOLD : 0) | (italic ? Font.ITALIC : 0), 12));
         g.setColor(Theme.TEXT);
         FontMetrics fm = g.getFontMetrics();

@@ -126,7 +126,7 @@ public final class CheckTable extends JPanel {
     }
 
     private void paintGrid(Graphics2D g) {
-        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        opentrap.ui.Theme.textSmoothing(g);
         g.setFont(Ui.PLAIN);
         FontMetrics fm = g.getFontMetrics();
         int w = total();

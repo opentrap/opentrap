@@ -22,7 +22,7 @@ public class DialogIcon implements Icon, UIResource {
     @Override public void paintIcon(Component c, Graphics g, int x, int y) {
         Graphics2D g2 = (Graphics2D) g.create();
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        opentrap.ui.Theme.textSmoothing(g2);
         Color fill = switch (kind) {
             case INFO, QUESTION -> Theme.ACCENT;
             case WARNING -> new Color(0xE0, 0x8A, 0x1E);

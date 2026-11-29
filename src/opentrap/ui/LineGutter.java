@@ -62,7 +62,7 @@ public final class LineGutter extends JComponent {
         if (text.getDocument().getLength() == 0 && !text.isEditable()) { g2.dispose(); return; }
         g2.setColor(RULE);
         g2.fillRect(getWidth() - 1, 0, 1, getHeight());
-        g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        opentrap.ui.Theme.textSmoothing(g2);
         g2.setFont(getFont());
         g2.setColor(GUTTER_TEXT);
         FontMetrics fm = g2.getFontMetrics();

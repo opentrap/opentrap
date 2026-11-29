@@ -69,7 +69,7 @@ public class FlatButtonUI extends BasicButtonUI {
                 || (b instanceof JToggleButton && m.isSelected());
         Color fg = !m.isEnabled() ? Theme.DISABLED_TEXT : primary ? Color.WHITE : b.getForeground();
         Graphics2D g2 = (Graphics2D) g.create();
-        g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        opentrap.ui.Theme.textSmoothing(g2);
         FontMetrics fm = g2.getFontMetrics(b.getFont());
         int mnemonic = b.getDisplayedMnemonicIndex();
         g2.setColor(fg);

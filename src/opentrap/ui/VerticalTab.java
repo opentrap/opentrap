@@ -47,7 +47,7 @@ public final class VerticalTab extends JToggleButton {
         g2.setColor(Theme.TEXT);
         g2.setFont(getFont());
         FontMetrics fm = g2.getFontMetrics();
-        g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        opentrap.ui.Theme.textSmoothing(g2);
         // Rotated a quarter turn: the label reads from the top down.
         g2.translate(w / 2.0, top);
         g2.rotate(Math.PI / 2);
