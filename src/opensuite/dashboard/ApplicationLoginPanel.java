@@ -44,11 +44,17 @@ public final class ApplicationLoginPanel extends JPanel {
     private static final class Row {
         boolean use = true;
         ScanAuth.Header header;
+        /** The cookie's name when the row is one cookie of the site's Cookie header; null for a header of its own. */
+        String cookie;
+        /** What Find needed made of it, or empty. */
+        String needed = "";
         Row(ScanAuth.Header h) { header = h; }
+        Row(ScanAuth.Header h, String cookie) { header = h; this.cookie = cookie; }
+        String key() { return header.key() + (cookie == null ? "" : "\n" + cookie); }
     }
     private final List<Row> rows = new ArrayList<>();
     private final AbstractTableModel headerModel = new AbstractTableModel() {
-        private final String[] cols = {"Send", "Site", "Header", "Value"};
+        private final String[] cols = {"Send", "Site", "Header", "Value", "Login needs it"};
         @Override public int getRowCount() { return rows.size(); }
         @Override public int getColumnCount() { return cols.length; }
         @Override public String getColumnName(int c) { return cols[c]; }
@@ -60,8 +66,9 @@ public final class ApplicationLoginPanel extends JPanel {
             return switch (c) {
                 case 0 -> row.use;
                 case 1 -> row.header.site();
-                case 2 -> row.header.name();
-                default -> row.header.value();
+                case 2 -> row.cookie == null ? row.header.name() : "Cookie: " + row.cookie;
+                case 3 -> row.header.value();
+                default -> row.needed;
             };
         }
     };
@@ -78,7 +85,7 @@ public final class ApplicationLoginPanel extends JPanel {
     };
     private final JTable credTable = new JTable(credModel);
     private final JLabel loginResult = Ui.label(" ");
-    private LoginFlow.Template loginTemplate;
+    private final JTextField loginPage = Ui.field("", 34);
 
     private final List<ScanAuth.Header> extra = new ArrayList<>();
     private final AbstractTableModel extraModel = new AbstractTableModel() {
@@ -93,6 +100,12 @@ public final class ApplicationLoginPanel extends JPanel {
     private final JLabel checkLabel = Ui.label("");
     private final JLabel checkResult = Ui.label(" ");
     private final JCheckBox skipLogout = Ui.check("Leave log out links alone", true);
+
+    // What the Options window sets. Each part of keeping a scan logged in can be switched off by itself.
+    private boolean monitor = true, pauseOnLoss = true, checkEach = true, relogin = true;
+    private String inProof = "", outProof = "";
+    private final List<String> avoid = new ArrayList<>();
+    private final JLabel optionsLabel = Ui.label("");
 
     private final CardLayout cards = new CardLayout();
     private final JPanel body = new JPanel(cards);
@@ -127,7 +140,7 @@ public final class ApplicationLoginPanel extends JPanel {
         cards.show(body, useBrowser.isSelected() ? "browser" : useCredentials.isSelected() ? "credentials" : "none");
         boolean session = !useNone.isSelected();
         for (Component c : checkParts) c.setEnabled(session);
-        skipLogout.setEnabled(session);
+        showOptionsLabel();
         showCheck();
     }
 
@@ -138,13 +151,16 @@ public final class ApplicationLoginPanel extends JPanel {
         headerTable.getColumnModel().getColumn(0).setMaxWidth(Ui.em(52));
         headerTable.getColumnModel().getColumn(1).setPreferredWidth(190);
         headerTable.getColumnModel().getColumn(2).setPreferredWidth(110);
-        headerTable.getColumnModel().getColumn(3).setPreferredWidth(420);
+        headerTable.getColumnModel().getColumn(3).setPreferredWidth(340);
+        headerTable.getColumnModel().getColumn(4).setPreferredWidth(90);
         JButton refresh = Ui.button("Refresh", "read the proxy history again");
         refresh.addActionListener(e -> refresh());
         JPanel top = new JPanel(new BorderLayout(8, 0));
         top.setOpaque(false);
         top.add(headerNote, BorderLayout.CENTER);
-        top.add(refresh, BorderLayout.EAST);
+        JButton needed = Ui.button("Find needed", "try the session check without each cookie and header in turn, to see which the login depends on");
+        needed.addActionListener(e -> findNeeded(needed));
+        top.add(Ui.row(needed, refresh), BorderLayout.EAST);
         JScrollPane sp = Ui.scroll(headerTable);
         sp.setPreferredSize(new Dimension(200, 110));
         JPanel p = new JPanel(new BorderLayout(0, 6));
@@ -184,12 +200,21 @@ public final class ApplicationLoginPanel extends JPanel {
         Set<String> sites = sites();
         List<ScanAuth.Header> found = ScanAuth.capture(ctx.store().all(), sites, 0);
         java.util.Map<String, Boolean> was = new java.util.HashMap<>();
-        for (Row r : rows) was.put(r.header.key(), r.use);
+        java.util.Map<String, String> needed = new java.util.HashMap<>();
+        for (Row r : rows) { was.put(r.key(), r.use); needed.put(r.key(), r.needed); }
         rows.clear();
         for (ScanAuth.Header h : found) {
-            Row r = new Row(h);
-            r.use = was.getOrDefault(h.key(), Boolean.TRUE);
-            rows.add(r);
+            List<Row> made = new ArrayList<>();
+            // Each cookie has a row of its own, so one can be left out.
+            if (h.name().equalsIgnoreCase("cookie"))
+                for (java.util.Map.Entry<String, String> ck : ScanAuth.parseCookies(h.value()).entrySet())
+                    made.add(new Row(new ScanAuth.Header(h.site(), "Cookie", ck.getValue()), ck.getKey()));
+            else made.add(new Row(h));
+            for (Row r : made) {
+                r.use = was.getOrDefault(r.key(), Boolean.TRUE);
+                r.needed = needed.getOrDefault(r.key(), "");
+                rows.add(r);
+            }
         }
         headerModel.fireTableDataChanged();
         headerNote.setText(sites.isEmpty() ? "Enter the URLs to scan first."
@@ -201,10 +226,70 @@ public final class ApplicationLoginPanel extends JPanel {
         showMode();
     }
 
-    private List<ScanAuth.Header> ticked() {
+    private List<ScanAuth.Header> ticked() { return tickedWithout(null); }
+
+    /** The ticked headers, the ticked cookies of a site put back into one Cookie header, leaving one row out. */
+    private List<ScanAuth.Header> tickedWithout(Row left) {
         List<ScanAuth.Header> out = new ArrayList<>();
-        for (Row r : rows) if (r.use) out.add(r.header);
-        return out;
+        java.util.Map<String, java.util.Map<String, String>> jars = new java.util.LinkedHashMap<>();
+        for (Row r : rows) {
+            if (!r.use || r == left) continue;
+            if (r.cookie == null) out.add(r.header);
+            else jars.computeIfAbsent(r.header.site(), k -> new java.util.LinkedHashMap<>()).put(r.cookie, r.header.value());
+        }
+        List<ScanAuth.Header> cookies = new ArrayList<>();
+        for (java.util.Map.Entry<String, java.util.Map<String, String>> j : jars.entrySet())
+            cookies.add(new ScanAuth.Header(j.getKey(), "Cookie", ScanAuth.cookieHeader(j.getValue())));
+        cookies.addAll(out);
+        return cookies;
+    }
+
+    /**
+     * Find out which of the ticked cookies and headers the login depends on:
+     * the session check is sent with each one left out in turn, and the ones
+     * it fails without are marked.
+     */
+    private void findNeeded(JButton button) {
+        List<ScanAuth.Header> all = new ArrayList<>(extra);
+        all.addAll(ticked());
+        if (ticked().isEmpty()) { headerNote.setText("There is no session to try yet."); return; }
+        button.setEnabled(false);
+        final ScanAuth.Check given = check;
+        Set<String> sites = sites();
+        List<LogEntry> history = ctx.store().all();
+        List<Row> tried = new ArrayList<>();
+        for (Row r : rows) if (r.use) tried.add(r);
+        new Thread(() -> {
+            ScanAuth.Check use = null;
+            java.util.Map<Row, String> result = new java.util.LinkedHashMap<>();
+            String said;
+            try {
+                if (given != null && ScanAuth.distinguishes(given, all).startsWith("Good")) use = given;
+                if (use == null)
+                    for (ScanAuth.Check c : ScanAuth.candidates(history, sites, 6))
+                        if (ScanAuth.distinguishes(c, all).startsWith("Good")) { use = c; break; }
+                if (use == null) said = "No request was found that tells logged in from logged out, so this cannot be worked out.";
+                else {
+                    for (Row r : tried) {
+                        List<ScanAuth.Header> rest = new ArrayList<>(extra);
+                        rest.addAll(tickedWithout(r));
+                        ScanAuth.State st = ScanAuth.run(use, rest).state();
+                        result.put(r, st == ScanAuth.State.IN ? "no" : st == ScanAuth.State.OUT ? "yes" : "could not tell");
+                    }
+                    said = "Tried on " + use.request.method() + " " + use.request.requestTarget()
+                            + ": \"yes\" marks what that page needs. Other pages may need more, so untick with care.";
+                }
+            } catch (RuntimeException ex) {
+                said = "Could not be worked out: " + ex;
+            }
+            final String shown = said;
+            SwingUtilities.invokeLater(() -> {
+                for (java.util.Map.Entry<Row, String> e : result.entrySet()) e.getKey().needed = e.getValue();
+                headerModel.fireTableDataChanged();
+                headerNote.setText(shown);
+                button.setEnabled(true);
+            });
+        }, "session-needed").start();
     }
 
     // ----------------------------------------------------------- credentials
@@ -229,10 +314,12 @@ public final class ApplicationLoginPanel extends JPanel {
         links.add(link("Save to library", this::saveToLibrary));
         JPanel p = new JPanel(new BorderLayout(0, 6));
         p.setOpaque(false);
-        p.add(Ui.note("The scan logs in with the selected credentials, and again by itself whenever the session ends. "
-                + "It uses the login you made in the browser if there is one in the proxy history, or the login form it finds at the target."), BorderLayout.NORTH);
+        p.add(Ui.note("The scan opens the login page in a browser without a window, fills in the selected credentials, "
+                + "and does so again by itself whenever the session ends."), BorderLayout.NORTH);
         p.add(mid, BorderLayout.CENTER);
-        p.add(Ui.vbox(loginResult, links), BorderLayout.SOUTH);
+        loginPage.setToolTipText("The address of the page with the login form. Leave empty to have it found: "
+                + "from the login you made in the browser, or from the forms at the target.");
+        p.add(Ui.vbox(Ui.form("Login page (empty to find it):", loginPage), loginResult, links), BorderLayout.SOUTH);
         return p;
     }
 
@@ -251,23 +338,30 @@ public final class ApplicationLoginPanel extends JPanel {
         loginResult.setText("Logging in...");
         List<LogEntry> history = ctx.store().all();
         HttpService first = HttpService.parse(sites.iterator().next());
+        final String typed = loginPage.getText().strip();
         new Thread(() -> {
             String text;
-            LoginFlow.Template t = null;
             try {
-                t = LoginFlow.fromHistory(history, sites, c.username, c.password);
-                if (t == null && first != null) t = LoginFlow.detect(first, "/");
-                if (t == null) text = "No login was found: log in once in the browser so it is in the proxy history.";
-                else {
-                    LoginFlow.Result r = LoginFlow.login(t, c.username, c.password);
-                    text = r.ok() ? "Logged in with " + t.describe() : "Not logged in: " + r.detail();
+                String url = typed;
+                if (url.isEmpty()) {
+                    LoginFlow.Template t = LoginFlow.fromHistory(history, sites, c.username, c.password);
+                    if (t == null && first != null) t = LoginFlow.detect(first, "/");
+                    if (t != null) url = t.pageUrl();
                 }
-            } catch (RuntimeException ex) {
-                text = "Not logged in: " + ex;
+                if (url.isEmpty()) text = "No login page was found. Give its address above.";
+                else {
+                    opensuite.engine.ZapEngine ze = opensuite.engine.ZapEngine.shared();
+                    ze.start();
+                    opensuite.engine.EngineLogin.Result r = opensuite.engine.EngineLogin.login(
+                            ze.api(), ctx.settings(), sites, url, c.username, c.password);
+                    text = !r.ok() ? "Not logged in: " + r.detail()
+                            : "Logged in at " + url + (r.confirmed() ? "" : ", though no page was found that shows it worked");
+                }
+            } catch (Exception ex) {
+                text = "Not logged in: " + (ex.getMessage() == null ? ex.toString() : ex.getMessage());
             }
             final String shown = text;
-            final LoginFlow.Template found = t;
-            SwingUtilities.invokeLater(() -> { loginTemplate = found; loginResult.setText(shown); button.setEnabled(true); });
+            SwingUtilities.invokeLater(() -> { loginResult.setText(shown); loginResult.setToolTipText(shown); button.setEnabled(true); });
         }, "login-test").start();
     }
 
@@ -301,13 +395,122 @@ public final class ApplicationLoginPanel extends JPanel {
         extraRow.add(sp, BorderLayout.CENTER);
 
         skipLogout.setOpaque(false);
-        JPanel p = Ui.vbox(checkRow, checkResult, skipLogout, Box.createVerticalStrut(6),
+        JButton options = Ui.button("Options...", "what the scan does about its session, and the addresses it leaves alone");
+        options.addActionListener(e -> showOptions());
+        checkParts.add(options);
+        JPanel optionsRow = new JPanel(new BorderLayout(8, 0));
+        optionsRow.setOpaque(false);
+        optionsRow.add(optionsLabel, BorderLayout.CENTER);
+        optionsRow.add(options, BorderLayout.EAST);
+        showOptionsLabel();
+        JPanel p = Ui.vbox(checkRow, checkResult, optionsRow, Box.createVerticalStrut(6),
                 Ui.bold("Extra headers on the scanner's requests"), Box.createVerticalStrut(3), extraRow);
         p.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, Ui.GRID), Ui.pad(8, 0, 0, 0)));
         return p;
     }
 
     private void checkChanged() { checkResult.setText(" "); showCheck(); }
+
+    private void showOptionsLabel() {
+        String watch = !monitor ? "The session is not watched during the scan."
+                : useCredentials.isSelected() && relogin ? "If the session ends, the scan logs in again."
+                : pauseOnLoss ? "If the session ends, the scan pauses until there is a new one."
+                : "If the session ends, the scan carries on and says so.";
+        List<String> left = new ArrayList<>();
+        if (skipLogout.isSelected()) left.add("log out links");
+        if (!avoid.isEmpty()) left.add(avoid.size() == 1 ? "1 address" : avoid.size() + " addresses");
+        String alone = left.isEmpty() ? " No address is left alone." : " Left alone: " + String.join(" and ", left) + ".";
+        optionsLabel.setText(useNone.isSelected() ? (avoid.isEmpty() ? "No address is left alone." : alone.strip()) : watch + alone);
+    }
+
+    /** The window where each part of keeping the scan logged in is switched on or off. */
+    private void showOptions() {
+        JCheckBox watch = Ui.check("Watch the session while the scan runs", monitor);
+        JRadioButton pause = Ui.radio("Pause the scan until there is a working session", pauseOnLoss);
+        JRadioButton carryOn = Ui.radio("Carry on, and only tell me", !pauseOnLoss);
+        ButtonGroup g = new ButtonGroup();
+        g.add(pause); g.add(carryOn);
+        JCheckBox each = Ui.check("Check each cookie and token separately, so one ending is not hidden by another", checkEach);
+        JCheckBox again = Ui.check("Log in again when the session ends (username and password only)", relogin);
+        JTextField in = Ui.field(inProof, 30), out = Ui.field(outProof, 30);
+        JButton suggest = Ui.button("Suggest", "send the session check with and without the session, and offer text found only in one");
+        JTextArea left = new JTextArea(String.join("\n", avoid), 4, 40);
+        left.setFont(Ui.PLAIN);
+        JCheckBox logout = Ui.check("Leave log out links alone (addresses with log out, sign out, log off or sign off in them)", skipLogout.isSelected());
+        Runnable enable = () -> {
+            for (Component c : new Component[] {pause, carryOn, each, again, in, out, suggest}) c.setEnabled(watch.isSelected());
+        };
+        watch.addActionListener(e -> enable.run());
+        enable.run();
+        suggest.addActionListener(e -> suggestProof(suggest, in, out));
+        for (JComponent c : new JComponent[] {watch, pause, carryOn, each, again, logout}) c.setOpaque(false);
+        JPanel indent = Ui.vbox(Ui.label("When the session ends:"), pause, carryOn, Box.createVerticalStrut(4), each, again,
+                Box.createVerticalStrut(4),
+                Ui.note("Proof is optional. With none, a logged-out answer is one that looks like what the session check gives without the session."),
+                Ui.form("A logged-in answer contains:", in, "A logged-out answer contains:", out), Ui.row(suggest));
+        indent.setBorder(Ui.pad(0, 18, 0, 0));
+        JPanel p = Ui.vbox(watch, indent, Box.createVerticalStrut(10), Ui.bold("Addresses the scan leaves alone"), logout,
+                Ui.note("One on each line: a path such as /account/delete, or a whole address. * stands for anything."),
+                Ui.scroll(left));
+        if (JOptionPane.showConfirmDialog(this, p, "Session options", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return;
+        monitor = watch.isSelected();
+        pauseOnLoss = pause.isSelected();
+        checkEach = each.isSelected();
+        relogin = again.isSelected();
+        inProof = in.getText().strip();
+        outProof = out.getText().strip();
+        skipLogout.setSelected(logout.isSelected());
+        avoid.clear();
+        for (String line : left.getText().split("\n")) if (!line.isBlank()) avoid.add(line.strip());
+        showOptionsLabel();
+        checkChanged();
+    }
+
+    /** Offer text that only a logged-in, or only a logged-out, answer to the session check has. */
+    private void suggestProof(JButton button, JTextField in, JTextField out) {
+        List<ScanAuth.Header> headers = new ArrayList<>(extra);
+        if (useBrowser.isSelected()) headers.addAll(ticked());
+        if (headers.isEmpty()) {
+            JOptionPane.showMessageDialog(button, "There is no session to try with. With a username and password, the proof is looked for when the scan logs in.",
+                    "Suggest", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        button.setEnabled(false);
+        final ScanAuth.Check given = check;
+        Set<String> sites = sites();
+        List<LogEntry> history = ctx.store().all();
+        new Thread(() -> {
+            List<String> ins = new ArrayList<>(), outs = new ArrayList<>();
+            try {
+                List<ScanAuth.Check> from = given != null ? List.of(given) : ScanAuth.candidates(history, sites, 4);
+                for (ScanAuth.Check c : from) {
+                    String[] both = ScanAuth.bothAnswers(c, headers);
+                    if (both == null) continue;
+                    ins.addAll(ScanAuth.proofs(both[0], both[1], 6));
+                    outs.addAll(ScanAuth.proofs(both[1], both[0], 6));
+                    if (!ins.isEmpty() || !outs.isEmpty()) break;
+                }
+            } catch (RuntimeException ignored) { }
+            SwingUtilities.invokeLater(() -> {
+                button.setEnabled(true);
+                if (ins.isEmpty() && outs.isEmpty()) {
+                    JOptionPane.showMessageDialog(button, "No text was found that only one of the two answers has.", "Suggest", JOptionPane.INFORMATION_MESSAGE);
+                    return;
+                }
+                JComboBox<String> a = new JComboBox<>(withNone(ins)), b = new JComboBox<>(withNone(outs));
+                if (JOptionPane.showConfirmDialog(button, Ui.form("Only in the logged-in answer:", a, "Only in the logged-out answer:", b),
+                        "Suggest", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return;
+                if (a.getSelectedIndex() > 0) in.setText((String) a.getSelectedItem());
+                if (b.getSelectedIndex() > 0) out.setText((String) b.getSelectedItem());
+            });
+        }, "session-proof").start();
+    }
+
+    private static String[] withNone(List<String> items) {
+        List<String> all = new ArrayList<>(List.of("(none)"));
+        all.addAll(items);
+        return all.toArray(new String[0]);
+    }
 
     private void showCheck() {
         checkLabel.setText(useNone.isSelected() ? "not used without a login"
@@ -396,16 +599,20 @@ public final class ApplicationLoginPanel extends JPanel {
         a.extra.addAll(extra);
         a.skipLogout = skipLogout.isSelected();
         a.check = check;
+        a.monitor = monitor; a.pauseOnLoss = pauseOnLoss; a.checkEach = checkEach; a.relogin = relogin;
+        a.inProof = inProof; a.outProof = outProof;
+        a.avoid.addAll(avoid);
         if (useBrowser.isSelected() && !ticked().isEmpty()) {
             a.mode = ScanAuth.Mode.BROWSER;
             a.headers.addAll(ticked());
             a.follow = follow.isSelected();
+            for (Row r : rows) if (!r.use && r.cookie != null) a.dropCookies.add(r.header.site() + "\n" + r.cookie);
         } else if (useCredentials.isSelected() && selectedCredentials() != null) {
             LoginStore.Credentials c = selectedCredentials();
             a.mode = ScanAuth.Mode.CREDENTIALS;
             a.username = c.username;
             a.password = c.password;
-            a.login = loginTemplate;
+            a.loginUrl = loginPage.getText().strip();
         }
         if (a.mode == ScanAuth.Mode.NONE) a.check = null;
         return a;

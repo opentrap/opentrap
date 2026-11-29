@@ -393,12 +393,31 @@ public final class ZapScanner {
     }
 
     /** Count issues this task has reported, across every target. */
+    static final String NO_BROWSER = "Pages built by JavaScript were not crawled: this system does not let the"
+            + " browser use its sandbox. To crawl them, turn on \"Allow Open Suite's browser to run without a"
+            + " sandbox\" at Settings > Tools > Browser.";
+    private boolean warnedNoBrowser;
+
     /**
      * Run ZAP's AJAX spider (a real headless Chromium) over the seed, so that
      * JavaScript-rendered links and routes are discovered and fed to the audit.
      * Bounded by a time budget; absence of the add-on or a browser is not fatal.
      */
     private void runAjaxCrawl(String seedUrl, String contextId, ScanConfig cfg, ScanTask crawlTask) {
+        // The engine's browser follows the same sandbox setting as Open Suite's
+        // own. Where the system refuses the sandbox and the setting is off, the
+        // browser cannot start: say so, rather than crawl nothing in silence.
+        boolean noSandbox = ctx.settings().getBool(opensuite.proxy.BrowserFlags.NO_SANDBOX, false);
+        try { api.setBrowserSandboxOff(noSandbox); } catch (Exception ignore) { }
+        if (!noSandbox && !opensuite.proxy.EmbeddedBrowser.sandboxWorks()) {
+            crawlTask.log(NO_BROWSER);
+            if (!warnedNoBrowser) {
+                warnedNoBrowser = true;
+                ctx.alert("scanner", "Scan " + crawlTask.number + ": " + NO_BROWSER);
+            }
+            ctx.taskChanged(crawlTask);
+            return;
+        }
         try {
             api.setAjaxBrowser("chrome-headless");
             api.setAjaxBrowsers(2);   // bound the headless-browser pool

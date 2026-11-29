@@ -111,6 +111,53 @@ public final class EmbeddedBrowser {
     /** True if a Chromium-family browser can be found. */
     public static boolean available() { return findBinary() != null; }
 
+    private static volatile Boolean sandboxWorks;
+
+    /**
+     * Whether the browser can start with its sandbox on this system, found by
+     * starting it once without a window. Some Linux systems refuse the feature
+     * the sandbox relies on, and the browser then ends as it starts.
+     */
+    public static boolean sandboxWorks() {
+        Boolean known = sandboxWorks;
+        if (known != null) return known;
+        boolean works = true;
+        String binary = findBinary();
+        if (binary != null) {
+            try {
+                Process pr = new ProcessBuilder(binary, "--headless=new", "--disable-gpu",
+                        "--dump-dom", "about:blank").redirectErrorStream(true).start();
+                pr.getOutputStream().close();
+                StringBuilder said = new StringBuilder();
+                Thread reader = new Thread(() -> {
+                    try (java.io.InputStream in = pr.getInputStream()) {
+                        byte[] buf = new byte[4096];
+                        for (int n; (n = in.read(buf)) > 0 && said.length() < 20000; ) {
+                            synchronized (said) { said.append(new String(buf, 0, n, java.nio.charset.StandardCharsets.ISO_8859_1)); }
+                        }
+                    } catch (java.io.IOException ignore) { }
+                }, "browser-sandbox-probe");
+                reader.setDaemon(true);
+                reader.start();
+                if (!pr.waitFor(15, java.util.concurrent.TimeUnit.SECONDS)) pr.destroyForcibly();
+                reader.join(2000);
+                String text;
+                synchronized (said) { text = said.toString(); }
+                works = !refusesSandbox(text);
+            } catch (Exception e) {
+                works = true;   // could not tell; let the real start speak for itself
+            }
+        }
+        sandboxWorks = works;
+        return works;
+    }
+
+    /** Whether what a browser wrote as it ended says its sandbox was refused. */
+    static boolean refusesSandbox(String said) {
+        return said != null && (said.contains("No usable sandbox") || said.contains("setuid sandbox")
+                || said.contains("namespace sandbox"));
+    }
+
     public static String findBinary() {
         // Prefer the Chromium bundled with the product, so it works even when the
         // machine has no browser installed.
@@ -265,7 +312,7 @@ public final class EmbeddedBrowser {
     static String startFailure(int exitCode, String said) {
         if (exitCode == 0) return null;
         String text = said == null ? "" : said;
-        if (text.contains("No usable sandbox") || text.contains("setuid sandbox") || text.contains("namespace sandbox")) {
+        if (refusesSandbox(text)) {
             return "Open Suite's browser could not start because this system does not let it use its sandbox.\n"
                     + "Some Linux systems restrict the feature the sandbox relies on.\n\n"
                     + "To run the browser here, turn on \"Allow Open Suite's browser to run without a sandbox\"\n"

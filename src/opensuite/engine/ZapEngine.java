@@ -241,7 +241,11 @@ public final class ZapEngine {
         long deadline = System.currentTimeMillis() + 120_000;
         while (System.currentTimeMillis() < deadline) {
             if (!proc.isAlive()) throw new IOException("Scan engine exited during start-up");
-            if (responds()) return;
+            if (responds()) {
+                // The login add-on's notes on how a login works are not findings about the target.
+                try { api.disablePassiveChecks(EngineLogin.OWN_CHECKS); } catch (Exception ignore) { }
+                return;
+            }
             Thread.sleep(1500);
         }
         throw new IOException("Scan engine did not become ready in time");

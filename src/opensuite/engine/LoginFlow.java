@@ -18,17 +18,14 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Logging in with a username and a password, so a scan can get a session for
- * itself and get another when the first one ends.
+ * Finding where an application's login is, so a scan that logs in by itself
+ * knows which page to open.
  *
- * <p>A login is one request: the form's post, or the call a single-page
- * application makes. It is learned in one of two ways. If the user has
- * already logged in through the proxy, the request that carried the password
- * is in the history and is used as it stands. Otherwise the pages at the
- * target are looked at for a form with a password field. To log in, the page
- * the form is on is fetched afresh for its cookies and hidden fields, the
- * request is sent with the credentials, redirects are followed, and the
- * cookies and any token handed back become the scanner's headers.
+ * <p>It is found in one of two ways. If the user has already logged in through
+ * the proxy, the request that carried the password is in the history and the
+ * page it was sent from is the login page. Otherwise the pages at the target
+ * are looked at for a form with a password field. The logging in itself is
+ * done by {@link EngineLogin}.
  */
 public final class LoginFlow {
     private LoginFlow() {}
@@ -45,14 +42,15 @@ public final class LoginFlow {
         public boolean json;
         public boolean fromHistory;
 
+        /** The address of the page to log in at. */
+        public String pageUrl() {
+            return service.url() + (pagePath == null || pagePath.isEmpty() ? request.path() : pagePath);
+        }
+
         public String describe() {
-            return request.method() + " " + service.url() + request.path()
-                    + (fromHistory ? " (the login seen in the proxy history)" : " (the login form found at the target)");
+            return pageUrl() + (fromHistory ? " (the login seen in the proxy history)" : " (the login form found at the target)");
         }
     }
-
-    /** What a login gave. */
-    public record Result(boolean ok, List<ScanAuth.Header> headers, String landing, String detail) {}
 
     // ------------------------------------------------------- learning a login
 
@@ -193,97 +191,10 @@ public final class LoginFlow {
 
     // ------------------------------------------------------------ logging in
 
-    /** Log in and return the headers of the session that results. */
-    public static Result login(Template t, String user, String pass) {
-        Map<String, String> jar = new LinkedHashMap<>();
-        Map<String, String> hidden = new LinkedHashMap<>();
-        if (t.pagePath != null) {
-            Fetched page = get(t.service, t.pagePath, jar, 3);
-            if (page != null) {
-                Matcher im = Pattern.compile("(?is)<input\\b([^>]*)>").matcher(page.body);
-                while (im.find()) {
-                    Map<String, String> a = attrs(im.group(1));
-                    if ("hidden".equalsIgnoreCase(a.get("type")) && a.get("name") != null) hidden.put(a.get("name"), a.getOrDefault("value", ""));
-                }
-            }
-        }
-        HttpMessage req = t.request.copy();
-        String body = req.bodyText(), target = req.requestTarget();
-        if (!t.json && !hidden.isEmpty()) body = refresh(body, hidden);
-        String u = t.json ? jsonString(user) : form(user), p = t.json ? jsonString(pass) : form(pass);
-        body = body.replace(USER, u).replace(PASS, p);
-        if (target.contains(USER) || target.contains(PASS)) req.setRequestTarget(target.replace(USER, form(user)).replace(PASS, form(pass)));
-        req.setBody(Bytes.bytes(body));
-        req.updateContentLength();
-        if (!jar.isEmpty()) req.setHeader("Cookie", ScanAuth.cookieHeader(jar));
-
-        HttpClient.Options opt = new HttpClient.Options();
-        opt.followRedirects = false;
-        opt.updateContentLength = true;
-        HttpClient.Result r = new HttpClient().send(t.service, req, opt);
-        if (!r.ok()) return new Result(false, List.of(), null, "the login request got no answer: " + r.error);
-        int status = r.response.statusCode();
-        int before = jar.size();
-        String jarBefore = jar.toString();
-        learn(r.response, jar);
-        String token = token(r.response.bodyText());
-        String landing = null;
-        String shown = r.response.bodyText();
-        String loc = r.response.header("Location");
-        if (status >= 300 && status < 400 && loc != null) {
-            String next = resolve(t.service, req.path(), loc);
-            if (next != null) {
-                Fetched f = get(t.service, next, jar, 5);
-                if (f != null) { landing = f.path; shown = f.body; if (token == null) token = token(f.body); }
-            }
-        }
-        if (status >= 400) return new Result(false, List.of(), null, "the login was refused (" + status + ")");
-        // A login that ends on a page asking for the password again was not accepted,
-        // whatever cookies came with it.
-        if (token == null && asksForPassword(shown))
-            return new Result(false, List.of(), null, "the login form came back: the credentials were not accepted");
-        boolean gained = jar.size() > before || !jar.toString().equals(jarBefore);
-        if (!gained && token == null)
-            return new Result(false, List.of(), null, "the login answered " + status + " but gave no cookie and no token");
-        // A form that comes back with its password field is a login that failed.
-        if (landing != null && t.pagePath != null && pathOnly(landing).equals(pathOnly(t.pagePath)) && token == null)
-            return new Result(false, List.of(), null, "the login came back to the login page: the credentials were not accepted");
-        List<ScanAuth.Header> out = new ArrayList<>();
-        String site = t.service.url();
-        if (!jar.isEmpty()) out.add(new ScanAuth.Header(site, "Cookie", ScanAuth.cookieHeader(jar)));
-        if (token != null) out.add(new ScanAuth.Header(site, "Authorization", "Bearer " + token));
-        return new Result(true, out, landing, "logged in (" + status + ")");
-    }
-
     /** Whether a page has a password field on it. */
     static boolean asksForPassword(String html) {
         return html != null && Pattern.compile("(?is)<input\\b[^>]*\\btype\\s*=\\s*[\"']?password").matcher(html).find();
     }
-
-    /** A token in a login's answer, when it is given as one. */
-    static String token(String body) {
-        if (body == null || body.length() > 200_000) return null;
-        Matcher m = Pattern.compile("\"(access_?token|id_?token|auth_?token|token|jwt)\"\\s*:\\s*\"([A-Za-z0-9._~+/=-]{16,})\"",
-                Pattern.CASE_INSENSITIVE).matcher(body);
-        return m.find() ? m.group(2) : null;
-    }
-
-    /** Put the page's fresh hidden values into a form body that has fields of the same names. */
-    static String refresh(String body, Map<String, String> hidden) {
-        StringBuilder sb = new StringBuilder();
-        for (String pair : body.split("&", -1)) {
-            int eq = pair.indexOf('=');
-            String name = eq < 0 ? pair : pair.substring(0, eq);
-            String plain;
-            try { plain = java.net.URLDecoder.decode(name, StandardCharsets.UTF_8); } catch (RuntimeException e) { plain = name; }
-            if (sb.length() > 0) sb.append('&');
-            if (eq >= 0 && hidden.containsKey(plain)) sb.append(name).append('=').append(form(hidden.get(plain)));
-            else sb.append(pair);
-        }
-        return sb.toString();
-    }
-
-    // -------------------------------------------------------------- helpers
 
     private record Fetched(String path, String body, int status) {}
 

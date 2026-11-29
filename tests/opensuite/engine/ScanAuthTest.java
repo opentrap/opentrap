@@ -136,23 +136,96 @@ public final class ScanAuthTest {
             Expect.equal(tj.request.bodyText(), "{\"username\":\"" + LoginFlow.USER + "\",\"password\":\"" + LoginFlow.PASS + "\"}", "marked");
         });
 
-        Harness.test("fresh hidden fields replace the ones in a remembered login", () -> {
-            Map<String, String> hidden = new LinkedHashMap<>();
-            hidden.put("csrf", "new value");
-            Expect.equal(LoginFlow.refresh("csrf=old&user=U&pass=P&keep=1", hidden), "csrf=new+value&user=U&pass=P&keep=1", "only the hidden field");
-        });
-
-        Harness.test("cookies and tokens are taken from a login's answers", () -> {
+        Harness.test("cookies are taken from a page's answers, and a login form is known", () -> {
             Map<String, String> jar = new LinkedHashMap<>();
             jar.put("pre", "1");
             LoginFlow.learn(new HttpMessage(Bytes.bytes("HTTP/1.1 302 Found\r\nSet-Cookie: session=abc; Path=/; HttpOnly\r\n"
                     + "Set-Cookie: pre=; Max-Age=0\r\nSet-Cookie: lang=en\r\n\r\n")), jar);
             Expect.equal(ScanAuth.cookieHeader(jar), "session=abc; lang=en", "set, and the cleared one dropped");
-            Expect.equal(LoginFlow.token("{\"user\":\"a\",\"access_token\":\"eyJhbGciOi.eyJzdWIi.sig-_123\"}"), "eyJhbGciOi.eyJzdWIi.sig-_123", "token");
-            Expect.isNull(LoginFlow.token("{\"token\":\"short\"}"), "too short to be one");
-            Expect.isNull(LoginFlow.token("<html>token</html>"), "a page is not a token");
             Expect.isTrue(LoginFlow.asksForPassword("<form><input name=u><INPUT TYPE='password' name=p></form>"), "a login form");
             Expect.isFalse(LoginFlow.asksForPassword("<p>Your password was changed</p><input type=text name=q>"), "a page that only mentions one");
+        });
+
+        Harness.test("only a logged-out answer counts as the session ending", () -> {
+            ScanAuth.Check c = new ScanAuth.Check(app, new HttpMessage(Bytes.bytes("GET /account HTTP/1.1\r\nHost: app.test\r\n\r\n")), 200);
+            c.outStatus = 302; c.outLength = 0; c.outLocation = "/login";
+            Expect.equal(ScanAuth.judge(c, 200, 900, "", "hello").state(), ScanAuth.State.IN, "as with the session");
+            Expect.equal(ScanAuth.judge(c, 302, 0, "/login", "").state(), ScanAuth.State.OUT, "as without it");
+            Expect.equal(ScanAuth.judge(c, 302, 0, "/maintenance", "").state(), ScanAuth.State.UNKNOWN, "sent somewhere else is neither");
+            Expect.equal(ScanAuth.judge(c, 500, 80, "", "oops").state(), ScanAuth.State.UNKNOWN, "the target failing");
+            Expect.equal(ScanAuth.judge(c, 503, 0, "/login", "").state(), ScanAuth.State.UNKNOWN, "failing wins over looking logged out");
+            Expect.equal(ScanAuth.judge(c, 429, 0, "", "").state(), ScanAuth.State.UNKNOWN, "too many requests");
+            Expect.equal(ScanAuth.judge(c, 404, 10, "", "").state(), ScanAuth.State.UNKNOWN, "like neither");
+
+            // The same status both ways: the length tells them apart.
+            ScanAuth.Check same = new ScanAuth.Check(app, c.request, 200);
+            same.length = 5000; same.outStatus = 200; same.outLength = 800;
+            Expect.equal(ScanAuth.judge(same, 200, 5100, "", "").state(), ScanAuth.State.IN, "about the logged-in length");
+            Expect.equal(ScanAuth.judge(same, 200, 820, "", "").state(), ScanAuth.State.OUT, "about the logged-out length");
+            Expect.equal(ScanAuth.judge(same, 200, 2500, "", "").state(), ScanAuth.State.UNKNOWN, "about neither");
+
+            // Proof text is the user's own word for it.
+            ScanAuth.Check proof = new ScanAuth.Check(app, c.request, 200);
+            proof.text = "Alice Marlow"; proof.outText = "Please log in";
+            Expect.equal(ScanAuth.judge(proof, 200, 10, "", "Hello Alice Marlow").state(), ScanAuth.State.IN, "logged-in text");
+            Expect.equal(ScanAuth.judge(proof, 200, 10, "", "Please log in").state(), ScanAuth.State.OUT, "logged-out text");
+            Expect.equal(ScanAuth.judge(proof, 200, 10, "", "Welcome").state(), ScanAuth.State.OUT, "the logged-in text is gone");
+            Expect.equal(ScanAuth.judge(proof, 502, 10, "", "Please log in").state(), ScanAuth.State.UNKNOWN, "a failing target proves nothing");
+
+            // Never tried without a session: a refusal or a redirect is taken as logged out.
+            ScanAuth.Check bare = new ScanAuth.Check(app, c.request, 200);
+            Expect.equal(ScanAuth.judge(bare, 401, 0, "", "").state(), ScanAuth.State.OUT, "refused");
+            Expect.equal(ScanAuth.judge(bare, 404, 0, "", "").state(), ScanAuth.State.UNKNOWN, "missing is not logged out");
+        });
+
+        Harness.test("proof is text only one answer has", () -> {
+            List<String> in = ScanAuth.proofs("<html><h1>Account</h1><p>Signed in as Alice Marlow</p><a>Help</a><script>var x='Secret thing';</script></html>",
+                    "<html><h1>Account</h1><p>Please log in</p><a>Help</a></html>", 5);
+            Expect.isTrue(in.contains("Signed in as Alice Marlow"), "the phrase the other lacks: " + in);
+            Expect.isFalse(in.contains("Account"), "what both have is no proof");
+            Expect.isFalse(in.toString().contains("Secret"), "script is not read");
+        });
+
+        Harness.test("an unticked cookie stays out when the browser sends it again", () -> {
+            List<ScanAuth.Header> current = List.of(new ScanAuth.Header(app.url(), "Cookie", "session=old"));
+            List<ScanAuth.Header> newer = List.of(new ScanAuth.Header(app.url(), "Cookie", "session=new; tracker=xyz; theme=dark"));
+            List<ScanAuth.Header> m = ScanAuth.merged(current, newer, Set.of(app.url() + "\ntracker"));
+            Expect.equal(m.get(0).value(), "session=new; theme=dark", "the dropped one is left out, the rest brought up to date");
+        });
+
+        Harness.test("addresses to leave alone become patterns", () -> {
+            List<String> sites = List.of("https://app.test");
+            String path = SessionGuard.avoidPatterns("/account/delete", sites).get(0);
+            Expect.isTrue("https://app.test/account/delete".matches(path), "the path");
+            Expect.isTrue("https://app.test/account/delete?id=4".matches(path), "with a query");
+            Expect.isFalse("https://app.test/account/deleted-items".matches(path), "not a longer path");
+            String star = SessionGuard.avoidPatterns("/admin/*", sites).get(0);
+            Expect.isTrue("https://app.test/admin/users/3".matches(star), "* is anything");
+            Expect.isFalse("https://app.test/account".matches(star), "and nothing else");
+            String whole = SessionGuard.avoidPatterns("https://other.test/pay", sites).get(0);
+            Expect.isTrue("https://other.test/pay".matches(whole), "a whole address stands for itself");
+            String word = SessionGuard.avoidPatterns("password", sites).get(0);
+            Expect.isTrue("https://app.test/user/password/change".matches(word.replace("(\\?.*)?", ".*")), "a bare word is looked for after the site");
+            Expect.isTrue(SessionGuard.avoidPatterns("  ", sites).isEmpty(), "nothing typed, nothing avoided");
+            Expect.isTrue("https://app.test/user/Sign-Out?x=1".matches(SessionGuard.logoutGuess("https://app.test")), "log out links by name");
+            Expect.isFalse("https://app.test/blog/about".matches(SessionGuard.logoutGuess("https://app.test")), "not other links");
+        });
+
+        Harness.test("a browser login is judged by what the browser then sent", () -> {
+            EngineLogin.Seen page = EngineLogin.seen(new ZapApi.Recorded("11", "GET https://app.test/login HTTP/1.1\r\nHost: app.test\r\n\r\n", "",
+                    "HTTP/1.1 200 OK\r\n\r\n", "<form><input type=password name=p></form>"));
+            Expect.equal(page.service().url(), "https://app.test", "the service");
+            Expect.equal(page.request().requestTarget(), "/login", "the request line is put back to a path");
+            Expect.equal(page.status(), 200, "status");
+            Expect.isFalse(EngineLogin.judge(List.of(page), "alice").ok(), "nothing was submitted");
+            Expect.isTrue(EngineLogin.judge(List.of(page), "alice").detail().contains("no username and password fields"), "and it says why");
+
+            EngineLogin.Seen post = EngineLogin.seen(new ZapApi.Recorded("11", "POST https://app.test/login HTTP/1.1\r\nHost: app.test\r\n\r\n", "u=alice&p=bad",
+                    "HTTP/1.1 200 OK\r\n\r\n", "<form><input type=password name=p></form>"));
+            EngineLogin.Result refused = EngineLogin.judge(List.of(page, post), "alice");
+            Expect.isFalse(refused.ok(), "the form came back and no session was sent");
+            Expect.isTrue(refused.detail().contains("not accepted"), refused.detail());
+            Expect.isNull(EngineLogin.seen(new ZapApi.Recorded("11", "nonsense", "", "", "")), "an unreadable exchange is skipped");
         });
 
         Harness.test("links are kept to the site", () -> {

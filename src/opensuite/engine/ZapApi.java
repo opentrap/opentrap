@@ -252,6 +252,70 @@ public final class ZapApi {
         return out;
     }
 
+    // ------------------------------------------------- logging in with a browser
+
+    /** One exchange the engine has recorded. */
+    public record Recorded(String type, String requestHeader, String requestBody, String responseHeader, String responseBody) {}
+
+    /** The kind the engine gives to what its login browser sends, as against a crawl's or a scan's requests. */
+    public static final String LOGIN_TRAFFIC = "11";
+
+    /** Whether this engine has the add-on that logs in with a browser. */
+    public boolean canBrowserLogin() throws Exception {
+        JsonValue r = call("authentication", "view", "getSupportedAuthenticationMethods", null);
+        for (JsonValue v : arr(r, "supportedMethods")) if ("browserBasedAuthentication".equals(v.asString())) return true;
+        return false;
+    }
+
+    /** Have the context's users log in by filling in the login page in a browser without a window. */
+    public void setBrowserLogin(String contextId, String loginUrl) throws Exception {
+        checked(call("authentication", "action", "setAuthenticationMethod", p("contextId", contextId,
+                "authMethodName", "browserBasedAuthentication",
+                "authMethodConfigParams", "loginPageUrl=" + enc(loginUrl) + "&browserId=chrome-headless&loginPageWait=5")));
+    }
+
+    /** Add a user with a username and a password to the context; returns the user's id. */
+    public String newUser(String contextId, String username, String password) throws Exception {
+        String id = str(checked(call("users", "action", "newUser", p("contextId", contextId, "name", username))), "userId");
+        checked(call("users", "action", "setAuthenticationCredentials", p("contextId", contextId, "userId", id,
+                "authCredentialsConfigParams", "username=" + enc(username) + "&password=" + enc(password))));
+        checked(call("users", "action", "setUserEnabled", p("contextId", contextId, "userId", id, "enabled", "true")));
+        return id;
+    }
+
+    /** Log the user in now. The engine answers the same whether or not the application accepted the login. */
+    public void authenticateAsUser(String contextId, String userId) throws Exception {
+        checked(call("users", "action", "authenticateAsUser", p("contextId", contextId, "userId", userId)));
+    }
+
+    /** When the user's login last ran to its end, in milliseconds, or 0 when it never has. */
+    public long lastLogin(String contextId, String userId) throws Exception {
+        String v = str(call("users", "view", "getAuthenticationState", p("contextId", contextId, "userId", userId)),
+                "lastSuccessfulAuthTimeInMs");
+        try { return Long.parseLong(v); } catch (RuntimeException e) { return 0; }
+    }
+
+    /** How many exchanges with the site the engine has recorded. */
+    public int messageCount(String baseurl) throws Exception {
+        return intOf(call("core", "view", "numberOfMessages", p("baseurl", baseurl)), "numberOfMessages");
+    }
+
+    /** The exchanges with the site the engine recorded after the first {@code skip} of them, oldest first. */
+    public List<Recorded> messagesAfter(String baseurl, int skip, int count) throws Exception {
+        List<Recorded> out = new java.util.ArrayList<>();
+        JsonValue r = call("core", "view", "messages", p("baseurl", baseurl,
+                "start", String.valueOf(skip + 1), "count", String.valueOf(count)));
+        JsonValue ms = r == null ? null : r.get("messages");
+        if (ms != null && ms.isArray()) for (JsonValue m : ms.asArray())
+            out.add(new Recorded(str(m, "type"), str(m, "requestHeader"), str(m, "requestBody"), str(m, "responseHeader"), str(m, "responseBody")));
+        return out;
+    }
+
+    /** Switch passive checks off by their ids. */
+    public void disablePassiveChecks(String ids) throws Exception {
+        call("pscan", "action", "disableScanners", p("ids", ids));
+    }
+
     /** Whether the crawler keeps cookies it is sent; off while a session's own cookies are forced. */
     public void setSpiderAcceptCookies(boolean on) throws Exception {
         call("spider", "action", "setOptionAcceptCookies", p("Boolean", String.valueOf(on)));
@@ -279,6 +343,21 @@ public final class ZapApi {
     /** Pick the browser the AJAX spider drives, e.g. "chrome-headless". */
     public void setAjaxBrowser(String browserId) throws Exception {
         call("ajaxSpider", "action", "setOptionBrowserId", p("String", browserId));
+    }
+
+    /**
+     * Let the engine's browser start without its sandbox, or put the sandbox
+     * back. Some Linux systems refuse the sandbox, and the browser then does not
+     * start at all.
+     */
+    public void setBrowserSandboxOff(boolean off) throws Exception {
+        Map<String, String> q = p("browser", "chrome", "argument", "--no-sandbox");
+        if (off) {
+            q.put("enabled", "true");
+            call("selenium", "action", "addBrowserArgument", q);
+        } else {
+            call("selenium", "action", "removeBrowserArgument", q);
+        }
     }
 
     /** Bound the AJAX spider's concurrent headless-browser pool. */

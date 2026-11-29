@@ -83,6 +83,17 @@ fetch_addon pscanrulesBeta  "${ZAP_ADDON_PSCANRULES_BETA}" beta    "${ZAP_ADDON_
 # Replacer: puts a scan's session headers on the scanner's requests and no others.
 fetch_addon replacer        "${ZAP_ADDON_REPLACER}"        release "${ZAP_ADDON_REPLACER_SHA256}"
 
+# Logging in with a browser: the authentication add-on and the two it needs.
+fetch_addon scripts         "${ZAP_ADDON_SCRIPTS}"         release "${ZAP_ADDON_SCRIPTS_SHA256}"
+fetch_addon zest            "${ZAP_ADDON_ZEST}"            beta    "${ZAP_ADDON_ZEST_SHA256}"
+fetch_addon authhelper      "${ZAP_ADDON_AUTHHELPER}"      beta    "${ZAP_ADDON_AUTHHELPER_SHA256}"
+# Open Suite ships no AI features. The authentication add-on carries an optional
+# AI-assisted login; it is taken out of the file altogether, not just left off,
+# and the step fails if any of it is still there.
+JAVA_BIN="java"
+[ -x "$DIR/jdk/bin/java" ] && JAVA_BIN="$DIR/jdk/bin/java"
+"$JAVA_BIN" "$DIR/tools/StripAddonAi.java" "$DEST"/plugin/authhelper-*.zap
+
 JAR="$(ls "$DEST"/zap-*.jar 2>/dev/null | head -1)"
 [ -n "$JAR" ] || { echo "No zap jar after unpack" >&2; exit 1; }
 echo "ZAP engine ready: $JAR"
