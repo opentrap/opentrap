@@ -557,6 +557,7 @@ public class IntruderTool implements ToolModule {
                 positions.attackType(), positionCount, materialised, grep,
                 tab.poolThreads(), options.followRedirects(), tab.poolThrottle(), options.mode(), window,
                 options.engineOptions());
+        window.setSaveToProject(options.engineOptions().saveToProject);
         window.setOnClose(engine::stop);
         window.setPauseControl(engine::setPaused);
         window.setVisible(true);

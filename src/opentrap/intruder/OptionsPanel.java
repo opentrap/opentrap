@@ -41,6 +41,8 @@ public class OptionsPanel extends OptionsPage {
     // Attack results.
     private final JCheckBox storeRequests = Ui.check("store requests", true);
     private final JCheckBox storeResponses = Ui.check("store responses", true);
+    private final JCheckBox storeFullPayloads = Ui.check("Store full payloads", true);
+    private final JCheckBox saveToProject = Ui.check("Save attack to project file", false);
     private final JCheckBox baselineRequest = Ui.check("make unmodified baseline request", true);
     private final JCheckBox dosMode = Ui.check("use denial-of-service mode (no results)", false);
 
@@ -102,6 +104,11 @@ public class OptionsPanel extends OptionsPage {
 
         // In the reference's order. Each section's second gutter mark puts it
         // back as a new attack has it.
+        restore = () -> saveToProject.setSelected(false);
+        section("Save attack",
+                Ui.note("Use this setting to save the attack with the project when it finishes. A saved attack is kept in a folder "
+                        + "beside the project file and can be opened again from Intruder > Open saved attack."),
+                saveToProject);
         restore = () -> { updateContentLength.setSelected(true); setConnectionHeader.setSelected(true); };
         section("Request headers",
                 Ui.note("These settings control whether Intruder updates the configured request headers during attacks."),
@@ -111,13 +118,13 @@ public class OptionsPanel extends OptionsPage {
                 Ui.note("These settings control how Intruder handles network errors during the attack."),
                 OptionsPage.fieldRow("Number of retries on network failure:", retries, ""),
                 OptionsPage.fieldRow("Pause before retry (milliseconds):", retryPause, ""));
-        restore = () -> { storeRequests.setSelected(true); storeResponses.setSelected(true);
+        restore = () -> { storeRequests.setSelected(true); storeResponses.setSelected(true); storeFullPayloads.setSelected(true);
                           baselineRequest.setSelected(true); dosMode.setSelected(false); };
         section("Attack results",
                 Ui.note("These settings control what information is captured in attack results. A baseline "
                         + "request sends the original, unmarked request first so the results can be compared "
                         + "against it. Denial-of-service mode sends the requests but stores no results."),
-                storeRequests, storeResponses, baselineRequest, dosMode);
+                storeRequests, storeResponses, baselineRequest, dosMode, storeFullPayloads);
 
         ButtonGroup pauseGroup = new ButtonGroup();
         pauseGroup.add(pauseAppears);
@@ -374,6 +381,8 @@ public class OptionsPanel extends OptionsPage {
         o.retryPauseMs = intOf(retryPause, 2000);
         o.storeRequests = storeRequests.isSelected();
         o.storeResponses = storeResponses.isSelected();
+        o.storeFullPayloads = storeFullPayloads.isSelected();
+        o.saveToProject = saveToProject.isSelected();
         o.baselineRequest = baselineRequest.isSelected();
         o.dosMode = dosMode.isSelected();
         o.autoPause = autoPause.isSelected();

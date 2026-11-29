@@ -40,6 +40,15 @@ public class AttackEngine {
     private volatile boolean stopped;
     private volatile boolean paused;
 
+    /** How much of a payload is kept in a result when full payloads are not stored. */
+    static final int PAYLOAD_KEPT = 100;
+
+    /** The payload as a result keeps it: whole, or its first {@value #PAYLOAD_KEPT} characters and a mark that more followed. */
+    static String storedPayload(String payload, boolean full) {
+        if (full || payload == null || payload.length() <= PAYLOAD_KEPT) return payload;
+        return payload.substring(0, PAYLOAD_KEPT) + "\u2026";
+    }
+
     /** The reference's error-handling, header and result-capture options for an attack. */
     public static class Options {
         public boolean updateContentLength = true;
@@ -48,6 +57,10 @@ public class AttackEngine {
         public int retryPauseMs = 2000;
         public boolean storeRequests = true;
         public boolean storeResponses = true;
+        /** Keep each result's payload whole; otherwise a long payload is kept by its start only. */
+        public boolean storeFullPayloads = true;
+        /** Write the attack beside the project file when it finishes. */
+        public boolean saveToProject = false;
         public boolean baselineRequest = false;
         public boolean dosMode = false;
         public boolean autoPause = false;
@@ -175,7 +188,7 @@ public class AttackEngine {
         // Denial-of-service mode sends the request but keeps no result.
         if (!opts.dosMode) {
             HttpMessage storedResp = opts.storeResponses ? resp : null;
-            window.addResult(new ResultsWindow.Result(number, combo.label(), svc,
+            window.addResult(new ResultsWindow.Result(number, storedPayload(combo.label(), opts.storeFullPayloads), svc,
                     opts.storeRequests ? req : null, storedResp, status, length, ms, error, extra));
         }
         if (opts.autoPause && !paused && grepFlagged(resp) == !opts.pauseOnMissing) {

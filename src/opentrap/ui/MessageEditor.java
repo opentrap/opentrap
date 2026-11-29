@@ -400,7 +400,7 @@ public class MessageEditor extends JPanel {
     private JComponent buildToolbar() {
         JPanel bar = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         bar.setOpaque(false);
-        JButton hide = cell(eyeOffIcon(), 28, "Hide headers", () -> {
+        JButton hide = cell(boxed(eyeOffIcon()), 28, "Hide headers", () -> {
             java.awt.Window w = SwingUtilities.getWindowAncestor(this);
             SettingsDialog.open(w, ctx, "User interface > Message editor");
         });
@@ -433,7 +433,7 @@ public class MessageEditor extends JPanel {
         });
         rawArea.setLineWrap(true);
         rawArea.setWrapStyleWord(false);
-        JButton nl = cell(textGlyph("\\n", false, false), 28, "Show line endings", () -> { showNewlines = !showNewlines; refreshViews(); });
+        JButton nl = cell(boxed(textGlyph("\\n", false, false)), 28, "Show line endings", () -> { showNewlines = !showNewlines; refreshViews(); });
         JButton menu = cell(Glyphs.hamburger(14, Theme.TEXT), 26, "Actions", null);
         menu.addActionListener(e -> buildMenu().show(menu, 0, menu.getHeight()));
         bar.add(hide);
@@ -449,6 +449,24 @@ public class MessageEditor extends JPanel {
         b.setBorder(BorderFactory.createEmptyBorder());
         b.setPreferredSize(new Dimension(width, 22));
         return b;
+    }
+
+    /**
+     * The reference stands these two marks in a box of the editor's own colour
+     * with rounded corners: all that shows of it is the page colour at its
+     * four corners. Drawn the same, 17 by 18 about the mark's centre.
+     */
+    private static Icon boxed(Icon icon) {
+        return new Icon() {
+            @Override public int getIconWidth() { return icon.getIconWidth(); }
+            @Override public int getIconHeight() { return icon.getIconHeight(); }
+            @Override public void paintIcon(Component c, Graphics g, int x, int y) {
+                int left = x + icon.getIconWidth() / 2 - 8, top = y + icon.getIconHeight() / 2 - 9;
+                g.setColor(Theme.BG);
+                for (int dx : new int[]{ 0, 16 }) for (int dy : new int[]{ 0, 17 }) g.fillRect(left + dx, top + dy, 1, 1);
+                icon.paintIcon(c, g, x, y);
+            }
+        };
     }
 
     /** A thin eye with a stroke through it. */
@@ -1613,7 +1631,9 @@ public class MessageEditor extends JPanel {
             l.setFont(Ui.PLAIN);
             l.setForeground(Theme.TEXT);
             l.setHorizontalAlignment(SwingConstants.CENTER);
-            l.setBorder(BorderFactory.createEmptyBorder(1, 9, 1, 9));
+            // 17px tall, as the reference's: the text keeps its place and the pill loses its last row.
+            l.setBorder(BorderFactory.createEmptyBorder(1, 9, 0, 9));
+            l.setVerticalAlignment(SwingConstants.TOP);
             l.setOpaque(false);
             return l;
         }

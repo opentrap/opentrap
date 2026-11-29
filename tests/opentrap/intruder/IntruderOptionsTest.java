@@ -26,6 +26,22 @@ public final class IntruderOptionsTest {
             Expect.isFalse(o.autoPause, "auto-pause off");
         });
 
+        Harness.test("full payloads are stored and the attack is not saved unless asked", () -> {
+            AttackEngine.Options o = new OptionsPanel().engineOptions();
+            Expect.isTrue(o.storeFullPayloads, "full payloads by default");
+            Expect.isFalse(o.saveToProject, "not saved to the project by default");
+        });
+
+        Harness.test("a payload is cut to its start only when full payloads are off and it is long", () -> {
+            String longOne = "x".repeat(AttackEngine.PAYLOAD_KEPT + 50);
+            Expect.equal(AttackEngine.storedPayload(longOne, true), longOne, "kept whole");
+            String cut = AttackEngine.storedPayload(longOne, false);
+            Expect.equal(cut.length(), AttackEngine.PAYLOAD_KEPT + 1, "start and a mark");
+            Expect.isTrue(cut.endsWith("\u2026"), "marked as cut");
+            Expect.equal(AttackEngine.storedPayload("short", false), "short", "a short payload is untouched");
+            Expect.isNull(AttackEngine.storedPayload(null, false), "no payload");
+        });
+
         Harness.test("the default grep-match list matches the reference markers", () -> {
             OptionsPanel p = new OptionsPanel();
             java.util.List<String> grep = p.grepExpressions();

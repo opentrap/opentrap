@@ -248,7 +248,7 @@ public class ResultsWindow extends JFrame {
      * saved with the project, deleted, or the user is asked.
      */
     private void confirmClose() {
-        if (saved) { discard(); return; }
+        if (saved || keptWithProject) { discard(); return; }
         opentrap.core.Settings s = suite == null ? null : suite.settings();
         if (!done) {
             String how = s == null ? "ask" : s.get(IntruderSettingsPanel.CLOSE_RUNNING, "ask");
@@ -340,8 +340,16 @@ public class ResultsWindow extends JFrame {
         });
     }
 
+    /** Settings > Save attack: write the attack beside the project file when it finishes. */
+    public void setSaveToProject(boolean on) { saveToProject = on; }
+    private volatile boolean saveToProject;
+    private volatile boolean keptWithProject;
+
     public void finished() {
         done = true;
+        if (saveToProject && !keptWithProject) {
+            SwingUtilities.invokeLater(() -> { if (!keptWithProject && saveWithProject()) keptWithProject = true; });
+        }
         SwingUtilities.invokeLater(() ->
                 status.setText("finished - " + model.getRowCount() + " requests"));
     }

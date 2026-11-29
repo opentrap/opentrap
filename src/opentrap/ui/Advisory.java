@@ -40,8 +40,28 @@ public final class Advisory {
         return String.format("#%02X%02X%02X", c.getRed(), c.getGreen(), c.getBlue());
     }
 
+    /** Settings > Display > Issues: how an issue's evidence is laid out, read each time an advisory is drawn. */
+    private static volatile java.util.function.BooleanSupplier grouped = () -> true, expanded = () -> false;
+
+    public static void bind(opentrap.core.Settings s) {
+        grouped = () -> !"ungrouped".equals(s.get("ui.issueEvidence", "grouped"));
+        expanded = () -> s.getBool("ui.expandEvidence", false);
+    }
+
+    /** How many locations a group that is not expanded lists before it gives the count of the rest. */
+    static final int COLLAPSED = 5;
+
     /** The advisory, optionally without the location table for a narrow panel. */
     public static String render(Issue i, boolean withLocation) {
+        return render(i, withLocation, grouped.getAsBoolean(), expanded.getAsBoolean());
+    }
+
+    /**
+     * The advisory with the evidence laid out as asked: grouped, the places
+     * the issue was seen form one list under the evidence (cut to the first
+     * few unless expanded); ungrouped, each place is an item of its own.
+     */
+    static String render(Issue i, boolean withLocation, boolean grouped, boolean expanded) {
         if (i == null) return "<html><body></body></html>";
         StringBuilder b = new StringBuilder(1024);
         b.append("<html><body style='font-family:sans-serif;font-size:11px;padding:6px;color:")
@@ -67,18 +87,26 @@ public final class Advisory {
         if (i.moduleId() > 0) row(b, "Module", String.valueOf(i.moduleId()));
         b.append("</table>");
 
-        if (withLocation && i.locationCount() > 1) {
-            b.append("<h3>Affected locations (").append(i.locationCount()).append(")</h3><ul style='margin:0 0 0 14px;padding:0'>");
-            String host = i.service() == null ? "" : i.service().url();
-            for (String loc : i.locations()) b.append("<li>").append(esc(host)).append(esc(loc)).append("</li>");
-            b.append("</ul>");
-        }
-
-        if (!i.evidence().isBlank()) {
-            b.append("<h3>Evidence</h3><pre style='font-family:monospace;font-size:11px;")
-             .append("background:").append(hex(Theme.SURFACE_2)).append(";padding:4px;white-space:pre-wrap'>")
-             .append(esc(trim(i.evidence(), 2000)))
-             .append("</pre>");
+        String host = i.service() == null ? "" : i.service().url();
+        List<String> places = i.locations();
+        String shown = i.evidence().isBlank() ? "" : "<pre style='font-family:monospace;font-size:11px;background:" + hex(Theme.SURFACE_2)
+                + ";padding:4px;white-space:pre-wrap'>" + esc(trim(i.evidence(), 2000)) + "</pre>";
+        if (withLocation && places.size() > 1 && !grouped) {
+            // One item to a place; the evidence text was captured at the first.
+            for (int n = 0; n < places.size(); n++) {
+                b.append("<h3>Evidence ").append(n + 1).append("</h3><div>").append(esc(host)).append(esc(places.get(n))).append("</div>");
+                if (n == 0) b.append(shown);
+            }
+        } else {
+            if (withLocation && places.size() > 1) {
+                int listed = expanded ? places.size() : Math.min(COLLAPSED, places.size());
+                b.append("<h3>Affected locations (").append(places.size()).append(")</h3><ul style='margin:0 0 0 14px;padding:0'>");
+                for (int n = 0; n < listed; n++) b.append("<li>").append(esc(host)).append(esc(places.get(n))).append("</li>");
+                b.append("</ul>");
+                if (listed < places.size()) b.append("<div style='color:").append(hex(Theme.MUTED)).append("'>and ")
+                        .append(places.size() - listed).append(" more. Settings &gt; Display &gt; Issues lists them all.</div>");
+            }
+            if (!shown.isEmpty()) b.append("<h3>Evidence</h3>").append(shown);
         }
         section(b, "Issue detail", i.detail());
         section(b, "Issue background", i.background());

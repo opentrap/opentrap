@@ -77,6 +77,7 @@ public class SuiteFrame extends JFrame {
         // including ones restored from a project.
         ctx.store().setAuditCapBytes(opentrap.core.ProjectOptions.auditMemoryBytes(ctx.settings()));
         ctx.wsStore().setCapBytes(opentrap.core.ProjectOptions.wsMemoryBytes(ctx.settings()));
+        Advisory.bind(ctx.settings());
         // "Prompt for credentials on platform authentication failure": asked once per host, kept for the session.
         opentrap.core.PlatformAuth.setPrompter((host, schemes) -> {
             opentrap.core.PlatformAuth.Login[] typed = new opentrap.core.PlatformAuth.Login[1];
