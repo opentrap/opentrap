@@ -36,4 +36,6 @@ echo
 # preferences of the person running them.
 PREFS="$(mktemp -d)"
 trap 'rm -rf "$PREFS"' EXIT
-java -Djava.util.prefs.userRoot="$PREFS" -Djava.util.prefs.systemRoot="$PREFS/system" -cp "lib/*:build:build-tests" RunTests
+# Sizes follow the desktop font. The tests pin the smallest size, so that a
+# measured width means the same on every machine.
+java -Dopensuite.fontSize=11 -Djava.util.prefs.userRoot="$PREFS" -Djava.util.prefs.systemRoot="$PREFS/system" -cp "lib/*:build:build-tests" RunTests

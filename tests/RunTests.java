@@ -79,6 +79,7 @@ public final class RunTests {
         new opensuite.core.MigrationTest().run();
         new opensuite.proxy.BrowserInstallerTest().run();
         new opensuite.core.TaskScheduleTest().run();
+        new opensuite.ui.FontSizingTest().run();
         new opensuite.ui.EditorSearchTest().run();
         new opensuite.target.IssueDefinitionsTest().run();
         new opensuite.intruder.AttackConfigTextTest().run();
