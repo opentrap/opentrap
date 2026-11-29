@@ -90,7 +90,7 @@ public final class ProjectPages {
                     ? "Health check passed. Registered with " + collab.serverUrl() + "\nPayload host: " + collab.payloadHost()
                     : "Health check failed: " + err, "Collaborator health check", err == null ? JOptionPane.INFORMATION_MESSAGE : JOptionPane.WARNING_MESSAGE);
         });
-        for (JTextField f : new JTextField[]{server, polling, token}) f.setPreferredSize(new Dimension(316, 22));
+        Ui.sizedAlike(316, server, polling, token);
         JLabel[] labels = { opensuite.ui.Sections.caption("Server location:"), opensuite.ui.Sections.caption("Polling location (optional):"),
                 opensuite.ui.Sections.caption("Auth token (optional):") };
         for (JLabel l : labels) l.setPreferredSize(new Dimension(142, 18));
@@ -158,7 +158,7 @@ public final class ProjectPages {
             edit.addActionListener(e -> { int i = t.getSelectedRow(); if (i >= 0) { ResourcePool x = ResourcePool.all().get(i); if (dialog(x) != null) ResourcePool.changed(); } });
             del.addActionListener(e -> { int i = t.getSelectedRow(); if (i >= 0) ResourcePool.remove(ResourcePool.all().get(i)); });
             ResourcePool.addListener(() -> SwingUtilities.invokeLater(model::fireTableDataChanged));
-            for (JButton b : new JButton[] { neu, edit, del }) b.setPreferredSize(new Dimension(79, 22));
+            Ui.sizedAlike(79, neu, edit, del);
             add(Ui.buttonColumn(neu, edit, del), BorderLayout.WEST);
             add(opensuite.ui.Sections.withArrow(Ui.scroll(t), 660, 150), BorderLayout.CENTER);
         }
@@ -202,7 +202,7 @@ public final class ProjectPages {
         JCheckBox inScope = SettingsPage.check(s, "backup.inScopeOnly", false, "Include in-scope items only");
         JCheckBox progress = SettingsPage.check(s, "backup.progress", false, "Show progress dialog during backups");
         JCheckBox delete = SettingsPage.check(s, "backup.deleteOnExit", false, "Delete backup file on clean shutdown of Open Suite");
-        mins.setPreferredSize(new Dimension(54, 22));
+        Ui.sized(mins, 54);
         auto.setBorder(Ui.pad(0, 2, 0, 0));
         for (JCheckBox c : new JCheckBox[]{inScope, progress, delete}) c.setPreferredSize(new Dimension(c.getPreferredSize().width, 20));
         String why = "This is a temporary project, which is never written to disk. Open or create a disk project to enable backups.";

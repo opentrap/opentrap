@@ -705,7 +705,7 @@ public class TargetTool implements ToolModule {
         help.setVerticalAlignment(SwingConstants.TOP);
         JPanel bar = new JPanel(new BorderLayout(10, 0));
         bar.setOpaque(false);
-        itemsFilterButton.setPreferredSize(new Dimension(itemsFilterButton.getPreferredSize().width, 22));
+        itemsFilterButton.setPreferredSize(new Dimension(itemsFilterButton.getPreferredSize().width, Ui.tall(22)));
         bar.add(itemsFilterButton, BorderLayout.CENTER);
         bar.add(help, BorderLayout.EAST);
         // 10px under the bar, then the hairline that closes the page's head.

@@ -193,7 +193,7 @@ public class ScopeEditor extends JPanel {
             JButton pasteUrl = Ui.button("Paste URL", "add the URL on the clipboard as an item");
             JButton load = Ui.button("Load ...", "add every URL listed in a file, one per line");
             // The button column sits to the left of the table, 97px wide.
-            for (JButton b : new JButton[] { addBtn, edit, remove, pasteUrl, load }) b.setPreferredSize(new Dimension(97, 22));
+            Ui.sizedAlike(97, addBtn, edit, remove, pasteUrl, load);
             add(Sections.besideTable(Ui.buttonColumn(addBtn, edit, remove, pasteUrl, load),
                     Sections.withArrow(Ui.scroll(table), 540, 150)), BorderLayout.CENTER);
             pasteUrl.addActionListener(e -> {

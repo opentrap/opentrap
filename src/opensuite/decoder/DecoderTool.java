@@ -305,7 +305,7 @@ public class DecoderTool implements ToolModule {
             }
             radios.setPreferredSize(new Dimension(CONTROL_WIDTH, 21));
             for (JComponent c : new JComponent[] { decode, encode, hash, smart }) {
-                c.setPreferredSize(new Dimension(CONTROL_WIDTH, 22));
+                c.setPreferredSize(new Dimension(CONTROL_WIDTH, Ui.tall(22)));
             }
             p.add(fixed(radios));
             p.add(Box.createVerticalStrut(5));

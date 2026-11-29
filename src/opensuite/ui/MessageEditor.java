@@ -417,7 +417,7 @@ public class MessageEditor extends JPanel {
                 g2.dispose();
             }
         };
-        wrapToggle.setPreferredSize(new Dimension(28, 22));
+        Ui.sized(wrapToggle, 28);
         wrapToggle.setToolTipText("Word wrap");
         wrapToggle.setFocusable(false);
         wrapToggle.setBorder(BorderFactory.createEmptyBorder());
@@ -447,7 +447,7 @@ public class MessageEditor extends JPanel {
     private static JButton cell(Icon icon, int width, String tip, Runnable action) {
         JButton b = Glyphs.button(icon, tip, action);
         b.setBorder(BorderFactory.createEmptyBorder());
-        b.setPreferredSize(new Dimension(width, 22));
+        b.setPreferredSize(new Dimension(width, Ui.tall(22)));
         return b;
     }
 
@@ -612,7 +612,7 @@ public class MessageEditor extends JPanel {
     private static JButton headMark(Icon icon, String tip, Runnable action) {
         JButton b = Glyphs.button(icon, tip, action);
         b.setBorder(BorderFactory.createEmptyBorder());
-        b.setPreferredSize(new Dimension(27, 22));
+        Ui.sized(b, 27);
         return b;
     }
 

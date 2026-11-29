@@ -40,7 +40,7 @@ final class InterceptRulesPanel extends JPanel {
         switchRow.add(Box.createHorizontalStrut(7));
         switchRow.add(masterNote);
         switchRow.setBorder(Ui.pad(2, 0, 0, 0));
-        switchRow.setPreferredSize(new Dimension(700, 22));
+        Ui.sized(switchRow, 700);
 
         Ui.styleTable(table);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
@@ -72,7 +72,7 @@ final class InterceptRulesPanel extends JPanel {
             }
         });
 
-        for (JButton b : new JButton[]{ add, edit, remove, up, down }) b.setPreferredSize(new Dimension(87, 22));
+        Ui.sizedAlike(87, add, edit, remove, up, down);
         add(opensuite.ui.Sections.column(0, switchRow, opensuite.ui.Sections.gap(8),
                 opensuite.ui.Sections.besideTable(Ui.buttonColumn(add, edit, remove, up, down),
                         opensuite.ui.Sections.withArrow(Ui.scroll(table), 516, 150))), BorderLayout.CENTER);

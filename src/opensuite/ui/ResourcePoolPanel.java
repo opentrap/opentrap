@@ -73,11 +73,11 @@ public final class ResourcePoolPanel extends JPanel {
         nameRow.setOpaque(false);
         nameRow.add(Ui.label("Name:"), BorderLayout.WEST);
         nameRow.add(name, BorderLayout.CENTER);
-        nameRow.setPreferredSize(new Dimension(100, 22));
+        Ui.sized(nameRow, 100);
 
         JLabel csv = Ui.label("CSV format (e.g. 504,505)");
         csv.setBorder(Ui.pad(0, 34, 0, 0));
-        tOtherCodes.setPreferredSize(new Dimension(214, 22));
+        Ui.sized(tOtherCodes, 214);
         JPanel csvField = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         csvField.setOpaque(false);
         csvField.setBorder(Ui.pad(0, 32, 0, 0));
@@ -144,7 +144,7 @@ public final class ResourcePoolPanel extends JPanel {
     private static JTextField number(String value) {
         JTextField f = Ui.field(value);
         f.setColumns(0);
-        f.setPreferredSize(new Dimension(64, 22));
+        Ui.sized(f, 64);
         return f;
     }
 
@@ -157,7 +157,7 @@ public final class ResourcePoolPanel extends JPanel {
         JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         p.setOpaque(false);
         p.setBorder(Ui.pad(0, Math.max(0, indent - 2), 0, 0));
-        lead.setPreferredSize(new Dimension(204 - Math.max(0, indent - 2), 22));
+        lead.setPreferredSize(new Dimension(204 - Math.max(0, indent - 2), Ui.tall(22)));
         p.add(lead);
         p.add(field);
         if (unit != null) {

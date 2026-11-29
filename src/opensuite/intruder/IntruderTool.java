@@ -75,9 +75,9 @@ public class IntruderTool implements ToolModule {
             final JPanel side = new JPanel(new BorderLayout());
             side.setBackground(opensuite.ui.Theme.BG);
             final JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT);
-            final int[] sideWidth = { 455 };
+            final int[] sideWidth = { 455 + Math.round(32.5f * opensuite.ui.Ui.fontGrowth()) };   // 520 at 13px, as measured
             final Runnable place = () -> {
-                int right = 34 + (side.isVisible() ? sideWidth[0] : 0);
+                int right = opensuite.ui.VerticalTab.WIDTH + 1 + (side.isVisible() ? sideWidth[0] : 0);
                 if (split.getWidth() > right + 200) split.setDividerLocation(leftSide ? right : split.getWidth() - right - split.getDividerSize());
             };
             final Runnable[] retitle = new Runnable[1];
@@ -87,7 +87,7 @@ public class IntruderTool implements ToolModule {
                     side.remove(((BorderLayout) side.getLayout()).getLayoutComponent(BorderLayout.NORTH));
                 }
                 side.add(opensuite.ui.SidePanel.header(shown[0],
-                        w -> { sideWidth[0] = w == 0 ? 340 : 455; place.run(); },
+                        w -> { sideWidth[0] = (w == 0 ? 340 : 455) + Math.round(32.5f * opensuite.ui.Ui.fontGrowth()); place.run(); },
                         () -> { group.clearSelection(); side.setVisible(false); place.run(); }), BorderLayout.NORTH);
                 side.revalidate();
                 side.repaint();
@@ -134,13 +134,13 @@ public class IntruderTool implements ToolModule {
                     // Auto-expanded means open only when there is room beside the editor.
                     if (!sized && split.getWidth() > 0) {
                         sized = true;
-                        if (!startCollapsed && split.getWidth() < 34 + 455 + 420) { group.clearSelection(); side.setVisible(false); }
+                        if (!startCollapsed && split.getWidth() < opensuite.ui.VerticalTab.WIDTH + 1 + sideWidth[0] + 420) { group.clearSelection(); side.setVisible(false); }
                     }
                     // Leave the divider alone once it has been dragged somewhere else.
                     if (last >= 0 && Math.abs(split.getDividerLocation() - last) > 1) return;
                     SwingUtilities.invokeLater(() -> {
                         place.run();
-                        int w = 34 + (side.isVisible() ? sideWidth[0] : 0);
+                        int w = opensuite.ui.VerticalTab.WIDTH + 1 + (side.isVisible() ? sideWidth[0] : 0);
                         last = leftSide ? w : split.getWidth() - w - split.getDividerSize();
                     });
                 }

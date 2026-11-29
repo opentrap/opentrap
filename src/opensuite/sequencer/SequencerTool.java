@@ -160,8 +160,8 @@ public class SequencerTool implements ToolModule {
         int column = optIgnoreLength.getPreferredSize().width;
         JLabel threadsLabel = opensuite.ui.Sections.caption("Number of threads:");
         JLabel throttleLabel = opensuite.ui.Sections.caption("Throttle between requests (milliseconds):");
-        threadsLabel.setPreferredSize(new Dimension(column, 22));
-        throttleLabel.setPreferredSize(new Dimension(column, 22));
+        threadsLabel.setPreferredSize(new Dimension(column, Ui.tall(22)));
+        throttleLabel.setPreferredSize(new Dimension(column, Ui.tall(22)));
 
         ButtonGroup pad = new ButtonGroup();
         pad.add(padStart);

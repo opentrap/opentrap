@@ -57,7 +57,7 @@ public final class CheckTable extends JPanel {
         this.widths = widths;
         setOpaque(false);
         JButton up = Ui.button("Up"), down = Ui.button("Down");
-        for (JButton b : new JButton[] { up, down }) b.setPreferredSize(new Dimension(73, 22));
+        Ui.sizedAlike(73, up, down);
         up.addActionListener(e -> move(-1));
         down.addActionListener(e -> move(1));
         JPanel buttons = Ui.buttonColumn(up, down);

@@ -11,6 +11,9 @@ import java.awt.*;
  */
 public final class VerticalTab extends JToggleButton {
 
+    /** The strip is 33 wide at the reference's smallest font, 36 at the usual 13px. */
+    public static final int WIDTH = Ui.roomy(33);
+
     private final Icon mark;
 
     public VerticalTab(String text) { this(text, null); }
@@ -28,8 +31,8 @@ public final class VerticalTab extends JToggleButton {
     /** 16 above the mark, the mark in a 16px box, 15 to the label, 27 beneath it, then a hairline. */
     @Override public Dimension getPreferredSize() {
         FontMetrics fm = getFontMetrics(getFont());
-        int h = (mark == null ? 14 : 16 + 16 + 15) + fm.stringWidth(getText()) + 25 + 1;
-        return new Dimension(33, h);
+        int h = (mark == null ? 14 : 16 + 16 + Ui.fontGrowth() + 15) + fm.stringWidth(getText()) + 25 + 1;
+        return new Dimension(WIDTH, h);
     }
     @Override public Dimension getMaximumSize() { return getPreferredSize(); }
     @Override protected void paintComponent(Graphics g) {
@@ -41,8 +44,9 @@ public final class VerticalTab extends JToggleButton {
         g2.fillRect(0, h, w, 1);
         int top = 14;
         if (mark != null) {
-            mark.paintIcon(this, g2, (w - mark.getIconWidth()) / 2, 16 + (16 - mark.getIconHeight()) / 2);
-            top = 16 + 16 + 15;
+            int box = 16 + Ui.fontGrowth();
+            mark.paintIcon(this, g2, (w - mark.getIconWidth()) / 2, 16 + (box - mark.getIconHeight()) / 2);
+            top = 16 + box + 15;
         }
         g2.setColor(Theme.TEXT);
         g2.setFont(getFont());

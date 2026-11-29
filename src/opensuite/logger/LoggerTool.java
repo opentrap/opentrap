@@ -71,8 +71,8 @@ public class LoggerTool implements ToolModule {
                 "Logger", JOptionPane.INFORMATION_MESSAGE));
         // Measured from the reference: the bars are 22px tall, the first 10px under the tab strip.
         logging.setBorder(Ui.pad(0, 2, 0, 6));
-        help.setPreferredSize(new Dimension(help.getPreferredSize().width, 22));
-        logging.setPreferredSize(new Dimension(logging.getPreferredSize().width, 22));
+        help.setPreferredSize(new Dimension(help.getPreferredSize().width, Ui.tall(22)));
+        logging.setPreferredSize(new Dimension(logging.getPreferredSize().width, Ui.tall(22)));
         JPanel captureBar = Ui.filterBar(capture, logging, help);
         captureBar.setBorder(Ui.pad(10, 10, 5, 3));
 

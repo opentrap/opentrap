@@ -90,7 +90,7 @@ public final class SuitePages {
             try { Desktop.getDesktop().browse(java.net.URI.create(opensuite.ui.Unbuilt.PROJECT_URL + page)); } catch (Exception ignore) { }
         });
         JComboBox<String> channel = SettingsPage.combo(s, "updates.channel", new String[]{"Stable", "Early Adopter"}, "Stable");
-        channel.setPreferredSize(new Dimension(106, 22));
+        Ui.sized(channel, 106);
         JLabel channelLabel = opensuite.ui.Sections.caption("Channel:");
         channelLabel.setPreferredSize(new Dimension(61, 18));
         // There is no installer build that updates itself, so as in the reference outside one, the box is off.
@@ -113,11 +113,11 @@ public final class SuitePages {
         JTextField debugId = Ui.field(id);
         debugId.setEditable(false);
         JButton copy = Ui.button("Copy");
-        copy.setPreferredSize(new Dimension(73, 22));
+        Ui.sized(copy, 73);
         copy.addActionListener(e -> Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new java.awt.datatransfer.StringSelection(debugId.getText()), null));
         JButton email = Ui.button("Email support to report a bug");
         email.addActionListener(e -> opensuite.ui.Unbuilt.openProject(email));
-        debugId.setPreferredSize(new Dimension(264, 22));
+        Ui.sized(debugId, 264);
         JComponent[] logDir = SettingsPage.path(s, "perf.logDir", System.getProperty("user.home") + "/.opensuite/logs", true, "Choose folder ...", 315);
         // Open Suite has nowhere to send feedback to and never sends any: the box is there, and stays off.
         JCheckBox submit = Ui.check("Automatically submit feedback about Open Suite's performance", false);
@@ -140,7 +140,7 @@ public final class SuitePages {
         int half = opensuite.core.Launch.halfOfSystemMemoryMb();
         JRadioButton[] r = SettingsPage.radios(s, "perf.memory.mode", "half", new String[]{"half", "custom"}, "Set to half of system memory", "Set custom value:");
         JTextField custom = SettingsPage.number(s, "perf.memory.mb", half, 8);
-        custom.setPreferredSize(new Dimension(93, 22));
+        Ui.sized(custom, 93);
         Runnable show = () -> custom.setEnabled(r[1].isSelected());
         for (JRadioButton b : r) b.addItemListener(e -> show.run());
         show.run();

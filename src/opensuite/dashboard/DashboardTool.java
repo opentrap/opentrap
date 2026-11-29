@@ -363,7 +363,7 @@ public class DashboardTool implements ToolModule {
         fl.add(filterBtn);
         fl.add(Box.createHorizontalStrut(9));
         fl.add(chevron);
-        fl.add(Box.createRigidArea(new Dimension(0, 22)));
+        fl.add(Box.createRigidArea(new Dimension(0, Ui.tall(22))));
         filterRow.add(fl, BorderLayout.WEST);
         filterRow.add(searchField, BorderLayout.EAST);
 

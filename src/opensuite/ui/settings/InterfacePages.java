@@ -123,7 +123,7 @@ public final class InterfacePages {
         font.setEditable(false);
         font.setFocusable(false);
         font.setHorizontalAlignment(SwingConstants.CENTER);
-        font.setPreferredSize(new Dimension(314, 22));
+        Ui.sized(font, 314);
         JPanel fontRow = new JPanel();
         fontRow.setLayout(new BoxLayout(fontRow, BoxLayout.X_AXIS));
         fontRow.setOpaque(false);
@@ -142,7 +142,7 @@ public final class InterfacePages {
         });
         JLabel fontLabel = opensuite.ui.Sections.caption("Font:");
         for (Component c : new Component[] { fontLabel, Box.createHorizontalStrut(5), font, Box.createHorizontalStrut(5), change }) fontRow.add(c);
-        fontRow.setPreferredSize(new Dimension(fontLabel.getPreferredSize().width + 10 + 314 + change.getPreferredSize().width, 22));
+        fontRow.setPreferredSize(new Dimension(fontLabel.getPreferredSize().width + 10 + 314 + change.getPreferredSize().width, Ui.tall(22)));
         p.block("HTTP message display", SettingsPage.Kind.USER,
                 "Use these settings to control how HTTP messages are displayed.",
                 () -> SettingsPage.clearPrefix(s, "editor.display."),
@@ -228,7 +228,7 @@ public final class InterfacePages {
             if (opensuite.ui.UiScale.relaunchWith(opensuite.ui.UiScale.desired(), opensuite.ui.Main.launchArgs)) System.exit(0);
         };
         light.addItemListener(theme); dark.addItemListener(theme);
-        fontSize.setPreferredSize(new Dimension(72, 22));
+        Ui.sized(fontSize, 72);
         light.setBorder(Ui.pad(0, 2, 0, 0));
         dark.setBorder(Ui.pad(0, 2, 0, 0));
         JLabel themeLabel = opensuite.ui.Sections.caption("Theme:");
@@ -248,7 +248,7 @@ public final class InterfacePages {
         JCheckBox systemDpi = Ui.check("Use system DPI settings", false);
         JComboBox<String> factor = Ui.combo(new String[]{"1.0", "1.25", "1.5", "1.75", "2.0", "2.5", "3.0"});
         factor.setSelectedItem(String.valueOf(opensuite.ui.UiScale.desired()));
-        factor.setPreferredSize(new Dimension(72, 22));
+        Ui.sized(factor, 72);
         JLabel factorLabel = opensuite.ui.Sections.caption("Scale factor:");
         Runnable enable = () -> {
             systemDpi.setEnabled(configure.isSelected());

@@ -30,9 +30,9 @@ public final class ToolPages {
         String def = opensuite.proxy.BrowserFlags.defaultDataFolder(), logDef = opensuite.proxy.BrowserFlags.defaultLogFolder();
         JComponent[] data = SettingsPage.path(s, "browser.dataFolder", def, true, "Select folder ...", 364);
         JComponent[] log = SettingsPage.path(s, "browser.logFolder", logDef, true, "Select folder ...", 364);
-        for (JComponent[] row : new JComponent[][]{data, log}) row[1].setPreferredSize(new Dimension(124, 22));
+        for (JComponent[] row : new JComponent[][]{data, log}) Ui.sized(row[1], 124);
         JButton clear = clearButton(s);
-        clear.setPreferredSize(new Dimension(87, 22));
+        Ui.sized(clear, 87);
         p.block("Browser data", SettingsPage.Kind.USER,
                 "Use this setting to control the storage of settings and history for Open Suite's browser. If you deselect this setting, you stop "
               + "storing browser data, but any past data is retained.",

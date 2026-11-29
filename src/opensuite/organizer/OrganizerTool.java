@@ -154,7 +154,7 @@ public class OrganizerTool implements ToolModule {
         add.setIcon(Glyphs.trimmed(Glyphs.plus(15, Theme.TEXT)));
         add.setIconTextGap(11);
         add.setBorder(Ui.pad(0, 0, 0, 0));
-        add.setPreferredSize(new Dimension(81, 22));
+        Ui.sized(add, 81);
         add.addActionListener(e -> {
             String name = JOptionPane.showInputDialog(collectionList, "Collection name:", "New collection",
                     JOptionPane.PLAIN_MESSAGE);
@@ -218,10 +218,10 @@ public class OrganizerTool implements ToolModule {
         JPanel row = new JPanel(new BorderLayout());
         row.setOpaque(false);
         row.add(Ui.heading("Collections"), BorderLayout.WEST);
-        row.setPreferredSize(new Dimension(10, 22));
+        Ui.sized(row, 10);
         row.add(add, BorderLayout.EAST);
         collectionSearch.setColumns(0);
-        collectionSearch.setPreferredSize(new Dimension(10, 22));
+        Ui.sized(collectionSearch, 10);
         head.add(row, BorderLayout.NORTH);
         head.add(collectionSearch, BorderLayout.CENTER);
 

@@ -31,7 +31,7 @@ public final class SidePanel {
         right.add(Box.createHorizontalStrut(6));
         JButton close = Glyphs.button(Glyphs.cross(19, Theme.TEXT), "Close this panel", onClose);
         close.setBorder(BorderFactory.createEmptyBorder());
-        close.setPreferredSize(new Dimension(27, 22));
+        Ui.sized(close, 27);
         right.add(close);
         JPanel wrap = new JPanel(new GridBagLayout());
         wrap.setOpaque(false);
@@ -47,7 +47,7 @@ public final class SidePanel {
         JPanel cell = new JPanel(new GridBagLayout());
         cell.setOpaque(false);
         cell.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.BORDER));
-        cell.setPreferredSize(new Dimension(33, 38));
+        cell.setPreferredSize(new Dimension(VerticalTab.WIDTH, 38));
         cell.add(b);
         return cell;
     }

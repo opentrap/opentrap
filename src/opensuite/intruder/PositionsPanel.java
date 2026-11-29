@@ -86,7 +86,7 @@ public class PositionsPanel extends JPanel {
         start.setIconTextGap(10);
         start.setHorizontalAlignment(SwingConstants.LEFT);
         start.setBorder(BorderFactory.createEmptyBorder(3, 11, 3, 10));
-        start.setPreferredSize(new Dimension(124, 22));
+        Ui.sized(start, 124);
         JButton attackHelp = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.help(21, opensuite.ui.Theme.TEXT), "Intruder", null);
         attackHelp.setBorder(null);
         attackHelp.addActionListener(e -> JOptionPane.showMessageDialog(this,
@@ -108,7 +108,7 @@ public class PositionsPanel extends JPanel {
         JPanel posRow = band(new FlowLayout(FlowLayout.LEFT, 0, 0));
         posRow.setBorder(Ui.pad(ROW_PAD, 15, ROW_PAD, 15));
         JLabel posLabelHead = Ui.label("Positions");
-        posLabelHead.setPreferredSize(new Dimension(posLabelHead.getPreferredSize().width, 22));
+        posLabelHead.setPreferredSize(new Dimension(posLabelHead.getPreferredSize().width, Ui.tall(22)));
         posRow.add(posLabelHead);
         posRow.add(Box.createHorizontalStrut(10));
         posRow.add(addMark);
@@ -120,7 +120,7 @@ public class PositionsPanel extends JPanel {
         targetSlot.setOpaque(true);
         targetSlot.setBackground(opensuite.ui.Theme.CONTENT);
         targetSlot.setBorder(Ui.pad(ROW_PAD, 15, ROW_PAD, 15));
-        targetSlot.setPreferredSize(new Dimension(10, 52));
+        targetSlot.setPreferredSize(new Dimension(10, Ui.tall(52)));
         JPanel header = Ui.vbox(attackRow, rule(), targetSlot, rule(), posRow, rule());
 
         // The editor footer, as in the reference: help, settings, the match
@@ -299,7 +299,7 @@ public class PositionsPanel extends JPanel {
         p.setOpaque(true);
         p.setBackground(opensuite.ui.Theme.CONTENT);
         p.setBorder(Ui.pad(ROW_PAD, 15, ROW_PAD, 15));
-        p.setPreferredSize(new Dimension(10, 52));
+        p.setPreferredSize(new Dimension(10, Ui.tall(52)));
         return p;
     }
 

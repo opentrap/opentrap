@@ -106,7 +106,7 @@ public final class InstalledPanel extends JPanel {
             public void changedUpdate(javax.swing.event.DocumentEvent e) { go(); }
         });
         find.setColumns(0);
-        find.setPreferredSize(new Dimension(233, 22));
+        Ui.sized(find, 233);
         JButton help = Ui.helpButton("Extensions",
                 "An extension is a jar whose classes implement the suite's tool-module contract. "
                 + "Loading one runs its entry point and adds whatever tabs and menus it declares.");
@@ -124,7 +124,7 @@ public final class InstalledPanel extends JPanel {
         blurb.setBorder(Ui.pad(0, 0, 9, 0));
         blurbRow.add(blurb, BorderLayout.CENTER);
         blurbRow.add(find, BorderLayout.EAST);
-        blurbRow.setPreferredSize(new Dimension(10, 22));
+        Ui.sized(blurbRow, 10);
 
         for (JButton b : new JButton[] { add, remove, up, down }) b.setBorder(Ui.pad(0, 0, 0, 0));
         JPanel buttons = new JPanel(new GridLayout(4, 1, 0, 5));

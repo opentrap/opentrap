@@ -213,7 +213,7 @@ public class CollaboratorTool implements ToolModule {
         bar.add(count);
         bar.add(copy);
         bar.add(includeLocation);
-        bar.add(new JSeparator(SwingConstants.VERTICAL) {{ setPreferredSize(new Dimension(1, 22)); }});
+        bar.add(new JSeparator(SwingConstants.VERTICAL) {{ setPreferredSize(new Dimension(1, Ui.tall(22))); }});
         bar.add(pollNow);
         bar.add(auto);
         statusLabel.setForeground(Theme.MUTED);

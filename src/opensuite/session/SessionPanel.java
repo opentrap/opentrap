@@ -103,7 +103,7 @@ public class SessionPanel extends SettingsPage {
 
     /** The six buttons that stand beside a rule or macro table, 95px wide. */
     private static JPanel sixButtons(JButton... buttons) {
-        for (JButton b : buttons) b.setPreferredSize(new Dimension(95, 22));
+        for (JButton b : buttons) Ui.sized(b, 95);
         return Ui.buttonColumn(buttons);
     }
 

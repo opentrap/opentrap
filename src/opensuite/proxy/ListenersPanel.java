@@ -42,7 +42,7 @@ public class ListenersPanel extends JPanel {
                 if (e.getClickCount() == 2 && table.columnAtPoint(e.getPoint()) != 0) editSelected();
             }
         });
-        for (JButton b : new JButton[]{ add, edit, remove }) b.setPreferredSize(new Dimension(87, 22));
+        Ui.sizedAlike(87, add, edit, remove);
 
         JButton importExport = Ui.button("Import / export CA certificate",
                 "save this installation's CA certificate, or adopt one");
@@ -50,8 +50,8 @@ public class ListenersPanel extends JPanel {
                 "replace the CA certificate; every client that trusted the old one must trust the new one");
         importExport.addActionListener(e -> CertificateActions.importExport(this, ctx, server));
         regenerate.addActionListener(e -> CertificateActions.regenerate(this, ctx, server));
-        importExport.setPreferredSize(new Dimension(208, 22));
-        regenerate.setPreferredSize(new Dimension(187, 22));
+        Ui.sized(importExport, 208);
+        Ui.sized(regenerate, 187);
         JPanel caRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         caRow.setOpaque(false);
         caRow.add(importExport);

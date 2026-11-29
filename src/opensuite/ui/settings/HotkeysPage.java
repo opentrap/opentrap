@@ -36,7 +36,7 @@ public final class HotkeysPage extends SettingsPage {
     public HotkeysPage(Settings s) {
         this.s = s;
         JTextField search = Ui.searchField(20);
-        search.setPreferredSize(new Dimension(233, 22));
+        Ui.sized(search, 233);
         search.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
             public void insertUpdate(javax.swing.event.DocumentEvent e) { filter(search.getText()); }
             public void removeUpdate(javax.swing.event.DocumentEvent e) { filter(search.getText()); }
@@ -76,7 +76,7 @@ public final class HotkeysPage extends SettingsPage {
         JPanel searchBox = new JPanel(new BorderLayout());
         searchBox.setOpaque(false);
         searchBox.add(search, BorderLayout.CENTER);
-        searchBox.setPreferredSize(new Dimension(233, 22));
+        Ui.sized(searchBox, 233);
         block("Hotkeys", Kind.USER,
                 "Use these settings to configure hotkeys for common actions.",
                 () -> { clearPrefix(s, "hotkey."); model.fireTableDataChanged(); },

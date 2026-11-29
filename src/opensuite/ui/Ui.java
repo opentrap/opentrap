@@ -296,7 +296,7 @@ public final class Ui {
         JTextField f = natural(field(text, SHORT_COLUMNS));
         // 64px by 22, the reference's width for a count, a port or a timeout.
         f.setColumns(0);
-        f.setPreferredSize(new Dimension(64, 22));
+        Ui.sized(f, 64);
         return f;
     }
 
@@ -899,7 +899,7 @@ public final class Ui {
         });
         JPanel head = new JPanel(new BorderLayout());
         head.setOpaque(false);
-        head.setPreferredSize(new Dimension(10, 22));
+        Ui.sized(head, 10);
         head.add(heading, BorderLayout.WEST);
         head.add(fold, BorderLayout.EAST);
 
@@ -918,6 +918,31 @@ public final class Ui {
      * exactly what its text grows: a 22px field at 11px is 24px at 13px.
      */
     public static int tall(int at11) { return at11 + Theme.FONT_SIZE - Theme.DEFAULT_FONT_SIZE; }
+
+    /**
+     * Give a control the size it has at 11px, carried to the font in use: it is
+     * taller by the font's growth; a button or label is wider by what its own
+     * text has grown, a field or chooser in proportion.
+     */
+    public static void sized(JComponent c, int widthAt11) {
+        c.setPreferredSize(new Dimension(widthAt11 + widthGrowth(c, widthAt11), tall(22)));
+    }
+
+    /** The same for several buttons that share one width: all as wide as the one that grew most. */
+    public static void sizedAlike(int widthAt11, JComponent... cs) {
+        int grow = 0;
+        for (JComponent c : cs) grow = Math.max(grow, widthGrowth(c, widthAt11));
+        for (JComponent c : cs) c.setPreferredSize(new Dimension(widthAt11 + grow, tall(22)));
+    }
+
+    private static int widthGrowth(JComponent c, int widthAt11) {
+        if (fontGrowth() == 0) return 0;
+        String text = c instanceof AbstractButton b ? b.getText() : c instanceof JLabel l ? l.getText() : null;
+        if (c instanceof AbstractButton || c instanceof JLabel) {
+            return text == null || text.isEmpty() ? 0 : column(0, c.getFont(), text);
+        }
+        return Math.round((widthAt11 + 2) * Theme.FONT_SIZE / (float) Theme.DEFAULT_FONT_SIZE) - widthAt11;
+    }
 
     /** How many pixels larger the font is than the reference's smallest (11px). */
     public static int fontGrowth() { return Theme.FONT_SIZE - Theme.DEFAULT_FONT_SIZE; }

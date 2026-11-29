@@ -52,9 +52,9 @@ public class IssueDefinitionsPanel extends JPanel {
         JPanel head = new JPanel(null) {
             @Override public Dimension getPreferredSize() { return new Dimension(400, 69); }
             @Override public void doLayout() {
-                title.setBounds(10, 8, 400, 22);
+                title.setBounds(10, 8, 400, Ui.tall(22));
                 note.setBounds(10, 37, Math.max(0, getWidth() - 20), 18);
-                open.setBounds(getWidth() - 157, 10, 147, 22);
+                open.setBounds(getWidth() - 157, 10, 147, Ui.tall(22));
             }
         };
         head.setOpaque(false);

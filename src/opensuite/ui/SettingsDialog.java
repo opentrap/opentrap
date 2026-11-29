@@ -180,7 +180,7 @@ public final class SettingsDialog {
         JButton kebab = Glyphs.menuButton("Manage global settings", () -> manageMenu(d, ctx, built));
         kebab.setIcon(kebabIcon());
         kebab.setBorder(null);
-        kebab.setPreferredSize(new Dimension(11, 22));
+        Ui.sized(kebab, 11);
         JPanel manage = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         manage.setOpaque(false);
         manage.add(manageLabel);
@@ -247,7 +247,7 @@ public final class SettingsDialog {
                 JLabel part = new JLabel(parts[k]);
                 part.setFont(Ui.PLAIN);
                 part.setForeground(Theme.TEXT);
-                part.setPreferredSize(new Dimension(part.getPreferredSize().width, 22));
+                part.setPreferredSize(new Dimension(part.getPreferredSize().width, Ui.tall(22)));
                 crumb.add(part);
             }
             crumb.revalidate();
@@ -258,7 +258,7 @@ public final class SettingsDialog {
         // ---- left: search, pills, tree ----
         JTextField search = Ui.searchField(12);
         search.setColumns(0);
-        search.setPreferredSize(new Dimension(302, 22));
+        Ui.sized(search, 302);
         JToggleButton all = pill("All", true, 72), user = pill("User", false, 72), project = pill("Project", false, 82);
         ButtonGroup pills = new ButtonGroup();
         pills.add(all); pills.add(user); pills.add(project);
@@ -329,9 +329,9 @@ public final class SettingsDialog {
         pillRow.setOpaque(false);
         pillRow.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER));
         pillRow.setPreferredSize(new Dimension(10, 43));
-        all.setBounds(20, 10, 72, 22);
-        user.setBounds(98, 10, 72, 22);
-        project.setBounds(176, 10, 82, 22);
+        all.setBounds(20, 10, 72, Ui.tall(22));
+        user.setBounds(98, 10, 72, Ui.tall(22));
+        project.setBounds(176, 10, 82, Ui.tall(22));
         expand.setBounds(280, 14, 13, 15);
         collapse.setBounds(307, 14, 13, 15);
         for (JComponent c : new JComponent[] { all, user, project, expand, collapse }) pillRow.add(c);
@@ -542,7 +542,7 @@ public final class SettingsDialog {
         b.setFocusable(false);
         b.setContentAreaFilled(false);
         b.setBorder(null);
-        b.setPreferredSize(new Dimension(width, 22));
+        b.setPreferredSize(new Dimension(width, Ui.tall(22)));
         b.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
         return b;
     }
