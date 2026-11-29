@@ -14,7 +14,7 @@ title: Open Suite
     </div>
   </div>
   <div class="hshot">
-    <a class="shot" href="images/dashboard.png"><img src="images/dashboard.png" alt="Open Suite dashboard with a crawl and an audit finished and the live table of the most serious vulnerabilities found"></a>
+    <a class="shot" href="images/dashboard.png"><img src="images/dashboard.png" alt="Open Suite dashboard with a crawl and audit finished and the live table of the most serious vulnerabilities found"></a>
   </div>
 </div></section>
 
