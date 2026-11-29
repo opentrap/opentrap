@@ -46,9 +46,13 @@ public final class EmptyState {
 
     private static JPanel build(int drop, int buttonGap, Icon art, int artGap, String title, String text, int textWidth,
                                 Color bg, JButton... buttons) {
-        JLabel pic = new JLabel(art);
+        // As measured at the usual 13px: the title is in proportion to the font,
+        // the illustration an eighth larger, the paragraph 64px wider, and the
+        // gaps beneath the title as they were.
+        JLabel pic = new JLabel(scaled(art));
+        artGap += Ui.fontGrowth(); textWidth += 32 * Ui.fontGrowth();
         JLabel head = new JLabel(title);
-        head.setFont(Ui.HEADING.deriveFont(16f));
+        head.setFont(Ui.HEADING.deriveFont((float) Ui.em(16)));
         head.setForeground(Theme.TAB_TEXT_ON);
         // HTML gives a centred, wrapping paragraph at a fixed width; its "px"
         // are points, so the figure is scaled to land on screen pixels.
@@ -84,6 +88,25 @@ public final class EmptyState {
         wrap.setBackground(bg);
         wrap.add(col, new GridBagConstraints());
         return wrap;
+    }
+
+    /** An illustration drawn in proportion to the font in use. */
+    private static Icon scaled(Icon art) {
+        if (art == null || Ui.fontGrowth() == 0) return art;
+        double k = 1 + Ui.fontGrowth() / 16.0;
+        return new Icon() {
+            @Override public int getIconWidth() { return (int) Math.round(art.getIconWidth() * k); }
+            @Override public int getIconHeight() { return (int) Math.round(art.getIconHeight() * k); }
+            @Override public void paintIcon(Component c, Graphics g, int x, int y) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+                g2.translate(x, y);
+                g2.scale(k, k);
+                art.paintIcon(c, g2, 0, 0);
+                g2.dispose();
+            }
+        };
     }
 
     /** Open the project's documentation in the system browser. */

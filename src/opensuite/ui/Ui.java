@@ -540,10 +540,26 @@ public final class Ui {
         h.revalidate();
     }
 
+    /** A table heading row of the reference's fixed height at the larger font sizes. */
+    private static final class FixedHeader extends javax.swing.table.JTableHeader {
+        FixedHeader(javax.swing.table.TableColumnModel m) { super(m); }
+        @Override public Dimension getPreferredSize() {
+            Dimension d = super.getPreferredSize();
+            if (fontGrowth() > 0) d.height = 26;   // 25 and its rule, as measured at 13px
+            return d;
+        }
+    }
+
     /** Configure a table with the conventions used throughout the suite. */
     public static void styleTable(JTable t) {
         t.setFont(PLAIN);
         t.setRowHeight(Theme.FONT_SIZE + 7);   // 18px rows at the default size, as the reference
+        // The heading row is 25px at every font size (a sort arrow must not make it taller).
+        if (!(t.getTableHeader() instanceof FixedHeader) && t.getTableHeader() != null
+                && t.getTableHeader().getClass() == javax.swing.table.JTableHeader.class
+                && t.getTableHeader().getMouseListeners().length <= new javax.swing.table.JTableHeader().getMouseListeners().length) {
+            t.setTableHeader(new FixedHeader(t.getColumnModel()));
+        }
         t.getTableHeader().setFont(PLAIN);
         t.setDefaultRenderer(Boolean.class, new TickRenderer());
         // Column titles read with a leading capital, as in the reference.
@@ -1059,7 +1075,7 @@ public final class Ui {
         for (JComponent p : right) {
             c.gridx++;
             boolean field = p instanceof JTextField;
-            if (p instanceof JTextField f) { f.setColumns(0); f.setPreferredSize(new Dimension(233, f.getPreferredSize().height)); }
+            if (p instanceof JTextField f) { f.setColumns(0); f.setPreferredSize(new Dimension(233 + 25 * fontGrowth(), f.getPreferredSize().height)); }
             boolean last = p == right[right.length - 1];
             c.insets = new Insets(0, field || p instanceof JCheckBox ? 10 : p instanceof JButton ? (last ? -1 : 5) : 8, 0, 2);
             bar.add(p, c);

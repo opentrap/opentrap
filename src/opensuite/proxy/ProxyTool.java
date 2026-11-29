@@ -265,7 +265,9 @@ public class ProxyTool implements ToolModule {
         }
 
         /** Toolbar button height, measured from the reference frames. */
-        private static final int BUTTON_HEIGHT = 22;
+        private static final int BUTTON_HEIGHT = Ui.tall(22);
+        /** The three left-hand buttons: 158 wide at the smallest font, 181 at the usual 13px. */
+        private static final int BUTTON_WIDTH = 158 + Math.round(11.5f * Ui.fontGrowth());
         private final ProxyServer server;
         private final MessageEditor editor;
         private final JToggleButton toggle;
@@ -289,7 +291,7 @@ public class ProxyTool implements ToolModule {
             toggle.setSelectedIcon(switchIcon(true));
             toggle.setIconTextGap(8);
             toggle.setToolTipText("toggle message interception");
-            toggle.setPreferredSize(new Dimension(158, BUTTON_HEIGHT));
+            toggle.setPreferredSize(new Dimension(BUTTON_WIDTH, BUTTON_HEIGHT));
             forward = Ui.button("Forward", "forward the displayed message");
             forward.setFont(Ui.BOLD);
             forward.setIcon(opensuite.ui.Glyphs.arrow(14, Theme.ICON, 0));
@@ -324,9 +326,9 @@ public class ProxyTool implements ToolModule {
             left.setOpaque(false);
             left.add(toggle);
             left.add(Box.createHorizontalStrut(10));
-            left.add(splitButton(forward, forwardMenu, 158, true));
+            left.add(splitButton(forward, forwardMenu, BUTTON_WIDTH, true));
             left.add(Box.createHorizontalStrut(10));
-            left.add(splitButton(drop, dropMenu, 158, false));
+            left.add(splitButton(drop, dropMenu, BUTTON_WIDTH, false));
             left.add(Box.createHorizontalStrut(10));
             left.add(status);
             JButton openBrowser = Ui.button("Open browser",
@@ -335,7 +337,7 @@ public class ProxyTool implements ToolModule {
             openBrowser.setIcon(globeIcon());
             openBrowser.setIconTextGap(8);
             openBrowser.setBorder(Ui.pad(3, 11, 3, 21));   // the globe sits nearer the edge than a plain label would
-            openBrowser.setPreferredSize(new Dimension(134, BUTTON_HEIGHT));
+            openBrowser.setPreferredSize(new Dimension(Ui.column(134, openBrowser.getFont(), "Open browser"), BUTTON_HEIGHT));
             openBrowser.addActionListener(ev -> launchBrowser.run());
             JButton help = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.help(20, Theme.TEXT), "About interception", () -> JOptionPane.showMessageDialog(this,
                     "With interception on, each request and response from the browser is held here until you forward or drop it.\n"

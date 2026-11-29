@@ -27,7 +27,7 @@ public final class LayoutIcons {
     }
 
     private static final class Pill extends JComponent {
-        private static final int SEG = 24, H = 18;
+        private static final int SEG = 24 + Ui.fontGrowth(), H = 18 + Ui.fontGrowth();
         private final int[] marks;
         private int selected;
 

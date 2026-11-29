@@ -253,7 +253,7 @@ public class RepeaterTool implements ToolModule {
         private final JLabel versionChip = new JLabel("HTTP/1");
         /** The hairline before the protocol and the gaps round it; all hidden until the tab has a target. */
         private final JComponent versionBar = new JComponent() {
-            @Override public Dimension getPreferredSize() { return new Dimension(1, 23); }
+            @Override public Dimension getPreferredSize() { return new Dimension(1, Ui.tall(23)); }
             @Override protected void paintComponent(Graphics g) { g.setColor(Theme.BORDER); g.fillRect(0, 0, 1, getHeight()); }
         };
         private final Component versionGap = Box.createHorizontalStrut(11), versionGap2 = Box.createHorizontalStrut(10),
@@ -459,13 +459,13 @@ public class RepeaterTool implements ToolModule {
             gear.setFocusable(false);
             gear.setMargin(new Insets(0, 0, 0, 0));
             gear.setBorder(Ui.pad(0, 0, 0, 0));
-            gear.setPreferredSize(new Dimension(23, 23));
+            gear.setPreferredSize(new Dimension(Ui.tall(23), Ui.tall(23)));
             gear.addActionListener(e -> tabSettingsMenu().show(gear, 0, gear.getHeight()));
             modeCombo.setToolTipText("HTTP/1 is raw and byte-exact; HTTP/2 and auto use the JDK transport");
             go.setBorder(Ui.pad(0, 0, 0, 0));
             cancel.setBorder(Ui.pad(0, 0, 0, 0));
-            go.setPreferredSize(new Dimension(61, 23));
-            cancel.setPreferredSize(new Dimension(79, 23));
+            go.setPreferredSize(new Dimension(Ui.column(61, go.getFont(), "Send"), Ui.tall(23)));
+            cancel.setPreferredSize(new Dimension(Ui.column(79, cancel.getFont(), "Cancel"), Ui.tall(23)));
 
             JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
             left.setOpaque(false);
@@ -479,7 +479,7 @@ public class RepeaterTool implements ToolModule {
             left.add(Box.createHorizontalStrut(5));
             left.add(next);
             left.add(Box.createHorizontalStrut(10));
-            histLabel.setPreferredSize(new Dimension(60, 23));
+            histLabel.setPreferredSize(new Dimension(60, Ui.tall(23)));
             left.add(histLabel);
 
             targetLabel = Ui.bold("");
@@ -489,7 +489,7 @@ public class RepeaterTool implements ToolModule {
                   + "The arrows step through this tab's history; the pencil changes the target.", "Repeater", JOptionPane.INFORMATION_MESSAGE));
             JButton pencil = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.trimmed(opensuite.ui.Glyphs.pencil(25, Theme.TEXT)), "Configure target details", this::configureTarget);
             pencil.setBorder(null);
-            help.setIcon(opensuite.ui.Glyphs.help(21, Theme.TEXT));
+            help.setIcon(opensuite.ui.Glyphs.help(21 + Ui.fontGrowth() / 2, Theme.TEXT));
             help.setBorder(null);
             // The protocol the tab sends with, parted from the target by a hairline;
             // clicking it chooses another.
@@ -524,7 +524,7 @@ public class RepeaterTool implements ToolModule {
             right.add(tailGap);
             right.add(help);
             // Keeps the row 23px tall when the protocol and its hairline are hidden.
-            right.add(Box.createRigidArea(new Dimension(0, 23)));
+            right.add(Box.createRigidArea(new Dimension(0, Ui.tall(23))));
 
             // 42px of page colour over a hairline, the buttons 10px down.
             JPanel north = new JPanel(new BorderLayout());

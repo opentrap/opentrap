@@ -13,7 +13,7 @@ import java.awt.geom.RoundRectangle2D;
  * the two parts divided 28px in.
  */
 public final class SplitButton extends JComponent {
-    private static final int W = 45, H = 23, SPLIT = 28;
+    private static final int W = Ui.roomy(45), H = Ui.tall(23), SPLIT = 28 + Ui.fontGrowth();
     private final boolean forward;
     private Runnable action = () -> {};
     private Runnable menu = () -> {};

@@ -398,8 +398,31 @@ public final class Glyphs {
         });
     }
 
+    /**
+     * A mark as it is drawn at the font in use: an eighth larger at the usual
+     * 13px than at the reference's smallest size, as its own marks are.
+     */
+    public static Icon scaled(Icon icon) {
+        if (icon == null || Ui.fontGrowth() == 0) return icon;
+        final double k = 1 + Ui.fontGrowth() / 16.0;
+        return new Icon() {
+            @Override public int getIconWidth() { return (int) Math.round(icon.getIconWidth() * k); }
+            @Override public int getIconHeight() { return (int) Math.round(icon.getIconHeight() * k); }
+            @Override public void paintIcon(Component c, Graphics g, int x, int y) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+                g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+                g2.translate(x, y);
+                g2.scale(k, k);
+                icon.paintIcon(c, g2, 0, 0);
+                g2.dispose();
+            }
+        };
+    }
+
     public static JButton button(Icon icon, String tip, Runnable action) {
-        JButton b = new JButton(icon);
+        JButton b = new JButton(scaled(icon));
         b.setToolTipText(tip);
         b.setFocusable(false);
         b.setContentAreaFilled(false);

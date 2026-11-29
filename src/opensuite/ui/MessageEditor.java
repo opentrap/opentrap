@@ -280,7 +280,7 @@ public class MessageEditor extends JPanel {
         titleBar.add(titleLabel, BorderLayout.WEST);
         // One fixed height, so a request and a response heading line up even
         // when one of them carries a control.
-        titleBar.setPreferredSize(new Dimension(10, 40));
+        titleBar.setPreferredSize(new Dimension(10, Ui.roomy(40)));
         JPanel top = new JPanel(new BorderLayout());
         top.setBackground(Theme.CONTENT);
         top.add(titleBar, BorderLayout.NORTH);
@@ -408,16 +408,18 @@ public class MessageEditor extends JPanel {
             @Override protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                int x = (getWidth() - 18) / 2, y = (getHeight() - 18) / 2;
+                int box = 18 + Ui.fontGrowth();
+                int x = (getWidth() - box) / 2, y = (getHeight() - box) / 2;
                 if (isSelected()) {
                     g2.setColor(Theme.CONTROL);
-                    g2.fillRoundRect(x, y, 18, 18, 7, 7);
+                    g2.fillRoundRect(x, y, box, box, 7, 7);
                 }
-                Glyphs.wrap(14, isSelected() ? Color.WHITE : Theme.TEXT).paintIcon(this, g2, x + 2, y + 2);
+                Icon mark = Glyphs.scaled(Glyphs.wrap(14, isSelected() ? Color.WHITE : Theme.TEXT));
+                mark.paintIcon(this, g2, x + (box - mark.getIconWidth()) / 2, y + (box - mark.getIconHeight()) / 2);
                 g2.dispose();
             }
         };
-        Ui.sized(wrapToggle, 28);
+        wrapToggle.setPreferredSize(new Dimension(28 + Ui.fontGrowth(), Ui.tall(22)));
         wrapToggle.setToolTipText("Word wrap");
         wrapToggle.setFocusable(false);
         wrapToggle.setBorder(BorderFactory.createEmptyBorder());
@@ -447,7 +449,7 @@ public class MessageEditor extends JPanel {
     private static JButton cell(Icon icon, int width, String tip, Runnable action) {
         JButton b = Glyphs.button(icon, tip, action);
         b.setBorder(BorderFactory.createEmptyBorder());
-        b.setPreferredSize(new Dimension(width, Ui.tall(22)));
+        b.setPreferredSize(new Dimension(width + Ui.fontGrowth(), Ui.tall(22)));
         return b;
     }
 
@@ -507,7 +509,7 @@ public class MessageEditor extends JPanel {
 
     private JComponent buildRightDock() {
         flyout.setVisible(false);
-        flyout.setPreferredSize(new Dimension(314, 10));
+        flyout.setPreferredSize(new Dimension(314 + 15 * Ui.fontGrowth(), 10));   // 344 at 13px, as measured
         notesArea.setFont(Ui.MONO);
 
         inspectorBtn = new VerticalTab("Inspector", VerticalTab.inspectorMark());
@@ -575,7 +577,7 @@ public class MessageEditor extends JPanel {
         head.setBackground(Theme.BG);
         head.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER), Ui.pad(0, 10, 0, 4)));
-        head.setPreferredSize(new Dimension(10, 39));
+        head.setPreferredSize(new Dimension(10, Ui.roomy(39)));
         JLabel titleLabel = Ui.heading(title);
         head.add(titleLabel, BorderLayout.WEST);
         JButton close = headMark(Glyphs.cross(16, Theme.TEXT), "Close this panel", null);
@@ -583,7 +585,7 @@ public class MessageEditor extends JPanel {
         JPanel headRight = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         headRight.setOpaque(false);
         JComponent width = LayoutIcons.createPanelWidth(i -> {
-            flyout.setPreferredSize(new Dimension(i == 0 ? 240 : 314, 10));
+            flyout.setPreferredSize(new Dimension((i == 0 ? 240 : 314) + 15 * Ui.fontGrowth(), 10));
             flyout.revalidate();
             if (dock != null) dock.revalidate();
             revalidate();
@@ -612,7 +614,7 @@ public class MessageEditor extends JPanel {
     private static JButton headMark(Icon icon, String tip, Runnable action) {
         JButton b = Glyphs.button(icon, tip, action);
         b.setBorder(BorderFactory.createEmptyBorder());
-        Ui.sized(b, 27);
+        b.setPreferredSize(new Dimension(27 + Ui.fontGrowth(), Ui.tall(22)));
         return b;
     }
 
@@ -1678,7 +1680,7 @@ public class MessageEditor extends JPanel {
             header.setBackground(Theme.BG);
             header.setBorder(BorderFactory.createCompoundBorder(
                     BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER), Ui.pad(0, 10, 0, 7)));
-            header.setPreferredSize(new Dimension(10, 38));
+            header.setPreferredSize(new Dimension(10, Ui.tall(38)));
             header.add(title, BorderLayout.WEST);
             JPanel rightWrap = new JPanel(new GridBagLayout());
             rightWrap.setOpaque(false);
