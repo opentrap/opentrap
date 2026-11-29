@@ -137,6 +137,25 @@ public final class NetworkConfigTest {
             } finally { s.remove(NetworkConfig.TLS_VERIFY); NetworkConfig.bind(null); }
         });
 
+        Harness.test("a streaming response loses its chunk sizes unless asked to keep them", () -> {
+            String wire = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n3\r\nabc\r\n0\r\n\r\n";
+            Settings s = new Settings();
+            NetworkConfig.bind(s);
+            try {
+                byte[] stripped = unchecked(() -> HttpClient.readResponse(new java.io.ByteArrayInputStream(wire.getBytes(java.nio.charset.StandardCharsets.ISO_8859_1)), "GET", null, -1, new boolean[2], true));
+                HttpMessage plain = new HttpMessage(stripped);
+                Expect.equal(plain.bodyText(), "helloabc", "sizes gone");
+                Expect.isNull(plain.header("Transfer-Encoding"), "no longer chunked");
+                s.setBool("http.streaming.stripChunked", false);
+                byte[] kept = unchecked(() -> HttpClient.readResponse(new java.io.ByteArrayInputStream(wire.getBytes(java.nio.charset.StandardCharsets.ISO_8859_1)), "GET", null, -1, new boolean[2], true));
+                HttpMessage framed = new HttpMessage(kept);
+                Expect.equal(framed.bodyText(), "5\r\nhello\r\n3\r\nabc\r\n0\r\n\r\n", "as the server sent it");
+                Expect.equal(framed.header("Transfer-Encoding"), "chunked", "still chunked");
+            } finally {
+                NetworkConfig.bind(new Settings());
+            }
+        });
+
         Harness.test("a new request starts on HTTP/2 only when asked, over TLS, to a server that speaks it", () -> {
             Expect.equal(NetworkConfig.defaultMode(true, true, true), HttpMode.HTTP_2, "all three");
             Expect.equal(NetworkConfig.defaultMode(false, true, true), HttpMode.HTTP_1, "setting off");

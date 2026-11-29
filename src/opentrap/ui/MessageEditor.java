@@ -809,6 +809,8 @@ public class MessageEditor extends JPanel {
                 b -> SettingsDialog.open(SwingUtilities.getWindowAncestor(this), ctx, "User interface > Message editor"),
                 () -> highlightMatches(-1), () -> highlightMatches(1), counts);
         searchField.setToolTipText("search this message");
+        installHoverDecode(prettyPane);
+        installHoverDecode(rawArea);
 
         searchField.getDocument().addDocumentListener(new DocumentListener() {
             public void insertUpdate(DocumentEvent e)  { highlightMatches(0); }
@@ -828,6 +830,7 @@ public class MessageEditor extends JPanel {
         this.relatedRequest = related;
         loadActiveFromMessage();
         refreshViews();
+        SwingUtilities.invokeLater(this::scrollToFirstMatch);
     }
 
     /** Show a history entry's request: a copy of it, so edits never touch the record. */
@@ -1209,6 +1212,8 @@ public class MessageEditor extends JPanel {
         // A very large body is shown plain: colouring it walks every character
         // on the event thread and would freeze the interface.
         if (text.length() > MAX_DECORATE_CHARS) return;
+        // Settings > Message editor > HTTP message display: colouring can be switched off for either kind of message.
+        if (ctx != null && !ctx.settings().getBool((flags & REQUEST) != 0 ? "editor.display.highlightRequest" : "editor.display.highlightResponse", true)) return;
 
         int bodyStart = text.indexOf("\r\n\r\n");
         int sep = 4;
@@ -1440,20 +1445,22 @@ public class MessageEditor extends JPanel {
         String term = searchField.getText();
         if (term.isEmpty()) { matchLabel.setText("0 highlights"); return; }
 
-        String text = a.getText().toLowerCase(Locale.ROOT);
-        String want = term.toLowerCase(Locale.ROOT);
-        int count = 0;
+        // Settings > Message editor > Search: how the term is read.
+        boolean caseSensitive = ctx != null && ctx.settings().getBool("editor.search.caseSensitive", false);
+        boolean regex = ctx != null && ctx.settings().getBool("editor.search.regex", false);
+        String text;
+        try { text = a.getDocument().getText(0, a.getDocument().getLength()); }
+        catch (BadLocationException e) { text = a.getText(); }
+        List<int[]> found = findAll(text, term, caseSensitive, regex);
         List<Integer> positions = new ArrayList<>();
-        int i = text.indexOf(want);
-        while (i >= 0) {
-            positions.add(i);
-            try {
-                h.addHighlight(i, i + want.length(),
-                        new DefaultHighlighter.DefaultHighlightPainter(Theme.HIGHLIGHT));
-            } catch (BadLocationException ignored) {}
-            count++;
-            i = text.indexOf(want, i + 1);
+        java.util.Map<Integer, Integer> ends = new java.util.HashMap<>();
+        for (int[] m : found) {
+            positions.add(m[0]);
+            ends.put(m[0], m[1]);
+            try { h.addHighlight(m[0], m[1], new DefaultHighlighter.DefaultHighlightPainter(Theme.HIGHLIGHT)); }
+            catch (BadLocationException ignored) {}
         }
+        int count = found.size();
         matchLabel.setText(count + (count == 1 ? " highlight" : " highlights"));
 
         if (!positions.isEmpty() && direction != 0) {
@@ -1461,11 +1468,93 @@ public class MessageEditor extends JPanel {
             idx = (idx + direction + positions.size()) % positions.size();
             lastMatchPos = positions.get(idx);
             a.setCaretPosition(lastMatchPos);
-            a.select(lastMatchPos, lastMatchPos + want.length());
+            a.select(lastMatchPos, ends.get(lastMatchPos));
             a.requestFocusInWindow();
         } else if (!positions.isEmpty()) {
             lastMatchPos = positions.get(0);
         }
+    }
+
+    /** "Auto-scroll to match when text changes": bring the first match into view without taking the caret or the focus. */
+    private void scrollToFirstMatch() {
+        if (ctx == null || !ctx.settings().getBool("editor.search.autoScroll", false) || searchField.getText().isEmpty()) return;
+        highlightMatches(0);
+        if (lastMatchPos < 0) return;
+        JTextComponent a = activeText();
+        try {
+            java.awt.geom.Rectangle2D r = a.modelToView2D(Math.min(lastMatchPos, a.getDocument().getLength()));
+            if (r != null) a.scrollRectToVisible(r.getBounds());
+        } catch (BadLocationException ignored) {}
+    }
+
+    /** Every place the term is found, as start and end offsets. A pattern that will not compile, or matches nothing at all, finds nothing. */
+    static List<int[]> findAll(String text, String term, boolean caseSensitive, boolean regex) {
+        List<int[]> out = new ArrayList<>();
+        if (text == null || term == null || term.isEmpty()) return out;
+        if (regex) {
+            try {
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile(term, caseSensitive ? 0 : java.util.regex.Pattern.CASE_INSENSITIVE).matcher(text);
+                while (m.find()) {
+                    if (m.end() > m.start()) out.add(new int[]{ m.start(), m.end() });
+                    else if (m.end() >= text.length()) break;
+                    else m.region(m.end() + 1, text.length());
+                }
+            } catch (java.util.regex.PatternSyntaxException e) {
+                return out;
+            }
+            return out;
+        }
+        String hay = caseSensitive ? text : text.toLowerCase(Locale.ROOT);
+        String want = caseSensitive ? term : term.toLowerCase(Locale.ROOT);
+        for (int i = hay.indexOf(want); i >= 0; i = hay.indexOf(want, i + 1)) out.add(new int[]{ i, i + want.length() });
+        return out;
+    }
+
+    /**
+     * What a selection decodes to, for the tip shown when the pointer rests on
+     * it: URL encoding first, then HTML entities, then Base64 that comes out as
+     * readable text. Null when the selection is already plain.
+     */
+    static String hoverDecode(String selection) {
+        if (selection == null) return null;
+        String sel = selection.strip();
+        if (sel.length() < 3 || sel.length() > 4096) return null;
+        try {
+            if (sel.matches("(?s).*%[0-9A-Fa-f]{2}.*")) {
+                String d = Convert.urlDecode(sel);
+                if (!d.equals(sel)) return d;
+            }
+            if (sel.matches("(?s).*&(#\\d+|#[xX][0-9A-Fa-f]+|[A-Za-z]+);.*")) {
+                String d = Convert.htmlDecode(sel);
+                if (!d.equals(sel)) return d;
+            }
+            if (sel.length() >= 8 && sel.length() % 4 != 1 && sel.matches("[A-Za-z0-9+/_-]+={0,2}")) {
+                String d = sel.indexOf('-') >= 0 || sel.indexOf('_') >= 0 ? Convert.base64UrlDecode(sel) : Convert.base64Decode(sel);
+                if (!d.isEmpty() && d.chars().allMatch(c -> c == '\n' || c == '\r' || c == '\t' || (c >= 0x20 && c < 0x7F))) return d;
+            }
+        } catch (RuntimeException e) {
+            return null;
+        }
+        return null;
+    }
+
+    /** Show what the selection decodes to while the pointer is over it, unless Settings says to hide it. */
+    private void installHoverDecode(JTextComponent area) {
+        area.addMouseMotionListener(new java.awt.event.MouseMotionAdapter() {
+            @Override public void mouseMoved(java.awt.event.MouseEvent e) {
+                String tip = null;
+                boolean hidden = ctx != null && ctx.settings().getBool("editor.display.hideDecodedOnHover", false);
+                int from = area.getSelectionStart(), to = area.getSelectionEnd();
+                if (!hidden && to > from) {
+                    int at = area.viewToModel2D(e.getPoint());
+                    if (at >= from && at <= to) {
+                        String decoded = hoverDecode(area.getSelectedText());
+                        if (decoded != null) tip = "<html><b>Decoded:</b> " + Advisory.esc(Ui.truncate(decoded, 300)) + "</html>";
+                    }
+                }
+                if (!java.util.Objects.equals(tip, area.getToolTipText())) area.setToolTipText(tip);
+            }
+        });
     }
 
     // ---------------- inspector ----------------

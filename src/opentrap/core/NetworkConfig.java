@@ -259,6 +259,8 @@ public final class NetworkConfig {
     }
 
     public static boolean eventStreamsStream() { Settings s = settings; return s == null || s.getBool("http.streaming.eventStream", true); }
+    /** "Strip chunked encoding metadata in streaming responses": off keeps a stream's chunk sizes as the server sent them. */
+    public static boolean stripsChunked()      { Settings s = settings; return s == null || s.getBool("http.streaming.stripChunked", true); }
     public static boolean storesStreams()      { Settings s = settings; return s == null || s.getBool("http.streaming.store", true); }
     public static boolean understands100()     { Settings s = settings; return s == null || s.getBool("http.100.understand", true); }
     public static boolean removes100()         { Settings s = settings; return s != null && s.getBool("http.100.remove", false); }

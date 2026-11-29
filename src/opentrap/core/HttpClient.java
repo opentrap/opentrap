@@ -542,16 +542,19 @@ public class HttpClient {
         if (framed != null && framed.length > 1) framed[1] = endless;
 
         if (te != null && te.toLowerCase(Locale.ROOT).contains("chunked")) {
+            // A streaming response may keep its chunk framing, so each piece is seen as the server sent it.
+            boolean keepFraming = endless && !NetworkConfig.stripsChunked();
             while (true) {
                 String line = readLine(in);
                 if (line == null) break;
+                if (keepFraming) body.write(Bytes.bytes((line.endsWith("\r") ? line.substring(0, line.length() - 1) : line) + "\r\n"));
                 String sz = line.trim();
                 int semi = sz.indexOf(';');
                 if (semi >= 0) sz = sz.substring(0, semi);
                 int n;
                 try { n = Integer.parseInt(sz.trim(), 16); } catch (Exception e) { break; }
                 if (n < 0) break;
-                if (n == 0) { readLine(in); break; }
+                if (n == 0) { readLine(in); if (keepFraming) body.write(Bytes.bytes("\r\n")); break; }
                 // Never allocate from the server's chunk-size claim; stream the
                 // bytes that actually arrive through a small buffer.
                 int remaining = n;
@@ -564,7 +567,9 @@ public class HttpClient {
                 }
                 readLine(in);
                 if (!complete) break;
+                if (keepFraming) body.write(Bytes.bytes("\r\n"));
             }
+            if (keepFraming) return Bytes.concat(headBytes, body.toByteArray());
             byte[] merged = Bytes.concat(headBytes, body.toByteArray());
             HttpMessage m = new HttpMessage(merged);
             m.removeHeader("Transfer-Encoding");

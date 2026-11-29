@@ -46,10 +46,11 @@ public class IssueDefinitionsPanel extends JPanel {
         note.setForeground(Theme.TEXT);
         open.setIcon(globe());
         open.setIconTextGap(8);
+        open.setBorder(Ui.pad(3, 11, 3, 21));
         open.setEnabled(false);
         open.addActionListener(e -> openSelected());
         JPanel head = new JPanel(null) {
-            @Override public Dimension getPreferredSize() { return new Dimension(400, 68); }
+            @Override public Dimension getPreferredSize() { return new Dimension(400, 69); }
             @Override public void doLayout() {
                 title.setBounds(10, 8, 400, 22);
                 note.setBounds(10, 37, Math.max(0, getWidth() - 20), 18);
@@ -63,7 +64,7 @@ public class IssueDefinitionsPanel extends JPanel {
 
         table = new JTable(model);
         Ui.styleTable(table);
-        Ui.exactWidths(table, 306, 100, 100);
+        Ui.exactWidths(table, 307, 100, 101);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         javax.swing.table.TableRowSorter<Model> sorter = new javax.swing.table.TableRowSorter<>(model);
         // Severities sort by weight and type indexes by number, not as text.
@@ -76,7 +77,8 @@ public class IssueDefinitionsPanel extends JPanel {
         detail.setEditorKit(Theme.htmlKit());
         detail.setEditable(false);
         detail.setFont(Ui.PLAIN);
-        detail.setBorder(Ui.pad(8, 13, 8, 13));
+        detail.setBorder(Ui.pad(8, 14, 8, 13));
+        detail.setBackground(Theme.BG);
         detail.addHyperlinkListener(e -> {
             if (e.getEventType() == javax.swing.event.HyperlinkEvent.EventType.ACTIVATED && e.getURL() != null)
                 opentrap.ui.AboutDialog.open(e.getURL().toString());
@@ -86,6 +88,7 @@ public class IssueDefinitionsPanel extends JPanel {
         left.setBorder(BorderFactory.createEmptyBorder());
         right.setBorder(BorderFactory.createEmptyBorder());
         left.setMinimumSize(new Dimension(120, 60));
+        left.getVerticalScrollBar().setPreferredSize(new Dimension(8, 0));
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, left, right);
         split.setUI(new javax.swing.plaf.basic.BasicSplitPaneUI() {
             @Override public javax.swing.plaf.basic.BasicSplitPaneDivider createDefaultDivider() {
@@ -107,7 +110,7 @@ public class IssueDefinitionsPanel extends JPanel {
 
         JPanel body = new JPanel(new BorderLayout());
         body.setOpaque(false);
-        body.setBorder(BorderFactory.createCompoundBorder(Ui.pad(0, 10, 0, 10), BorderFactory.createMatteBorder(1, 1, 0, 1, Theme.BORDER)));
+        body.setBorder(BorderFactory.createCompoundBorder(Ui.pad(0, 10, 10, 10), BorderFactory.createMatteBorder(1, 1, 1, 1, Theme.BORDER)));
         body.add(split, BorderLayout.CENTER);
 
         add(head, BorderLayout.NORTH);
@@ -175,35 +178,39 @@ public class IssueDefinitionsPanel extends JPanel {
 
     private void openSelected() {
         Def d = selected();
-        if (d != null && number(d.id) > 0) opentrap.ui.AboutDialog.open(RULE_PAGE + number(d.id) + "/");
+        if (d != null && d.id.matches("\\d+")) opentrap.ui.AboutDialog.open(RULE_PAGE + number(d.id) + "/");
     }
 
     private void showDetail() {
         Def d = selected();
-        open.setEnabled(d != null && number(d.id) > 0);
+        open.setEnabled(d != null && d.id.matches("\\d+"));
         if (d == null) { detail.setText(""); return; }
         detail.setText(describe(d, model.severityOf(d)));
         detail.setCaretPosition(0);
     }
 
+    private static final int TITLE_GAP = 5, FIRST_GAP = 15, HEAD_GAP = 18, TEXT_GAP = 6;
+
     /** The definition as the right-hand pane shows it, in the reference's order of headings. */
     static String describe(Def d, String severity) {
-        StringBuilder b = new StringBuilder("<html><body style='font-family:sans-serif;font-size:10px'>");
-        b.append("<p style='font-size:12px;margin:6px 0 12px 0'><b>").append(esc(d.name)).append("</b></p>");
-        b.append("<p><b>Description</b></p><p>")
+        // Spacing measured from the reference: heading, then its text 27px on, the next heading 40px after that.
+        String h = "<p style='margin:" + HEAD_GAP + "px 0 0 0'><b>", t = "<p style='margin:" + TEXT_GAP + "px 0 0 0'>", l = "<ul style='margin:" + TEXT_GAP + "px 0 0 18px;padding:0'>";
+        StringBuilder b = new StringBuilder("<html><body style='font-family:sans-serif;font-size:10px;margin:0'>");
+        b.append("<p style='font-size:11px;margin:" + TITLE_GAP + "px 0 0 0'><b>").append(esc(d.name)).append("</b></p>");
+        b.append("<p style='margin:" + FIRST_GAP + "px 0 0 0'><b>").append("Description</b></p>").append(t)
          .append(d.type.equals("active")
                  ? "An active scan rule: the engine sends crafted requests to each insertion point and raises this issue when the response shows the flaw."
                  : "A passive scan rule: the engine raises this issue from traffic that has already passed through the proxy, without sending anything of its own.")
          .append("</p>");
-        b.append("<p><b>References</b></p><ul><li><a href='").append(RULE_PAGE).append(number(d.id)).append("/'>The scan engine's page for this rule</a></li></ul>");
+        b.append(h).append("References</b></p>").append(l).append("<li><a href='").append(RULE_PAGE).append(number(d.id)).append("/'>The scan engine's page for this rule</a></li></ul>");
         if (number(d.cwe) > 0 || number(d.wasc) > 0) {
-            b.append("<p><b>Vulnerability classifications</b></p><ul>");
+            b.append(h).append("Vulnerability classifications</b></p>").append(l);
             if (number(d.cwe) > 0) b.append("<li><a href='https://cwe.mitre.org/data/definitions/").append(number(d.cwe)).append(".html'>CWE-").append(number(d.cwe)).append("</a></li>");
             if (number(d.wasc) > 0) b.append("<li>WASC-").append(number(d.wasc)).append("</li>");
             b.append("</ul>");
         }
-        b.append("<p><b>Typical severity</b></p><p>").append(esc(severity)).append("</p>");
-        b.append("<p><b>Type index</b></p><p>").append(esc(d.id)).append("</p>");
+        b.append(h).append("Typical severity</b></p>").append(t).append(esc(severity)).append("</p>");
+        b.append(h).append("Type index</b></p>").append(t).append(esc(d.id)).append("</p>");
         return b.append("</body></html>").toString();
     }
 
