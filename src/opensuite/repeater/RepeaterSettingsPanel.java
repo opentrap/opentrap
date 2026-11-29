@@ -64,7 +64,7 @@ public class RepeaterSettingsPanel extends SettingsPage {
         JCheckBox protocol = check(s, REDIRECT_PROTOCOL, false, "Use selected protocol for cross-domain redirects");
         JLabel heading = Sections.caption("Follow redirects");
         int g = opensuite.ui.Ui.fontGrowth();
-        heading.setBorder(opensuite.ui.Ui.pad(2 + g / 2, 0, 0, 0));
+        heading.setBorder(opensuite.ui.Ui.pad(2, 0, g > 0 ? 1 : 0, 0));
         heading.setPreferredSize(new java.awt.Dimension(heading.getPreferredSize().width, 15 + g));
         block("Redirects", Kind.PROJECT,
                 "Use these settings to control how Repeater should handle redirection responses.",
@@ -75,6 +75,10 @@ public class RepeaterSettingsPanel extends SettingsPage {
                 Sections.gap(5), cookies, protocol);
 
         JTextField timeout = number(s, STREAM_TIMEOUT, 600, 6);
+        if (opensuite.ui.Ui.fontGrowth() > 0) {   // 80px wide at the usual 13px, as measured
+            timeout.setColumns(0);
+            timeout.setPreferredSize(new java.awt.Dimension(80, timeout.getPreferredSize().height));
+        }
         block("Streaming responses", Kind.PROJECT,
                 "Use this setting to control how long Repeater keeps a streaming connection open. To turn off the timeout, set it to 0.",
                 () -> { s.remove(STREAM_TIMEOUT); timeout.setText("600"); },

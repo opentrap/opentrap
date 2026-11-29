@@ -254,9 +254,13 @@ public class SettingsPage extends OptionsPage {
     }
 
     public static JPanel labelled(String label, Component... items) {
-        JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
+        // At the usual 13px the label stands at the left edge with the row's top, 11px from its field.
+        boolean big = Ui.fontGrowth() > 0;
+        JPanel p = new JPanel(big ? new FlowLayout(FlowLayout.LEFT, 0, 0) : new FlowLayout(FlowLayout.LEFT, 6, 2));
         p.setOpaque(false);
-        p.add(Ui.label(label));
+        JLabel l = Ui.label(label);
+        if (big) l.setBorder(Ui.pad(0, 0, 0, 10));
+        p.add(l);
         for (Component c : items) p.add(c);
         return p;
     }
