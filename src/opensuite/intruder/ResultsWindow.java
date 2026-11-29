@@ -66,8 +66,6 @@ public class ResultsWindow extends JFrame {
     private final JButton captureButton = Ui.filterButton();
     private final JButton viewButton = Ui.filterButton();
     private final JCheckBox applyCapture = Ui.switchBox("Apply capture filter", false);
-    private String captureText = "";
-    private String viewText = "";
 
     public ResultsWindow(SuiteContext ctx, int attackNumber, ResponseGrep grep, HttpService svc) {
         this(ctx, attackNumber + ". Intruder attack of " + (svc == null ? "" : svc.url()), grep.columnNames(), grep.columnClasses(), false);
@@ -103,8 +101,21 @@ public class ResultsWindow extends JFrame {
                 };
             }
         };
-        table = new JTable(model);
+        table = new JTable(model) {
+            /** A highlighted row keeps its colour under whatever the cell shows, unless it is the chosen row. */
+            @Override public Component prepareRenderer(javax.swing.table.TableCellRenderer renderer, int row, int column) {
+                Component c = super.prepareRenderer(renderer, row, column);
+                int at = convertRowIndexToModel(row);
+                Color tint = at < rows.size() ? highlights.get(rows.get(at).number()) : null;
+                if (tint != null && !isRowSelected(row)) { c.setBackground(tint); c.setForeground(Color.BLACK); }
+                return c;
+            }
+        };
         Ui.styleTable(table);
+        table.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override public void mousePressed(java.awt.event.MouseEvent e) { if (e.isPopupTrigger()) rowMenu(e); }
+            @Override public void mouseReleased(java.awt.event.MouseEvent e) { if (e.isPopupTrigger()) rowMenu(e); }
+        });
         // Figures stand at the left of their cells like everything else, and a
         // result that neither failed nor timed out leaves those cells empty.
         final javax.swing.table.TableCellRenderer plain = table.getDefaultRenderer(Object.class);
@@ -512,32 +523,28 @@ public class ResultsWindow extends JFrame {
         return m;
     }
 
-    /** Ask for the words a filter looks for; an empty answer clears it. */
+    private AttackFilter captureFilter = new AttackFilter();
+    private AttackFilter viewFilter = new AttackFilter();
+    /** The requests whose rows are highlighted, by number, with the colour of each. */
+    private final java.util.Map<Integer, Color> highlights = new java.util.HashMap<>();
+
+    /** Open the capture filter or the view filter and take up what is chosen there. */
     private void askFilter(boolean capture) {
-        Object typed = JOptionPane.showInputDialog(this,
-                capture ? "Keep only results whose payload, status or response contains:"
-                        : "Show only results that contain:",
-                capture ? "Capture filter" : "View filter", JOptionPane.PLAIN_MESSAGE, null, null,
-                capture ? captureText : viewText);
-        if (typed == null) return;
-        if (capture) captureText = typed.toString().trim();
-        else { viewText = typed.toString().trim(); applyFilter(viewText); }
+        AttackFilter chosen = AttackFilterDialog.ask(this, capture, capture ? captureFilter : viewFilter);
+        if (chosen == null) return;
+        if (capture) captureFilter = chosen;
+        else { viewFilter = chosen; applyViewFilter(); }
         describeFilters();
     }
 
     private void describeFilters() {
-        captureButton.setText("Capture filter: " + (captureText.isEmpty() ? "Capturing all items" : "Capturing items containing \"" + captureText + "\""));
-        viewButton.setText("View filter: " + (viewText.isEmpty() ? "Showing all items" : "Showing items containing \"" + viewText + "\""));
+        captureButton.setText("Capture filter: " + captureFilter.summary("Capturing all items"));
+        viewButton.setText("View filter: " + viewFilter.summary("Showing all items"));
     }
 
     /** Whether the capture filter, when it is applied, keeps this result. */
     private boolean captured(Result r) {
-        if (!applyCapture.isSelected() || captureText.isEmpty()) return true;
-        String want = captureText.toLowerCase();
-        if (r.payload() != null && r.payload().toLowerCase().contains(want)) return true;
-        if (String.valueOf(r.status()).contains(want)) return true;
-        return r.response() != null
-                && new String(r.response().raw(), java.nio.charset.StandardCharsets.ISO_8859_1).toLowerCase().contains(want);
+        return !applyCapture.isSelected() || captureFilter.accepts(r, "", false);
     }
 
     /** The progress line: thin, round-ended, filled as far as the attack has got. */
@@ -564,14 +571,62 @@ public class ResultsWindow extends JFrame {
     }
 
     @SuppressWarnings("unchecked")
-    private void applyFilter(String text) {
-        javax.swing.RowSorter<?> rs = table.getRowSorter();
-        if (!(rs instanceof javax.swing.table.TableRowSorter)) return;
-        javax.swing.table.TableRowSorter<javax.swing.table.TableModel> sorter =
-                (javax.swing.table.TableRowSorter<javax.swing.table.TableModel>) rs;
-        if (text == null || text.isEmpty()) { sorter.setRowFilter(null); return; }
-        try { sorter.setRowFilter(javax.swing.RowFilter.regexFilter("(?i)" + java.util.regex.Pattern.quote(text))); }
-        catch (Exception ex) { sorter.setRowFilter(null); }
+    /** Hide the rows the view filter does not want. */
+    private void applyViewFilter() {
+        if (!(table.getRowSorter() instanceof javax.swing.table.TableRowSorter<?> rs)) return;
+        @SuppressWarnings("unchecked")
+        javax.swing.table.TableRowSorter<javax.swing.table.TableModel> sorter = (javax.swing.table.TableRowSorter<javax.swing.table.TableModel>) rs;
+        final AttackFilter f = viewFilter;
+        if (f.all()) { sorter.setRowFilter(null); return; }
+        sorter.setRowFilter(new javax.swing.RowFilter<javax.swing.table.TableModel, Integer>() {
+            @Override public boolean include(Entry<? extends javax.swing.table.TableModel, ? extends Integer> e) {
+                int row = e.getIdentifier();
+                if (row < 0 || row >= rows.size()) return true;
+                Result r = rows.get(row);
+                Object comment = e.getValue(10);
+                return f.accepts(r, comment == null ? "" : comment.toString(), highlights.containsKey(r.number()));
+            }
+        });
+    }
+
+    /** The menu on a row: the colour it is picked out in, and its comment. */
+    private void rowMenu(java.awt.event.MouseEvent e) {
+        int view = table.rowAtPoint(e.getPoint());
+        if (view < 0) return;
+        if (!table.isRowSelected(view)) table.setRowSelectionInterval(view, view);
+        final int[] chosen = table.getSelectedRows();
+        JPopupMenu m = new JPopupMenu();
+        JMenu highlight = new JMenu("Highlight");
+        highlight.setFont(Ui.PLAIN);
+        for (String[] c : new String[][]{ { "", "None" }, { "#ff6b6b", "Red" }, { "#ffa94d", "Orange" }, { "#ffe066", "Yellow" },
+                { "#8ce99a", "Green" }, { "#66d9e8", "Cyan" }, { "#74c0fc", "Blue" }, { "#faa2c1", "Pink" }, { "#e599f7", "Magenta" },
+                { "#ced4da", "Grey" } }) {
+            JMenuItem mi = new JMenuItem(c[1]);
+            mi.setFont(Ui.PLAIN);
+            if (!c[0].isEmpty()) { mi.setOpaque(true); mi.setBackground(Color.decode(c[0])); mi.setForeground(Color.BLACK); }
+            mi.addActionListener(a -> {
+                for (int v : chosen) {
+                    int number = rows.get(table.convertRowIndexToModel(v)).number();
+                    if (c[0].isEmpty()) highlights.remove(number); else highlights.put(number, Color.decode(c[0]));
+                }
+                if (viewFilter.highlightedOnly) applyViewFilter();
+                table.repaint();
+            });
+            highlight.add(mi);
+        }
+        m.add(highlight);
+        JMenuItem comment = new JMenuItem("Add comment");
+        comment.setFont(Ui.PLAIN);
+        comment.addActionListener(a -> {
+            int row = table.convertRowIndexToModel(chosen[0]);
+            Object now = model.getValueAt(row, 10);
+            String typed = JOptionPane.showInputDialog(this, "Comment:", now == null ? "" : now.toString());
+            if (typed == null) return;
+            for (int v : chosen) model.setValueAt(typed, table.convertRowIndexToModel(v), 10);
+            if (viewFilter.notesOnly) applyViewFilter();
+        });
+        m.add(comment);
+        m.show(table, e.getX(), e.getY());
     }
 
     private void exportCsv() {

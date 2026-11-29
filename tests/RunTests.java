@@ -52,6 +52,7 @@ public final class RunTests {
         new opensuite.ui.PrettyPrintTest().run();
         new opensuite.target.LinkFinderTest().run();
         new opensuite.intruder.AttackFileTest().run();
+        new opensuite.intruder.AttackFilterTest().run();
         new opensuite.clickjack.ClickjackPocTest().run();
         new opensuite.engagement.SiteMapCompareTest().run();
         new opensuite.ui.TabbedPaneListenerTest().run();
