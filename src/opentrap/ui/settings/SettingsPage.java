@@ -183,6 +183,26 @@ public class SettingsPage extends OptionsPage {
     }
 
     /** A flow row of items with a leading label. */
+    /** Components on one line of the given height, centred on it, with gaps between: component, gap, component, ... */
+    public static JPanel line(int height, Object... parts) {
+        JPanel p = new JPanel();
+        p.setLayout(new BoxLayout(p, BoxLayout.X_AXIS));
+        p.setOpaque(false);
+        int width = 0;
+        for (Object o : parts) {
+            Component c = o instanceof Integer gap ? Box.createHorizontalStrut(gap) : (Component) o;
+            if (c instanceof JComponent jc) {
+                jc.setAlignmentY(Component.CENTER_ALIGNMENT);
+                // BoxLayout sizes by the minimum and maximum, which a set preferred size does not change.
+                if (jc.isPreferredSizeSet()) { jc.setMinimumSize(jc.getPreferredSize()); jc.setMaximumSize(jc.getPreferredSize()); }
+            }
+            width += c.getPreferredSize().width;
+            p.add(c);
+        }
+        p.setPreferredSize(new Dimension(width, height));
+        return p;
+    }
+
     /** A caption over a row of radios, as the side panel layouts are set out. */
     public static JPanel radioGroup(String caption, int between, JRadioButton[] radios) {
         JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));

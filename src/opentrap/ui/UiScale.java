@@ -75,6 +75,16 @@ public final class UiScale {
 
     static double clamp(double v) { return Math.max(MIN, Math.min(MAX, v)); }
 
+    /** Whether a scale has been chosen by hand, rather than left to the display. */
+    public static boolean hasSaved() {
+        try { return Preferences.userRoot().node(PREF_NODE).get(PREF_KEY, null) != null; } catch (Exception e) { return false; }
+    }
+
+    /** Forget a scale chosen by hand, so the next start fits the display again. */
+    public static void clearSaved() {
+        try { Preferences p = Preferences.userRoot().node(PREF_NODE); p.remove(PREF_KEY); p.flush(); } catch (Exception ignored) {}
+    }
+
     private static void save(double v) {
         try { Preferences.userRoot().node(PREF_NODE).put(PREF_KEY, String.valueOf(v)); }
         catch (Exception ignored) {}

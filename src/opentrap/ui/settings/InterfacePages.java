@@ -228,32 +228,83 @@ public final class InterfacePages {
             if (opentrap.ui.UiScale.relaunchWith(opentrap.ui.UiScale.desired(), opentrap.ui.Main.launchArgs)) System.exit(0);
         };
         light.addItemListener(theme); dark.addItemListener(theme);
+        fontSize.setPreferredSize(new Dimension(72, 22));
+        light.setBorder(Ui.pad(0, 2, 0, 0));
+        dark.setBorder(Ui.pad(0, 2, 0, 0));
+        JLabel themeLabel = opentrap.ui.Sections.caption("Theme:");
+        themeLabel.setPreferredSize(new Dimension(54, 18));
+        JPanel themeRow = SettingsPage.line(22, themeLabel, light, 30, dark);
+        themeRow.setBorder(Ui.pad(5, 0, 0, 0));
+        themeRow.setPreferredSize(new Dimension(themeRow.getPreferredSize().width, 25));
         p.block("Appearance", SettingsPage.Kind.USER,
-                "The interface font size and colour theme. Changing the theme restarts the app so every panel comes up consistent.",
+                "Use these settings to control the appearance of the user interface. Changing the theme restarts the app so every panel comes up consistent.",
                 () -> { s.set("ui.fontSize", String.valueOf(Theme.DEFAULT_FONT_SIZE)); },
-                SettingsPage.labelled("Font size:", fontSize),
-                SettingsPage.labelled("Theme:", light, dark));
+                SettingsPage.line(22, opentrap.ui.Sections.caption("Font size:"), 5, fontSize), themeRow);
         if (existingDisplay != null) p.addSection(existingDisplay);
-        JCheckBox configure = SettingsPage.check(s, "ui.scale.configure", true, "Configure scaling settings");
-        JCheckBox systemDpi = SettingsPage.check(s, "ui.scale.systemDpi", true, "Use system DPI settings");
-        JComboBox<String> factor = SettingsPage.combo(s, "ui.scale.factor", new String[]{"1.0", "1.25", "1.5", "1.75", "2.0", "2.5", "3.0"},
-                String.valueOf(opentrap.ui.UiScale.desired()));
+
+        // A scale chosen by hand is what "configure" means here; left alone, the scale fits the display.
+        boolean byHand = opentrap.ui.UiScale.hasSaved();
+        JCheckBox configure = Ui.check("Configure scaling settings", byHand);
+        JCheckBox systemDpi = Ui.check("Use system DPI settings", false);
+        JComboBox<String> factor = Ui.combo(new String[]{"1.0", "1.25", "1.5", "1.75", "2.0", "2.5", "3.0"});
+        factor.setSelectedItem(String.valueOf(opentrap.ui.UiScale.desired()));
+        factor.setPreferredSize(new Dimension(72, 22));
+        JLabel factorLabel = opentrap.ui.Sections.caption("Scale factor:");
+        Runnable enable = () -> {
+            systemDpi.setEnabled(configure.isSelected());
+            boolean manual = configure.isSelected() && !systemDpi.isSelected();
+            factor.setEnabled(manual);
+            factorLabel.setEnabled(manual);
+        };
+        enable.run();
+        configure.addActionListener(e -> {
+            // Ticked, it starts from the display's own scale; unticked, nothing is chosen by hand any more.
+            systemDpi.setSelected(configure.isSelected());
+            opentrap.ui.UiScale.clearSaved();
+            enable.run();
+        });
+        systemDpi.addActionListener(e -> {
+            if (systemDpi.isSelected()) opentrap.ui.UiScale.clearSaved();
+            enable.run();
+        });
         factor.addActionListener(e -> {
+            if (!factor.isEnabled()) return;
             try { opentrap.ui.UiScale.changeTo(Double.parseDouble(String.valueOf(factor.getSelectedItem())), opentrap.ui.Main.launchArgs); } catch (Exception ignore) { }
         });
+        JPanel factorRow = SettingsPage.line(22, factorLabel, 5, factor);
+        JComponent dpiRow = OptionsPage.indent(systemDpi, 32), factorIndented = OptionsPage.indent(factorRow, 30);
+        dpiRow.setBorder(BorderFactory.createCompoundBorder(Ui.pad(4, 0, 0, 0), dpiRow.getBorder()));
+        factorIndented.setBorder(BorderFactory.createCompoundBorder(Ui.pad(4, 0, 0, 0), factorIndented.getBorder()));
         p.block("Scaling", SettingsPage.Kind.USER,
-                "Scale the whole interface for high-density screens. Changing the scale factor restarts the app.",
-                () -> SettingsPage.clearPrefix(s, "ui.scale."),
-                configure, systemDpi, SettingsPage.labelled("Scale factor:", factor), Ui.note("Requires a restart to take effect."));
+                "Use these settings to control the appearance on high-resolution displays. Choosing a scale factor restarts the app.",
+                () -> { opentrap.ui.UiScale.clearSaved(); configure.setSelected(false); systemDpi.setSelected(false); enable.run(); },
+                configure, dpiRow, factorIndented);
         p.block("Title bar appearance", SettingsPage.Kind.USER,
-                "Draw the top-level menu inside the window's title bar, where the window manager allows it.",
+                "Choose whether the top-level menu is merged with your system's title bar. Disable this to use your operating system's window styling. Restart for any changes to take effect.",
                 () -> s.setBool("ui.mergeTitleBar", true),
                 SettingsPage.check(s, "ui.mergeTitleBar", true, "Merge top-level menu with system title bar"));
         JRadioButton[] zebra = SettingsPage.radios(s, "ui.zebra", "on", new String[]{"on", "off"}, "Zebra stripe", "No zebra stripe");
+        TablePreview striped = new TablePreview(true, zebra[0]), plain = new TablePreview(false, zebra[1]);
+        // Tables everywhere follow the choice at once.
+        java.awt.event.ItemListener restripe = e -> {
+            if (e.getStateChange() != java.awt.event.ItemEvent.SELECTED) return;
+            UIManager.put("Table.alternateRowColor", zebra[0].isSelected() ? new javax.swing.plaf.ColorUIResource(Theme.ACCENT_FAINT) : null);
+            for (Window w : Window.getWindows()) w.repaint();
+        };
+        zebra[0].addItemListener(restripe);
+        zebra[1].addItemListener(restripe);
+        JPanel previews = new JPanel(null);
+        previews.setOpaque(false);
+        previews.setPreferredSize(new Dimension(432, 124));
+        striped.setBounds(2, 2, 162, 89);
+        plain.setBounds(231, 2, 162, 89);
+        zebra[0].setBounds(2, 105, 200, 18);
+        zebra[1].setBounds(231, 105, 200, 18);
+        for (JComponent c : new JComponent[] { striped, plain, zebra[0], zebra[1] }) previews.add(c);
         p.block("Table appearance", SettingsPage.Kind.USER,
-                "Whether tables alternate row colours.",
-                () -> s.set("ui.zebra", "on"),
-                Ui.row(preview(true), preview(false)), Ui.row(zebra[0], Box.createHorizontalStrut(80), zebra[1]));
+                "Use this setting to control the interface and behaviour of your tables.",
+                () -> { s.set("ui.zebra", "on"); zebra[0].setSelected(true); },
+                previews);
         JRadioButton[] ev = SettingsPage.radios(s, "ui.issueEvidence", "grouped", new String[]{"grouped", "ungrouped"}, "Grouped evidence", "Ungrouped evidence");
         p.block("Issues", SettingsPage.Kind.USER,
                 "Control how the evidence for an issue is displayed: grouped by request, or one item per piece of evidence.",
@@ -268,16 +319,54 @@ public final class InterfacePages {
         return p;
     }
 
-    private static JComponent preview(boolean zebra) {
-        JPanel card = new JPanel(new GridLayout(4, 1));
-        card.setPreferredSize(new Dimension(150, 70));
-        card.setBorder(BorderFactory.createLineBorder(Theme.BORDER));
-        for (int i = 0; i < 4; i++) {
-            JPanel row = new JPanel();
-            row.setBackground(zebra && i % 2 == 1 ? Theme.SURFACE : Theme.BG);
-            card.add(row);
+    /**
+     * A corner of a table as a picture of one row style: striped or not. The
+     * one in force is framed in blue, and clicking either chooses it.
+     */
+    private static final class TablePreview extends JComponent {
+        private final boolean striped;
+        private final JRadioButton choice;
+        TablePreview(boolean striped, JRadioButton choice) {
+            this.striped = striped;
+            this.choice = choice;
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            addMouseListener(new java.awt.event.MouseAdapter() {
+                @Override public void mousePressed(java.awt.event.MouseEvent e) { if (!choice.isSelected()) choice.doClick(); }
+            });
+            choice.addItemListener(e -> { if (getParent() != null) getParent().repaint(); });
         }
-        return card;
+        @Override protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            int w = getWidth(), h = getHeight();
+            java.awt.geom.RoundRectangle2D card = new java.awt.geom.RoundRectangle2D.Float(1, 1, w - 2, h - 2, 8, 8);
+            g2.setColor(Theme.CONTROL_TINT);
+            g2.fill(card);
+            Shape before = g2.getClip();
+            g2.clip(card);
+            // The table's top-left corner: it runs off the card at the right and the bottom.
+            g2.setColor(Theme.CONTENT);
+            g2.fillRect(13, 12, w, h);
+            g2.setFont(Ui.PLAIN.deriveFont(13f));
+            FontMetrics fm = g2.getFontMetrics();
+            for (int r = 0; r < 3; r++) {
+                int y = 12 + r * 26;
+                if (striped && r == 1) { g2.setColor(Theme.dark ? Theme.BG : new Color(0xFA, 0xFA, 0xFA)); g2.fillRect(13, y, w, 26); }
+                g2.setColor(Theme.TEXT);
+                g2.drawString("Data", 23, y + (26 - fm.getHeight()) / 2 + fm.getAscent());
+            }
+            g2.setClip(before);
+            if (choice.isSelected()) {
+                g2.setColor(Theme.CONTROL);
+                g2.setStroke(new BasicStroke(2f));
+                g2.draw(new java.awt.geom.RoundRectangle2D.Float(1, 1, w - 2, h - 2, 8, 8));
+            } else {
+                g2.setColor(Theme.BORDER);
+                g2.draw(new java.awt.geom.RoundRectangle2D.Float(1.5f, 0.5f, w - 3, h - 1, 8, 8));
+            }
+            g2.dispose();
+        }
     }
 
     /** The reorderable list of title bar actions, with an add button and an X per row. */
