@@ -528,6 +528,13 @@ public final class Ui {
         sp.setOpaque(false);
         sp.getViewport().setOpaque(false);
         sp.getVerticalScrollBar().setUnitIncrement(16);
+        // One notch of the wheel moves a page of settings 25px at the usual 13px, as measured.
+        sp.setWheelScrollingEnabled(false);
+        sp.addMouseWheelListener(e -> {
+            JScrollBar bar = sp.getVerticalScrollBar();
+            if (!bar.isVisible()) return;
+            bar.setValue(bar.getValue() + (int) Math.round(e.getPreciseWheelRotation() * 25 * Theme.FONT_SIZE / 13.0));
+        });
         // A column opens at its top: text set inside it while it was hidden must not leave it part way down.
         sp.addHierarchyListener(e -> {
             if ((e.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) != 0 && sp.isShowing())
