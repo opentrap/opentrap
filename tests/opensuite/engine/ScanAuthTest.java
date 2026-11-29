@@ -162,6 +162,29 @@ public final class ScanAuthTest {
             Expect.isNull(LoginFlow.resolve(app, "/a/b", "http://app.test/z"), "another scheme is another service");
         });
 
+        Harness.test("an unpacked engine is replaced when its add-ons differ", () -> {
+            Expect.equal(ZapEngine.marker("2.17.0", "abc123"), "2.17.0 abc123", "version and contents");
+            Expect.isFalse("2.17.0".equals(ZapEngine.marker("2.17.0", "abc123")), "an older unpacking marked by version alone no longer matches");
+            Expect.equal(ZapEngine.marker("2.17.0", null), "2.17.0", "a build without a fingerprint");
+            Expect.isNull(ZapEngine.marker(null, "abc"), "no bundled engine");
+            try {
+                java.nio.file.Path d = java.nio.file.Files.createTempDirectory("engine-test");
+                java.nio.file.Files.createDirectories(d.resolve("plugin"));
+                java.nio.file.Files.createDirectories(d.resolve("db"));
+                java.nio.file.Files.writeString(d.resolve("zap-2.16.0.jar"), "old");
+                java.nio.file.Files.writeString(d.resolve("plugin/spider-release-0.1.zap"), "old");
+                java.nio.file.Files.writeString(d.resolve("db/keep.txt"), "kept");
+                java.nio.file.Files.writeString(d.resolve("README"), "kept");
+                ZapEngine.clearOld(d);
+                Expect.isFalse(java.nio.file.Files.exists(d.resolve("zap-2.16.0.jar")), "the old engine jar goes");
+                Expect.isFalse(java.nio.file.Files.exists(d.resolve("plugin/spider-release-0.1.zap")), "old add-ons go");
+                Expect.isTrue(java.nio.file.Files.exists(d.resolve("db/keep.txt")), "other folders stay");
+                Expect.isTrue(java.nio.file.Files.exists(d.resolve("README")), "other files stay");
+            } catch (java.io.IOException e) {
+                throw new RuntimeException(e);
+            }
+        });
+
         Harness.test("patterns handed to the engine match what they should", () -> {
             String site = SessionGuard.regex("https://app.test:8443");
             Expect.isTrue("https://app.test:8443/a?b=1".matches(site + "(/.*)?"), "a page of the site");

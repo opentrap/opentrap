@@ -55,6 +55,9 @@ if ls engine/zap-*.jar >/dev/null 2>&1; then
     fi
     ZV="$(ls engine/zap-*.jar | head -1 | sed -E 's#.*/zap-([0-9.]+)\.jar#\1#')"
     printf '%s' "$ZV" > build/opensuite/engine/VERSION
+    # What is in the engine, add-ons included: a copy unpacked from an earlier
+    # build is replaced when this differs, even if the engine version is the same.
+    ( cd engine && ls zap-*.jar plugin/*.zap | sort | sha256sum | cut -c1-16 ) > build/opensuite/engine/CONTENTS
     echo "  engine $ZV embedded ($(du -h build/opensuite/engine/engine.zip | cut -f1))"
 else
     echo "WARNING: no engine/ present. Run ./fetch-zap.sh first, or the release jar"

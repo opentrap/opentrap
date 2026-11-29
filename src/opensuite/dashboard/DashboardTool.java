@@ -1951,7 +1951,8 @@ public class DashboardTool implements ToolModule {
                 JLabel st = Ui.label(statusText(finished, crawl));
                 st.setIcon(statusIcon(task.state()));
                 st.setIconTextGap(5);
-                if (finished) st.setForeground(FINISHED_GREEN);
+                if (finished && task.note().isEmpty()) st.setForeground(FINISHED_GREEN);
+                st.setToolTipText(task.note().isEmpty() ? null : task.note());
                 stateRow.add(st);
             }
 
@@ -2002,6 +2003,8 @@ public class DashboardTool implements ToolModule {
                 if (task.state() != ScanTask.State.RUNNING || task == liveCrawl) return task.stateLabel();
                 return crawl ? "Crawling" : audit ? "Auditing" : task.stateLabel();
             }
+            // A scan that never ran says so, and why, where it would have said it finished.
+            if (!task.note().isEmpty()) return task.note();
             if (crawl) return "Crawl finished";
             if (!audit) return "Finished";
             if (task.title().startsWith("Passive scan")) return "Passive scan finished";
@@ -2695,6 +2698,7 @@ public class DashboardTool implements ToolModule {
                     guard.begin();
                 } catch (Exception ex) {
                     task.log("The scan was not started: " + ex.getMessage());
+                    task.setNote("Not started: " + ex.getMessage());
                     task.setState(opensuite.core.ScanTask.State.FINISHED);
                     ctx.taskChanged(task);
                     ctx.alert("scanner", "Scan " + task.number + " was not started: " + ex.getMessage());

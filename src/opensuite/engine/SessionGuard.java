@@ -139,7 +139,7 @@ public final class SessionGuard {
     /** Take the headers off the engine and stop watching. */
     public void end() {
         ended = true;
-        task.setNote("");
+        if (pausedHere) task.setNote("");
         Thread t = watcher;
         if (t != null) t.interrupt();
         synchronized (rules) {
@@ -150,12 +150,14 @@ public final class SessionGuard {
     }
 
     /** Rules left behind by a scan of this number in an engine that outlived it. */
-    private void clearStale() {
+    private void clearStale() throws Exception {
+        List<String> known;
         try {
-            for (String r : api.scanHeaderRules()) if (r != null && r.startsWith(rulePrefix)) api.removeScanHeader(r);
+            known = api.scanHeaderRules();
         } catch (Exception e) {
-            throw new IllegalStateException("the scan engine cannot add headers to its requests (" + e.getMessage() + ")");
+            throw new Exception("the scan engine did not answer when asked for its header rules (" + e.getMessage() + ")");
         }
+        for (String r : known) if (r != null && r.startsWith(rulePrefix)) api.removeScanHeader(r);
     }
 
     /** Give the engine the current headers, replacing the ones it had for this scan. */

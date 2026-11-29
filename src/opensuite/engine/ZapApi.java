@@ -246,6 +246,8 @@ public final class ZapApi {
         List<String> out = new java.util.ArrayList<>();
         JsonValue r = call("replacer", "view", "rules", null);
         JsonValue rules = r == null ? null : r.get("rules");
+        // An engine without the add-on answers with an error and no list.
+        if (rules == null) throw new Exception("this scan engine has no way to add headers to its requests");
         if (rules != null && rules.isArray()) for (JsonValue v : rules.asArray()) out.add(str(v, "description"));
         return out;
     }

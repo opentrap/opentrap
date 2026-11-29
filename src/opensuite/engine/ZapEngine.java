@@ -32,6 +32,7 @@ public final class ZapEngine {
 
     private static final String BUNDLE = "/opensuite/engine/engine.zip";
     private static final String BUNDLE_VERSION = "/opensuite/engine/VERSION";
+    private static final String BUNDLE_CONTENTS = "/opensuite/engine/CONTENTS";
 
     /**
      * The lifeline watchdog. Run as {@code /bin/sh -c WATCHDOG name <zap cmd...>}
@@ -107,6 +108,9 @@ public final class ZapEngine {
 
     /** Find an engine on disk, or note the one embedded in this jar, or null. */
     public static ZapEngine locate() {
+        // A build that carries its own engine runs that one: a copy unpacked by an
+        // earlier build is brought up to date first, never run as it was found.
+        if (ZapEngine.class.getResource(BUNDLE) != null) return new ZapEngine(null, true);
         for (String dir : candidateDirs()) {
             String j = findJar(dir);
             if (j != null) return new ZapEngine(j, false);
@@ -263,16 +267,49 @@ public final class ZapEngine {
      */
     private static synchronized String ensureExtracted() throws IOException {
         Path dir = extractDir();
-        String want = readResource(BUNDLE_VERSION);
+        String want = marker(readResource(BUNDLE_VERSION), readResource(BUNDLE_CONTENTS));
         String existing = findJar(dir.toString());
         if (existing != null && want != null && want.equals(readMarker(dir))) {
             return existing;   // already extracted and up to date
         }
+        clearOld(dir);
         extractZip(dir);
         if (want != null) Files.writeString(dir.resolve(".version"), want);
         String j = findJar(dir.toString());
         if (j == null) throw new IOException("Engine extraction produced no jar");
         return j;
+    }
+
+    /**
+     * What marks an unpacked engine as the one this build carries: the engine's
+     * version and a fingerprint of its add-ons, so that a build with the same
+     * engine but another set of add-ons unpacks afresh.
+     */
+    static String marker(String version, String contents) {
+        if (version == null) return null;
+        return contents == null || contents.isEmpty() ? version : version + " " + contents;
+    }
+
+    /**
+     * Take the engine's own files out of an earlier unpacking before the new
+     * ones go in, so two versions of the engine or of an add-on never sit side
+     * by side. Only the engine jar and the add-on and library folders go.
+     */
+    static void clearOld(Path dir) {
+        if (!Files.isDirectory(dir)) return;
+        try (var top = Files.list(dir)) {
+            for (Path p : top.toList()) {
+                String n = p.getFileName().toString();
+                if (Files.isRegularFile(p) && n.startsWith("zap-") && n.endsWith(".jar")) Files.deleteIfExists(p);
+                if (Files.isDirectory(p) && (n.equals("plugin") || n.equals("lib"))) {
+                    try (var inner = Files.list(p)) {
+                        for (Path f : inner.toList()) if (Files.isRegularFile(f)) Files.deleteIfExists(f);
+                    }
+                }
+            }
+        } catch (IOException e) {
+            Debug.log("could not clear the old engine: " + e);
+        }
     }
 
     private static void extractZip(Path dest) throws IOException {
