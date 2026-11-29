@@ -181,7 +181,7 @@ public class SequencerTool implements ToolModule {
             for (int row = 0; row < columns[col].length; row++) {
                 JCheckBox box = columns[col][row];
                 box.setBorder(Ui.pad(0, 2, 0, 0));
-                box.setPreferredSize(new Dimension(box.getPreferredSize().width, 20));
+                box.setPreferredSize(new Dimension(box.getPreferredSize().width, Ui.tall(20)));
                 gc.gridx = col;
                 gc.gridy = row;
                 gc.insets = new Insets(0, 0, row < columns[col].length - 1 ? 5 : 0, col == 0 ? 42 : 0);
@@ -220,7 +220,7 @@ public class SequencerTool implements ToolModule {
             width += c.getPreferredSize().width;
             p.add(c);
         }
-        p.setPreferredSize(new Dimension(width, height));
+        p.setPreferredSize(new Dimension(width, Ui.tall(height)));   // rows grow with the font
         return p;
     }
 

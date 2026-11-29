@@ -154,10 +154,16 @@ public final class KeyedTable extends JPanel {
 
     private void arrange() {
         removeAll();
+        // A table that is only read has no buttons beside it.
+        if (buttonList.isEmpty()) {
+            setLayout(new BorderLayout());
+            add(opensuite.ui.Sections.withArrow(scroll, width, height), BorderLayout.CENTER);
+            return;
+        }
         setLayout(new BorderLayout(gap, 0));
         JPanel column = new JPanel(new GridLayout(buttonList.size(), 1, 0, pitch - 22));
         column.setOpaque(false);
-        for (JButton b : buttonList) { b.setPreferredSize(new Dimension(buttonWidth, Ui.tall(22))); column.add(b); }
+        for (JButton b : buttonList) { b.setPreferredSize(new Dimension(buttonWidth + 4 * Ui.fontGrowth(), Ui.tall(22))); column.add(b); }
         JPanel top = new JPanel(new BorderLayout());
         top.setOpaque(false);
         top.add(column, BorderLayout.NORTH);

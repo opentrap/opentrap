@@ -227,20 +227,22 @@ public final class ProjectPages {
         SettingsPage p = new SettingsPage();
         String[] names = {"All tools:", "Proxy:", "Scanner:", "Intruder:", "Repeater:", "Sequencer:", "Extensions:"};
         String[] tools = opensuite.core.TrafficLog.TOOLS;
+        // Measured: the name column is 82 wide and the first tick column 84, 87 and 94 at the usual 13px.
+        int g = Ui.fontGrowth(), nameW = 82 + Math.round(2.5f * g), reqW = 84 + 5 * g, rowH = Ui.tall(18);
         java.util.List<JCheckBox> boxes = new java.util.ArrayList<>();
         java.util.List<Component> rows = new java.util.ArrayList<>();
         for (int i = 0; i < tools.length; i++) {
             JLabel label = opensuite.ui.Sections.caption(names[i]);
-            label.setPreferredSize(new Dimension(82, 18));
+            label.setPreferredSize(new Dimension(nameW, rowH));
             JCheckBox req = logBox(s, tools[i], false), resp = logBox(s, tools[i], true);
-            req.setPreferredSize(new Dimension(84, 18));
+            req.setPreferredSize(new Dimension(reqW, rowH));
             boxes.add(req); boxes.add(resp);
             JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
             row.setOpaque(false);
-            resp.setPreferredSize(new Dimension(resp.getPreferredSize().width, 18));
+            resp.setPreferredSize(new Dimension(resp.getPreferredSize().width, rowH));
             row.add(label); row.add(req); row.add(resp);
             row.setBorder(Ui.pad(1, 0, 0, 0));   // FlowLayout centres its row, so 1 above is 1 below as well
-            row.setPreferredSize(new Dimension(82 + 84 + resp.getPreferredSize().width, 20));
+            row.setPreferredSize(new Dimension(nameW + reqW + resp.getPreferredSize().width, rowH + 2));
             rows.add(row);
             if (i == 0) rows.add(opensuite.ui.Sections.gap(0));   // "All tools" stands apart from the tools themselves
         }

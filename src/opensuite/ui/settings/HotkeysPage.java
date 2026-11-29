@@ -45,9 +45,8 @@ public final class HotkeysPage extends SettingsPage {
 
         JTable t = new JTable(model);
         Ui.styleTable(t);
-        t.putClientProperty(Ui.KEEP_WIDTHS, Boolean.TRUE);
         t.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        Ui.exactWidths(t, 387, 208, 208);
+        Ui.proportionalWidths(t, 490, 248, 255);
         t.getColumnModel().getColumn(0).setCellRenderer(new DefaultTableCellRenderer() {
             @Override public Component getTableCellRendererComponent(JTable tb, Object v, boolean sel, boolean focus, int row, int col) {
                 super.getTableCellRendererComponent(tb, v, sel, focus, row, col);
@@ -68,7 +67,8 @@ public final class HotkeysPage extends SettingsPage {
             @Override public void actionPerformed(java.awt.event.ActionEvent e) { int r = t.getSelectedRow(); if (r >= 0) edit(shown.get(r)); }
         });
         JScrollPane sp = Ui.scroll(t);
-        sp.setPreferredSize(new Dimension(815, 475));
+        // The table spans the page: 815 by 475 at the smallest font, 993 by 529 at the usual 13px.
+        sp.setPreferredSize(new Dimension(815 + 89 * Ui.fontGrowth(), 475 + 27 * Ui.fontGrowth()));
 
         JTextArea note = Sections.text("Select an action and double-click it to change its hotkey. All hotkeys must use the Control key "
                 + "(or the Command key on a Mac), and may also use modifiers such as Shift.");

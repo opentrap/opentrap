@@ -82,6 +82,15 @@ public final class Sections {
     /** A fixed vertical gap between two controls of a section. */
     public static Component gap(int px) { return Box.createRigidArea(new Dimension(0, px)); }
 
+    /** First in a section's body: bring the body {@code px} closer to the description than the usual 15. */
+    public static Component lift(int px) { return new Lift(px); }
+
+    private static final class Lift extends Component {
+        final int px;
+        Lift(int px) { this.px = px; }
+        @Override public Dimension getPreferredSize() { return new Dimension(0, 0); }
+    }
+
     /**
      * A vertical stack that gives every child the column's width to work with:
      * wrapping text and children marked {@link #fill} take all of it, anything
@@ -261,7 +270,9 @@ public final class Sections {
         if (description != null && !description.isBlank()) {
             content.add(gap(5));
             content.add(text(description));
-            content.add(gap(15));
+            // A body that opens with a lift() stands that much closer to the description.
+            int lift = body.length > 0 && body[0] instanceof Lift l ? l.px : 0;
+            content.add(gap(Math.max(0, 15 - lift)));
         } else {
             content.add(gap(12));
         }

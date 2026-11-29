@@ -48,7 +48,7 @@ public class SessionPanel extends SettingsPage {
               + "logging in to the application, or checking session validity. Before each request is issued, the rules that are in scope for it "
               + "are applied in sequence. Use these settings to manage your active session handling rules.",
                 () -> { sm.rules().clear(); sm.rules().add(SessionManager.defaultRule()); ruleModel.fireTableDataChanged(); },
-                Sections.gap(1), buildRules(), Sections.gap(15),
+                underDescription(), buildRules(), Sections.gap(15),
                 Sections.text("Use the sessions tracer to monitor or troubleshoot the behavior of your session handling rules."),
                 Sections.gap(5), openTracer);
 
@@ -82,7 +82,7 @@ public class SessionPanel extends SettingsPage {
                 "A macro is a sequence of one or more requests. You can use macros within session handling rules to perform tasks such as "
               + "logging in to the application, obtaining anti-CSRF tokens, etc. Use these settings to manage your macros.",
                 () -> { sm.macros().clear(); macroModel.fireTableDataChanged(); },
-                Sections.gap(1), buildMacros());
+                underDescription(), buildMacros());
 
         // Refresh when traffic is recorded into a macro via "send to session macro".
         sm.addChangeListener(() -> SwingUtilities.invokeLater(this::refreshAll));
@@ -118,6 +118,12 @@ public class SessionPanel extends SettingsPage {
     }
 
     // ---------------- rules ----------------
+
+    /** The tables stand 16px under the description at the smallest font and, as measured, 10px at the usual 13px. */
+    private static Component underDescription() {
+        int g = Ui.fontGrowth();
+        return g == 0 ? Sections.gap(1) : Sections.lift(3 * g - 1);
+    }
 
     private JComponent buildRules() {
         JTable table = new JTable(ruleModel);
@@ -159,7 +165,7 @@ public class SessionPanel extends SettingsPage {
         up.addActionListener(e -> move(sm.rules(), table, ruleModel, -1));
         down.addActionListener(e -> move(sm.rules(), table, ruleModel, 1));
         return Sections.besideTable(sixButtons(add, edit, remove, duplicate, up, down),
-                Sections.withArrow(Ui.scroll(table), 540, 157));
+                Sections.withArrow(Ui.scroll(table), 540, Ui.buttonBlock(6).height));   // as tall as its six buttons
     }
 
     private boolean editRule(SessionRule r) {
@@ -284,7 +290,10 @@ public class SessionPanel extends SettingsPage {
         JTable table = new JTable(macroModel);
         Ui.styleTable(table);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        Ui.exactWidths(table, 338, 100, 100);
+        // The reference lists macros by description alone, in a box without a header.
+        table.removeColumn(table.getColumnModel().getColumn(2));
+        table.removeColumn(table.getColumnModel().getColumn(1));
+        table.setTableHeader(null);
 
         JButton add = Ui.button("Add", "create a macro");
         JButton edit = Ui.button("Edit", "edit the selected macro");
@@ -322,7 +331,7 @@ public class SessionPanel extends SettingsPage {
         up.addActionListener(e -> move(sm.macros(), table, macroModel, -1));
         down.addActionListener(e -> move(sm.macros(), table, macroModel, 1));
         return Sections.besideTable(sixButtons(add, edit, remove, duplicate, up, down),
-                Sections.withArrow(Ui.scroll(table), 540, 157));
+                Sections.withArrow(Ui.scroll(table), 360, Ui.buttonBlock(6).height));   // as tall as its six buttons
     }
 
     /** Rules name their macro, so two macros may not share a name. */

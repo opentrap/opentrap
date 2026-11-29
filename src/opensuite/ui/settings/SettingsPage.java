@@ -183,13 +183,13 @@ public class SettingsPage extends OptionsPage {
         });
         JPanel p = new JPanel(null) {
             @Override public void doLayout() {
-                sw.setBounds(13, 14, 24, 14);
+                sw.setBounds(13, (getHeight() - 14) / 2, 24, 14);
                 text.setBounds(47, 0, Math.max(0, getWidth() - 48), getHeight());
             }
         };
         p.setBackground(Theme.CONTENT);
         p.setBorder(BorderFactory.createLineBorder(Theme.BORDER));
-        p.setPreferredSize(new Dimension(300, 42));
+        p.setPreferredSize(new Dimension(300, Ui.tall(42)));
         p.add(sw);
         p.add(text);
         p.putClientProperty(OVERRIDE, sw);
@@ -221,7 +221,7 @@ public class SettingsPage extends OptionsPage {
             width += c.getPreferredSize().width;
             p.add(c);
         }
-        p.setPreferredSize(new Dimension(width, height));
+        p.setPreferredSize(new Dimension(width, Ui.tall(height)));   // rows grow with the font
         return p;
     }
 

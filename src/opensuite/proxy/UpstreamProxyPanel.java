@@ -27,32 +27,48 @@ public class UpstreamProxyPanel extends JPanel {
 
         JTable table = new JTable(model);
         Ui.styleTable(table);
-        Ui.distributeWidths(table, 55, 70, 170, 60, 110, 160);
+        table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        Ui.exactWidths(table, 60, 149, 150, 60, 60, 61);
 
         JButton add = Ui.button("Add", "add an upstream proxy rule");
         JButton edit = Ui.button("Edit");
         JButton del = Ui.button("Remove");
+        JButton up = Ui.button("Up", "try the selected rule earlier");
+        JButton down = Ui.button("Down", "try the selected rule later");
         add.addActionListener(e -> { UpstreamProxy p = new UpstreamProxy(); if (editRule(p)) { mgr.rules().add(p); persist(); } });
         edit.addActionListener(e -> { int i = table.getSelectedRow(); if (i >= 0 && editRule(mgr.rules().get(i))) persist(); });
         del.addActionListener(e -> { int i = table.getSelectedRow(); if (i >= 0) { mgr.rules().remove(i); persist(); } });
+        up.addActionListener(e -> move(table, -1));
+        down.addActionListener(e -> move(table, 1));
 
-        // A description on its own line above the table, and the button column
-        // beside it, as the other settings pages do.
-        JTextArea note = Ui.note("Matching destinations are routed through the proxy; the first "
-                + "matching rule wins. HTTP CONNECT supports Basic auth.");
-        note.setBorder(Ui.pad(0, 0, 6, 0));
-        Ui.sizeNote(note, 720);   // as wide as the row beneath it, not the whole page
-        JScrollPane sp = Ui.scroll(table);
-        sp.setPreferredSize(new Dimension(640, 120));
-        JPanel row = new JPanel(new BorderLayout(8, 0));
+        // Five buttons 32px apart beside a table as tall as they are, as the reference sets them.
+        JButton[] buttons = { add, edit, del, up, down };
+        JPanel column = new JPanel(new GridLayout(buttons.length, 1, 0, 10));
+        column.setOpaque(false);
+        for (JButton b : buttons) {
+            b.setPreferredSize(new Dimension(87 + 4 * Ui.fontGrowth(), Ui.tall(22)));
+            column.add(b);
+        }
+        JPanel top = new JPanel(new BorderLayout());
+        top.setOpaque(false);
+        top.add(column, BorderLayout.NORTH);
+        int height = buttons.length * Ui.tall(22) + (buttons.length - 1) * 10;
+        JPanel row = new JPanel(new BorderLayout(10, 0));
         row.setOpaque(false);
-        row.add(Ui.buttonColumn(add, edit, del), BorderLayout.WEST);
-        row.add(sp, BorderLayout.CENTER);
+        row.add(top, BorderLayout.WEST);
+        row.add(opensuite.ui.Sections.withArrow(Ui.scroll(table), 540, height), BorderLayout.CENTER);
 
         setOpaque(false);
-        add(note, BorderLayout.NORTH);
         add(row, BorderLayout.CENTER);
-        setMaximumSize(new Dimension(760, 170));
+    }
+
+    /** The first rule that matches is used, so their order matters. */
+    private void move(JTable table, int by) {
+        int i = table.getSelectedRow(), j = i + by;
+        if (i < 0 || j < 0 || j >= mgr.rules().size()) return;
+        java.util.Collections.swap(mgr.rules(), i, j);
+        persist();
+        table.setRowSelectionInterval(j, j);
     }
 
     private void persist() { mgr.save(); model.fireTableDataChanged(); }
@@ -90,7 +106,7 @@ public class UpstreamProxyPanel extends JPanel {
     }
 
     private final class Model extends AbstractTableModel {
-        private final String[] cols = {"Enabled", "Type", "Proxy host", "Port", "Auth", "Destination"};
+        private final String[] cols = {"Enabled", "Destination host", "Proxy host", "Proxy port", "Auth type", "Username"};
         @Override public int getRowCount() { return mgr.rules().size(); }
         @Override public int getColumnCount() { return cols.length; }
         @Override public String getColumnName(int c) { return cols[c]; }
@@ -103,11 +119,11 @@ public class UpstreamProxyPanel extends JPanel {
             UpstreamProxy p = mgr.rules().get(r);
             return switch (c) {
                 case 0 -> p.enabled;
-                case 1 -> p.type.toString();
+                case 1 -> p.hostPattern.isBlank() ? "*" : p.hostPattern;
                 case 2 -> p.host;
                 case 3 -> p.port;
-                case 4 -> p.user.isEmpty() ? "-" : p.user;
-                default -> p.hostPattern.isBlank() ? "(all)" : p.hostPattern;
+                case 4 -> p.type == UpstreamProxy.Type.HTTP ? (p.user.isEmpty() ? "None" : "Basic") : p.type.toString();
+                default -> p.user;
             };
         }
     }

@@ -66,7 +66,7 @@ public class ScopeEditor extends JPanel {
         body.setOpaque(false);
         body.add(single ? simpleInclude : tables(simpleInclude, simpleExclude), "simple");
         body.add(single ? advancedInclude : tables(advancedInclude, advancedExclude), "advanced");
-        add(Sections.column(0, advanced, Sections.gap(20), body), BorderLayout.CENTER);
+        add(Sections.column(0, advanced, Sections.gap(20 + Ui.fontGrowth()), body), BorderLayout.CENTER);   // measured: 22 at 13px
         showMode();
 
         ctx.addScopeListener(() -> SwingUtilities.invokeLater(this::refresh));

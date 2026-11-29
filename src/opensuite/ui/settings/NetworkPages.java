@@ -35,11 +35,20 @@ public final class NetworkPages {
                 OptionsPage.fieldRow("Domain name resolution:", SettingsPage.number(s, "timeout.dns", 300, 6), ""),
                 OptionsPage.fieldRow("Failed domain name resolution:", SettingsPage.number(s, "timeout.dnsFailed", 60, 6), ""));
         p.block("Upstream proxy servers", SettingsPage.Kind.BOTH,
-                "Send requests for particular destination hosts through another proxy, with authentication if it needs it.",
+                "Use these settings to control whether Open Suite sends outgoing requests to an upstream proxy server, or directly to the destination web server. "
+              + "The first rule that matches each destination host is used. To send all traffic to a single proxy server, create a rule with * as the destination host.",
                 null,
                 SettingsPage.overrideRow(s, "upstream.overrideProject"),
                 new opensuite.proxy.UpstreamProxyPanel(ctx));
-        JCheckBox useSocks = SettingsPage.check(s, "socks.enabled", false, "Use SOCKS proxy");
+        // A small switch with its label, as the reference sets this one option.
+        opensuite.ui.SmallSwitch socksSwitch = new opensuite.ui.SmallSwitch(s.getBool("socks.enabled", false));
+        socksSwitch.setOnToggle(() -> s.setBool("socks.enabled", socksSwitch.isOn()));
+        s.addListener(k -> { if (k.equals("socks.enabled")) SwingUtilities.invokeLater(() -> socksSwitch.setOn(s.getBool("socks.enabled", false))); });
+        JLabel socksLabel = opensuite.ui.Sections.caption("Use SOCKS proxy");
+        socksLabel.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override public void mousePressed(java.awt.event.MouseEvent e) { socksSwitch.dispatchEvent(SwingUtilities.convertMouseEvent(socksLabel, e, socksSwitch)); }
+        });
+        JPanel useSocks = SettingsPage.line(20, 2, socksSwitch, 6, socksLabel);
         JLabel socksStatus = Ui.label(s.get("socks.host", "").isEmpty() ? "No proxy configured." : "SOCKS proxy: " + s.get("socks.host", "") + ":" + s.get("socks.port", "1080"));
         JButton configure = Ui.button("Configure", "set the SOCKS proxy host, port and credentials");
         configure.addActionListener(e -> {
@@ -54,14 +63,87 @@ public final class NetworkPages {
             s.set("socks.password", new String(pass.getPassword())); s.setBool("socks.dns", dns.isSelected());
             socksStatus.setText(host.getText().isBlank() ? "No proxy configured." : "SOCKS proxy: " + host.getText().strip() + ":" + port.getText().strip());
         });
+        Ui.sized(configure, 98);
+        int in = 22 + 3 * Ui.fontGrowth();   // what belongs to the switch stands in from it
         p.block("SOCKS proxy", SettingsPage.Kind.BOTH,
-                "Route all outgoing connections through a SOCKS proxy. Hosts listed below bypass it.",
+                "Use these settings to configure Open Suite to use a SOCKS proxy for all outgoing communications. This setting is applied at the TCP level, "
+              + "and all outbound requests will be sent via this proxy. If you have configured rules for upstream HTTP proxy servers, then requests to "
+              + "upstream proxies will be sent via the SOCKS proxy configured here.",
                 () -> SettingsPage.clearPrefix(s, "socks."),
                 SettingsPage.overrideRow(s, "socks.overrideProject"),
-                useSocks, Ui.row(socksStatus, configure),
-                Ui.note("If you want certain hosts to bypass the SOCKS proxy, specify them here."),
-                new KeyedTable(s, "socks.bypass", new String[]{"Host"}, 90, "Add", "Remove", "Paste URL", "Load ..."));
+                useSocks, opensuite.ui.Sections.gap(0),
+                OptionsPage.indent(socksStatus, in), opensuite.ui.Sections.gap(2),
+                OptionsPage.indent(configure, in), opensuite.ui.Sections.gap(3),
+                OptionsPage.indent(opensuite.ui.Sections.caption("If you want certain hosts to bypass the SOCKS proxy, specify them here."), in),
+                opensuite.ui.Sections.fill(hostList(s, "socks.bypass", in)));
         return p;
+    }
+
+    /**
+     * A plain list of hosts kept one to a line under {@code key}: Paste, Load, Remove
+     * and Clear beside a box without a header, and Add with its field beneath.
+     */
+    private static JPanel hostList(Settings s, String key, int indent) {
+        DefaultListModel<String> model = new DefaultListModel<>();
+        for (String line : s.get(key, "").split("\n")) {
+            String h = line.split("\t", -1)[0].strip();
+            if (!h.isEmpty()) model.addElement(h);
+        }
+        Runnable store = () -> {
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < model.size(); i++) sb.append(model.get(i)).append('\n');
+            s.set(key, sb.toString());
+        };
+        java.util.function.Consumer<String> addAll = text -> {
+            for (String line : text.split("\\R")) {
+                String h = line.strip();
+                if (!h.isEmpty() && !model.contains(h)) model.addElement(h);
+            }
+            store.run();
+        };
+        JList<String> list = new JList<>(model);
+        list.setFont(Ui.PLAIN);
+        JTextField entry = Ui.field("");
+        entry.putClientProperty("JTextField.placeholderText", "Enter a new item");
+        JButton paste = Ui.button("Paste"), load = Ui.button("Load..."), remove = Ui.button("Remove"), clear = Ui.button("Clear"), add = Ui.button("Add");
+        paste.addActionListener(e -> {
+            try { addAll.accept((String) java.awt.Toolkit.getDefaultToolkit().getSystemClipboard().getData(java.awt.datatransfer.DataFlavor.stringFlavor)); }
+            catch (Exception ignored) { }
+        });
+        load.addActionListener(e -> {
+            JFileChooser fc = new JFileChooser();
+            if (fc.showOpenDialog(list) != JFileChooser.APPROVE_OPTION) return;
+            try { addAll.accept(java.nio.file.Files.readString(fc.getSelectedFile().toPath())); }
+            catch (Exception ex) { JOptionPane.showMessageDialog(list, "That file could not be read: " + ex.getMessage(), "Load", JOptionPane.ERROR_MESSAGE); }
+        });
+        remove.addActionListener(e -> {
+            int[] sel = list.getSelectedIndices();
+            for (int i = sel.length - 1; i >= 0; i--) model.remove(sel[i]);
+            store.run();
+        });
+        clear.addActionListener(e -> { model.clear(); store.run(); });
+        java.awt.event.ActionListener addEntry = e -> { addAll.accept(entry.getText()); entry.setText(""); };
+        add.addActionListener(addEntry);
+        entry.addActionListener(addEntry);
+
+        Dimension button = new Dimension(Ui.buttonBlock(1).width, Ui.tall(22));
+        for (JButton b : new JButton[] { paste, load, remove, clear, add }) b.setPreferredSize(button);
+        JScrollPane box = Ui.scroll(list);
+        box.setPreferredSize(new Dimension(200, 150));
+        JPanel top = new JPanel(new BorderLayout(5, 0));
+        top.setOpaque(false);
+        top.add(Ui.buttonColumn(paste, load, remove, clear), BorderLayout.WEST);
+        top.add(box, BorderLayout.CENTER);
+        JPanel bottom = new JPanel(new BorderLayout(5, 0));
+        bottom.setOpaque(false);
+        bottom.add(add, BorderLayout.WEST);
+        bottom.add(entry, BorderLayout.CENTER);
+        JPanel all = new JPanel(new BorderLayout(0, 5));
+        all.setOpaque(false);
+        all.setBorder(Ui.pad(0, indent, 0, 0));
+        all.add(top, BorderLayout.CENTER);
+        all.add(bottom, BorderLayout.SOUTH);
+        return all;
     }
 
     public static SettingsPage dns(SuiteContext ctx) {
@@ -123,7 +205,7 @@ public final class NetworkPages {
                 null,
                 SettingsPage.overrideRow(s, "tls.client.overrideProject"),
                 clientCerts);
-        KeyedTable serverCerts = new KeyedTable(s, "tls.server.rows", new String[]{"Host", "Name", "Issuer", "Certificate"}, 150, "Remove")
+        KeyedTable serverCerts = new KeyedTable(s, "tls.server.rows", new String[]{"Host", "Name", "Issuer", "Certificate"}, 150)
                 .hide("Certificate").size(540, 150).widths(150, 190, 198);
         serverCerts.onOpen(row -> showCertificate(serverCerts, row.length > 3 ? row[3] : ""));
         p.restoreMark().block("Server TLS certificates", SettingsPage.Kind.PROJECT,
