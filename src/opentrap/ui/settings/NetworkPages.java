@@ -6,6 +6,8 @@ import opentrap.ui.OptionsPage;
 import opentrap.ui.Ui;
 
 import javax.swing.*;
+import java.awt.BorderLayout;
+import java.awt.Dimension;
 
 /** Settings > Network pages: Connections, DNS, TLS, HTTP. */
 public final class NetworkPages {
@@ -84,6 +86,19 @@ public final class NetworkPages {
                 "Use all supported protocols and ciphers of your Java installation",
                 "Use the default protocols and ciphers of your Java installation",
                 "Use custom protocols and ciphers");
+        // The custom lists show only while they are the ones in use.
+        JPanel custom = customTls(s);
+        // The holder is always there and has no height while they are hidden, so the rows below keep their place.
+        JPanel customHolder = new JPanel(new BorderLayout()) {
+            @Override public Dimension getPreferredSize() {
+                return custom.isVisible() ? super.getPreferredSize() : new Dimension(0, 0);
+            }
+        };
+        customHolder.setOpaque(false);
+        customHolder.add(custom, BorderLayout.CENTER);
+        Runnable showCustom = () -> { custom.setVisible(r[2].isSelected()); customHolder.revalidate(); };
+        for (JRadioButton b : r) b.addItemListener(e -> showCustom.run());
+        showCustom.run();
         p.block("TLS negotiation", SettingsPage.Kind.PROJECT,
                 "Use these settings to control the TLS protocols and ciphers that OpenTRAP uses when performing TLS negotiation with upstream "
               + "servers. Use these settings with caution, as misconfiguration may break your outgoing TLS connections.",
@@ -92,31 +107,156 @@ public final class NetworkPages {
                 SettingsPage.check(s, "tls.verifyUpstream", false, "Verify upstream TLS"),
                 opentrap.ui.Sections.gap(5),
                 r[0], r[1], r[2],
-                opentrap.ui.Sections.gap(10),
+                customHolder,
+                opentrap.ui.Sections.gap(5),
                 opentrap.ui.Sections.caption("TLS negotiation workarounds"),
                 SettingsPage.check(s, "tls.unsafeRenegotiation", false, "Allow unsafe renegotiation (required for some client certificates)"),
                 SettingsPage.check(s, "tls.noSessionResume", false, "Disable TLS session resume"));
+        KeyedTable clientCerts = new KeyedTable(s, "tls.client.rows",
+                new String[]{"Enabled", "Host", "Type", "Alias", "Subject", "Issuer", "Intermediate CA", "Key", "File", "Password"}, 150, "Add", "Remove", "Up", "Down")
+                .hide("File").hide("Password").size(672, 150).widths(48, 96, 36, 72, 119, 120, 119, 61);
+        clientCerts.adder(() -> addClientCertificate(clientCerts));
         p.block("Client TLS certificates", SettingsPage.Kind.BOTH,
                 "Use these settings to configure the client TLS certificates that OpenTRAP will use when a destination host requests one. You can "
               + "configure multiple certificates, and specify the hosts for which each certificate should be used. When a host requests a client "
               + "TLS certificate, OpenTRAP uses the first certificate in the list whose host configuration matches the name of the host being contacted.",
                 null,
                 SettingsPage.overrideRow(s, "tls.client.overrideProject"),
-                new KeyedTable(s, "tls.client.rows", new String[]{"Enabled", "Host", "Type", "Alias", "Subject", "Issuer", "Intermediate CA", "Key"}, 150, "Add", "Remove", "Up", "Down")
-                        .size(672, 150).widths(48, 96, 36, 72, 119, 120, 119, 61));
+                clientCerts);
+        KeyedTable serverCerts = new KeyedTable(s, "tls.server.rows", new String[]{"Host", "Name", "Issuer", "Certificate"}, 150, "Remove")
+                .hide("Certificate").size(540, 150).widths(150, 190, 198);
+        serverCerts.onOpen(row -> showCertificate(serverCerts, row.length > 3 ? row[3] : ""));
         p.restoreMark().block("Server TLS certificates", SettingsPage.Kind.PROJECT,
                 "This panel shows a list of the unique TLS certificates received from web servers. Double-click an item to show the full details of the certificate.",
-                () -> s.remove("tls.server.rows"),
-                new KeyedTable(s, "tls.server.rows", new String[]{"Host", "Name", "Issuer"}, 150, "Remove").size(540, 150));
+                () -> { s.remove("tls.server.rows"); serverCerts.reload(); },
+                serverCerts);
+        KeyedTable caCerts = new KeyedTable(s, "tls.ca.rows", new String[]{"Name", "File"}, 150, "Add", "Remove").hide("File").size(360, 150);
+        caCerts.adder(() -> {
+            JFileChooser fc = new JFileChooser();
+            fc.setDialogTitle("CA certificate (PEM or DER)");
+            if (fc.showOpenDialog(caCerts) != JFileChooser.APPROVE_OPTION) return null;
+            java.io.File f = fc.getSelectedFile();
+            try (java.io.InputStream in = new java.io.FileInputStream(f)) {
+                java.security.cert.X509Certificate x = (java.security.cert.X509Certificate)
+                        java.security.cert.CertificateFactory.getInstance("X.509").generateCertificate(in);
+                return new String[] { opentrap.core.NetworkConfig.commonName(x.getSubjectX500Principal().getName()), f.getAbsolutePath() };
+            } catch (Exception ex) {
+                JOptionPane.showMessageDialog(caCerts, "That file is not a certificate: " + ex.getMessage(), "Custom CA certificates", JOptionPane.ERROR_MESSAGE);
+                return null;
+            }
+        });
         p.block("Custom CA certificates", SettingsPage.Kind.USER,
                 "Additional certificate authorities to trust when verifying upstream TLS.",
-                null, new KeyedTable(s, "tls.ca.rows", new String[]{"Name"}, 150, "Add", "Remove").size(360, 150));
+                null, caCerts);
         p.block("Java TLS settings", SettingsPage.Kind.USER,
                 "Low-level settings of the Java runtime's TLS stack. Both need a restart to take effect.",
                 () -> { s.setBool("tls.java.unblockAlgorithms", true); s.setBool("tls.java.disableSni", false); },
                 SettingsPage.check(s, "tls.java.unblockAlgorithms", true, "Enable algorithms blocked by Java security policy (requires restart)"),
                 SettingsPage.check(s, "tls.java.disableSni", false, "Disable Java SNI extension (requires restart)"));
         return p;
+    }
+
+    /** The protocol and cipher lists of "Use custom protocols and ciphers": a tick for each one in use. */
+    private static JPanel customTls(Settings s) {
+        String[][] supported = opentrap.core.NetworkConfig.supported();
+        JPanel p = new JPanel();
+        p.setLayout(new BoxLayout(p, BoxLayout.X_AXIS));
+        p.setOpaque(false);
+        p.setBorder(Ui.pad(4, 22, 0, 0));
+        String[] keys = { "tls.custom.protocols", "tls.custom.ciphers" }, heads = { "Protocol", "Cipher" };
+        int[] widths = { 200, 430 };
+        for (int k = 0; k < 2; k++) {
+            final String key = keys[k];
+            final String[] names = supported[k];
+            // Nothing chosen yet means everything: the list starts from what "all" would use.
+            java.util.Set<String> chosen = new java.util.LinkedHashSet<>();
+            String saved = s.get(key, "");
+            if (saved.isBlank()) chosen.addAll(java.util.Arrays.asList(names));
+            else for (String n : saved.split(",")) chosen.add(n.trim());
+            final boolean[] on = new boolean[names.length];
+            for (int i = 0; i < names.length; i++) on[i] = chosen.contains(names[i]);
+            final String head = heads[k];
+            javax.swing.table.AbstractTableModel m = new javax.swing.table.AbstractTableModel() {
+                public int getRowCount() { return names.length; }
+                public int getColumnCount() { return 2; }
+                public String getColumnName(int c) { return c == 0 ? "Enabled" : head; }
+                public Class<?> getColumnClass(int c) { return c == 0 ? Boolean.class : String.class; }
+                public boolean isCellEditable(int r, int c) { return c == 0; }
+                public Object getValueAt(int r, int c) { return c == 0 ? (Object) on[r] : names[r]; }
+                public void setValueAt(Object v, int r, int c) {
+                    on[r] = Boolean.TRUE.equals(v);
+                    StringBuilder sb = new StringBuilder();
+                    for (int i = 0; i < names.length; i++) if (on[i]) sb.append(sb.length() > 0 ? "," : "").append(names[i]);
+                    s.set(key, sb.toString());
+                }
+            };
+            JTable t = new JTable(m);
+            Ui.styleTable(t);
+            Ui.exactWidths(t, 60, widths[k] - 62);
+            JScrollPane sp = Ui.scroll(t);
+            sp.setPreferredSize(new Dimension(widths[k], 150));
+            sp.setMaximumSize(new Dimension(widths[k], 150));
+            p.add(sp);
+            if (k == 0) p.add(Box.createHorizontalStrut(10));
+        }
+        p.add(Box.createHorizontalGlue());
+        return p;
+    }
+
+    /** Ask for a PKCS#12 file, its password and the host it is for, and read the certificate out of it. */
+    private static String[] addClientCertificate(JComponent parent) {
+        JTextField host = Ui.field("", 24), file = Ui.field("", 24);
+        JPasswordField password = Ui.passwordField("");
+        password.setFont(Ui.PLAIN);
+        JButton pick = Ui.button("Select file ...");
+        pick.addActionListener(e -> {
+            JFileChooser fc = new JFileChooser();
+            fc.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("PKCS#12 (*.p12, *.pfx)", "p12", "pfx"));
+            if (fc.showOpenDialog(pick) == JFileChooser.APPROVE_OPTION) file.setText(fc.getSelectedFile().getAbsolutePath());
+        });
+        JPanel form = Ui.vbox(Ui.label("Destination host (leave blank for any host; * matches any run of characters):"), host,
+                Box.createVerticalStrut(8), Ui.label("Certificate file (PKCS#12):"), Ui.row(file, pick),
+                Box.createVerticalStrut(8), Ui.label("Password:"), password);
+        form.setBorder(Ui.pad(10, 10, 10, 10));
+        while (true) {
+            if (JOptionPane.showConfirmDialog(parent, form, "Client TLS certificate", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return null;
+            String pw = new String(password.getPassword());
+            try {
+                String[] d = opentrap.core.NetworkConfig.describeClientCertificate(file.getText().strip(), pw);
+                return new String[] { "true", host.getText().strip(), "PKCS12", d[0], d[1], d[2], d[3], d[4], file.getText().strip(), pw };
+            } catch (Exception ex) {
+                JOptionPane.showMessageDialog(parent, "The certificate could not be read: " + ex.getMessage(), "Client TLS certificate", JOptionPane.ERROR_MESSAGE);
+            }
+        }
+    }
+
+    /** The full details of a server certificate, from its stored encoding. */
+    private static void showCertificate(JComponent parent, String base64) {
+        String text;
+        try {
+            java.security.cert.X509Certificate x = (java.security.cert.X509Certificate) java.security.cert.CertificateFactory.getInstance("X.509")
+                    .generateCertificate(new java.io.ByteArrayInputStream(java.util.Base64.getDecoder().decode(base64)));
+            StringBuilder sb = new StringBuilder();
+            sb.append("Subject:      ").append(x.getSubjectX500Principal().getName()).append('\n');
+            sb.append("Issuer:       ").append(x.getIssuerX500Principal().getName()).append('\n');
+            sb.append("Serial:       ").append(x.getSerialNumber().toString(16)).append('\n');
+            sb.append("Valid from:   ").append(x.getNotBefore()).append('\n');
+            sb.append("Valid to:     ").append(x.getNotAfter()).append('\n');
+            sb.append("Signature:    ").append(x.getSigAlgName()).append('\n');
+            sb.append("Public key:   ").append(x.getPublicKey().getAlgorithm()).append('\n');
+            if (x.getSubjectAlternativeNames() != null) sb.append("Alt names:    ").append(x.getSubjectAlternativeNames()).append('\n');
+            byte[] sha = java.security.MessageDigest.getInstance("SHA-256").digest(x.getEncoded());
+            StringBuilder fp = new StringBuilder();
+            for (byte b : sha) fp.append(fp.length() > 0 ? ":" : "").append(String.format("%02X", b));
+            sb.append("SHA-256:      ").append(fp).append('\n');
+            text = sb.toString();
+        } catch (Exception e) {
+            text = "The certificate could not be read: " + e.getMessage();
+        }
+        JTextArea area = new JTextArea(text, 12, 80);
+        area.setEditable(false);
+        area.setFont(Ui.MONO);
+        JOptionPane.showMessageDialog(parent, Ui.scroll(area), "Server TLS certificate", JOptionPane.PLAIN_MESSAGE);
     }
 
     public static SettingsPage http(SuiteContext ctx) {

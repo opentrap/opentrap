@@ -82,6 +82,17 @@ public class Main {
         // Settings > Suite > Temporary files location, before anything makes a temporary file.
         Debug.log("temporary files in " + opentrap.core.Launch.applyTempDir(new opentrap.core.Settings()));
 
+        // Settings > Network > TLS > Java TLS settings, which the runtime reads once.
+        opentrap.core.NetworkConfig.applyStartup(new opentrap.core.Settings());
+        // The SOCKS proxy's name and password, when it asks for them.
+        java.net.Authenticator.setDefault(new java.net.Authenticator() {
+            @Override protected java.net.PasswordAuthentication getPasswordAuthentication() {
+                String protocol = getRequestingProtocol();
+                if (protocol == null || !protocol.toUpperCase(java.util.Locale.ROOT).startsWith("SOCKS")) return null;
+                return opentrap.core.NetworkConfig.socksLogin(getRequestingHost());
+            }
+        });
+
         System.setProperty("awt.useSystemAAFontSettings", "on");
         System.setProperty("swing.aatext", "true");
         Theme.install();

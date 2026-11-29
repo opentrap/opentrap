@@ -36,26 +36,32 @@ public final class Http2Client {
 
     private static volatile java.net.http.HttpClient shared;
 
-    private static java.net.http.HttpClient client(HttpClient.Options opt) throws Exception {
+    private static java.net.http.HttpClient client(HttpClient.Options opt, String host) throws Exception {
         // Without connection reuse every send gets a client, and so connections, of its own.
-        if (!opt.h2Reuse) return build(opt);
+        // So does a host whose TLS is verified or that is shown a client certificate (Settings > Network > TLS).
+        if (!opt.h2Reuse || NetworkConfig.special(host)) return build(opt, host);
         if (shared == null) {
             synchronized (Http2Client.class) {
                 if (shared == null) {
-                    shared = build(opt);
+                    shared = build(opt, null);
                 }
             }
         }
         return shared;
     }
 
-    private static java.net.http.HttpClient build(HttpClient.Options opt) throws Exception {
-        SSLContext ssl = SSLContext.getInstance("TLS");
-        ssl.init(null, new TrustManager[]{ new X509TrustManager() {
-            public void checkClientTrusted(X509Certificate[] c, String a) {}
-            public void checkServerTrusted(X509Certificate[] c, String a) {}
-            public X509Certificate[] getAcceptedIssuers() { return new X509Certificate[0]; }
-        }}, new java.security.SecureRandom());
+    private static java.net.http.HttpClient build(HttpClient.Options opt, String host) throws Exception {
+        SSLContext ssl;
+        if (host != null) {
+            ssl = NetworkConfig.context(host);
+        } else {
+            ssl = SSLContext.getInstance("TLS");
+            ssl.init(null, new TrustManager[]{ new X509TrustManager() {
+                public void checkClientTrusted(X509Certificate[] c, String a) {}
+                public void checkServerTrusted(X509Certificate[] c, String a) {}
+                public X509Certificate[] getAcceptedIssuers() { return new X509Certificate[0]; }
+            }}, new java.security.SecureRandom());
+        }
         return java.net.http.HttpClient.newBuilder()
                 .version(java.net.http.HttpClient.Version.HTTP_2)
                 .followRedirects(java.net.http.HttpClient.Redirect.NEVER)
@@ -104,7 +110,7 @@ public final class Http2Client {
                 try { b.header(n, v); } catch (Exception ignored) {}
             }
 
-            HttpResponse<byte[]> resp = client(opt).send(b.build(), HttpResponse.BodyHandlers.ofByteArray());
+            HttpResponse<byte[]> resp = client(opt, svc.host()).send(b.build(), HttpResponse.BodyHandlers.ofByteArray());
 
             StringBuilder sb = new StringBuilder();
             String verStr = resp.version() == java.net.http.HttpClient.Version.HTTP_2 ? "HTTP/2" : "HTTP/1.1";

@@ -81,26 +81,6 @@ public class HttpClient {
     private static volatile Gate gate;
     public static void setGate(Gate g) { gate = g; }
 
-    private static SSLSocketFactory permissiveFactory;
-
-    /** Testing tools must reach hosts with broken certificates, so trust all. */
-    private static synchronized SSLSocketFactory sslFactory() throws Exception {
-        if (permissiveFactory == null) {
-            SSLContext ctx = SSLContext.getInstance("TLS");
-            ctx.init(null, new TrustManager[]{ new X509ExtendedTrustManager() {
-                public void checkClientTrusted(X509Certificate[] c, String a) {}
-                public void checkServerTrusted(X509Certificate[] c, String a) {}
-                public void checkClientTrusted(X509Certificate[] c, String a, Socket s) {}
-                public void checkServerTrusted(X509Certificate[] c, String a, Socket s) {}
-                public void checkClientTrusted(X509Certificate[] c, String a, SSLEngine e) {}
-                public void checkServerTrusted(X509Certificate[] c, String a, SSLEngine e) {}
-                public X509Certificate[] getAcceptedIssuers() { return new X509Certificate[0]; }
-            }}, new java.security.SecureRandom());
-            permissiveFactory = ctx.getSocketFactory();
-        }
-        return permissiveFactory;
-    }
-
     /**
      * Send, following redirects per the options, and additionally consult the
      * session hook: cookies are applied before the send and learned from the
@@ -143,13 +123,22 @@ public class HttpClient {
     }
 
     private static Socket connectVia(HttpService svc, int connectTimeoutMs, int readTimeoutMs, UpstreamProxy up) throws Exception {
+        // Settings > Network > Connections: with no upstream proxy for the host, the SOCKS proxy if one is on.
+        boolean viaSettings = false;
+        if (up == null) {
+            up = NetworkConfig.socksFor(svc.host());
+            viaSettings = up != null;
+        }
         Socket base;
         if (up == null) {
             base = new Socket();
-            base.connect(new InetSocketAddress(svc.host(), svc.port()), connectTimeoutMs);
+            // Settings > Network > DNS: overrides, and the preferred address family.
+            base.connect(new InetSocketAddress(NetworkConfig.resolve(svc.host()), svc.port()), connectTimeoutMs);
         } else if (up.type == UpstreamProxy.Type.SOCKS) {
             base = new Socket(new java.net.Proxy(java.net.Proxy.Type.SOCKS, new InetSocketAddress(up.host, up.port)));
-            base.connect(InetSocketAddress.createUnresolved(svc.host(), svc.port()), connectTimeoutMs);
+            boolean remoteDns = !viaSettings || NetworkConfig.socksResolves();
+            base.connect(remoteDns ? InetSocketAddress.createUnresolved(svc.host(), svc.port())
+                    : new InetSocketAddress(NetworkConfig.resolve(svc.host()), svc.port()), connectTimeoutMs);
         } else {
             base = new Socket();
             base.connect(new InetSocketAddress(up.host, up.port), connectTimeoutMs);
@@ -157,13 +146,21 @@ public class HttpClient {
         }
         base.setSoTimeout(readTimeoutMs);
         if (!svc.secure()) return base;
-        SSLSocket s = (SSLSocket) sslFactory().createSocket(base, svc.host(), svc.port(), true);
+        // Settings > Network > TLS: trust, client certificate, protocols and ciphers.
+        SSLSocket s = (SSLSocket) NetworkConfig.context(svc.host()).getSocketFactory().createSocket(base, svc.host(), svc.port(), true);
         try {
             SSLParameters p = s.getSSLParameters();
             p.setServerNames(java.util.List.of(new SNIHostName(svc.host())));
             s.setSSLParameters(p);
         } catch (Exception ignored) {}
-        s.startHandshake();
+        NetworkConfig.prepare(s);
+        try {
+            s.startHandshake();
+        } catch (IOException e) {
+            try { s.close(); } catch (IOException ignored) { }
+            throw e;
+        }
+        NetworkConfig.handshaken(s, svc.host());
         return s;
     }
 

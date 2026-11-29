@@ -130,6 +130,20 @@ public final class KeyedTable extends JPanel {
     public KeyedTable widths(int... widths) { Ui.exactWidths(table, widths); return this; }
 
     /** Keep a column out of the table; it is still asked for when a row is added or edited. */
+    /** What a double-click on a row does; it is given the row's cells. */
+    public KeyedTable onOpen(java.util.function.Consumer<String[]> open) {
+        table.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override public void mouseClicked(java.awt.event.MouseEvent e) {
+                int row = table.rowAtPoint(e.getPoint());
+                if (e.getClickCount() == 2 && row >= 0) open.accept(rows.get(table.convertRowIndexToModel(row)));
+            }
+        });
+        return this;
+    }
+
+    /** Read the rows again from the settings, after something else changed them. */
+    public void reload() { load(); model.fireTableDataChanged(); }
+
     public KeyedTable hide(String column) {
         for (int i = 0; i < table.getColumnModel().getColumnCount(); i++) {
             javax.swing.table.TableColumn c = table.getColumnModel().getColumn(i);
