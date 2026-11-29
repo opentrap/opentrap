@@ -15,16 +15,16 @@ A free and open-source alternative to Burp Suite, built on the trusted OWASP ZAP
 <p>
 <a href="https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-x86_64.appimage"><img src="https://img.shields.io/badge/Download-AppImage%20for%20Linux-3fb950?style=for-the-badge&logo=linux&logoColor=white" alt="Download the latest AppImage for Linux"></a>
 &nbsp;
-<a href="https://github.com/scottsturrock/open-suite/stargazers"><img src="https://img.shields.io/github/stars/opensuite/opensuite?style=for-the-badge&logo=github&logoColor=white&label=Star&color=e5484d" alt="Star on GitHub"></a>
+<a href="https://github.com/scottsturrock/open-suite/stargazers"><img src="https://img.shields.io/github/stars/scottsturrock/open-suite?style=for-the-badge&logo=github&logoColor=white&label=Star&color=e5484d" alt="Star on GitHub"></a>
 &nbsp;
 <a href="https://github.com/scottsturrock/open-suite/releases/latest"><img src="https://img.shields.io/badge/All%20releases-30363d?style=for-the-badge&logo=github&logoColor=white" alt="All releases"></a>
 </p>
 
 <sub><b>Share:</b>
-<a href="https://twitter.com/intent/tweet?text=Open Suite%2C%20an%20open-source%20web%20security%20testing%20suite&url=https%3A%2F%2Fgithub.com%2Fopensuite%2Fopensuite">X</a> &middot;
-<a href="https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fgithub.com%2Fopensuite%2Fopensuite">LinkedIn</a> &middot;
-<a href="https://www.reddit.com/submit?url=https%3A%2F%2Fgithub.com%2Fopensuite%2Fopensuite&title=Open Suite">Reddit</a> &middot;
-<a href="https://news.ycombinator.com/submitlink?u=https%3A%2F%2Fgithub.com%2Fopensuite%2Fopensuite&t=Open Suite">Hacker News</a>
+<a href="https://twitter.com/intent/tweet?text=Open%20Suite%2C%20an%20open-source%20web%20security%20testing%20suite&url=https%3A%2F%2Fgithub.com%2Fscottsturrock%2Fopen-suite">X</a> &middot;
+<a href="https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fgithub.com%2Fscottsturrock%2Fopen-suite">LinkedIn</a> &middot;
+<a href="https://www.reddit.com/submit?url=https%3A%2F%2Fgithub.com%2Fscottsturrock%2Fopen-suite&title=Open%20Suite">Reddit</a> &middot;
+<a href="https://news.ycombinator.com/submitlink?u=https%3A%2F%2Fgithub.com%2Fscottsturrock%2Fopen-suite&t=Open%20Suite">Hacker News</a>
 </sub>
 
 </div>

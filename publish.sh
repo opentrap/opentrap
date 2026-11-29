@@ -19,7 +19,7 @@ cd "$DIR"
 
 TS="${1:?usage: ./publish.sh <timestamp> <notes-file>}"
 NOTES="${2:?usage: ./publish.sh <timestamp> <notes-file>}"
-REPO="opensuite/opensuite"
+REPO="scottsturrock/open-suite"
 JAR="dist/opensuite_${TS}.jar"
 APP="dist/opensuite-x86_64.appimage"
 

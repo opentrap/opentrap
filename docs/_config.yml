@@ -8,4 +8,4 @@
 title: Open Suite
 description: A free, open-source alternative to Burp Suite - an intercepting proxy and web application security testing suite with Repeater, Intruder and Collaborator, powered by the OWASP ZAP engine.
 url: https://scottsturrock.github.io
-baseurl: /opensuite
+baseurl: /open-suite
