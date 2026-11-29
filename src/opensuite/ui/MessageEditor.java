@@ -705,19 +705,25 @@ public class MessageEditor extends JPanel {
     /**
      * The bar under an editor: help, settings, two bordered step buttons, a
      * search field with its magnifier, then one or more counts parted by
-     * vertical rules. 45px under a hairline. Shared so that every editor in the
+     * vertical rules. 45px under a hairline, and 47px at the usual 13px, where
+     * the marks stand a little wider and the step buttons are 25px. Shared so that every editor in the
      * suite, Intruder's included, carries the same one.
      */
     public static JPanel searchBar(JTextField field, Runnable onHelp, java.util.function.Consumer<JButton> onSettings,
                                    Runnable onPrev, Runnable onNext, JComponent... counts) {
         JPanel p = new JPanel(new BorderLayout(10, 0));
         p.setBackground(Theme.CONTENT);
-        p.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.BORDER), Ui.pad(0, 2, 0, 0)));
-        p.setPreferredSize(new Dimension(10, 46));
+        final boolean usual = Ui.fontGrowth() > 0;
+        p.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.BORDER), Ui.pad(0, usual ? 3 : 2, 0, 0)));
+        p.setPreferredSize(new Dimension(10, usual ? 48 : 46));
         JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         left.setOpaque(false);
-        JButton help = footMark(Glyphs.help(20, Theme.TEXT), "Help", onHelp);
+        JButton help = footMark(Glyphs.help(usual ? 21 : 20, Theme.TEXT), "Help", onHelp);
         JButton gear = footMark(Glyphs.gear(20, Theme.TEXT), "Settings", null);
+        if (usual) {
+            help.setPreferredSize(new Dimension(29, 23));
+            gear.setPreferredSize(new Dimension(28, 23));
+        }
         gear.addActionListener(e -> onSettings.accept(gear));
         left.add(help);
         left.add(gear);
@@ -764,17 +770,18 @@ public class MessageEditor extends JPanel {
     private static JButton footMark(Icon icon, String tip, Runnable action) {
         JButton b = Glyphs.button(icon, tip, action);
         b.setBorder(BorderFactory.createEmptyBorder());
-        b.setPreferredSize(new Dimension(26, 23));
+        b.setPreferredSize(new Dimension(Ui.fontGrowth() > 0 ? 27 : 26, 23));
         return b;
     }
 
     /** A 23px bordered button carrying a thin arrow: the search bar's previous and next. */
     private static JButton stepButton(int dir, String tip, Runnable action) {
-        JButton b = new JButton(Glyphs.arrow(15, Theme.TEXT, dir));
+        boolean usual = Ui.fontGrowth() > 0;
+        JButton b = new JButton(Glyphs.arrow(usual ? 18 : 15, Theme.TEXT, dir));
         b.setToolTipText(tip);
         b.setFocusable(false);
         b.setBorder(BorderFactory.createEmptyBorder());
-        b.setPreferredSize(new Dimension(23, 23));
+        b.setPreferredSize(new Dimension(usual ? 25 : 23, usual ? 25 : 23));
         b.addActionListener(e -> action.run());
         return b;
     }

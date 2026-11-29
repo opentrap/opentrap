@@ -466,8 +466,9 @@ public final class Theme {
         d.put("Table.cellNoFocusBorder", BorderFactory.createEmptyBorder(1, 4, 1, 4));
         d.put("Table.focusSelectedCellHighlightBorder", BorderFactory.createEmptyBorder(1, 4, 1, 4));
         // The sort mark is a thin chevron beside the title, not a filled triangle.
-        d.put("Table.ascendingSortIcon", Glyphs.chevron(12, TEXT, 2, 1.2f));
-        d.put("Table.descendingSortIcon", Glyphs.chevron(12, TEXT, 1, 1.2f));
+        boolean usual = FONT_SIZE > DEFAULT_FONT_SIZE;
+        d.put("Table.ascendingSortIcon", usual ? Glyphs.sortMark(TEXT, true) : Glyphs.chevron(12, TEXT, 2, 1.2f));
+        d.put("Table.descendingSortIcon", usual ? Glyphs.sortMark(TEXT, false) : Glyphs.chevron(12, TEXT, 1, 1.2f));
         d.put("TableHeader.background", new ColorUIResource(HEADER));
         d.put("TableHeader.foreground", text);
         d.put("TableHeader.cellBorder", BorderFactory.createCompoundBorder(

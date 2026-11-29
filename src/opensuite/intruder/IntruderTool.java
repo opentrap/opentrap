@@ -99,106 +99,13 @@ public class IntruderTool implements ToolModule {
             // pool and Settings panes, switched by a vertical tab strip on the edge.
             positions.setTargetRow(target);
 
-            final CardLayout cards = new CardLayout();
-            final JPanel panes = new JPanel(cards);
-            panes.setOpaque(false);
-            JPanel strip = new JPanel();
-            strip.setLayout(new BoxLayout(strip, BoxLayout.Y_AXIS));
-            strip.setOpaque(false);
-            ButtonGroup group = new ButtonGroup();
-            Object[][] items = {
-                {"Payloads", payloadPane, opensuite.ui.Glyphs.section(18, opensuite.ui.Theme.TEXT)},
-                {"Resource pool", resourcePool, opensuite.ui.Glyphs.clock(18, opensuite.ui.Theme.TEXT)},
-                {"Settings", options, opensuite.ui.Glyphs.gear(18, opensuite.ui.Theme.TEXT)},
-            };
-
-            // The panel beside the editor: a heading line that names the pane in
-            // front, with the marks that move it left or right and the close mark, over the pane.
-            final JPanel side = new JPanel(new BorderLayout());
-            side.setBackground(opensuite.ui.Theme.BG);
-            final JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT);
-            final int[] sideWidth = { 455 };   // as measured at the usual 13px on every tab
-            final Runnable[] dock = new Runnable[1];
-            final Runnable place = () -> {
-                int right = opensuite.ui.VerticalTab.WIDTH + 1 + (side.isVisible() ? sideWidth[0] : 0);
-                if (split.getWidth() > right + 200) split.setDividerLocation(leftSide[0] ? right : split.getWidth() - right - split.getDividerSize());
-            };
-            final Runnable[] retitle = new Runnable[1];
-            final String[] shown = { "Payloads" };
-            retitle[0] = () -> {
-                if (side.getComponentCount() > 0 && ((BorderLayout) side.getLayout()).getLayoutComponent(BorderLayout.NORTH) != null) {
-                    side.remove(((BorderLayout) side.getLayout()).getLayoutComponent(BorderLayout.NORTH));
-                }
-                side.add(opensuite.ui.SidePanel.header(shown[0], leftSide[0] ? 0 : 1,
-                        w -> { leftSide[0] = w == 0; dock[0].run(); },
-                        () -> { group.clearSelection(); side.setVisible(false); place.run(); }), BorderLayout.NORTH);
-                side.revalidate();
-                side.repaint();
-            };
-            for (Object[] it : items) {
-                final String name = (String) it[0];
-                panes.add((Component) it[1], name);
-                opensuite.ui.VerticalTab t = new opensuite.ui.VerticalTab(name, (javax.swing.Icon) it[2]);
-                t.addActionListener(e -> {
-                    cards.show(panes, name);
-                    if (!name.equals(shown[0])) { shown[0] = name; retitle[0].run(); }
-                    if (!side.isVisible()) { side.setVisible(true); place.run(); }
-                });
-                group.add(t);
-                strip.add(t);
-            }
-            ((AbstractButton) strip.getComponent(0)).setSelected(true);
-            side.add(panes, BorderLayout.CENTER);
-            retitle[0].run();
-
-            JPanel stripWrap = new JPanel(new BorderLayout());
-            stripWrap.setBackground(opensuite.ui.Theme.BG);
-            stripWrap.add(strip, BorderLayout.NORTH);
-            stripWrap.add(opensuite.ui.SidePanel.gear("Intruder settings", () -> {
-                if (ctx != null) opensuite.ui.SettingsDialog.open(SwingUtilities.getWindowAncestor(this), ctx, "Intruder");
-            }), BorderLayout.SOUTH);
-
-            JPanel right = new JPanel(new BorderLayout());
-            right.setBackground(opensuite.ui.Theme.BG);
-            right.add(side, BorderLayout.CENTER);
-
-            // Stand the panel and its strip of tabs at the chosen edge.
-            final int[] last = { -1 };
-            dock[0] = () -> {
-                boolean left = leftSide[0];
-                stripWrap.setBorder(BorderFactory.createMatteBorder(0, left ? 0 : 1, 0, left ? 1 : 0, Ui.GRID));
-                right.remove(stripWrap);
-                right.add(stripWrap, left ? BorderLayout.WEST : BorderLayout.EAST);
-                split.setLeftComponent(null);
-                split.setRightComponent(null);
-                split.setLeftComponent(left ? right : positions);
-                split.setRightComponent(left ? positions : right);
-                split.setResizeWeight(left ? 0.0 : 1.0);
-                last[0] = -1;
-                split.revalidate();
-                SwingUtilities.invokeLater(place);
-            };
-            split.setDividerSize(1);
-            dock[0].run();
-            if (startCollapsed) { group.clearSelection(); side.setVisible(false); }
-            // The side panel opens at the reference's width whatever the window's.
-            split.addComponentListener(new java.awt.event.ComponentAdapter() {
-                boolean sized;
-                @Override public void componentResized(java.awt.event.ComponentEvent e) {
-                    // Auto-expanded means open only when there is room beside the editor.
-                    if (!sized && split.getWidth() > 0) {
-                        sized = true;
-                        if (!startCollapsed && split.getWidth() < opensuite.ui.VerticalTab.WIDTH + 1 + sideWidth[0] + 420) { group.clearSelection(); side.setVisible(false); }
-                    }
-                    // Leave the divider alone once it has been dragged somewhere else.
-                    if (last[0] >= 0 && Math.abs(split.getDividerLocation() - last[0]) > 1) return;
-                    SwingUtilities.invokeLater(() -> {
-                        place.run();
-                        int w = opensuite.ui.VerticalTab.WIDTH + 1 + (side.isVisible() ? sideWidth[0] : 0);
-                        last[0] = leftSide[0] ? w : split.getWidth() - w - split.getDividerSize();
+            JSplitPane split = opensuite.ui.SideDock.build(positions, java.util.List.of(
+                    new opensuite.ui.SideDock.Item("Payloads", payloadPane, opensuite.ui.Glyphs.section(18, opensuite.ui.Theme.TEXT)),
+                    new opensuite.ui.SideDock.Item("Resource pool", resourcePool, opensuite.ui.Glyphs.clock(18, opensuite.ui.Theme.TEXT)),
+                    new opensuite.ui.SideDock.Item("Settings", options, opensuite.ui.Glyphs.gear(18, opensuite.ui.Theme.TEXT))),
+                    leftSide[0], startCollapsed, "Intruder settings", () -> {
+                        if (ctx != null) opensuite.ui.SettingsDialog.open(SwingUtilities.getWindowAncestor(this), ctx, "Intruder");
                     });
-                }
-            });
             add(split, BorderLayout.CENTER);
         }
 
@@ -605,8 +512,12 @@ public class IntruderTool implements ToolModule {
         final int threads = tab.poolThreads();
         final long throttle = tab.poolThrottle();
         final AttackType type = positions.attackType();
+        final java.util.Map<String, String> config = tab.config();
+        final boolean updateHost = target.updateHostHeader();
+        final java.util.concurrent.atomic.AtomicReference<java.util.function.Consumer<HttpMode>> again = new java.util.concurrent.atomic.AtomicReference<>();
         java.util.function.Consumer<HttpMode> launch = mode -> {
-            ResultsWindow window = new ResultsWindow(ctx, attackCounter.incrementAndGet(), grep);
+            ResultsWindow window = new ResultsWindow(ctx, attackCounter.incrementAndGet(), grep, svc);
+            window.setAttack(type, svc, marked, updateHost, config, () -> again.get().accept(mode));
             AttackEngine engine = new AttackEngine(ctx, svc, marked, type, positionCount, materialised, grep,
                     threads, follow, throttle, mode, window, engineOptions);
             window.setSaveToProject(engineOptions.saveToProject);
@@ -615,6 +526,7 @@ public class IntruderTool implements ToolModule {
             window.setVisible(true);
             engine.start();
         };
+        again.set(launch);
         // HTTP/2 is used where it is preferred and the server speaks it. Finding
         // that out means asking the server, which is not done on the event thread.
         if (!svc.secure() || !options.prefersHttp2(ctx.settings())) { launch.accept(HttpMode.HTTP_1); return; }

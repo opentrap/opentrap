@@ -194,6 +194,27 @@ public final class Glyphs {
         });
     }
 
+    /** A column's sort mark at the usual 13px: 9 across and 5 down, 6px after the title. */
+    public static Icon sortMark(Color c, boolean ascending) {
+        return new Icon() {
+            @Override public int getIconWidth() { return 15; }
+            @Override public int getIconHeight() { return 12; }
+            @Override public void paintIcon(Component comp, Graphics g, int x, int y) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+                g2.translate(x, y);
+                g2.setColor(c);
+                g2.setStroke(new BasicStroke(1.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                double tip = ascending ? 4.6 : 8.4, ends = ascending ? 8.4 : 4.6;
+                Path2D p = new Path2D.Double();
+                p.moveTo(4.3, ends); p.lineTo(8.5, tip); p.lineTo(12.7, ends);
+                g2.draw(p);
+                g2.dispose();
+            }
+        };
+    }
+
     private static Icon chevronShape(int size, Color c, int dir, float stroke) {
         return make(size, c, (g, s) -> {
             if (stroke > 0) g.setStroke(new BasicStroke(stroke, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));

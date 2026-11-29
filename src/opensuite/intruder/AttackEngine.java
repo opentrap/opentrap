@@ -112,7 +112,7 @@ public class AttackEngine {
     public void start() {
         List<Combo> combos = buildCombos();
         // An unmodified baseline request goes first, so results can be compared to it.
-        if (opts.baselineRequest) combos.add(0, new Combo(new String[positions], "(baseline request)"));
+        if (opts.baselineRequest) combos.add(0, new Combo(new String[positions], ""));
         window.setTotal(combos.size());
 
         ThreadFactory tf = r -> {
@@ -121,7 +121,8 @@ public class AttackEngine {
             return t;
         };
         pool = Executors.newFixedThreadPool(threads, tf);
-        AtomicInteger counter = new AtomicInteger(0);
+        // The baseline is request 0; the payloads count from 1.
+        AtomicInteger counter = new AtomicInteger(opts.baselineRequest ? -1 : 0);
         AtomicInteger done = new AtomicInteger(0);
         int total = combos.size();
 

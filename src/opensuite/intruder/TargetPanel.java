@@ -31,6 +31,9 @@ public class TargetPanel extends JPanel {
         add(updateHost, BorderLayout.EAST);
     }
 
+    /** Show the target without letting it be changed, as an attack's own record of it does. */
+    public void lock() { url.setEditable(false); url.setBackground(opensuite.ui.Theme.BG); updateHost.setEnabled(false); }
+
     /** The target as typed, for saving with the project. */
     public String text() { return url.getText(); }
 

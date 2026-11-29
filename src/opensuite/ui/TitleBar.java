@@ -15,7 +15,7 @@ import java.awt.geom.Rectangle2D;
  * to resize. Settings &gt; Display turns the merge off, which puts the
  * desktop's own title bar and a separate menu strip back.
  */
-final class TitleBar extends JPanel {
+public final class TitleBar extends JPanel {
     static final int HEIGHT = 35;
     private static final int EDGE = 5;
 
@@ -25,7 +25,7 @@ final class TitleBar extends JPanel {
     private final JComponent east;
 
     /** Make {@code frame} draw its own title bar. Call before the frame is first shown. */
-    static void install(JFrame frame, JMenuBar menu) {
+    public static void install(JFrame frame, JMenuBar menu) {
         frame.setUndecorated(true);
         frame.getRootPane().setBorder(BorderFactory.createLineBorder(new Color(0x2B, 0x2B, 0x2B)));
         TitleBar bar = new TitleBar(frame, menu);
@@ -34,7 +34,7 @@ final class TitleBar extends JPanel {
     }
 
     /** A secondary window's bar: the icon, the title beside it and the three buttons; 34px. */
-    static void install(JFrame frame) {
+    public static void install(JFrame frame) {
         frame.setUndecorated(true);
         frame.getRootPane().setBorder(BorderFactory.createLineBorder(new Color(0x2B, 0x2B, 0x2B)));
         TitleBar bar = new TitleBar(frame, null);

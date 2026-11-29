@@ -102,6 +102,7 @@ public class PositionsPanel extends JPanel {
         JButton clearMark = Ui.button("Clear §", "clear all payload markers");
         JButton autoMark  = Ui.button("Auto §", "automatically set a payload at each URL, "
                 + "cookie and body parameter");
+        markButtons = new JButton[]{ addMark, clearMark, autoMark };
         addMark.addActionListener(e -> addMarker());
         clearMark.addActionListener(e -> clearMarkers());
         autoMark.addActionListener(e -> autoPlace());
@@ -158,6 +159,18 @@ public class PositionsPanel extends JPanel {
     }
 
     public void onChange(Runnable r) { this.onChange = r; }
+
+    private JButton[] markButtons = new JButton[0];
+
+    /**
+     * How an attack's own window shows its positions: no Start attack button,
+     * and the attack type and the marker buttons white inside their outlines.
+     */
+    public void hideStart() {
+        start.setVisible(false);
+        attackCombo.setBackground(opensuite.ui.Theme.CONTENT);
+        for (JButton b : markButtons) b.putClientProperty(opensuite.ui.theme.FlatButtonUI.OUTLINED, Boolean.TRUE);
+    }
 
     private void fire() { if (onChange != null) onChange.run(); }
 

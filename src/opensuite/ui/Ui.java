@@ -222,16 +222,28 @@ public final class Ui {
     public static JCheckBox switchBox(String text, boolean selected) {
         JCheckBox c = check(text, selected);
         Icon icon = new Icon() {
-            @Override public int getIconWidth() { return 24; }
-            @Override public int getIconHeight() { return 13; }
+            // 28 by 16 at the usual 13px, as measured: switched on, a white knob of
+            // 10px on the accent; switched off, a dark knob of 8px on grey.
+            private final boolean big = fontGrowth() > 0;
+            private final int w = big ? 28 : 24, h = big ? 16 : 13;
+            @Override public int getIconWidth() { return w; }
+            @Override public int getIconHeight() { return h; }
             @Override public void paintIcon(Component comp, Graphics g, int x, int y) {
                 boolean on = ((AbstractButton) comp).isSelected();
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(on ? Theme.CONTROL : Theme.TOGGLE_OFF);
-                g2.fillRoundRect(x, y, 24, 13, 13, 13);
-                g2.setColor(Color.WHITE);
-                g2.fillOval(on ? x + 14 : x + 3, y + 3, 7, 7);
+                g2.setColor(on ? Theme.CONTROL : big && !Theme.dark ? new Color(0xB0, 0xAF, 0xAF) : Theme.TOGGLE_OFF);
+                g2.fillRoundRect(x, y, w, h, h, h);
+                if (!big) {
+                    g2.setColor(Color.WHITE);
+                    g2.fillOval(on ? x + 14 : x + 3, y + 3, 7, 7);
+                } else if (on) {
+                    g2.setColor(Color.WHITE);
+                    g2.fillOval(x + 15, y + 3, 10, 10);
+                } else {
+                    g2.setColor(Theme.dark ? Color.WHITE : Color.BLACK);
+                    g2.fillOval(x + 3, y + 4, 8, 8);
+                }
                 g2.dispose();
             }
         };
@@ -888,7 +900,7 @@ public final class Ui {
         b.setHorizontalAlignment(SwingConstants.LEFT);
         b.setFocusable(false);
         b.setIcon(funnelIcon());
-        b.setIconTextGap(4);
+        b.setIconTextGap(fontGrowth() > 0 ? 6 : 4);
         b.setBackground(Theme.SURFACE);
         b.setOpaque(true);
         b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -1262,9 +1274,17 @@ public final class Ui {
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
         g.setColor(Theme.TEXT);
-        g.setStroke(new BasicStroke(1.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        boolean big = fontGrowth() > 0;   // it fills its 14px at the usual font size, and 11 by 10.5 at the fallback
+        g.setStroke(new BasicStroke(big ? 1.4f : 1.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         java.awt.geom.Path2D f = new java.awt.geom.Path2D.Double();
         f.moveTo(1.5, 2); f.lineTo(12.5, 2); f.lineTo(8.3, 7.2); f.lineTo(8.3, 12.5); f.lineTo(5.7, 11); f.lineTo(5.7, 7.2); f.closePath();
+        if (big) {
+            java.awt.geom.AffineTransform grow = new java.awt.geom.AffineTransform();
+            grow.translate(0.8, 0.8);
+            grow.scale(12.4 / 11, 12.4 / 10.5);
+            grow.translate(-1.5, -2);
+            f.transform(grow);
+        }
         g.draw(f);
         g.dispose();
         return new ImageIcon(img);
