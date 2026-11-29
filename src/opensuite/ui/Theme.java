@@ -418,6 +418,9 @@ public final class Theme {
         d.put("Table.focusCellForeground", text);
         d.put("Spinner.background", content);
         d.put("Spinner.foreground", text);
+        // A menu item that cannot be chosen is a mid grey that still reads (78, 80, 83 as measured), not washed out.
+        ColorUIResource menuOff = dark ? disabledText : new ColorUIResource(new Color(0x4E, 0x50, 0x53));
+        for (String k : new String[]{ "MenuItem", "Menu", "CheckBoxMenuItem", "RadioButtonMenuItem" }) d.put(k + ".disabledForeground", menuOff);
         d.put("Label.disabledForeground", disabledText);
         d.put("ComboBox.disabledForeground", disabledText);
         d.put("CheckBox.disabledText", disabledText);

@@ -235,6 +235,7 @@ public class ResultsWindow extends JFrame {
     void setAttack(AttackType type, HttpService svc, String marked, boolean updateHost,
                    java.util.Map<String, String> config, Runnable again) {
         this.repeat = again;
+        this.attackConfig = config == null ? null : new java.util.LinkedHashMap<>(config);
         PositionsPanel positions = new PositionsPanel();
         TargetPanel target = new TargetPanel();
         target.set(svc);
@@ -365,8 +366,10 @@ public class ResultsWindow extends JFrame {
         b.addActionListener(e -> {
             JPopupMenu m = new JPopupMenu();
             for (JMenuItem it : items.get()) m.add(it);
-            m.setPopupSize(Math.max(m.getPreferredSize().width, 92), m.getPreferredSize().height);
-            m.show(b, 13, b.getHeight());
+            // The menu's right edge stands under the button's.
+            int w = Math.max(m.getPreferredSize().width + 7, 92);
+            m.setPopupSize(w, m.getPreferredSize().height);
+            m.show(b, b.getWidth() + 1 - w, b.getHeight());
         });
         return b;
     }
@@ -406,8 +409,50 @@ public class ResultsWindow extends JFrame {
 
     private List<JMenuItem> saveItems() {
         return List.of(
-                item("Attack", true, this::saveAttack),
-                item("Results table", true, this::exportCsv));
+                item("Results table", true, this::exportCsv),
+                item("Server responses", true, this::saveResponses),
+                item("Attack configuration", attackConfig != null, this::saveConfiguration),
+                item("Project File", true, this::saveWithProject));
+    }
+
+    /** The attack tab's configuration, kept for Save > Attack configuration. */
+    private java.util.Map<String, String> attackConfig;
+
+    /** Write every response the attack kept to one file, each under a line that names its request. */
+    private void saveResponses() {
+        JFileChooser fc = new JFileChooser();
+        fc.setDialogTitle("Save server responses");
+        if (fc.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        try (java.io.OutputStream out = new java.io.BufferedOutputStream(new java.io.FileOutputStream(fc.getSelectedFile()))) {
+            int kept = 0;
+            for (Result r : new ArrayList<>(rows)) {
+                if (r.response() == null) continue;
+                String payload = r.payload() == null ? "" : r.payload();
+                out.write(("======== request " + r.number() + (payload.isEmpty() ? "" : " payload " + payload) + " ========\r\n")
+                        .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                out.write(r.response().raw());
+                out.write("\r\n".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                kept++;
+            }
+            status.setText("Saved " + kept + " responses to " + fc.getSelectedFile().getName());
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Could not save the responses: " + ex.getMessage(), "Save server responses", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    /** Write the attack's type, payloads, resource pool and settings to a file. */
+    private void saveConfiguration() {
+        JFileChooser fc = new JFileChooser();
+        fc.setDialogTitle("Save attack configuration");
+        if (fc.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        java.util.Properties props = new java.util.Properties();
+        props.putAll(attackConfig);
+        try (java.io.Writer w = new java.io.OutputStreamWriter(new java.io.FileOutputStream(fc.getSelectedFile()), java.nio.charset.StandardCharsets.UTF_8)) {
+            props.store(w, getTitle());
+            status.setText("Saved the configuration to " + fc.getSelectedFile().getName());
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Could not save the configuration: " + ex.getMessage(), "Save attack configuration", JOptionPane.ERROR_MESSAGE);
+        }
     }
 
     private static final java.time.format.DateTimeFormatter TIME_OF_DAY = java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss d MMM yyyy");
