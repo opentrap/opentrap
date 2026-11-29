@@ -61,7 +61,7 @@ public final class HelpActions {
     /** The checks behind "Health check for OpenTRAP's browser": is there a browser, a driver, a listener and a CA to serve. */
     public static List<Check> browserHealth(String binary, String driver, boolean listenerRunning, boolean caReady) {
         List<Check> out = new ArrayList<>();
-        out.add(new Check("Browser found", binary != null, binary != null ? binary : "No Chromium-based browser was found. Run fetch-browser.sh or install one."));
+        out.add(new Check("Browser found", binary != null, binary != null ? binary : "No browser yet. Open browser downloads OpenTRAP's own the first time it is used."));
         boolean runnable = binary != null && Files.isExecutable(Path.of(binary));
         out.add(new Check("Browser can be started", runnable, runnable ? "The file is executable." : "The browser file is missing or not executable."));
         out.add(new Check("Browser driver found", driver != null, driver != null ? driver : "No driver: the browser still opens, without automation."));

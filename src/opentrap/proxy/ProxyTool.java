@@ -280,17 +280,7 @@ public class ProxyTool implements ToolModule {
             this.server = server;
             this.editor = new MessageEditor(ctx, MessageEditor.REQUEST | MessageEditor.RESPONSE, true);
 
-            Runnable launchBrowser = () -> {
-                boolean relax = ctx.settings().getBool(BrowserFlags.RELAX_KEY, true);
-                String err = EmbeddedBrowser.launch(server, "http://opentrap/", relax);
-                if (err != null) {
-                    JOptionPane.showMessageDialog(this, err, "Open browser",
-                            JOptionPane.WARNING_MESSAGE);
-                } else {
-                    ctx.alert("proxy", "launched browser through the proxy, "
-                            + BrowserFlags.describe(relax));
-                }
-            };
+            Runnable launchBrowser = () -> BrowserSetup.open(this, ctx, server);
 
             // Toolbar.
             toggle = new JToggleButton("Intercept off", false);

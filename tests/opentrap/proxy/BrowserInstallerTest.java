@@ -1,0 +1,69 @@
+package opentrap.proxy;
+
+import opentrap.testkit.Expect;
+import opentrap.testkit.Harness;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+
+/** The first-use browser download: pinned, verified, and unpacked safely. */
+public final class BrowserInstallerTest {
+
+    private static Path zip(Path dir, String name, Object... entries) throws Exception {
+        Path z = dir.resolve(name);
+        try (ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(z))) {
+            for (int i = 0; i < entries.length; i += 2) {
+                out.putNextEntry(new ZipEntry((String) entries[i]));
+                out.write((byte[]) entries[i + 1]);
+                out.closeEntry();
+            }
+        }
+        return z;
+    }
+
+    private interface Body { void run() throws Exception; }
+    private interface Throwing<T> { T get() throws Exception; }
+
+    private static String failure(Body b) {
+        try { b.run(); return null; } catch (Exception e) { return String.valueOf(e.getMessage()); }
+    }
+
+    private static <T> T unchecked(Throwing<T> t) {
+        try { return t.get(); } catch (Exception e) { throw new IllegalStateException(e); }
+    }
+
+    public void run() {
+        Harness.suite("browser installer");
+
+        Harness.test("the pinned build is the one tools/versions names", () -> {
+            String v = unchecked(() -> Files.readString(Path.of("tools/versions")));
+            Expect.isTrue(v.contains("CHROMIUM_REVISION=" + BrowserInstaller.REVISION), "revision");
+            Expect.isTrue(v.contains("CHROMIUM_CHROME_SHA256=" + BrowserInstaller.CHROME_SHA256), "browser checksum");
+            Expect.isTrue(v.contains("CHROMIUM_DRIVER_SHA256=" + BrowserInstaller.DRIVER_SHA256), "driver checksum");
+        });
+
+        Harness.test("a download that does not match its checksum is refused", () -> {
+            Path dir = unchecked(() -> Files.createTempDirectory("otbi"));
+            Path f = unchecked(() -> Files.writeString(dir.resolve("f"), "abc"));
+            Expect.isNull(failure(() -> BrowserInstaller.verify(f, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")), "the right sum passes");
+            Expect.isTrue(failure(() -> BrowserInstaller.verify(f, "00" + "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015")) != null, "a wrong sum does not");
+        });
+
+        Harness.test("programs come out runnable and nothing lands outside the folder", () -> {
+            Path dir = unchecked(() -> Files.createTempDirectory("otbi"));
+            byte[] elf = { 0x7F, 'E', 'L', 'F', 1, 2, 3 };
+            Path good = unchecked(() -> zip(dir, "good.zip", "app/chrome", elf, "app/run.sh", "#!/bin/sh\n".getBytes(), "app/data.pak", "data".getBytes()));
+            Path out = dir.resolve("out");
+            Expect.isNull(failure(() -> BrowserInstaller.unzip(good, out, () -> false)), "unpacks");
+            Expect.isTrue(Files.isExecutable(out.resolve("app/chrome")), "the program runs");
+            Expect.isTrue(Files.isExecutable(out.resolve("app/run.sh")), "the script runs");
+            Expect.isFalse(Files.isExecutable(out.resolve("app/data.pak")), "data is left as data");
+            Path bad = unchecked(() -> zip(dir, "bad.zip", "../escaped", "x".getBytes()));
+            Expect.isTrue(failure(() -> BrowserInstaller.unzip(bad, dir.resolve("out2"), () -> false)) != null, "a path outside is refused");
+            Expect.isFalse(Files.exists(dir.resolve("escaped")), "and nothing was written there");
+            Expect.isTrue(failure(() -> BrowserInstaller.unzip(good, dir.resolve("out3"), () -> true)) != null, "cancelling stops it");
+        });
+    }
+}

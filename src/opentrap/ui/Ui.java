@@ -26,9 +26,9 @@ public final class Ui {
     // Severity palette, shared by the dashboard badges and the issue tree so a
     // finding's colour means the same thing everywhere.
     public static final Color SEV_HIGH   = new Color(0xD5, 0x1F, 0x3D);
-    public static final Color SEV_MEDIUM = new Color(0xE8, 0x82, 0x0C);
-    public static final Color SEV_LOW    = new Color(0x5C, 0x9A, 0xCF);
-    public static final Color SEV_INFO   = new Color(0x88, 0x88, 0x88);
+    public static final Color SEV_MEDIUM = new Color(0xFF, 0x66, 0x33);
+    public static final Color SEV_LOW    = new Color(0x26, 0x64, 0x9D);
+    public static final Color SEV_INFO   = new Color(0xB0, 0xAF, 0xAF);
 
     public static Color severityColor(opentrap.core.Issue.Severity s) {
         if (s == null) return SEV_INFO;

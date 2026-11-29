@@ -601,14 +601,7 @@ public class SuiteFrame extends JFrame {
                     "Open browser", JOptionPane.WARNING_MESSAGE);
             return;
         }
-        boolean relax = ctx.settings().getBool(opentrap.proxy.BrowserFlags.RELAX_KEY, true);
-        String err = opentrap.proxy.EmbeddedBrowser.launch(server, "http://opentrap/", relax);
-        if (err != null) {
-            JOptionPane.showMessageDialog(this, err, "Open browser", JOptionPane.WARNING_MESSAGE);
-        } else {
-            ctx.alert("proxy", "launched browser through the proxy, "
-                    + opentrap.proxy.BrowserFlags.describe(relax));
-        }
+        opentrap.proxy.BrowserSetup.open(this, ctx, server);
     }
 
     /** A flat, icon-only button for the top-right tool strip. */

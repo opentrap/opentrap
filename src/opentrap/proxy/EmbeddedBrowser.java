@@ -91,6 +91,23 @@ public final class EmbeddedBrowser {
         return null;
     }
 
+    /** Said by {@link #launch} when there is no browser at all; the caller then offers to fetch one. */
+    public static final String NO_BROWSER = "No browser is installed yet.";
+
+    /**
+     * Where the browser is fetched to: {@code browser/} in the product folder
+     * when that can be written, else {@code ~/opentrap/browser} (a packaged
+     * copy is read-only). Both are places {@link #findBinary} looks.
+     */
+    public static File installDir() {
+        for (File root : productDirs()) {
+            if (root == null || !root.isDirectory()) continue;
+            if (!new File(root, "dist").isDirectory() && !new File(root, "browser").isDirectory()) continue;
+            if (root.canWrite()) return new File(root, "browser");
+        }
+        return new File(new File(System.getProperty("user.home"), "opentrap"), "browser");
+    }
+
     /** True if a Chromium-family browser can be found. */
     public static boolean available() { return findBinary() != null; }
 
@@ -133,7 +150,7 @@ public final class EmbeddedBrowser {
                                              boolean relaxSecurity) {
         String binary = findBinary();
         if (binary == null) {
-            return "No Chromium-based browser found. Install chromium (apt install chromium).";
+            return NO_BROWSER;
         }
 
         int port = runningPort(server);
