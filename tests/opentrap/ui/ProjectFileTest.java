@@ -62,6 +62,14 @@ public final class ProjectFileTest {
         void run() throws Exception;
     }
 
+    private static byte[] serialize(Object o) throws Exception {
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        try (ObjectOutputStream oos = new ObjectOutputStream(baos)) {
+            oos.writeObject(o);
+        }
+        return baos.toByteArray();
+    }
+
     private static void assertRejected(ThrowingAction action, String message) throws Exception {
         boolean rejected = false;
         try {
@@ -381,14 +389,12 @@ public final class ProjectFileTest {
 
         Harness.test("project deserialization rejects non-allowlisted classes", () -> {
             try {
-                ByteArrayOutputStream badPropBytes = new ByteArrayOutputStream();
-                try (ObjectOutputStream oos = new ObjectOutputStream(badPropBytes)) {
-                    oos.writeObject(new Properties());
-                }
-                byte[] badObj = badPropBytes.toByteArray();
+                byte[] badObj = serialize(new Properties());
 
                 assertRejected(() -> StateIO.applySessionState(new SuiteContext(), badObj),
                         "applySessionState rejects non-allowlisted class with InvalidClassException");
+                assertRejected(() -> StateIO.applySessionState(new SuiteContext(), serialize(ResourcePool.defaultPool())),
+                        "applySessionState rejects removed unused domain class ResourcePool");
 
                 File badZip = tmp();
                 try {
@@ -410,8 +416,24 @@ public final class ProjectFileTest {
 
                 assertRejected(() -> LogEntry.fromIndex(badObj, null),
                         "LogEntry.fromIndex rejects non-allowlisted class with InvalidClassException");
+                assertRejected(() -> LogEntry.fromIndex(serialize(new Scope()), null),
+                        "LogEntry.fromIndex rejects snapshot-only class Scope");
                 assertRejected(() -> WebSocketMessage.fromIndex(badObj, null),
                         "WebSocketMessage.fromIndex rejects non-allowlisted class with InvalidClassException");
+                assertRejected(() -> WebSocketMessage.fromIndex(serialize(entry("/x", 1)), null),
+                        "WebSocketMessage.fromIndex rejects entry-only class LogEntry");
+
+                File badV7 = tmp();
+                try {
+                    try (ProjectStore ps = new ProjectStore(badV7.toPath(), 1024 * 1024)) {
+                        ps.append(ProjectStore.ENTRY, badObj);
+                        ps.sync();
+                    }
+                    assertRejected(() -> StateIO.restore(new SuiteContext(), badV7),
+                            "openV7 propagates InvalidClassException for rejected ENTRY record");
+                } finally {
+                    badV7.delete();
+                }
             } catch (AssertionError ae) {
                 throw ae;
             } catch (Exception e) {
