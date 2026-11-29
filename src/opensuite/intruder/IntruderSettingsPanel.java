@@ -52,14 +52,14 @@ public class IntruderSettingsPanel extends SettingsPage {
 
         JRadioButton[] place = radios(s, AUTO_PLACE, "replace", new String[] { "replace", "append" },
                 "Replace base parameter value", "Append to base parameter value");
-        block("Automatic payload placement", Kind.USER,
+        restoreMark().block("Automatic payload placement", Kind.USER,
                 "Use these settings to control whether any automatically-placed payload positions will replace or append to the existing parameter values.",
                 () -> { s.remove(AUTO_PLACE); reselect(place, 0); },
                 place[0], place[1]);
 
         JRadioButton[] tab = radios(s, NEW_TAB, "default", new String[] { "default", "first", "last" },
                 "Use default attack configuration", "Copy configuration from first tab", "Copy configuration from last tab");
-        block("New tab configuration", Kind.USER,
+        restoreMark().block("New tab configuration", Kind.USER,
                 "Use these settings to control which tab configuration Intruder uses when new tabs are opened.",
                 () -> { s.remove(NEW_TAB); reselect(tab, 0); },
                 tab[0], tab[1], tab[2]);
@@ -68,7 +68,7 @@ public class IntruderSettingsPanel extends SettingsPage {
                 "Continue my attack in the background", "Delete my attack", "Ask me what to do each time");
         JRadioButton[] finished = radios(s, CLOSE_FINISHED, "ask", new String[] { "save", "delete", "ask" },
                 "Save my attack to the project file", "Delete my attack", "Ask me what to do each time");
-        block("Behavior when closing result windows", Kind.USER,
+        restoreMark().block("Behavior when closing result windows", Kind.USER,
                 "Use these settings to control Intruder's behavior when closing result windows.",
                 () -> { s.remove(CLOSE_RUNNING); s.remove(CLOSE_FINISHED); reselect(running, 2); reselect(finished, 2); },
                 Sections.gap(5), Sections.caption("When closing attacks that are in progress:"), Sections.gap(5),

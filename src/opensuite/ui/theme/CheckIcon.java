@@ -12,7 +12,9 @@ import java.awt.geom.RoundRectangle2D;
 /** Flat check box and radio button marks: an outline, filled with the accent when on. */
 public class CheckIcon implements Icon, UIResource {
 
-    private static final int SIZE = 14;
+    /** 14px at the reference's smallest font, 16px at the usual 13px. */
+    private static final int BASE = 14;
+    private static final int SIZE = BASE + opensuite.ui.Ui.fontGrowth();
     private final boolean round;
 
     public CheckIcon(boolean round) { this.round = round; }
@@ -20,17 +22,21 @@ public class CheckIcon implements Icon, UIResource {
     @Override public int getIconWidth()  { return SIZE; }
     @Override public int getIconHeight() { return SIZE; }
 
-    @Override public void paintIcon(Component c, Graphics g, int x, int y) {
+    @Override public void paintIcon(Component c, Graphics g, int px, int py) {
         AbstractButton b = (AbstractButton) c;
         ButtonModel m = b.getModel();
         boolean on = m.isSelected(), enabled = m.isEnabled();
         Graphics2D g2 = (Graphics2D) g.create();
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+        // Drawn on a 14px grid and scaled to the size in use.
+        g2.translate(px, py);
+        g2.scale(SIZE / (double) BASE, SIZE / (double) BASE);
+        final int x = 0, y = 0;
 
         Shape box = round
-                ? new Ellipse2D.Float(x + 0.5f, y + 0.5f, SIZE - 1, SIZE - 1)
-                : new RoundRectangle2D.Float(x + 0.5f, y + 0.5f, SIZE - 1, SIZE - 1, 4, 4);
+                ? new Ellipse2D.Float(x + 0.5f, y + 0.5f, BASE - 1, BASE - 1)
+                : new RoundRectangle2D.Float(x + 0.5f, y + 0.5f, BASE - 1, BASE - 1, 4, 4);
         if (round) {
             // A radio button is a ring with a dot: blue when on, grey when disabled.
             Color ring = !enabled ? Theme.BORDER : on || m.isRollover() ? Theme.CONTROL
@@ -42,12 +48,12 @@ public class CheckIcon implements Icon, UIResource {
             g2.draw(box);
             if (on) {
                 g2.setColor(enabled ? Theme.CONTROL : Theme.SURFACE_3);
-                g2.fill(new Ellipse2D.Float(x + 3.5f, y + 3.5f, SIZE - 7, SIZE - 7));
+                g2.fill(new Ellipse2D.Float(x + 3.5f, y + 3.5f, BASE - 7, BASE - 7));
             }
         } else {
             // An empty box is a crisp 1px outline with nothing inside it, so the
             // surface behind shows through; a ticked one is filled.
-            box = new RoundRectangle2D.Float(x + 0.5f, y + 0.5f, SIZE - 1, SIZE - 1, 6, 6);
+            box = new RoundRectangle2D.Float(x + 0.5f, y + 0.5f, BASE - 1, BASE - 1, 6, 6);
             Color fill = enabled ? Theme.CONTROL : Theme.SURFACE_3;
             Color edge = on ? fill : !enabled ? Theme.BORDER : Theme.dark ? Theme.SURFACE_3 : new Color(0xB5, 0xB5, 0xB5);
             if (m.isRollover() && enabled && !on) edge = Theme.CONTROL;

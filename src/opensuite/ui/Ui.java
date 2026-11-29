@@ -681,7 +681,7 @@ public final class Ui {
         for (int i = 0; i < weights.length && i < t.getColumnModel().getColumnCount(); i++) {
             javax.swing.table.TableColumn c = t.getColumnModel().getColumn(i);
             c.setMinWidth(24);
-            c.setPreferredWidth(weights[i]);
+            c.setPreferredWidth(wide(weights[i]));   // column widths grow as the tables themselves do
         }
     }
 
@@ -978,7 +978,7 @@ public final class Ui {
     /**
      * Give a control the size it has at 11px, carried to the font in use: it is
      * taller by the font's growth; a button or label is wider by what its own
-     * text has grown, a field or chooser in proportion.
+     * text has grown, a field in proportion, and a chooser keeps its width.
      */
     public static void sized(JComponent c, int widthAt11) {
         c.setPreferredSize(new Dimension(widthAt11 + widthGrowth(c, widthAt11), tall(22)));
@@ -997,6 +997,7 @@ public final class Ui {
         if (c instanceof AbstractButton || c instanceof JLabel) {
             return text == null || text.isEmpty() ? 0 : column(0, c.getFont(), text);
         }
+        if (c instanceof JComboBox) return 0;   // a chooser keeps its width, as measured
         return Math.round((widthAt11 + 2) * Theme.FONT_SIZE / (float) Theme.DEFAULT_FONT_SIZE) - widthAt11;
     }
 
@@ -1237,7 +1238,7 @@ public final class Ui {
                 return cb;
             }
             super.getTableCellRendererComponent(t, "", sel, f, r, c);
-            setIcon(Boolean.TRUE.equals(v) ? Glyphs.tick(14, Theme.TEXT) : null);
+            setIcon(Boolean.TRUE.equals(v) ? Glyphs.tick(14 + fontGrowth(), Theme.TEXT) : null);
             setHorizontalAlignment(CENTER);
             return this;
         }

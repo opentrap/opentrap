@@ -32,7 +32,7 @@ public final class CheckTable extends JPanel {
         void move(int from, int to);
     }
 
-    private static final int HEADER = 27, ROW = 18, BOX = 14;
+    private static final int HEADER = 27, ROW = Ui.tall(18), BOX = 14 + Ui.fontGrowth();
 
     private final Rows rows;
     private final String first;
@@ -54,7 +54,10 @@ public final class CheckTable extends JPanel {
         this.rows = rows;
         this.first = first;
         this.ticks = ticks;
-        this.widths = widths;
+        // Column widths are given as they are at the smallest font; at the usual
+        // 13px this table is measured at just under a quarter wider.
+        this.widths = new int[widths.length];
+        for (int i = 0; i < widths.length; i++) this.widths[i] = Math.round(widths[i] * (1 + 0.119f * Ui.fontGrowth()));
         setOpaque(false);
         JButton up = Ui.button("Up"), down = Ui.button("Down");
         Ui.sizedAlike(73, up, down);
@@ -68,7 +71,7 @@ public final class CheckTable extends JPanel {
         add(grid);
         add(side);
         // FlowLayout centres a short component; the buttons belong at the top.
-        side.setPreferredSize(new Dimension(78, grid.getPreferredSize().height));
+        side.setPreferredSize(new Dimension(up.getPreferredSize().width + 5, grid.getPreferredSize().height));
         grid.addMouseListener(new MouseAdapter() {
             @Override public void mousePressed(MouseEvent e) { pressed(e.getX(), e.getY()); }
         });
@@ -150,11 +153,11 @@ public final class CheckTable extends JPanel {
                 g2.setColor(Theme.CONTROL);
                 g2.fill(new RoundRectangle2D.Float(x + 5, by, BOX, BOX, 6, 6));
                 g2.setColor(Color.WHITE);
-                g2.fillRect(x + 5 + 3, by + 6, BOX - 6, 2);
+                g2.fillRect(x + 5 + 3, by + BOX / 2 - 1, BOX - 6, 2);
                 g2.dispose();
             }
             g.setColor(Theme.TEXT);
-            g.drawString(ticks[c - 2], x + 29, base);
+            g.drawString(ticks[c - 2], x + 29 + Ui.fontGrowth(), base);
         }
         // ---- rows ----
         for (int r = 0; r < rows.count(); r++) {

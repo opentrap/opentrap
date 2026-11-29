@@ -216,7 +216,7 @@ public final class InterfacePages {
     public static SettingsPage display(SuiteContext ctx, JComponent existingDisplay) {
         Settings s = ctx.settings();
         SettingsPage p = new SettingsPage();
-        JComboBox<String> fontSize = SettingsPage.combo(s, "ui.fontSize", new String[]{"10", "11", "12", "13", "14", "15", "16", "18", "20"}, String.valueOf(Theme.DEFAULT_FONT_SIZE));
+        JComboBox<String> fontSize = SettingsPage.combo(s, "ui.fontSize", new String[]{"10", "11", "12", "13", "14", "15", "16", "18", "20"}, String.valueOf(Theme.FONT_SIZE));   // unset, it follows the desktop
         JRadioButton light = Ui.radio("Light", !Theme.darkPreferred());
         JRadioButton dark = Ui.radio("Dark", Theme.darkPreferred());
         ButtonGroup g = new ButtonGroup(); g.add(light); g.add(dark);
@@ -238,7 +238,7 @@ public final class InterfacePages {
         themeRow.setPreferredSize(new Dimension(themeRow.getPreferredSize().width, 25));
         p.block("Appearance", SettingsPage.Kind.USER,
                 "Use these settings to control the appearance of the user interface. Changing the theme restarts the app so every panel comes up consistent.",
-                () -> { s.set("ui.fontSize", String.valueOf(Theme.DEFAULT_FONT_SIZE)); },
+                () -> { s.remove("ui.fontSize"); },   // back to following the desktop
                 SettingsPage.line(22, opensuite.ui.Sections.caption("Font size:"), 5, fontSize), themeRow);
         if (existingDisplay != null) p.addSection(existingDisplay);
 
@@ -275,7 +275,7 @@ public final class InterfacePages {
         JComponent dpiRow = OptionsPage.indent(systemDpi, 32), factorIndented = OptionsPage.indent(factorRow, 30);
         dpiRow.setBorder(BorderFactory.createCompoundBorder(Ui.pad(4, 0, 0, 0), dpiRow.getBorder()));
         factorIndented.setBorder(BorderFactory.createCompoundBorder(Ui.pad(4, 0, 0, 0), factorIndented.getBorder()));
-        p.block("Scaling", SettingsPage.Kind.USER,
+        p.restoreMark().block("Scaling", SettingsPage.Kind.USER,
                 "Use these settings to control the appearance on high-resolution displays. Choosing a scale factor restarts the app.",
                 () -> { opensuite.ui.UiScale.clearSaved(); configure.setSelected(false); systemDpi.setSelected(false); enable.run(); },
                 configure, dpiRow, factorIndented);
@@ -295,11 +295,14 @@ public final class InterfacePages {
         zebra[1].addItemListener(restripe);
         JPanel previews = new JPanel(null);
         previews.setOpaque(false);
-        previews.setPreferredSize(new Dimension(432, 124));
-        striped.setBounds(2, 2, 162, 89);
-        plain.setBounds(231, 2, 162, 89);
-        zebra[0].setBounds(2, 105, 200, 18);
-        zebra[1].setBounds(231, 105, 200, 18);
+        // The two tiles are drawings, an eighth larger at the usual 13px as the reference's are.
+        double k = 1 + Ui.fontGrowth() / 16.0;
+        int tw = (int) Math.round(162 * k), th = (int) Math.round(89 * k), second = 2 + tw + 67;   // the gap between them stays
+        previews.setPreferredSize(new Dimension((int) Math.round(432 * k), th + 35 + Ui.fontGrowth()));
+        striped.setBounds(2, 2, tw, th);
+        plain.setBounds(second, 2, tw, th);
+        zebra[0].setBounds(2, th + 16, 200, Ui.tall(18));
+        zebra[1].setBounds(second, th + 16, 200, Ui.tall(18));
         for (JComponent c : new JComponent[] { striped, plain, zebra[0], zebra[1] }) previews.add(c);
         p.block("Table appearance", SettingsPage.Kind.USER,
                 "Use this setting to control the interface and behaviour of your tables.",
@@ -339,7 +342,9 @@ public final class InterfacePages {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             opensuite.ui.Theme.textSmoothing(g2);
-            int w = getWidth(), h = getHeight();
+            double k = 1 + Ui.fontGrowth() / 16.0;
+            g2.scale(k, k);
+            int w = (int) Math.round(getWidth() / k), h = (int) Math.round(getHeight() / k);
             java.awt.geom.RoundRectangle2D card = new java.awt.geom.RoundRectangle2D.Float(1, 1, w - 2, h - 2, 8, 8);
             g2.setColor(Theme.CONTROL_TINT);
             g2.fill(card);
