@@ -19,6 +19,11 @@ public final class MessagePair extends JPanel {
     private final CardLayout cards = new CardLayout();
     private JTabbedPane tabs;
 
+    private final JPanel blank = new JPanel();
+
+    /** The colour of the pane while nothing is shown in it. */
+    public void setBlankBackground(Color c) { blank.setBackground(c); }
+
     public MessagePair(MessageEditor req, MessageEditor resp) {
         this.req = req;
         this.resp = resp;
@@ -31,7 +36,6 @@ public final class MessagePair extends JPanel {
         body.add(split, BorderLayout.CENTER);
         JComponent dock = resp.detachDock();
         if (dock != null) body.add(dock, resp.dockSide());
-        JPanel blank = new JPanel();
         blank.setBackground(Theme.CONTENT);
         add(blank, "blank");
         add(body, "pair");

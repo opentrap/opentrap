@@ -46,7 +46,7 @@ public class LoggerTool implements ToolModule {
         table = new JTable(model);
         Ui.styleTable(table);
         // #, time, tool, method, host, path, query, params, status, length, timer, comment
-        Ui.distributeWidths(table, 45, 95, 70, 55, 160, 240, 160, 80, 75, 70, 120, 150);
+        Ui.proportionalWidths(table, 44, 148, 74, 58, 148, 148, 149, 103, 89, 59, 148, 116);   // the reference's proportions
         Ui.centerCells(table);
         TableRowSorter<Model> sorter = new TableRowSorter<>(model);
         table.setRowSorter(sorter);
@@ -107,7 +107,9 @@ public class LoggerTool implements ToolModule {
         tableScroll.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.BORDER));
         JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, tableScroll, detail);
         split.setDividerSize(1);
-        Ui.balance(split, 0.5);
+        // The table has the top three tenths, and the pane beneath is plain until a row is chosen.
+        Ui.balance(split, 0.295);
+        detail.setBlankBackground(Theme.BG);
 
         JPanel root = new JPanel(new BorderLayout());
         root.add(bar, BorderLayout.NORTH);
