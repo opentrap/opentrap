@@ -71,9 +71,15 @@ public final class ResponseGrepTest {
             Expect.equal(g.evaluate(RESP, new String[]{"admin", "admin"})[0], 2, "a repeated payload is counted once");
             ResponseGrep cs = new ResponseGrep(null, null, new ResponseGrep.Payloads(true, true, false, false));
             Expect.equal(cs.evaluate(RESP, new String[]{"ADMIN"})[0], 0, "case sensitive");
-            ResponseGrep enc = new ResponseGrep(null, null, new ResponseGrep.Payloads(true, false, false, true));
-            HttpMessage r = new HttpMessage(Bytes.bytes("HTTP/1.1 200 OK\r\n\r\nq=a%26b and a&b"));
-            Expect.equal(enc.evaluate(r, new String[]{"a&b"})[0], 2, "plain and URL-encoded forms");
+            // The payload a&b went out as a%26b; the response echoes it once in each form and once more plain.
+            HttpMessage r = new HttpMessage(Bytes.bytes("HTTP/1.1 200 OK\r\n\r\nq=a%26b and a&b, a&b"));
+            ResponseGrep pre = new ResponseGrep(null, null, new ResponseGrep.Payloads(true, false, false, true));
+            pre.setOriginals(java.util.Map.of("a%26b", "a&b"));
+            Expect.equal(pre.evaluate(r, new String[]{"a%26b"})[0], 2, "pre-encoded: the payload as it was before encoding");
+            ResponseGrep sent = new ResponseGrep(null, null, new ResponseGrep.Payloads(true, false, false, false));
+            sent.setOriginals(java.util.Map.of("a%26b", "a&b"));
+            Expect.equal(sent.evaluate(r, new String[]{"a%26b"})[0], 1, "otherwise: the payload exactly as sent");
+            Expect.equal(pre.evaluate(r, new String[]{"plain"})[0], 0, "a payload that was not encoded is looked for as it is");
         });
 
         Harness.test("columns line up with the values and survive a missing response", () -> {

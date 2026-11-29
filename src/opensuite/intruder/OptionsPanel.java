@@ -429,9 +429,9 @@ public class OptionsPanel extends OptionsPage {
                 new ResponseGrep.Match(flagMatches.isSelected() ? grepExpressions() : List.of(), matchRegex.isSelected(),
                         matchCase.isSelected(), matchNoHeaders.isSelected()),
                 rules,
-                // Ticked, the payload is looked for as it was before encoding; unticked, in its encoded form as well.
+                // Ticked, the payload is looked for as it was before encoding; unticked, exactly as it was sent.
                 new ResponseGrep.Payloads(payloadGrep.isSelected(), payloadCase.isSelected(),
-                        payloadNoHeaders.isSelected(), !payloadPreEncoded.isSelected()));
+                        payloadNoHeaders.isSelected(), payloadPreEncoded.isSelected()));
     }
 
     /** The grep-match list as it stands, whether or not it is in use. */

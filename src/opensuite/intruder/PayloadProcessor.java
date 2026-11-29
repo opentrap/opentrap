@@ -207,6 +207,17 @@ public class PayloadProcessor extends JPanel {
         return encodeOn.isSelected() ? urlEncode(s, urlChars.getText()) : s;
     }
 
+    /** The payload after its rules but before the URL-encoding of the request; null when a rule drops it. */
+    public String processPlain(String payload) {
+        String s = payload;
+        for (Rule r : rules) {
+            if (!r.enabled) continue;
+            s = apply(r, s);
+            if (s == null) return null;
+        }
+        return s;
+    }
+
     private static String apply(Rule r, String s) {
         switch (r.kind) {
             case CASE: {

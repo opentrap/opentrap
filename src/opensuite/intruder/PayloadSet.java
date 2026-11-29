@@ -99,6 +99,16 @@ public class PayloadSet extends JPanel {
     /** Raw payload count for this set, or -1 when unbounded. */
     public int count() { return current().count(); }
 
+    /** Each payload as it will be sent, against what it was before the request's URL-encoding, where the two differ. */
+    public java.util.Map<String, String> originals() {
+        java.util.Map<String, String> out = new java.util.HashMap<>();
+        for (String p : current().generate()) {
+            String sent = processor.process(p), plain = processor.processPlain(p);
+            if (sent != null && plain != null && !sent.equals(plain)) out.putIfAbsent(sent, plain);
+        }
+        return out;
+    }
+
     /** The processed payloads this set will contribute to an attack. */
     public List<String> payloads() {
         List<String> raw = current().generate();

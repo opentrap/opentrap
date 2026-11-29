@@ -3,7 +3,6 @@ package opensuite.intruder;
 import opensuite.core.Bytes;
 import opensuite.core.HttpMessage;
 
-import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -47,9 +46,14 @@ public final class ResponseGrep {
         boolean usesRegex() { return regex != null && !regex.isEmpty(); }
     }
 
-    /** The grep-payloads settings. */
+    /**
+     * The grep-payloads settings. With {@code preEncoded} the response is
+     * searched for each payload as it was before it was URL-encoded for the
+     * request, which is how an application usually echoes it; without, for the
+     * payload exactly as it was sent.
+     */
     public record Payloads(boolean enabled, boolean caseSensitive, boolean excludeHeaders,
-                           boolean matchUrlEncoded) {
+                           boolean preEncoded) {
         public static final Payloads OFF = new Payloads(false, false, false, false);
     }
 
@@ -195,13 +199,18 @@ public final class ResponseGrep {
         for (String p : sent) {
             if (p == null || p.isEmpty() || seen.contains(p)) continue;
             seen.add(p);
-            total += count(text, p, payloads.caseSensitive());
-            if (payloads.matchUrlEncoded()) {
-                String enc = URLEncoder.encode(p, StandardCharsets.ISO_8859_1);
-                if (!enc.equals(p)) total += count(text, enc, payloads.caseSensitive());
-            }
+            String needle = payloads.preEncoded() ? originals.getOrDefault(p, p) : p;
+            if (!needle.isEmpty()) total += count(text, needle, payloads.caseSensitive());
         }
         return total;
+    }
+
+    /** Each payload as sent, against what it was before it was URL-encoded for the request. */
+    private volatile java.util.Map<String, String> originals = java.util.Map.of();
+
+    /** Tell the grep what the payloads were before encoding; one that is not named is taken to be unchanged. */
+    public void setOriginals(java.util.Map<String, String> sentToOriginal) {
+        originals = sentToOriginal == null ? java.util.Map.of() : java.util.Map.copyOf(sentToOriginal);
     }
 
     private static int count(String text, String needle, boolean caseSensitive) {

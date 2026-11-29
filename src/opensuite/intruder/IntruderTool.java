@@ -547,6 +547,10 @@ public class IntruderTool implements ToolModule {
         }
 
         final ResponseGrep grep = options.responseGrep();
+        // What each payload was before it was URL-encoded, for "Match against pre-URL-encoded payloads".
+        java.util.Map<String, String> originals = new java.util.HashMap<>();
+        for (PayloadSet s : sets) originals.putAll(s.originals());
+        grep.setOriginals(originals);
         String text = positions.markedText();
         final String marked = target.updateHostHeader() ? withHost(text, svc) : text;
         final AttackEngine.Options engineOptions = options.engineOptions();
