@@ -27,9 +27,24 @@ public class DiscoverTool implements ToolModule {
 
     @Override public Tab[] tabs() {
         return new Tab[]{
-                new Tab("Getting started", Ui.scroll(landing())),
+                new Tab("Getting started", fromTheTop(Ui.scroll(landing()))),
                 new Tab("Roadmap", roadmap()),
         };
+    }
+
+    /**
+     * A page that opens at its top. Text inside it would otherwise pull the
+     * view down to itself as the page is first laid out, cutting off the
+     * heading. Scrolling by hand afterwards is left alone until the page is
+     * next opened.
+     */
+    private static JScrollPane fromTheTop(JScrollPane sp) {
+        Runnable top = () -> SwingUtilities.invokeLater(() -> SwingUtilities.invokeLater(
+                () -> sp.getViewport().setViewPosition(new Point(0, 0))));
+        sp.addHierarchyListener(e -> {
+            if ((e.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) != 0 && sp.isShowing()) top.run();
+        });
+        return sp;
     }
 
     /** Hero band, resource cards, "Discover more" gallery, then the four-step guide. */

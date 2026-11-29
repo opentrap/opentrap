@@ -299,7 +299,12 @@ public class TargetTool implements ToolModule {
                         setIcon(SiteIcons.host(n.service.secure(), muted));
                     } else {
                         if (crawlPathsView) setText(n.label.startsWith("?") ? n.path + n.label : n.path);
-                        setIcon(n.children.isEmpty() || crawlPathsView ? SiteIcons.page(muted) : SiteIcons.folder(muted));
+                        // A cog for a request that takes parameters, a folder for a path with pages under it.
+                        boolean takes = false, under = false;
+                        for (SiteMap.Node child : n.children.values()) { if (child.label.startsWith("?")) takes = true; else under = true; }
+                        try { if (n.entry != null && n.entry.hasParameters()) takes = true; } catch (RuntimeException ignore) { }
+                        setIcon(crawlPathsView ? SiteIcons.page(muted) : under ? SiteIcons.folder(muted)
+                                : takes ? SiteIcons.parameters(muted) : SiteIcons.page(muted));
                     }
                     boolean unrequested = n.entry != null && siteMap.isLinked(n.entry);
                     if (!sel) setForeground(muted || unrequested ? Theme.MUTED : Theme.TEXT);

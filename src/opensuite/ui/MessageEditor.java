@@ -831,7 +831,7 @@ public class MessageEditor extends JPanel {
                 () -> JOptionPane.showMessageDialog(this,
                         "Pretty, Raw and Hex show the same message; edit in any of them.\nSearch finds text in the shown view; the arrows step through matches.",
                         "Message editor", JOptionPane.INFORMATION_MESSAGE),
-                b -> SettingsDialog.open(SwingUtilities.getWindowAncestor(this), ctx, "User interface > Message editor"),
+                this::showSearchOptions,
                 () -> highlightMatches(-1), () -> highlightMatches(1), counts);
         searchField.setToolTipText("search this message");
         installHoverDecode(prettyPane);
@@ -843,6 +843,36 @@ public class MessageEditor extends JPanel {
             public void changedUpdate(DocumentEvent e) { highlightMatches(0); }
         });
         return p;
+    }
+
+    /**
+     * The search options, opened by the cog beside the search box: three tick
+     * boxes in a small panel above it, as in the reference. They are the same
+     * settings Settings > User interface > Message editor holds, so a change
+     * here is kept and reaches every editor.
+     */
+    private void showSearchOptions(JButton from) {
+        JPopupMenu menu = new JPopupMenu();
+        JPanel box = new JPanel();
+        box.setLayout(new BoxLayout(box, BoxLayout.Y_AXIS));
+        box.setBackground(Theme.CONTENT);
+        box.setBorder(Ui.pad(4, 6, 4, 10));
+        String[][] options = {
+                {"editor.search.caseSensitive", "Case sensitive"},
+                {"editor.search.regex", "Regex"},
+                {"editor.search.autoScroll", "Auto-scroll to match when text changes"}};
+        for (String[] o : options) {
+            JCheckBox tick = Ui.check(o[1], ctx != null && ctx.settings().getBool(o[0], false));
+            tick.setOpaque(false);
+            tick.setEnabled(ctx != null);
+            tick.addActionListener(e -> {
+                ctx.settings().setBool(o[0], tick.isSelected());
+                highlightMatches(0);
+            });
+            box.add(tick);
+        }
+        menu.add(box);
+        menu.show(from, 0, -menu.getPreferredSize().height);
     }
 
     // ---------------- content ----------------
