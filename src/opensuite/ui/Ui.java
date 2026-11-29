@@ -359,13 +359,16 @@ public final class Ui {
         JTextField f = new PlaceholderField("", columns) {
             @Override protected void paintComponent(Graphics g) {
                 super.paintComponent(g);
-                Icon ic = Glyphs.search(14, Theme.MUTED);
-                ic.paintIcon(this, g, getWidth() - ic.getIconWidth() - 8, (getHeight() - ic.getIconHeight()) / 2);
+                // At the usual 13px the glass is larger and as dark as the text.
+                boolean big = fontGrowth() > 0;
+                Icon ic = big ? Glyphs.search(16, Theme.TAB_TEXT_ON) : Glyphs.search(14, Theme.MUTED);
+                ic.paintIcon(this, g, getWidth() - ic.getIconWidth() - (big ? 7 : 8), (getHeight() - ic.getIconHeight()) / 2);
             }
         };
         f.setFont(PLAIN);
         f.putClientProperty("JTextField.placeholderText", "Search");
-        f.setBorder(BorderFactory.createCompoundBorder(f.getBorder(), BorderFactory.createEmptyBorder(0, 0, 0, 18)));
+        f.setBorder(BorderFactory.createCompoundBorder(f.getBorder(),
+                BorderFactory.createEmptyBorder(0, fontGrowth() > 0 ? 2 : 0, 0, 18)));
         return f;
     }
 

@@ -135,9 +135,12 @@ public class FlatTabbedPaneUI extends BasicTabbedPaneUI {
         }
     }
 
+    /** Client property (Color): the bar under the chosen tab, where it is not the accent. */
+    public static final String UNDERLINE = "opensuite.tabs.underline";
+
     @Override protected void paintTabBorder(Graphics g, int p, int i, int x, int y, int w, int h, boolean sel) {
         if (sel) {
-            g.setColor(Theme.ACCENT);
+            g.setColor(tabPane.getClientProperty(UNDERLINE) instanceof Color c ? c : Theme.ACCENT);
             // A 3px bar across the whole tab, sitting on the hairline that closes the row.
             g.fillRect(x, y + h - 3, w, 3);
         }

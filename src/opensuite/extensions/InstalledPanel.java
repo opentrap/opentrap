@@ -76,6 +76,11 @@ public final class InstalledPanel extends JPanel {
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         // Name takes the room the reference gives its name and two unshipped columns.
         Ui.exactWidths(table, 64, 97, 549, 194, 64);
+        if (Ui.fontGrowth() > 0) {
+            // As measured at the usual 13px.
+            int[] at13 = { 75, 112, 637, 225, 75 };
+            for (int i = 0; i < at13.length; i++) table.getColumnModel().getColumn(i).setPreferredWidth(at13[i]);
+        }
         table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
         table.putClientProperty(Ui.KEEP_WIDTHS, Boolean.TRUE);
         table.getColumnModel().getColumn(3).setCellRenderer(new MeterRenderer());
@@ -106,11 +111,11 @@ public final class InstalledPanel extends JPanel {
             public void changedUpdate(javax.swing.event.DocumentEvent e) { go(); }
         });
         find.setColumns(0);
-        Ui.sized(find, 233);
+        Ui.sized(find, Ui.fontGrowth() > 0 ? 230 : 233);
         JButton help = Ui.helpButton("Extensions",
                 "An extension is a jar whose classes implement the suite's tool-module contract. "
                 + "Loading one runs its entry point and adds whatever tabs and menus it declares.");
-        help.setIcon(Glyphs.help(21, Theme.TEXT));
+        help.setIcon(Glyphs.help(Ui.fontGrowth() > 0 ? 23 : 21, Theme.TEXT));
         help.setBorder(null);
         JPanel headRow = new JPanel(new BorderLayout());
         headRow.setOpaque(false);
@@ -126,11 +131,16 @@ public final class InstalledPanel extends JPanel {
         blurbRow.add(find, BorderLayout.EAST);
         Ui.sized(blurbRow, 10);
 
-        for (JButton b : new JButton[] { add, remove, up, down }) b.setBorder(Ui.pad(0, 0, 0, 0));
-        JPanel buttons = new JPanel(new GridLayout(4, 1, 0, 5));
+        for (JButton b : new JButton[] { add, remove, up, down }) b.setBorder(Ui.pad(Ui.fontGrowth() > 0 ? 2 : 0, 0, 0, 0));
+        final boolean big = Ui.fontGrowth() > 0;
+        JPanel block = new JPanel(new GridLayout(4, 1, 0, big ? 6 : 5));
+        block.setOpaque(false);
+        block.add(add); block.add(remove); block.add(up); block.add(down);
+        block.setPreferredSize(big ? new Dimension(Ui.buttonBlock(4).width, 4 * 23 + 3 * 6) : Ui.buttonBlock(4));
+        // At 13px the table is taller than the four buttons, which keep their height at its top.
+        JPanel buttons = new JPanel(new BorderLayout());
         buttons.setOpaque(false);
-        buttons.add(add); buttons.add(remove); buttons.add(up); buttons.add(down);
-        buttons.setPreferredSize(Ui.buttonBlock(4));
+        buttons.add(block, BorderLayout.NORTH);
         JScrollPane sp = Ui.scroll(table);
         sp.setPreferredSize(new Dimension(600, 103 + Math.round(23.5f * Ui.fontGrowth())));   // 150 at 13px, as measured
         JPanel tableRow = new JPanel(new BorderLayout(10, 0));
@@ -138,10 +148,10 @@ public final class InstalledPanel extends JPanel {
         tableRow.add(buttons, BorderLayout.WEST);
         tableRow.add(sp, BorderLayout.CENTER);
 
-        JPanel centre = opensuite.ui.Sections.column(0, opensuite.ui.Sections.fill(headRow), opensuite.ui.Sections.gap(10),
+        JPanel centre = opensuite.ui.Sections.column(0, opensuite.ui.Sections.fill(headRow), opensuite.ui.Sections.gap(big ? 12 : 10),
                 opensuite.ui.Sections.fill(blurbRow), opensuite.ui.Sections.gap(15), opensuite.ui.Sections.fill(tableRow));
         centre.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER), Ui.pad(10, 15, 17, 15)));
+                BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER), Ui.pad(big ? 11 : 10, 15, 17, 15)));
 
         // Details: whether the chosen extension is loaded, then what is known about it.
         loadedBox.setEnabled(false);
@@ -153,14 +163,14 @@ public final class InstalledPanel extends JPanel {
         });
         JButton loadedHelp = Ui.helpButton("Extension loaded",
                 "Clear the box to turn the extension off without removing it from the list; tick it to load it again.");
-        loadedHelp.setIcon(Glyphs.help(21, Theme.TEXT));
+        loadedHelp.setIcon(Glyphs.help(Ui.fontGrowth() > 0 ? 23 : 21, Theme.TEXT));
         loadedHelp.setBorder(null);
         JPanel loadedRow = new JPanel(new BorderLayout());
         loadedRow.setOpaque(false);
-        loadedRow.setBorder(Ui.pad(10, 2, 10, 0));
+        loadedRow.setBorder(big ? Ui.pad(12, 2, 11, 0) : Ui.pad(10, 2, 10, 0));
         loadedRow.add(loadedBox, BorderLayout.WEST);
         loadedRow.add(loadedHelp, BorderLayout.EAST);
-        loadedRow.setPreferredSize(new Dimension(10, 41));
+        loadedRow.setPreferredSize(new Dimension(10, big ? 44 : 41));
 
         JTable dt = new JTable(details);
         Ui.styleTable(dt);
@@ -177,6 +187,9 @@ public final class InstalledPanel extends JPanel {
         detail.setFont(Ui.PLAIN);
         detail.setBorder(Ui.pad(2, 0, 0, 0));
         detail.putClientProperty(opensuite.ui.theme.FlatTabbedPaneUI.LEFT_INSET, 15);
+        // These three are underlined in the text's own grey, not the accent.
+        detail.putClientProperty(opensuite.ui.theme.FlatTabbedPaneUI.UNDERLINE,
+                Theme.dark ? new Color(0xBB, 0xBB, 0xBB) : new Color(0x4B, 0x4B, 0x4B));
         detail.addTab("Details", detailsTab);
         detail.addTab("Output", padded(Ui.scroll(output)));
         detail.addTab("Errors", padded(Ui.scroll(errors)));
