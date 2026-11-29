@@ -57,7 +57,7 @@ public final class CheckTable extends JPanel {
         // Column widths are given as they are at the smallest font; at the usual
         // 13px this table is measured at just under a quarter wider.
         this.widths = new int[widths.length];
-        for (int i = 0; i < widths.length; i++) this.widths[i] = Math.round(widths[i] * (1 + 0.119f * Ui.fontGrowth()));
+        for (int i = 0; i < widths.length; i++) this.widths[i] = Math.round(widths[i] * (1 + 0.1167f * Ui.fontGrowth()));   // 737 becomes 909, leaving room for the buttons
         setOpaque(false);
         JButton up = Ui.button("Up"), down = Ui.button("Down");
         Ui.sizedAlike(73, up, down);

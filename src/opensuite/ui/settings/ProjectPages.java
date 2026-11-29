@@ -93,7 +93,8 @@ public final class ProjectPages {
         Ui.sizedAlike(316, server, polling, token);
         JLabel[] labels = { opensuite.ui.Sections.caption("Server location:"), opensuite.ui.Sections.caption("Polling location (optional):"),
                 opensuite.ui.Sections.caption("Auth token (optional):") };
-        for (JLabel l : labels) l.setPreferredSize(new Dimension(142, 18));
+        int labelColumn = Ui.column(142, Ui.PLAIN, "Polling location (optional):");
+        for (JLabel l : labels) l.setPreferredSize(new Dimension(labelColumn, Ui.tall(18)));
         JPanel block = p.block("Collaborator server", SettingsPage.Kind.BOTH,
                 "The Collaborator server is an external service that Open Suite can use to help discover many kinds of vulnerabilities, by catching "
               + "the out-of-band interactions (DNS, HTTP, SMTP) a target makes to hostnames the scanner planted. You can use the default "
@@ -107,7 +108,7 @@ public final class ProjectPages {
                         SettingsPage.line(22, labels[2], token)), 20),
                 opensuite.ui.Sections.gap(5),
                 unencrypted, opensuite.ui.Sections.gap(5), health);
-        block.setBorder(BorderFactory.createCompoundBorder(Ui.pad(4, 0, 0, 0), block.getBorder()));
+        block.setBorder(BorderFactory.createCompoundBorder(Ui.pad(Math.max(0, 4 - Ui.fontGrowth()), 0, 0, 0), block.getBorder()));
         return p;
     }
 
@@ -121,14 +122,14 @@ public final class ProjectPages {
         JRadioButton[] r = SettingsPage.radios(s, "tasks.autostart", "start", new String[]{"start", "pause"}, "Start tasks", "Pause tasks");
         JPanel pause = OptionsPage.indent(r[1], 0);
         pause.setBorder(Ui.pad(4, 2, 0, 0));
-        pause.setPreferredSize(new Dimension(r[1].getPreferredSize().width, r[1].getPreferredSize().height + 3));
+        pause.setPreferredSize(new Dimension(r[1].getPreferredSize().width + 2, r[1].getPreferredSize().height + 4));   // room for the inset, or the label is cut
         p.block("New task auto-start", SettingsPage.Kind.PROJECT,
                 "Use this setting to control whether tasks automatically start when they are created.",
                 () -> { s.set("tasks.autostart", "start"); r[0].setSelected(true); }, r[0], pause);
         p.block("Schedule tasks", SettingsPage.Kind.PROJECT,
                 "Use these settings to specify defined times at which tasks are performed. A time is HH:mm, or yyyy-MM-dd HH:mm for one day only. A task is Pause tasks, Resume tasks, or a URL to scan.",
                 null, new KeyedTable(s, "tasks.schedule", new String[]{"Time", "Repeat", "Task"}, 150, "Add", "Edit", "Remove")
-                        .size(450, 150).widths(75, 75, 298).choices("Repeat", opensuite.core.TaskSchedule.ONCE, opensuite.core.TaskSchedule.DAILY));
+                        .size(450, 150).widths(Ui.unwide(75), Ui.unwide(75), 450 - 2 * Ui.unwide(75) - 2)   /* Time and Repeat stay 75 wide */.choices("Repeat", opensuite.core.TaskSchedule.ONCE, opensuite.core.TaskSchedule.DAILY));
         return p;
     }
 
@@ -215,9 +216,9 @@ public final class ProjectPages {
                 "Automatic project backup saves a copy of the Open Suite project file periodically in the background. Use these settings to "
               + "configure automatic project backups in Open Suite.",
                 () -> SettingsPage.clearPrefix(s, "backup."),
-                Ui.vbox(SettingsPage.line(22, auto, 7, mins, 5, opensuite.ui.Sections.caption("minutes")), Box.createVerticalStrut(5),
-                        OptionsPage.indent(inScope, 19), Box.createVerticalStrut(5), OptionsPage.indent(progress, 19),
-                        Box.createVerticalStrut(5), OptionsPage.indent(delete, 19)));
+                Ui.vbox(SettingsPage.line(22, auto, 7, mins, 5, opensuite.ui.Sections.caption("minutes")), Box.createVerticalStrut(5 + Ui.fontGrowth()),
+                        OptionsPage.indent(inScope, 19), Box.createVerticalStrut(5 + Ui.fontGrowth()), OptionsPage.indent(progress, 19),
+                        Box.createVerticalStrut(5 + Ui.fontGrowth()), OptionsPage.indent(delete, 19)));
         block.setBorder(BorderFactory.createCompoundBorder(Ui.pad(4, 0, 0, 0), block.getBorder()));
         return p;
     }

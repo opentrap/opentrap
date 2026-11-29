@@ -147,12 +147,12 @@ public final class SuitePages {
         p.restoreMark().block("Maximum memory usage", SettingsPage.Kind.USER,
                 "Set how much system memory Open Suite can use. A change applies the next time it starts. This session is allowed " + maxMb + " MB.",
                 () -> { r[0].setSelected(true); s.set("perf.memory.mode", "half"); custom.setText(String.valueOf(half)); },
-                opensuite.ui.Sections.text("More memory lets large projects and long audits run faster, at the expense of the rest of the machine.", 1),
-                opensuite.ui.Sections.gap(6),
+                opensuite.ui.Sections.text("More memory lets large projects and long audits run faster, at the expense of the rest of the machine.", 1 + Ui.fontGrowth()),
+                opensuite.ui.Sections.gap(6 + Ui.fontGrowth()),
                 opensuite.ui.Sections.text("Adjust this limit to balance performance with your system's needs:\n"
                         + "    \u2022  Decrease it if Open Suite's memory use is impacting your system performance.\n"
                         + "    \u2022  Increase it to speed up Open Suite when working on large projects or if you have spare RAM."),
-                opensuite.ui.Sections.gap(21),
+                opensuite.ui.Sections.gap(21 + Ui.fontGrowth()),
                 r[0], SettingsPage.line(22, r[1], 9, custom, 5, opensuite.ui.Sections.caption("MB")));
         ProjectExtras.memory(p, ctx);
         return p;

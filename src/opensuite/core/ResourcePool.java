@@ -65,11 +65,11 @@ public final class ResourcePool implements Serializable {
     public int effectiveConcurrent() { return limitConcurrent ? concurrent : 50; }
 
     public String requestDelayText() {
-        if (!delayOn) return "-";
+        if (!delayOn) return "";
         return delayMs + " ms";
     }
-    public String randomDelayText() { return delayOn && delayMode == DelayMode.RANDOM ? "Yes" : "-"; }
-    public String delayIncrementText() { return delayOn && delayMode == DelayMode.INCREMENT ? incrementMs + " ms" : "-"; }
+    public String randomDelayText() { return delayOn && delayMode == DelayMode.RANDOM ? "Yes" : ""; }
+    public String delayIncrementText() { return delayOn && delayMode == DelayMode.INCREMENT ? incrementMs + " ms" : ""; }
     public String autoThrottleText() { return throttleOn ? "Yes" : "No"; }
 
     public ResourcePool copy() {

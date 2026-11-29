@@ -1015,6 +1015,9 @@ public final class Ui {
     /** A height or inset that grows half as fast again as the font: a 25px heading row is 28px at 13px. */
     public static int roomy(int at11) { return at11 + Math.round(fontGrowth() * 1.5f); }
 
+    /** The width to ask for where {@link #wide} is applied but the reference keeps {@code px} at every font size. */
+    public static int unwide(int px) { return Math.round(px * (float) px / wide(px)); }
+
     /**
      * A fixed width the reference sets in its own scaled units: a 420px table
      * at 11px is 560px at 13px (a third wider for those two pixels of font).

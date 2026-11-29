@@ -153,7 +153,7 @@ public class SettingsPage extends OptionsPage {
      */
     public static JComponent[] path(Settings s, String key, String def, boolean folder, String buttonText, int width) {
         JTextField f = text(s, key, def, 40);
-        if (width > 0) f.setPreferredSize(new Dimension(width, Ui.tall(22)));
+        if (width > 0) Ui.sized(f, width);   // a field grows in proportion to the font
         JButton pick = Ui.button(buttonText);
         pick.addActionListener(e -> {
             JFileChooser fc = new JFileChooser(f.getText().isBlank() ? System.getProperty("user.home") : f.getText());
@@ -236,14 +236,14 @@ public class SettingsPage extends OptionsPage {
             row.add(radios[i]);
         }
         JLabel head = opensuite.ui.Sections.caption(caption);
-        head.setPreferredSize(new Dimension(head.getPreferredSize().width, 13));
+        head.setPreferredSize(new Dimension(head.getPreferredSize().width, Ui.roomy(13)));
         return opensuite.ui.Sections.column(0, head, opensuite.ui.Sections.gap(14), row);
     }
 
     /** The upright rule between two radio groups on one line. */
     public static JComponent groupRule() {
         return new JComponent() {
-            @Override public Dimension getPreferredSize() { return new Dimension(83, 46); }
+            @Override public Dimension getPreferredSize() { return new Dimension(83, Ui.tall(46)); }
             @Override protected void paintComponent(Graphics g) {
                 g.setColor(opensuite.ui.Theme.BORDER);
                 g.fillRect(42, 0, 1, getHeight());
