@@ -164,7 +164,7 @@ public class LogEntry implements Serializable {
 
     /** Rebuild an entry from an index record and reconnect it to {@code store}. */
     public static LogEntry fromIndex(byte[] b, ProjectStore store) throws IOException, ClassNotFoundException {
-        try (ObjectInputStream ois = new ObjectInputStream(new ByteArrayInputStream(b))) {
+        try (ObjectInputStream ois = ProjectObjectFilter.forEntryIndex(new ByteArrayInputStream(b))) {
             LogEntry e = (LogEntry) ois.readObject();
             e.rebind(store);
             return e;
