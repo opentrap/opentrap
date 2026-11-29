@@ -132,8 +132,31 @@ public class RepeaterTool implements ToolModule {
 
     @Override public Tab[] tabs() {
         tabs.setFont(Ui.PLAIN);
+        // Before anything has been sent here the page that says how to begin is in front.
+        boolean fresh = tabs.getTabCount() == 0 && ctx != null && !ctx.settings().getBool(INTRO_HIDDEN, false);
         if (tabs.getTabCount() == 0) newBlankTab();
-        return new Tab[]{ new Tab("repeater", opensuite.ui.TabStrip.wrap(tabs, () -> newBlankTab())) };
+        pages.setOpaque(false);
+        pages.add(opensuite.ui.TabStrip.wrap(tabs, () -> newBlankTab()), "tabs");
+        pages.add(new RepeaterIntro(this::closeIntro, () -> {
+            ctx.settings().setBool(INTRO_HIDDEN, true);
+            closeIntro();
+        }), "intro");
+        introShown = fresh;
+        pageCards.show(pages, fresh ? "intro" : "tabs");
+        return new Tab[]{ new Tab("repeater", pages) };
+    }
+
+    /** Set once "Don't show this again" is chosen on the Repeater's first page. */
+    static final String INTRO_HIDDEN = "repeater.introHidden";
+    private final CardLayout pageCards = new CardLayout();
+    private final JPanel pages = new JPanel(pageCards);
+    private boolean introShown;
+
+    /** Put the tabs in front; anything that arrives in the Repeater does this too. */
+    private void closeIntro() {
+        if (!introShown) return;
+        introShown = false;
+        pageCards.show(pages, "tabs");
     }
 
     @Override public java.io.Serializable saveState() {
@@ -230,6 +253,7 @@ public class RepeaterTool implements ToolModule {
         if (req == null) req = new HttpMessage(Bytes.bytes("GET / HTTP/1.1\r\nHost: " + svc.host() + "\r\n\r\n"));
         RepeaterTab tab = new RepeaterTab(svc, req);
         String title = caption != null && !caption.isBlank() ? caption : String.valueOf(counter.incrementAndGet());
+        closeIntro();
         tabs.addTab(title, tab);
         opensuite.ui.TabStrip.closable(tabs, tabs.indexOfComponent(tab));
         tabs.setSelectedComponent(tab);
