@@ -53,7 +53,7 @@ public final class ProjectFileTest {
     }
 
     private static File tmp() throws Exception {
-        File f = Files.createTempFile("opensuite-projfile", ".otrap").toFile();
+        File f = Files.createTempFile("opensuite-projfile", ".osuite").toFile();
         f.delete();   // bindNew/open create it fresh
         return f;
     }
@@ -435,11 +435,37 @@ public final class ProjectFileTest {
                         ps.append(ProjectStore.ENTRY, badObj);
                         ps.sync();
                     }
-                    assertRejected(() -> StateIO.restore(new SuiteContext(), badV7),
-                            "openV7 propagates InvalidClassException for rejected ENTRY record");
+                    // One refused history record is left out and reported; the good one beside it still opens.
+                    try (ProjectStore ps = new ProjectStore(badV7.toPath(), 1024 * 1024)) {
+                        ps.append(ProjectStore.ENTRY, entry("/kept", 3).indexBytes());
+                        ps.sync();
+                    }
+                    SuiteContext opened = new SuiteContext();
+                    Expect.equal(StateIO.restore(opened, badV7), 1, "the good record opens beside a refused one");
+                    Expect.isTrue(opened.alerts().stream().anyMatch(a -> a.message.contains("left out")),
+                            "the refused record is reported");
+                    opened.wsStore().closeStore();
+                    opened.store().closeStore();
                 } finally {
                     badV7.delete();
                 }
+
+                // A refused class in the settings block stops the whole file from opening.
+                File badBlock = tmp();
+                try {
+                    try (ProjectStore ps = new ProjectStore(badBlock.toPath(), 1024 * 1024)) {
+                        ps.append(ProjectStore.SNAPSHOT, badObj);
+                        ps.sync();
+                    }
+                    assertRejected(() -> StateIO.restore(new SuiteContext(), badBlock),
+                            "a project whose settings block holds a refused class does not open");
+                } finally {
+                    badBlock.delete();
+                }
+
+                Expect.isTrue(StateIO.isProjectName("a.osuite") && StateIO.isProjectName("OLD.OTRAP")
+                        && !StateIO.isProjectName("a.txt"), "both extensions are project files");
+                Expect.isTrue(StateIO.defaultProjectFileName().endsWith(".osuite"), "new projects take the new extension");
             } catch (AssertionError ae) {
                 throw ae;
             } catch (Exception e) {

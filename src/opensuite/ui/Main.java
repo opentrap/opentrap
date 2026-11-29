@@ -157,7 +157,7 @@ public class Main {
             frame.requestFocus();
             Debug.log("main window is visible");
 
-            // A project path on the command line (as a .otrap file association
+            // A project path on the command line (as a .osuite file association
             // passes when one is double-clicked) opens or creates that project
             // directly, skipping the startup dialog.
             java.io.File argProject = projectArg(launchArgs);
@@ -225,7 +225,7 @@ public class Main {
     private static java.io.File projectArg(String[] args) {
         for (String a : args) {
             if (a == null || a.startsWith("--")) continue;
-            if (a.toLowerCase().endsWith(StateIO.EXT)) return new java.io.File(a);
+            if (StateIO.isProjectName(a)) return new java.io.File(a);
         }
         return null;
     }

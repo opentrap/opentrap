@@ -286,16 +286,16 @@ public final class ProjectStartupDialog extends JDialog {
         return row;
     }
 
-    /** The default project name, shown with its .otrap extension so the user sees the full filename. */
+    /** The default project name, shown with its .osuite extension so the user sees the full filename. */
     private static String defaultProjectName() {
         return StateIO.defaultProjectFileName();
     }
 
     /**
      * The on-disk file name derived from the Name field. The Name already shows
-     * the .otrap extension, so this mirrors it exactly (just making the characters
+     * the .osuite extension, so this mirrors it exactly (just making the characters
      * filesystem-safe) rather than re-appending an extension, which would double
-     * it up to ".otra.otrap" as the user edits.
+     * it up to ".osuit.osuite" as the user edits.
      */
     private String projectFileName() {
         String n = newName.getText().trim();

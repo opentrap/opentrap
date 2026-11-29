@@ -150,9 +150,43 @@ public final class ProjectObjectFilter {
     }
 
     private static ObjectInputStream openWith(InputStream in, ObjectInputFilter filter) throws IOException {
-        ObjectInputStream ois = new ObjectInputStream(in);
+        ObjectInputStream ois = new Renamed(in);
         ois.setObjectInputFilter(filter);
         return ois;
+    }
+
+    /** The package this suite's classes were in before it was renamed. */
+    private static final String OLD_PACKAGE = "opentrap.";
+    private static final String PACKAGE = "opensuite.";
+
+    /**
+     * Reads a file saved before the rename: a class recorded under the old
+     * package is looked up under the present one. The filter then judges the
+     * class that was found, so nothing gets past it under an old name.
+     */
+    private static final class Renamed extends ObjectInputStream {
+        Renamed(InputStream in) throws IOException { super(in); }
+
+        @Override protected Class<?> resolveClass(java.io.ObjectStreamClass desc) throws IOException, ClassNotFoundException {
+            String name = desc.getName();
+            int at = name.lastIndexOf('[') + 1;          // an array of them is "[Lopentrap.x.Y;"
+            if (at > 0 && at < name.length() && name.charAt(at) == 'L') at++;
+            if (name.startsWith(OLD_PACKAGE, at)) {
+                String now = name.substring(0, at) + PACKAGE + name.substring(at + OLD_PACKAGE.length());
+                return Class.forName(now, false, ProjectObjectFilter.class.getClassLoader());
+            }
+            return super.resolveClass(desc);
+        }
+    }
+
+    /** Whether a session-state snapshot may hold this class; for the check that the list keeps up with the code. */
+    static boolean snapshotAllows(String className) { return SNAPSHOT_ALLOWED.contains(className); }
+
+    /** Read a session-state snapshot through to its end and throw if anything in it is refused. */
+    public static void checkSnapshot(byte[] block, int objects) throws IOException, ClassNotFoundException {
+        try (ObjectInputStream ois = forSnapshot(new java.io.ByteArrayInputStream(block))) {
+            for (int i = 0; i < objects; i++) ois.readObject();
+        }
     }
 
     /** Open a stream for a single v7 {@link LogEntry} index record. */

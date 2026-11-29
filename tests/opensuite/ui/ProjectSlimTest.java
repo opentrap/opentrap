@@ -36,7 +36,7 @@ public final class ProjectSlimTest {
     }
 
     private static File tmp() throws Exception {
-        return Files.createTempFile("opensuite-slim", ".otrap").toFile();
+        return Files.createTempFile("opensuite-slim", ".osuite").toFile();
     }
 
     public void run() {

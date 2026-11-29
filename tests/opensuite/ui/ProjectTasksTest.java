@@ -35,7 +35,7 @@ public final class ProjectTasksTest {
                 audit.setItemsTotal(100); audit.setItemsDone(40);   // still running when saved
                 ctx.addTask(audit);
 
-                File f = Files.createTempFile("opensuite-tasks", ".otrap").toFile();
+                File f = Files.createTempFile("opensuite-tasks", ".osuite").toFile();
                 try {
                     StateIO.save(ctx, f);
 

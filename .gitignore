@@ -11,6 +11,7 @@
 
 # Saved project files: full request/response history including session
 # cookies and tokens. Never commit one.
+*.osuite
 *.otrap
 
 # Editor / OS noise

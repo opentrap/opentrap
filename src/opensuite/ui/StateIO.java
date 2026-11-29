@@ -14,7 +14,16 @@ public final class StateIO {
     private StateIO() {}
 
     /** Project file extension. */
-    public static final String EXT = ".otrap";
+    public static final String EXT = ".osuite";
+    /** The extension project files had before the suite was renamed; they still open. */
+    public static final String OLD_EXT = ".otrap";
+
+    /** Whether a file name is a project file's, under the present extension or the old one. */
+    public static boolean isProjectName(String name) {
+        if (name == null) return false;
+        String n = name.toLowerCase();
+        return n.endsWith(EXT) || n.endsWith(OLD_EXT);
+    }
 
     /** A timestamped default project name, matching the startup dialog. */
     public static String defaultProjectFileName() {
@@ -23,7 +32,7 @@ public final class StateIO {
     }
 
     private static File withExtension(File f) {
-        if (f.getName().toLowerCase().endsWith(EXT)) return f;
+        if (isProjectName(f.getName())) return f;
         return new File(f.getParentFile(), f.getName() + EXT);
     }
 
@@ -315,7 +324,7 @@ public final class StateIO {
         java.util.LinkedHashMap<Integer, LogEntry> byNumber = new java.util.LinkedHashMap<>();
         List<WebSocketMessage> frames = new ArrayList<>();
         byte[][] snapshot = { null };
-        InvalidClassException[] rejected = { null };
+        int[] refused = { 0 };
         store.scan((type, offset, data) -> {
             try {
                 if (type == ProjectStore.ENTRY) {
@@ -331,14 +340,28 @@ public final class StateIO {
                     snapshot[0] = data;
                 }
             } catch (InvalidClassException ice) {
-                if (rejected[0] == null) rejected[0] = ice;
+                // One record holding something a project file has no business holding:
+                // nothing of it was created, so it is left out and the rest still opens.
+                refused[0]++;
+                Debug.error("left out a project record at " + offset + " that holds a class not allowed in project files", ice);
             } catch (Exception ex) {
                 Debug.error("skipping a corrupt project record at " + offset, ex);
             }
         });
-        if (rejected[0] != null) {
-            try { store.close(); } catch (IOException ignore) {}
-            throw rejected[0];
+        // The settings block is all or nothing: if any of it is refused the file is not opened at all.
+        if (snapshot[0] != null) {
+            try {
+                ProjectObjectFilter.checkSnapshot(snapshot[0], 7);
+            } catch (InvalidClassException ice) {
+                try { store.close(); } catch (IOException ignore) {}
+                throw ice;
+            } catch (Exception other) {
+                // Anything else is dealt with where the block is applied, as before.
+            }
+        }
+        if (refused[0] > 0) {
+            ctx.alert("suite", refused[0] + (refused[0] == 1 ? " record" : " records") + " in this project file held data "
+                    + "that is not allowed in project files and " + (refused[0] == 1 ? "was" : "were") + " left out.");
         }
         List<LogEntry> entries = new ArrayList<>(byNumber.values());
         ctx.store().useStore(store);   // keep recording into this same file

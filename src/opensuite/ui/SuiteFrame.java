@@ -448,7 +448,7 @@ public class SuiteFrame extends JFrame {
         String name = JOptionPane.showInputDialog(this, "New project name:", RecentProjects.baseName(current));
         if (name == null || name.isBlank()) return;
         name = name.trim();
-        if (!name.toLowerCase().endsWith(StateIO.EXT)) name += StateIO.EXT;
+        if (!StateIO.isProjectName(name)) name += StateIO.EXT;
         java.io.File target = new java.io.File(current.getParentFile(), name);
         if (target.equals(current)) return;
         if (target.exists()) {
@@ -524,7 +524,7 @@ public class SuiteFrame extends JFrame {
                 : new java.io.File(StateIO.defaultProjectFileName()));
         if (fc.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
         java.io.File f = fc.getSelectedFile();
-        if (!f.getName().toLowerCase().endsWith(StateIO.EXT)) f = new java.io.File(f.getParentFile(), f.getName() + StateIO.EXT);
+        if (!StateIO.isProjectName(f.getName())) f = new java.io.File(f.getParentFile(), f.getName() + StateIO.EXT);
         if (f.exists() && JOptionPane.showConfirmDialog(this, "This file already exists. Overwrite it?",
                 "save copy", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
         try {

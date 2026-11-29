@@ -130,9 +130,16 @@ public class ProxyTool implements ToolModule {
                 // retry; if it still fails, degrade to an explanatory tab
                 // rather than killing the whole suite at startup.
                 ctx.alert("proxy", "failed to initialise proxy: " + e.getMessage());
-                return new Tab[] { new Tab("proxy", Ui.note(
-                        "The proxy could not start: " + e.getMessage()
-                        + ". Fix the cause and restart Open Suite.")) };
+                final String why = "The proxy could not start: " + e.getMessage()
+                        + ". Fix the cause and restart Open Suite.";
+                // Its settings page says so too, in place of an empty page.
+                SettingsDialog.register("Proxy", () -> {
+                    JPanel p = new JPanel(new BorderLayout());
+                    p.setOpaque(false);
+                    p.add(Ui.note(why), BorderLayout.NORTH);
+                    return p;
+                });
+                return new Tab[] { new Tab("proxy", Ui.note(why)) };
             }
         }
         interceptPanel = new InterceptPanel(ctx, server);
