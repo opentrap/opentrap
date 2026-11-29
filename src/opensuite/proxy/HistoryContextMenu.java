@@ -204,13 +204,16 @@ public class HistoryContextMenu {
 
     // ---- actions ----
 
+    /** Hand the chosen requests to the scanner: an audit of each, or a passive read of each. */
     private void scan(List<LogEntry> sel, boolean active) {
-        for (LogEntry e : sel) ctx.sendTo(active ? "scanner" : "scanner", e.service(), e.request() == null ? null : e.request().copy(),
-                e.response() == null ? null : e.response().copy(), active ? "active" : "passive");
         if (!ctx.hasSink("scanner")) {
-            ctx.alert("proxy", (active ? "Active" : "Passive") + " scan requested for " + sel.size() + " item(s): start it from the Dashboard with New scan");
-            JOptionPane.showMessageDialog(table, "Start the scan from the Dashboard: New scan, with the URL\n" + sel.get(0).url(),
-                    active ? "Active scan" : "Passive scan", JOptionPane.INFORMATION_MESSAGE);
+            ctx.alert("proxy", "The scanner is not available in this window");
+            return;
+        }
+        for (LogEntry e : sel) {
+            if (e.request() == null) continue;
+            ctx.sendTo("scanner", e.service(), e.request().copy(),
+                    e.response() == null ? null : e.response().copy(), active ? "active" : "passive");
         }
     }
 

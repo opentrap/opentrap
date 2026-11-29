@@ -46,7 +46,7 @@ public class NewScanWizard extends JDialog {
     private CustomScopePanel scopePanel;
     private final ScanConfigPanel webConfig = new ScanConfigPanel(ScanConfigPanel.Mode.CRAWL_AND_AUDIT);
     private final ScanConfigPanel apiConfig = new ScanConfigPanel(ScanConfigPanel.Mode.AUDIT);
-    private final ApplicationLoginPanel login = new ApplicationLoginPanel();
+    private ApplicationLoginPanel login;
     private final ApiDefinitionPanel apiDefinition = new ApiDefinitionPanel();
     private final ApiDetailsPanel apiDetails = new ApiDetailsPanel(() -> selectStepNamed("API definition"));
     private final opensuite.ui.ResourcePoolPanel resourcePool = new opensuite.ui.ResourcePoolPanel();
@@ -64,7 +64,8 @@ public class NewScanWizard extends JDialog {
         content.add(buildScanDetails(ctx), "Scan details");
         content.add(stepPanel("Scan configuration",
                 "Select the type of scan configuration you want to run. You can adjust it as needed.", webConfig), "Scan configuration");
-        content.add(stepPanel("Application login", "Configure how the scan authenticates.", login), "Application login");
+        login = new ApplicationLoginPanel(ctx, this::targetUrls);
+        content.add(stepPanel("Application login", "Choose how the scan stays logged in.", login), "Application login");
         content.add(stepPanel("Resource pool", "Specify the resources the scan may use.", resourcePool), "Resource pool");
         content.add(stepPanel("API definition", "Upload the definition of the API to scan.", apiDefinition), "API definition");
         content.add(stepPanel("API details", "The endpoints the scan will exercise.", apiDetails), "API details");
@@ -184,6 +185,8 @@ public class NewScanWizard extends JDialog {
             rail[k].setIcon(railIcon(icons[k], on ? Color.WHITE : Theme.MUTED));
         }
         cards.show(content, cardFor(step));
+        // The login step reads the browser's session for the targets as they now stand.
+        if ("Application login".equals(cardFor(step))) login.refresh();
         updateButtons();
     }
 

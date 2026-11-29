@@ -52,9 +52,19 @@ public final class ZapApi {
                 sb.append(enc(e.getKey())).append('=').append(enc(e.getValue())).append('&');
             }
         }
-        HttpRequest req = HttpRequest.newBuilder(URI.create(sb.toString()))
-                .timeout(Duration.ofSeconds(120))
-                .GET().build();
+        HttpRequest req;
+        int q = sb.indexOf("?");
+        if (sb.length() > 4000) {
+            // Too long for a request line (a whole request passed as a parameter): post it as a form.
+            req = HttpRequest.newBuilder(URI.create(sb.substring(0, q)))
+                    .timeout(Duration.ofSeconds(120))
+                    .header("Content-Type", "application/x-www-form-urlencoded")
+                    .POST(HttpRequest.BodyPublishers.ofString(sb.substring(q + 1))).build();
+        } else {
+            req = HttpRequest.newBuilder(URI.create(sb.toString()))
+                    .timeout(Duration.ofSeconds(120))
+                    .GET().build();
+        }
         HttpResponse<String> r = http.send(req, HttpResponse.BodyHandlers.ofString());
         return JsonValue.parse(r.body());
     }
@@ -188,6 +198,61 @@ public final class ZapApi {
                 "inScopeOnly", String.valueOf(contextId != null));
         if (contextId != null) q.put("contextId", contextId);
         return str(checked(call("ascan", "action", "scan", q)), "scan");
+    }
+
+    /**
+     * Start the active scan of one request the engine has already seen, and
+     * nothing under it; returns the scan id. The method and body pick out the
+     * exact request when the URL has been seen with more than one.
+     */
+    public String ascanScanOne(String url, String method, String postData) throws Exception {
+        Map<String, String> q = p("url", url, "recurse", "false", "inScopeOnly", "false");
+        if (method != null && !method.isEmpty()) q.put("method", method);
+        if (postData != null && !postData.isEmpty()) q.put("postData", postData);
+        return str(checked(call("ascan", "action", "scan", q)), "scan");
+    }
+
+    /**
+     * Have the engine send a request itself, so that it knows the request and
+     * passively scans the response. The request line must carry the full URL.
+     */
+    public void sendRequest(String rawRequest) throws Exception {
+        checked(call("core", "action", "sendRequest", p("request", rawRequest, "followRedirects", "false")));
+    }
+
+    // ------------------------------------------------- scanner-only headers
+
+    /** The engine's request initiators that are scanning: active scan, spider and AJAX spider. */
+    public static final String SCAN_INITIATORS = "2,3,10";
+
+    /**
+     * Set a header on every scanning request the engine sends to URLs matching
+     * the pattern, replacing the header when the request already has one.
+     * Requests the engine relays for the proxy are not touched.
+     */
+    public void addScanHeader(String ruleName, String urlRegex, String header, String value) throws Exception {
+        checked(call("replacer", "action", "addRule", p(
+                "description", ruleName, "enabled", "true", "matchType", "REQ_HEADER",
+                "matchRegex", "false", "matchString", header, "replacement", value,
+                "initiators", SCAN_INITIATORS, "url", urlRegex)));
+    }
+
+    public void removeScanHeader(String ruleName) throws Exception {
+        call("replacer", "action", "removeRule", p("description", ruleName));
+    }
+
+    /** The names of every header rule in the engine. */
+    public List<String> scanHeaderRules() throws Exception {
+        List<String> out = new java.util.ArrayList<>();
+        JsonValue r = call("replacer", "view", "rules", null);
+        JsonValue rules = r == null ? null : r.get("rules");
+        if (rules != null && rules.isArray()) for (JsonValue v : rules.asArray()) out.add(str(v, "description"));
+        return out;
+    }
+
+    /** Whether the crawler keeps cookies it is sent; off while a session's own cookies are forced. */
+    public void setSpiderAcceptCookies(boolean on) throws Exception {
+        call("spider", "action", "setOptionAcceptCookies", p("Boolean", String.valueOf(on)));
     }
 
     public int ascanStatus(String id) throws Exception {

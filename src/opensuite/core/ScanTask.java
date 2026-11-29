@@ -103,6 +103,10 @@ public class ScanTask {
     // it checks this, stops the engine's scan, and exits so nothing keeps running
     // (and consuming memory) in the background after the task is gone.
     private volatile boolean cancelled;
+    private volatile String note = "";
+    /** Why a paused task is paused when it was not the user who paused it, or empty. */
+    public String note()          { return note; }
+    public void setNote(String n) { this.note = n == null ? "" : n; }
     public boolean cancelled()    { return cancelled; }
     public void cancel()          { this.cancelled = true; }
 

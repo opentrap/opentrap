@@ -52,7 +52,7 @@ cp -a "$inner"/. "$DEST"/
 # Keep only the add-ons Open Suite actually drives (active + passive scan rules, the
 # spider, and the required infrastructure) and drop the rest, so the bundled engine
 # stays small. A clean checkout reproduces the exact engine the release ships.
-KEEP="ascanrules ascanrulesBeta pscan pscanrules pscanrulesBeta spider spiderAjax selenium retire oast directorylistv1 commonlib network database callhome"
+KEEP="ascanrules ascanrulesBeta pscan pscanrules pscanrulesBeta spider spiderAjax selenium retire oast directorylistv1 commonlib network database callhome replacer"
 for f in "$DEST"/plugin/*.zap; do
     [ -e "$f" ] || continue
     name="$(basename "$f" | sed -E 's/-(release|beta|alpha)-.*//')"
@@ -80,6 +80,8 @@ fetch_addon spiderAjax      "${ZAP_ADDON_SPIDERAJAX}"      release "${ZAP_ADDON_
 # Beta scan-rule packs: many more active + passive checks than the release packs.
 fetch_addon ascanrulesBeta  "${ZAP_ADDON_ASCANRULES_BETA}" beta    "${ZAP_ADDON_ASCANRULES_BETA_SHA256}"
 fetch_addon pscanrulesBeta  "${ZAP_ADDON_PSCANRULES_BETA}" beta    "${ZAP_ADDON_PSCANRULES_BETA_SHA256}"
+# Replacer: puts a scan's session headers on the scanner's requests and no others.
+fetch_addon replacer        "${ZAP_ADDON_REPLACER}"        release "${ZAP_ADDON_REPLACER_SHA256}"
 
 JAR="$(ls "$DEST"/zap-*.jar 2>/dev/null | head -1)"
 [ -n "$JAR" ] || { echo "No zap jar after unpack" >&2; exit 1; }

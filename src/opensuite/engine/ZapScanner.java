@@ -47,6 +47,107 @@ public final class ZapScanner {
         this.imported = imported;
     }
 
+    private java.util.List<String> avoid = java.util.List.of();
+
+    /** Patterns of addresses this scan must not request, on top of the scope's own excludes. */
+    public void setAvoid(java.util.List<String> patterns) {
+        this.avoid = patterns == null ? java.util.List.of() : java.util.List.copyOf(patterns);
+    }
+
+    /** One request to audit on its own. */
+    public record Item(HttpService service, HttpMessage request) {}
+
+    /**
+     * Audit the given requests and nothing else: each is sent through the
+     * engine so that it knows the request, then attacked on its own without
+     * following anything under it. With {@code active} false the requests are
+     * only sent, and the engine's passive rules read the answers.
+     */
+    public void auditRequests(java.util.List<Item> items, boolean active, ScanConfig cfg, ScanTask task) throws Exception {
+        try {
+            if (active) {
+                try {
+                    int rules = 0;
+                    for (JsonValue s : api.activeScanners()) if ("true".equals(ZapApi.str(s, "enabled"))) rules++;
+                    task.setAuditItemsTotal(rules);
+                    api.setAllAttackStrength(cfg.attackStrength());
+                    api.setAllAlertThreshold(cfg.alertThreshold());
+                    api.setInjectableParams(cfg.injectableMask());
+                    api.setInjectableRpc(cfg.rpcMask());
+                    api.setActiveDelayMs(cfg.delayMs());
+                    api.setActiveMaxScanDuration(cfg.scanDurationMin());
+                } catch (Exception ignore) { /* use the engine defaults */ }
+            }
+            Map<String, Issue.Severity> seen = new HashMap<>();
+            int done = 0;
+            task.setItemsTotal(100);
+            for (Item item : items) {
+                if (task.cancelled()) break;
+                HttpMessage req = item.request().copy();
+                String url = item.service().url() + req.requestTarget();
+                // Findings are taken for this address only, not the whole host.
+                String at = url.contains("?") ? url.substring(0, url.indexOf('?')) : url;
+                // The engine wants the whole address on the request line.
+                req.setRequestTarget(url);
+                req.removeHeader("Accept-Encoding");
+                req.updateContentLength();
+                task.log((active ? "Auditing " : "Passively scanning ") + req.method() + " " + url);
+                ctx.taskChanged(task);
+                try {
+                    api.sendRequest(Bytes.str(req.raw()));
+                } catch (Exception e) {
+                    task.log("The engine could not send the request: " + e.getMessage());
+                    done++;
+                    continue;
+                }
+                drain("audit", false, task);
+                if (active) {
+                    final String aid;
+                    try {
+                        aid = api.ascanScanOne(url, req.method(), req.bodyText());
+                    } catch (Exception e) {
+                        task.log("The engine would not audit it: " + e.getMessage());
+                        done++;
+                        continue;
+                    }
+                    boolean paused = false;
+                    while (aid != null && !aid.isBlank()) {
+                        if (task.cancelled()) { stopQuietly(() -> api.ascanStop(aid)); break; }
+                        if (task.state() == ScanTask.State.PAUSED) {
+                            if (!paused) { stopQuietly(() -> api.ascanPause(aid)); paused = true; }
+                            Thread.sleep(500);
+                            continue;
+                        }
+                        if (paused) { stopQuietly(() -> api.ascanResume(aid)); paused = false; }
+                        int st = api.ascanStatus(aid);
+                        task.setItemsDone(Math.min(100, (done * 100 + Math.max(0, st)) / items.size()));
+                        pullAlerts(at, task, seen);
+                        drain("audit", false, task);
+                        ctx.taskChanged(task);
+                        if (st >= 100) break;
+                        Thread.sleep(1000);
+                    }
+                } else {
+                    // Give the passive rules a moment to read the answer.
+                    for (int i = 0; i < 6 && !task.cancelled(); i++) {
+                        Thread.sleep(500);
+                        pullAlerts(at, task, seen);
+                    }
+                }
+                pullAlerts(at, task, seen);
+                drain("audit", false, task);
+                done++;
+                task.setItemsDone(Math.min(100, done * 100 / items.size()));
+                ctx.taskChanged(task);
+            }
+            task.log(task.cancelled() ? "Audit stopped"
+                    : (active ? "Audit" : "Passive scan") + " finished: " + seen.size() + " finding(s)");
+        } finally {
+            task.setState(ScanTask.State.FINISHED);
+            ctx.taskChanged(task);
+        }
+    }
+
     /**
      * Hand the suite's target scope to the engine as a context, rebuilt from
      * the current rules, so the crawl and the audit are bound by the same
@@ -76,8 +177,11 @@ public final class ZapScanner {
             String re = r.urlRegex();
             if (re != null) { api.excludeFromContext(SCOPE_CONTEXT, re); exc++; }
         }
+        // Links that would end the scan's own session are left alone.
+        for (String re : avoid) { api.excludeFromContext(SCOPE_CONTEXT, re); exc++; }
         api.setContextInScope(SCOPE_CONTEXT, true);
-        task.log("Scope applied to the engine: " + inc + " include rule(s), " + exc + " exclude rule(s)");
+        task.log("Scope applied to the engine: " + inc + " include rule(s), " + exc + " exclude rule(s)"
+                + (avoid.isEmpty() ? "" : ", log out links among them"));
         return id;
     }
 

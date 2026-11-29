@@ -178,7 +178,7 @@ exposing crawl depth, attack strength, the input points tested and more.
 | **Dashboard** | Live tasks, issues and event log; start a scan from the guided wizard, choosing a configuration from Lightweight to Deep or a Custom one |
 | **Target** | Site map tree with a padlock per host, a full filter, and the suite-wide scope (URL prefixes, or regex rules) that governs every tool and binds the scan engine |
 | **Proxy** | Intercept, filtered HTTP history, WebSocket capture, HTTP and WebSocket match and replace, per-host certificate authority |
-| **Scanner** | Configure the engine's active and passive rules (enable, disable, threshold) |
+| **Scanner** | Crawl and audit a target, or audit a single request from any history. Scans stay logged in with your browser's session or a login of their own, sent on the scanner's requests only. Configure the engine's active and passive rules (enable, disable, threshold) |
 | **Logger** | A complete record of every request Open Suite and the engine make |
 | **Intruder** | Four attack types with payload sets and processing |
 | **Repeater** | Edit and reissue a request, one numbered tab at a time |

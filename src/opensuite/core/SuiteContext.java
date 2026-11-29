@@ -189,7 +189,15 @@ public class SuiteContext {
         return s != null && s.singleItem();
     }
 
-    public List<String> sinkNames() { return new ArrayList<>(sinks.keySet()); }
+    /**
+     * The tools a message can be sent to from a "Send to" menu. The scanner is
+     * left out: it is reached through the menus' own Scan entries.
+     */
+    public List<String> sinkNames() {
+        List<String> out = new ArrayList<>(sinks.keySet());
+        out.remove("scanner");
+        return out;
+    }
 
     public void sendTo(String toolName, HttpService svc, HttpMessage req, HttpMessage resp, String caption) {
         MessageSink s = sinks.get(toolName);

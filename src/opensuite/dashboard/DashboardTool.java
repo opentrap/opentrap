@@ -174,6 +174,13 @@ public class DashboardTool implements ToolModule {
         // Let a right-click in the site map or history start a scan through us.
         ctx.setScanLauncher((url, audit) ->
                 startSpiderFor(url, audit, opensuite.engine.ScanConfig.preset("Balanced"), 10));
+        // "Scan" on chosen requests: every item sent in one go becomes one audit task.
+        ctx.registerSink("scanner", (svc, req, resp, cap) -> SwingUtilities.invokeLater(() -> {
+            if (svc == null || req == null) return;
+            boolean active = !"passive".equals(cap);
+            (active ? pendingActive : pendingPassive).add(new opensuite.engine.ZapScanner.Item(svc, req));
+            pendingItems.restart();
+        }));
         ctx.setPauseAll(() -> SwingUtilities.invokeLater(this::pauseAllTasks));
         ctx.setResumeAll(() -> SwingUtilities.invokeLater(this::resumeAllTasks));
         opensuite.core.TaskSchedule.start(ctx);
@@ -1991,11 +1998,13 @@ public class DashboardTool implements ToolModule {
             boolean audit = task.type() == ScanTask.Type.AUDIT;
             // A running scan says which half of its work it is on.
             if (!finished) {
+                if (task.state() == ScanTask.State.PAUSED && !task.note().isEmpty()) return task.note();
                 if (task.state() != ScanTask.State.RUNNING || task == liveCrawl) return task.stateLabel();
                 return crawl ? "Crawling" : audit ? "Auditing" : task.stateLabel();
             }
             if (crawl) return "Crawl finished";
             if (!audit) return "Finished";
+            if (task.title().startsWith("Passive scan")) return "Passive scan finished";
             return task.title().startsWith("Crawl and audit") ? "Crawl and audit finished" : "Audit finished";
         }
 
@@ -2534,7 +2543,55 @@ public class DashboardTool implements ToolModule {
             ctx.scopeChanged();
         }
         // One job for every URL listed: a single crawl task and audit task.
-        startSpiderFor(w.targetUrls(), w.crawlAndAudit(), w.config(), w.threads(), w.isolated(), w.apiOnly() ? "API scan" : null);
+        startSpiderFor(w.targetUrls(), w.crawlAndAudit(), w.config(), w.threads(), w.isolated(), w.apiOnly() ? "API scan" : null,
+                w.login().auth());
+    }
+
+    private final java.util.List<opensuite.engine.ZapScanner.Item> pendingActive = new ArrayList<>(), pendingPassive = new ArrayList<>();
+    private final javax.swing.Timer pendingItems = new javax.swing.Timer(250, e -> {
+        if (!pendingActive.isEmpty()) { auditItems(new ArrayList<>(pendingActive), true); pendingActive.clear(); }
+        if (!pendingPassive.isEmpty()) { auditItems(new ArrayList<>(pendingPassive), false); pendingPassive.clear(); }
+    });
+    { pendingItems.setRepeats(false); }
+
+    /**
+     * Audit the chosen requests and nothing else, as one task. Each request is
+     * scanned as it stands, with the cookies and headers it was sent with.
+     */
+    private void auditItems(java.util.List<opensuite.engine.ZapScanner.Item> items, boolean active) {
+        opensuite.engine.ZapEngine ze = zapEngine();
+        if (ze == null || !ze.available()) {
+            JOptionPane.showMessageDialog(ctx.frame(),
+                    "The scan engine (OWASP ZAP) is not installed.\n"
+                    + "Run ./fetch-zap.sh to add it, then try again.",
+                    "Scan engine required", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        opensuite.engine.ScanConfig cfg = opensuite.engine.ScanConfig.preset("Balanced");
+        String what = active ? "Audit" : "Passive scan";
+        String first = items.get(0).service().host();
+        String title = what + " of " + (items.size() == 1 ? first + items.get(0).request().path()
+                : items.size() + " requests to " + first);
+        opensuite.core.ScanTask task = new opensuite.core.ScanTask(
+                opensuite.core.ScanTask.Type.AUDIT, title, what + " - " + (active ? cfg.name() : "selected items"));
+        task.setScope(items.size() == 1 ? items.get(0).service().url() + items.get(0).request().requestTarget()
+                : items.size() + " requests");
+        ctx.addTask(task);
+        taskConfigs.put(task, cfg);
+        task.log("Starting scan engine (first run can take ~30s)...");
+        ctx.taskChanged(task);
+        Thread t = new Thread(() -> {
+            try {
+                ze.start();
+                new opensuite.engine.ZapScanner(ctx, ze).auditRequests(items, active, cfg, task);
+            } catch (Exception ex) {
+                task.log("Scan engine error: " + ex.getMessage());
+                task.setState(opensuite.core.ScanTask.State.FINISHED);
+                ctx.taskChanged(task);
+            }
+        }, "zap-audit-items");
+        t.setDaemon(true);
+        t.start();
     }
 
     private void startSpiderFor(String url, boolean thenAudit) {
@@ -2556,11 +2613,12 @@ public class DashboardTool implements ToolModule {
      */
     private void startSpiderFor(java.util.List<String> urls, boolean thenAudit,
                                 opensuite.engine.ScanConfig cfg, int threads) {
-        startSpiderFor(urls, thenAudit, cfg, threads, false, null);
+        startSpiderFor(urls, thenAudit, cfg, threads, false, null, null);
     }
 
     private void startSpiderFor(java.util.List<String> urls, boolean thenAudit,
-                                opensuite.engine.ScanConfig cfg, int threads, boolean isolated, String kind) {
+                                opensuite.engine.ScanConfig cfg, int threads, boolean isolated, String kind,
+                                opensuite.engine.ScanAuth auth) {
         opensuite.engine.ZapEngine ze = zapEngine();
         if (ze == null || !ze.available()) {
             JOptionPane.showMessageDialog(ctx.frame(),
@@ -2615,11 +2673,15 @@ public class DashboardTool implements ToolModule {
         final opensuite.engine.ScanConfig againCfg = cfg;
         final int againThreads = threads;
         final boolean againIsolated = isolated; final String againKind = kind;
-        rerun.put(task, () -> startSpiderFor(againUrls, againAudit, againCfg, againThreads, againIsolated, againKind));
+        // Scanning again starts from the login as it was set up, not as the first run left it.
+        final opensuite.engine.ScanAuth againAuth = auth == null ? null : auth.copy();
+        rerun.put(task, () -> startSpiderFor(againUrls, againAudit, againCfg, againThreads, againIsolated, againKind,
+                againAuth == null ? null : againAuth.copy()));
         task.log("Starting scan engine (first run can take ~30s)...");
         ctx.taskChanged(task);
         final java.util.List<opensuite.engine.ZapScanner.Seed> fseeds = seeds;
         Thread zth = new Thread(() -> {
+            opensuite.engine.SessionGuard guard = null;
             try {
                 ze.start();
                 // Threads are set once here, not per target.
@@ -2627,12 +2689,26 @@ public class DashboardTool implements ToolModule {
                 catch (Exception ignored) {}
                 task.log("Engine ready. Crawling " + fseeds.size() + " target(s)");
                 ctx.taskChanged(task);
-                new opensuite.engine.ZapScanner(ctx, ze)
-                        .crawlAndAudit(fseeds, thenAudit, cfg, task);
+                // The scan's login: its headers go on the scanner's requests for as long as it runs.
+                guard = new opensuite.engine.SessionGuard(ctx, ze.api(), auth, fseeds, task);
+                try {
+                    guard.begin();
+                } catch (Exception ex) {
+                    task.log("The scan was not started: " + ex.getMessage());
+                    task.setState(opensuite.core.ScanTask.State.FINISHED);
+                    ctx.taskChanged(task);
+                    ctx.alert("scanner", "Scan " + task.number + " was not started: " + ex.getMessage());
+                    return;
+                }
+                opensuite.engine.ZapScanner zs = new opensuite.engine.ZapScanner(ctx, ze);
+                zs.setAvoid(guard.logoutPatterns());
+                zs.crawlAndAudit(fseeds, thenAudit, cfg, task);
             } catch (Exception ex) {
                 task.log("Scan engine error: " + ex.getMessage());
                 task.setState(opensuite.core.ScanTask.State.FINISHED);
                 ctx.taskChanged(task);
+            } finally {
+                if (guard != null) guard.end();
             }
         }, "zap-scan");
         zth.setDaemon(true);
