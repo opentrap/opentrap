@@ -475,7 +475,9 @@ public final class Theme {
         d.put("TableHeader.background", new ColorUIResource(HEADER));
         d.put("TableHeader.foreground", text);
         d.put("TableHeader.cellBorder", BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 1, 1, BORDER), BorderFactory.createEmptyBorder(4, 3, 4, 2)));
+                BorderFactory.createMatteBorder(0, 0, 1, 1, BORDER),
+                // At the usual 13px a title stands 1px lower in its 25px than at the fallback size.
+                FONT_SIZE > DEFAULT_FONT_SIZE ? BorderFactory.createEmptyBorder(5, 3, 3, 2) : BorderFactory.createEmptyBorder(4, 3, 4, 2)));
         d.put("TableHeader.font", font);
         d.put("Tree.background", content);
         d.put("Tree.selectionBackground", sel);

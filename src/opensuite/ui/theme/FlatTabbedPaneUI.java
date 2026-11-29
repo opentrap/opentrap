@@ -74,7 +74,12 @@ public class FlatTabbedPaneUI extends BasicTabbedPaneUI {
     @Override protected boolean shouldPadTabRun(int p, int run) { return false; }
 
     @Override protected int getTabLabelShiftX(int p, int i, boolean s) { return 0; }
-    @Override protected int getTabLabelShiftY(int p, int i, boolean s) { return 0; }
+    /** Client property (Integer): pixels to move every tab's label down by; negative moves it up. */
+    public static final String LABEL_SHIFT = "opensuite.tabs.labelShift";
+
+    @Override protected int getTabLabelShiftY(int p, int i, boolean s) {
+        return tabPane.getClientProperty(LABEL_SHIFT) instanceof Integer shift ? shift : 0;
+    }
     /** Client property: how far the first tab starts from the left edge of the strip. */
     public static final String LEFT_INSET = "opensuite.tabs.leftInset";
 

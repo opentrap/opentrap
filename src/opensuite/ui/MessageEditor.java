@@ -278,6 +278,8 @@ public class MessageEditor extends JPanel {
         titleBar.setOpaque(true);
         titleBar.setBackground(Theme.CONTENT);
         titleBar.setBorder(Ui.pad(0, 15, 2, 10));
+        // At the usual 13px the names on the tabs under the heading stand 1px higher in their row.
+        if (Ui.fontGrowth() > 0) views.putClientProperty(opensuite.ui.theme.FlatTabbedPaneUI.LABEL_SHIFT, -1);
         titleBar.add(titleLabel, BorderLayout.WEST);
         // One fixed height, so a request and a response heading line up even
         // when one of them carries a control.

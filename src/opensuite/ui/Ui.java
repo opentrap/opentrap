@@ -652,6 +652,11 @@ public final class Ui {
             @Override public Component getTableCellRendererComponent(JTable tb, Object v, boolean sel, boolean focus, int row, int column) {
                 super.getTableCellRendererComponent(tb, v, sel, focus, row, column);
                 if (column == 0) setBorder(FIRST_CELL);
+                else if (fontGrowth() > 0) {
+                    // At the usual 13px a cell's text stands 1px nearer its column's edge than the title does.
+                    Insets in = getInsets();
+                    setBorder(BorderFactory.createEmptyBorder(in.top, Math.max(0, in.left - 1), in.bottom, in.right));
+                }
                 return this;
             }
         };
@@ -682,7 +687,8 @@ public final class Ui {
                 l.setHorizontalTextPosition(SwingConstants.LEADING);
                 l.setIconTextGap(1);
                 if (column == 0) l.setBorder(BorderFactory.createCompoundBorder(
-                        BorderFactory.createMatteBorder(0, 0, 1, 1, Theme.BORDER), BorderFactory.createEmptyBorder(4, 8, 4, 0)));
+                        BorderFactory.createMatteBorder(0, 0, 1, 1, Theme.BORDER),
+                        fontGrowth() > 0 ? BorderFactory.createEmptyBorder(5, 8, 3, 0) : BorderFactory.createEmptyBorder(4, 8, 4, 0)));
             }
             return c;
         }

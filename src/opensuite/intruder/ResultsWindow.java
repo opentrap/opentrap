@@ -101,26 +101,8 @@ public class ResultsWindow extends JFrame {
         Ui.styleTable(table);
         // Figures stand at the left of their cells like everything else, and a
         // result that neither failed nor timed out leaves those cells empty.
-        // In this table the text of every column after the first stands 1px
-        // nearer its column's edge, and the titles 1px lower, than elsewhere.
-        final javax.swing.table.TableCellRenderer stock = table.getDefaultRenderer(Object.class);
-        final javax.swing.table.TableCellRenderer plain = (t, v, sel, foc, r, c) -> {
-            Component cell = stock.getTableCellRendererComponent(t, v, sel, foc, r, c);
-            if (c > 0 && cell instanceof JComponent jc) {
-                Insets in = jc.getInsets();
-                jc.setBorder(BorderFactory.createEmptyBorder(in.top, Math.max(0, in.left - 1), in.bottom, in.right));
-            }
-            return cell;
-        };
-        for (Class<?> k : new Class<?>[]{ Object.class, String.class, Integer.class, Long.class }) table.setDefaultRenderer(k, plain);
-        final javax.swing.table.TableCellRenderer titles = table.getTableHeader().getDefaultRenderer();
-        table.getTableHeader().setDefaultRenderer((t, v, sel, foc, r, c) -> {
-            Component cell = titles.getTableCellRendererComponent(t, v, sel, foc, r, c);
-            if (cell instanceof JComponent jc && jc.getBorder() != null) {
-                jc.setBorder(BorderFactory.createCompoundBorder(jc.getBorder(), BorderFactory.createEmptyBorder(2, 0, 0, 0)));
-            }
-            return cell;
-        });
+        final javax.swing.table.TableCellRenderer plain = table.getDefaultRenderer(Object.class);
+        for (Class<?> k : new Class<?>[]{ Integer.class, Long.class }) table.setDefaultRenderer(k, plain);
         javax.swing.table.TableCellRenderer flag = (t, v, sel, foc, r, c) ->
                 plain.getTableCellRendererComponent(t, Boolean.TRUE.equals(v) ? "\u2713" : "", sel, foc, r, c);
         table.getColumnModel().getColumn(6).setCellRenderer(flag);
@@ -155,7 +137,7 @@ public class ResultsWindow extends JFrame {
         respEditor.setInspectorOnly();
         pair = new opensuite.ui.MessagePair(reqEditor, respEditor);
         pair.setBlankBackground(opensuite.ui.Theme.BG);
-        pair.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, opensuite.ui.Theme.BG));   // the editors stand clear of the divider
+        pair.setBorder(BorderFactory.createMatteBorder(2, 0, 0, 0, opensuite.ui.Theme.BG));   // the editors stand clear of the divider
 
         JSplitPane outer = new JSplitPane(JSplitPane.VERTICAL_SPLIT, tableWrap, pair);
         outer.setDividerSize(1);

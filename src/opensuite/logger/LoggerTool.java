@@ -46,7 +46,7 @@ public class LoggerTool implements ToolModule {
         table = new JTable(model);
         Ui.styleTable(table);
         // #, time, tool, method, host, path, query, params, status, length, timer, comment
-        Ui.proportionalWidths(table, 44, 148, 74, 58, 148, 148, 149, 103, 89, 59, 148, 116);   // the reference's proportions
+        Ui.proportionalWidths(table, 66, 222, 111, 87, 222, 223, 222, 155, 133, 88, 222, 167);   // the reference's proportions
         Ui.centerCells(table);
         TableRowSorter<Model> sorter = new TableRowSorter<>(model);
         table.setRowSorter(sorter);
@@ -105,11 +105,17 @@ public class LoggerTool implements ToolModule {
         opensuite.ui.MessagePair detail = new opensuite.ui.MessagePair(reqView, respView);
         this.pair = detail;
         JScrollPane tableScroll = Ui.scrollPlain(table);
-        tableScroll.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.BORDER));
-        JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, tableScroll, detail);
+        tableScroll.setBorder(BorderFactory.createMatteBorder(1, 1, 1, 0, Theme.BORDER));   // a hairline down the left edge as well
+        // The table ends on a hairline 2px above the divider, and the panes start 2px under it.
+        JPanel tableWrap = new JPanel(new BorderLayout());
+        tableWrap.setBackground(Theme.BG);
+        tableWrap.setBorder(Ui.pad(0, 0, 2, 0));
+        tableWrap.add(tableScroll, BorderLayout.CENTER);
+        detail.setBorder(BorderFactory.createMatteBorder(2, 0, 0, 0, Theme.BG));
+        JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, tableWrap, detail);
         split.setDividerSize(1);
         // The table has three tenths of the height, and the pane beneath is plain until a row is chosen.
-        Ui.balance(split, 0.3018);
+        Ui.balance(split, 0.3006);
         detail.setBlankBackground(Theme.BG);
 
         JPanel root = new JPanel(new BorderLayout());
