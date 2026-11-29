@@ -245,7 +245,8 @@ public class ResultsWindow extends JFrame {
     /**
      * Closing follows Settings &gt; Tools &gt; Intruder: a running attack carries
      * on out of sight, is deleted, or the user is asked; a finished one is
-     * saved with the project, deleted, or the user is asked.
+     * saved with the project, kept in memory (out of sight, still listed under
+     * Intruder > Attack results), deleted, or the user is asked.
      */
     private void confirmClose() {
         if (saved || keptWithProject) { discard(); return; }
@@ -264,12 +265,13 @@ public class ResultsWindow extends JFrame {
         }
         String how = s == null ? "ask" : s.get(IntruderSettingsPanel.CLOSE_FINISHED, "ask");
         if ("ask".equals(how)) {
-            Object[] choices = { "Save the attack", "Delete the attack", "Cancel" };
+            Object[] choices = { "Save the attack", "Keep in memory", "Delete the attack", "Cancel" };
             int pick = JOptionPane.showOptionDialog(this, "This attack has finished. What would you like to do with its results?",
-                    "Close attack", JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, choices, choices[1]);
-            how = pick == 0 ? "save" : pick == 1 ? "delete" : "cancel";
+                    "Close attack", JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, choices, choices[2]);
+            how = pick == 0 ? "save" : pick == 1 ? "memory" : pick == 2 ? "delete" : "cancel";
         }
         if ("save".equals(how)) { if (saveWithProject()) discard(); }
+        else if ("memory".equals(how)) setVisible(false);
         else if ("delete".equals(how)) discard();
     }
 

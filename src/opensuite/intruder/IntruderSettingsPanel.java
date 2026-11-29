@@ -29,7 +29,7 @@ public class IntruderSettingsPanel extends SettingsPage {
     public static final String NEW_TAB = "intruder.newTab";
     /** Closing a running attack: {@code background}, {@code delete} or {@code ask}. */
     public static final String CLOSE_RUNNING = "intruder.close.running";
-    /** Closing a finished attack: {@code save}, {@code delete} or {@code ask}. */
+    /** Closing a finished attack: {@code save}, {@code memory}, {@code delete} or {@code ask}. */
     public static final String CLOSE_FINISHED = "intruder.close.finished";
     /** Where the predefined payload lists come from: {@code builtin} or {@code custom}. */
     public static final String LISTS = "intruder.lists";
@@ -66,15 +66,15 @@ public class IntruderSettingsPanel extends SettingsPage {
 
         JRadioButton[] running = radios(s, CLOSE_RUNNING, "ask", new String[] { "background", "delete", "ask" },
                 "Continue my attack in the background", "Delete my attack", "Ask me what to do each time");
-        JRadioButton[] finished = radios(s, CLOSE_FINISHED, "ask", new String[] { "save", "delete", "ask" },
-                "Save my attack to the project file", "Delete my attack", "Ask me what to do each time");
+        JRadioButton[] finished = radios(s, CLOSE_FINISHED, "ask", new String[] { "save", "memory", "delete", "ask" },
+                "Save my attack to the project file", "Keep in memory", "Delete my attack", "Ask me what to do each time");
         restoreMark().block("Behavior when closing result windows", Kind.USER,
                 "Use these settings to control Intruder's behavior when closing result windows.",
-                () -> { s.remove(CLOSE_RUNNING); s.remove(CLOSE_FINISHED); reselect(running, 2); reselect(finished, 2); },
+                () -> { s.remove(CLOSE_RUNNING); s.remove(CLOSE_FINISHED); reselect(running, 2); reselect(finished, 3); },
                 Sections.gap(5), Sections.caption("When closing attacks that are in progress:"), Sections.gap(5),
                 wide(running[0]), wide(running[1]), wide(running[2]),
                 Sections.gap(15), Sections.caption("When closing finished attacks:"), Sections.gap(5),
-                wide(finished[0]), wide(finished[1]), wide(finished[2]));
+                wide(finished[0]), wide(finished[1]), wide(finished[2]), wide(finished[3]));
 
         JRadioButton[] lists = radios(s, LISTS, "builtin", new String[] { "builtin", "custom" },
                 "Use the built-in payload lists", "Load payload lists from a custom directory");
