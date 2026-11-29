@@ -32,6 +32,9 @@ import java.util.function.Supplier;
  */
 public final class SettingsDialog {
 
+    /** The tree pane: 342 wide at the smallest font, 353 at the usual 13px. */
+    private static final int LEFT_WIDTH = 342 + Math.round(5.5f * Ui.fontGrowth());
+
     private SettingsDialog() {}
 
     /** One page in the tree. */
@@ -190,7 +193,7 @@ public final class SettingsDialog {
         head.setBackground(Theme.CONTENT);
         head.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER), Ui.pad(10, 20, 10, 18)));
-        head.setPreferredSize(new Dimension(10, 43));
+        head.setPreferredSize(new Dimension(10, Ui.tall(43)));
         head.add(crumb, BorderLayout.WEST);
         head.add(manage, BorderLayout.EAST);
         JPanel rightWrap = new JPanel(new BorderLayout());
@@ -258,7 +261,7 @@ public final class SettingsDialog {
         // ---- left: search, pills, tree ----
         JTextField search = Ui.searchField(12);
         search.setColumns(0);
-        Ui.sized(search, 302);
+        search.setPreferredSize(new Dimension(LEFT_WIDTH - 40, Ui.tall(22)));
         JToggleButton all = pill("All", true, 72), user = pill("User", false, 72), project = pill("Project", false, 82);
         ButtonGroup pills = new ButtonGroup();
         pills.add(all); pills.add(user); pills.add(project);
@@ -266,7 +269,7 @@ public final class SettingsDialog {
         RowTree tree = new RowTree(new DefaultTreeModel(root));
         tree.setRootVisible(false);
         tree.setShowsRootHandles(true);
-        tree.setRowHeight(26);
+        tree.setRowHeight(Ui.tall(26));
         tree.setOpaque(false);
         tree.setBackground(Theme.CONTENT);
         tree.setBorder(Ui.pad(11, TREE_LEFT, 11, 0));
@@ -317,7 +320,7 @@ public final class SettingsDialog {
         searchRow.setOpaque(false);
         searchRow.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER), Ui.pad(10, 20, 10, 0)));
-        searchRow.setPreferredSize(new Dimension(10, 43));
+        searchRow.setPreferredSize(new Dimension(10, Ui.tall(43)));
         searchRow.add(search);
 
         JButton expand = Glyphs.button(foldIcon(true), "Expand all", () -> { for (int i = 0; i < tree.getRowCount(); i++) tree.expandRow(i); });
@@ -328,7 +331,7 @@ public final class SettingsDialog {
         JPanel pillRow = new JPanel(null);
         pillRow.setOpaque(false);
         pillRow.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER));
-        pillRow.setPreferredSize(new Dimension(10, 43));
+        pillRow.setPreferredSize(new Dimension(10, Ui.tall(43)));
         all.setBounds(20, 10, 72, Ui.tall(22));
         user.setBounds(98, 10, 72, Ui.tall(22));
         project.setBounds(176, 10, 82, Ui.tall(22));
@@ -348,16 +351,16 @@ public final class SettingsDialog {
         ts.setBorder(null);
         ts.setOpaque(false);
         ts.getViewport().setBackground(Theme.CONTENT);
-        ts.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_ALWAYS);
+        ts.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED);
         ts.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         ts.getVerticalScrollBar().setUnitIncrement(16);
         left.add(ts, BorderLayout.CENTER);
-        left.setMinimumSize(new Dimension(342, 100));
+        left.setMinimumSize(new Dimension(LEFT_WIDTH, 100));
 
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, left, rightWrap);
         split.setDividerSize(1);
         split.setBorder(null);
-        split.setDividerLocation(342);
+        split.setDividerLocation(LEFT_WIDTH);
 
         // Open at the requested page, now and whenever the window is asked for again.
         java.util.function.Consumer<String> go = cat -> {
@@ -382,8 +385,17 @@ public final class SettingsDialog {
         d.getRootPane().registerKeyboardAction(e -> d.dispose(),
                 KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
         d.getContentPane().add(split, BorderLayout.CENTER);
-        d.setSize(1231, 800);
+        // 1231 by 800 at the smallest font, 1425 by 900 at the usual 13px, never larger than the screen.
+        Rectangle screen = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        d.setSize(Math.min(screen.width, 1231 + 97 * Ui.fontGrowth()), Math.min(screen.height, 800 + 50 * Ui.fontGrowth()));
         d.setMinimumSize(new Dimension(900, 600));
+        // As the reference opens: only the group of the page in front is unfolded.
+        javax.swing.tree.TreePath chosen = tree.getSelectionPath();
+        for (int i = tree.getRowCount() - 1; i >= 0; i--) {
+            javax.swing.tree.TreePath row = tree.getPathForRow(i);
+            if (row != null && row.getPathCount() == 2 && (chosen == null || !row.isDescendant(chosen))) tree.collapseRow(i);
+        }
+        if (chosen != null) tree.setSelectionPath(chosen);
         d.setLocationRelativeTo(owner);
         openWindow = d;
         d.setVisible(true);
@@ -395,7 +407,7 @@ public final class SettingsDialog {
         if (c instanceof Container k) for (Component child : k.getComponents()) collectPages(child, out);
     }
 
-    private static final int TREE_LEFT = 25, TREE_INDENT_L = 1, TREE_INDENT_R = 11;
+    private static final int TREE_LEFT = 25, TREE_INDENT_L = 1, TREE_INDENT_R = 11 + Ui.fontGrowth();
 
     /** The mark under a section's help mark: a gear whose menu restores, loads or saves settings. */
     private static JButton sectionGear(Window d, SuiteContext ctx, Map<String, JComponent> built, String path) {

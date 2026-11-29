@@ -129,6 +129,7 @@ public final class Sections {
     /** The scroll pane for a page built with {@link #newPage}. */
     public static JScrollPane scroll(JPanel page) {
         JScrollPane sp = Ui.scrollColumn(page);
+        Ui.columnFitsFixedRows(sp);
         sp.setOpaque(true);
         sp.setBackground(Theme.BG);
         sp.getViewport().setOpaque(true);
@@ -303,6 +304,7 @@ public final class Sections {
         row.setOpaque(false);
         row.add(table, BorderLayout.CENTER);
         row.add(arrow, BorderLayout.EAST);
+        row.putClientProperty(Ui.FIXED_ROW, Boolean.TRUE);
         arrow.addMouseListener(new java.awt.event.MouseAdapter() {
             boolean grown;
             @Override public void mouseClicked(java.awt.event.MouseEvent e) {

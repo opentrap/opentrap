@@ -519,14 +519,54 @@ public final class Ui {
         @Override public int getScrollableUnitIncrement(Rectangle r, int o, int d) { return 16; }
         @Override public int getScrollableBlockIncrement(Rectangle r, int o, int d) { return Math.max(16, r.height - 32); }
         @Override public boolean getScrollableTracksViewportWidth() {
-            return !(getParent() instanceof JViewport v) || v.getWidth() >= minWidth;
+            return !(getParent() instanceof JViewport v) || v.getWidth() >= least();
         }
         @Override public boolean getScrollableTracksViewportHeight() { return false; }
         int minWidth;
+        /** When set, the column is never narrower than its widest fixed-width row (a table and its buttons). */
+        boolean fitFixedRows;
+        private int fixedWidth;
+        private int least() { return Math.max(minWidth, fitFixedRows ? fixedWidth : 0); }
         @Override public Dimension getPreferredSize() {
             Dimension d = super.getPreferredSize();
-            return minWidth > 0 ? new Dimension(minWidth, d.height) : d;
+            return least() > 0 ? new Dimension(least(), d.height) : d;
         }
+        @Override public void doLayout() {
+            super.doLayout();
+            if (!fitFixedRows) return;
+            // The rows take their places during this pass; measure them once it is over.
+            SwingUtilities.invokeLater(() -> {
+                int w = widest(this);
+                if (w != fixedWidth) { fixedWidth = w; revalidate(); }
+            });
+        }
+        private int widest(Container c) {
+            int w = 0;
+            for (Component k : c.getComponents()) {
+                if (!k.isVisible()) continue;
+                if (k instanceof JComponent j && Boolean.TRUE.equals(j.getClientProperty(FIXED_ROW))) {
+                    Point at = SwingUtilities.convertPoint(j.getParent(), j.getX(), 0, this);
+                    w = Math.max(w, at.x + j.getPreferredSize().width + 15);
+                } else if (k instanceof Container inner) {
+                    w = Math.max(w, widest(inner));
+                }
+            }
+            return w;
+        }
+    }
+
+    /** Marks a row of fixed width (a table with its side arrow) for {@link #columnFitsFixedRows}. */
+    public static final String FIXED_ROW = "opensuite.fixedRow";
+
+    /**
+     * Let a pane made by {@link #scrollColumn} scroll sideways rather than
+     * squeeze a fixed-width table: the reference's settings pages do this when
+     * the window is narrower than their widest table.
+     */
+    public static void columnFitsFixedRows(JScrollPane sp) {
+        if (!(sp.getViewport().getView() instanceof ColumnHolder h)) return;
+        h.fitFixedRows = true;
+        sp.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED);
     }
 
     /**
