@@ -369,17 +369,22 @@ public final class StateIO {
     /** Apply a session-state snapshot (everything but the history) to the context. */
     @SuppressWarnings("unchecked")
     static void applySessionState(SuiteContext ctx, byte[] block) throws Exception {
-        ObjectInputStream ois = new ObjectInputStream(new ByteArrayInputStream(block));
-        Scope scope = (Scope) ois.readObject();
-        java.util.Map<String, String> settings = (java.util.Map<String, String>) ois.readObject();
-        opentrap.session.SessionManager.State session = (opentrap.session.SessionManager.State) ois.readObject();
-        java.util.List<opentrap.organizer.OrganizerItem> organizer =
-                (java.util.List<opentrap.organizer.OrganizerItem>) ois.readObject();
-        java.util.List<opentrap.core.Issue> issues = (java.util.List<opentrap.core.Issue>) ois.readObject();
-        java.util.Map<String, java.io.Serializable> toolStates =
-                (java.util.Map<String, java.io.Serializable>) ois.readObject();
-        java.util.List<opentrap.core.ScanTask.Snapshot> tasks =
-                (java.util.List<opentrap.core.ScanTask.Snapshot>) ois.readObject();
+        Scope scope;
+        java.util.Map<String, String> settings;
+        opentrap.session.SessionManager.State session;
+        java.util.List<opentrap.organizer.OrganizerItem> organizer;
+        java.util.List<opentrap.core.Issue> issues;
+        java.util.Map<String, java.io.Serializable> toolStates;
+        java.util.List<opentrap.core.ScanTask.Snapshot> tasks;
+        try (ObjectInputStream ois = ProjectObjectFilter.open(new ByteArrayInputStream(block))) {
+            scope = (Scope) ois.readObject();
+            settings = (java.util.Map<String, String>) ois.readObject();
+            session = (opentrap.session.SessionManager.State) ois.readObject();
+            organizer = (java.util.List<opentrap.organizer.OrganizerItem>) ois.readObject();
+            issues = (java.util.List<opentrap.core.Issue>) ois.readObject();
+            toolStates = (java.util.Map<String, java.io.Serializable>) ois.readObject();
+            tasks = (java.util.List<opentrap.core.ScanTask.Snapshot>) ois.readObject();
+        }
         if (scope != null) {
             ctx.scope().include().clear();
             ctx.scope().include().addAll(scope.include());
@@ -409,7 +414,7 @@ public final class StateIO {
         try (ZipInputStream zis = new ZipInputStream(new BufferedInputStream(new FileInputStream(file)))) {
             ZipEntry e = zis.getNextEntry();
             if (e == null) throw new IOException("Input file is not in correct format");
-            ObjectInputStream ois = new ObjectInputStream(zis);
+            ObjectInputStream ois = ProjectObjectFilter.open(zis);
             int version = ois.readInt();
             if (version > 6) {
                 ctx.alert("suite", "This file was saved by a later version - restore may fail");
