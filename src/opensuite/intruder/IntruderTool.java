@@ -1,5 +1,6 @@
 package opensuite.intruder;
 
+import opensuite.core.HttpMode;
 import opensuite.core.HttpService;
 import opensuite.core.SuiteContext;
 import opensuite.core.ToolModule;
@@ -90,7 +91,7 @@ public class IntruderTool implements ToolModule {
             positions.setAppendPlacement(() -> ctx != null
                     && "append".equals(ctx.settings().get(IntruderSettingsPanel.AUTO_PLACE, "replace")));
             // Where the side panel stands and how it opens come from Settings > Tools > Intruder.
-            final boolean leftSide = ctx != null && "left".equals(ctx.settings().get(IntruderSettingsPanel.SIDE_POSITION, "right"));
+            final boolean[] leftSide = { ctx != null && "left".equals(ctx.settings().get(IntruderSettingsPanel.SIDE_POSITION, "right")) };
             final boolean startCollapsed = ctx != null && "collapsed".equals(ctx.settings().get(IntruderSettingsPanel.SIDE_MODE, "auto"));
 
             // Single-view layout, as in the reference: the attack header, target row
@@ -112,14 +113,15 @@ public class IntruderTool implements ToolModule {
             };
 
             // The panel beside the editor: a heading line that names the pane in
-            // front, with the width switch and the close mark, over the pane.
+            // front, with the marks that move it left or right and the close mark, over the pane.
             final JPanel side = new JPanel(new BorderLayout());
             side.setBackground(opensuite.ui.Theme.BG);
             final JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT);
-            final int[] sideWidth = { 455 + Math.round(32.5f * opensuite.ui.Ui.fontGrowth()) };   // 520 at 13px, as measured
+            final int[] sideWidth = { 455 };   // as measured at the usual 13px on every tab
+            final Runnable[] dock = new Runnable[1];
             final Runnable place = () -> {
                 int right = opensuite.ui.VerticalTab.WIDTH + 1 + (side.isVisible() ? sideWidth[0] : 0);
-                if (split.getWidth() > right + 200) split.setDividerLocation(leftSide ? right : split.getWidth() - right - split.getDividerSize());
+                if (split.getWidth() > right + 200) split.setDividerLocation(leftSide[0] ? right : split.getWidth() - right - split.getDividerSize());
             };
             final Runnable[] retitle = new Runnable[1];
             final String[] shown = { "Payloads" };
@@ -127,8 +129,8 @@ public class IntruderTool implements ToolModule {
                 if (side.getComponentCount() > 0 && ((BorderLayout) side.getLayout()).getLayoutComponent(BorderLayout.NORTH) != null) {
                     side.remove(((BorderLayout) side.getLayout()).getLayoutComponent(BorderLayout.NORTH));
                 }
-                side.add(opensuite.ui.SidePanel.header(shown[0],
-                        w -> { sideWidth[0] = (w == 0 ? 340 : 455) + Math.round(32.5f * opensuite.ui.Ui.fontGrowth()); place.run(); },
+                side.add(opensuite.ui.SidePanel.header(shown[0], leftSide[0] ? 0 : 1,
+                        w -> { leftSide[0] = w == 0; dock[0].run(); },
                         () -> { group.clearSelection(); side.setVisible(false); place.run(); }), BorderLayout.NORTH);
                 side.revalidate();
                 side.repaint();
@@ -151,7 +153,6 @@ public class IntruderTool implements ToolModule {
 
             JPanel stripWrap = new JPanel(new BorderLayout());
             stripWrap.setBackground(opensuite.ui.Theme.BG);
-            stripWrap.setBorder(BorderFactory.createMatteBorder(0, leftSide ? 0 : 1, 0, leftSide ? 1 : 0, Ui.GRID));
             stripWrap.add(strip, BorderLayout.NORTH);
             stripWrap.add(opensuite.ui.SidePanel.gear("Intruder settings", () -> {
                 if (ctx != null) opensuite.ui.SettingsDialog.open(SwingUtilities.getWindowAncestor(this), ctx, "Intruder");
@@ -160,16 +161,28 @@ public class IntruderTool implements ToolModule {
             JPanel right = new JPanel(new BorderLayout());
             right.setBackground(opensuite.ui.Theme.BG);
             right.add(side, BorderLayout.CENTER);
-            right.add(stripWrap, leftSide ? BorderLayout.WEST : BorderLayout.EAST);
 
-            split.setLeftComponent(leftSide ? right : positions);
-            split.setRightComponent(leftSide ? positions : right);
+            // Stand the panel and its strip of tabs at the chosen edge.
+            final int[] last = { -1 };
+            dock[0] = () -> {
+                boolean left = leftSide[0];
+                stripWrap.setBorder(BorderFactory.createMatteBorder(0, left ? 0 : 1, 0, left ? 1 : 0, Ui.GRID));
+                right.remove(stripWrap);
+                right.add(stripWrap, left ? BorderLayout.WEST : BorderLayout.EAST);
+                split.setLeftComponent(null);
+                split.setRightComponent(null);
+                split.setLeftComponent(left ? right : positions);
+                split.setRightComponent(left ? positions : right);
+                split.setResizeWeight(left ? 0.0 : 1.0);
+                last[0] = -1;
+                split.revalidate();
+                SwingUtilities.invokeLater(place);
+            };
             split.setDividerSize(1);
-            split.setResizeWeight(leftSide ? 0.0 : 1.0);
+            dock[0].run();
             if (startCollapsed) { group.clearSelection(); side.setVisible(false); }
             // The side panel opens at the reference's width whatever the window's.
             split.addComponentListener(new java.awt.event.ComponentAdapter() {
-                int last = -1;
                 boolean sized;
                 @Override public void componentResized(java.awt.event.ComponentEvent e) {
                     // Auto-expanded means open only when there is room beside the editor.
@@ -178,11 +191,11 @@ public class IntruderTool implements ToolModule {
                         if (!startCollapsed && split.getWidth() < opensuite.ui.VerticalTab.WIDTH + 1 + sideWidth[0] + 420) { group.clearSelection(); side.setVisible(false); }
                     }
                     // Leave the divider alone once it has been dragged somewhere else.
-                    if (last >= 0 && Math.abs(split.getDividerLocation() - last) > 1) return;
+                    if (last[0] >= 0 && Math.abs(split.getDividerLocation() - last[0]) > 1) return;
                     SwingUtilities.invokeLater(() -> {
                         place.run();
                         int w = opensuite.ui.VerticalTab.WIDTH + 1 + (side.isVisible() ? sideWidth[0] : 0);
-                        last = leftSide ? w : split.getWidth() - w - split.getDividerSize();
+                        last[0] = leftSide[0] ? w : split.getWidth() - w - split.getDividerSize();
                     });
                 }
             });
@@ -559,54 +572,58 @@ public class IntruderTool implements ToolModule {
         final PositionsPanel positions = tab.positions;
         final PayloadsPanel payloads = tab.payloads;
         final OptionsPanel options = tab.options;
-        int positionCount = positions.positionCount();
-        if (positionCount == 0) {
-            JOptionPane.showMessageDialog(ctx.frame(),
-                    "No payload positions are defined. Use the positions tab to mark them.",
-                    "intruder", JOptionPane.WARNING_MESSAGE);
-            return;
-        }
+        final int positionCount = positions.positionCount();
+        // Everything wrong with the configuration is gathered and shown at once,
+        // with the choice of going back to put it right or starting regardless.
+        List<String> errors = new ArrayList<>();
+        if (positionCount == 0) errors.add("No payload positions defined.");
 
         List<PayloadSet> sets = payloads.activeSets();
         // Feed the marked positions' original values to transforming payload
         // types (character and case substitution) so they have base items.
         List<String> base = originalValues(positions.markedText());
         for (PayloadSet s : sets) s.setBase(base);
-        List<List<String>> materialised = new ArrayList<>();
-        boolean any = false;
-        for (PayloadSet s : sets) {
-            List<String> p = s.payloads();
+        final List<List<String>> materialised = new ArrayList<>();
+        for (int k = 0; k < sets.size(); k++) {
+            List<String> p = sets.get(k).payloads();
             materialised.add(p);
-            if (!p.isEmpty()) any = true;
-        }
-        if (!any) {
-            JOptionPane.showMessageDialog(ctx.frame(),
-                    "No payloads are configured. Add payloads on the payloads tab.",
-                    "intruder", JOptionPane.WARNING_MESSAGE);
-            return;
+            if (p.isEmpty()) errors.add("Payload position " + (k + 1) + ": The payload list is empty.");
         }
 
-        HttpService svc = target.service();
-        if (svc.host().isEmpty()) {
-            JOptionPane.showMessageDialog(ctx.frame(),
-                    "No target host is set. Fill in the target tab.",
-                    "intruder", JOptionPane.WARNING_MESSAGE);
-            return;
+        final HttpService svc = target.service();
+        if (svc.host().isEmpty()) errors.add("No target host is set.");
+        if (!errors.isEmpty()) {
+            if (!AttackConfigDialog.ignore(ctx.frame(), errors)) return;
+            if (svc.host().isEmpty()) return;   // there is nowhere to send it
         }
 
-        ResponseGrep grep = options.responseGrep();
-        ResultsWindow window = new ResultsWindow(ctx, attackCounter.incrementAndGet(), grep);
-        String marked = positions.markedText();
-        if (target.updateHostHeader()) marked = withHost(marked, svc);
-        AttackEngine engine = new AttackEngine(ctx, svc, marked,
-                positions.attackType(), positionCount, materialised, grep,
-                tab.poolThreads(), options.followRedirects(), tab.poolThrottle(), options.mode(), window,
-                options.engineOptions());
-        window.setSaveToProject(options.engineOptions().saveToProject);
-        window.setOnClose(engine::stop);
-        window.setPauseControl(engine::setPaused);
-        window.setVisible(true);
-        engine.start();
+        final ResponseGrep grep = options.responseGrep();
+        String text = positions.markedText();
+        final String marked = target.updateHostHeader() ? withHost(text, svc) : text;
+        final AttackEngine.Options engineOptions = options.engineOptions();
+        final boolean follow = options.followRedirects();
+        final int threads = tab.poolThreads();
+        final long throttle = tab.poolThrottle();
+        final AttackType type = positions.attackType();
+        java.util.function.Consumer<HttpMode> launch = mode -> {
+            ResultsWindow window = new ResultsWindow(ctx, attackCounter.incrementAndGet(), grep);
+            AttackEngine engine = new AttackEngine(ctx, svc, marked, type, positionCount, materialised, grep,
+                    threads, follow, throttle, mode, window, engineOptions);
+            window.setSaveToProject(engineOptions.saveToProject);
+            window.setOnClose(engine::stop);
+            window.setPauseControl(engine::setPaused);
+            window.setVisible(true);
+            engine.start();
+        };
+        // HTTP/2 is used where it is preferred and the server speaks it. Finding
+        // that out means asking the server, which is not done on the event thread.
+        if (!svc.secure() || !options.prefersHttp2(ctx.settings())) { launch.accept(HttpMode.HTTP_1); return; }
+        Thread ask = new Thread(() -> {
+            HttpMode mode = opensuite.core.NetworkConfig.speaksHttp2(svc) ? HttpMode.HTTP_2 : HttpMode.HTTP_1;
+            SwingUtilities.invokeLater(() -> launch.accept(mode));
+        }, "intruder-http2-default");
+        ask.setDaemon(true);
+        ask.start();
     }
 
     /**

@@ -106,6 +106,9 @@ public class OptionsPage extends JPanel {
     /** The least width of the page: in a narrower window it scrolls sideways, as the reference's wide pages do. */
     public void setMinWidth(int width) { Ui.columnMinWidth(scroll, width); }
 
+    /** How far one notch of the wheel moves the page, in pixels (a notch is three of the bar's units). */
+    public void setWheelStep(int px) { scroll.getVerticalScrollBar().setUnitIncrement(Math.max(1, px / 3)); }
+
     /** Add an already-built component as its own section. */
     public void addSection(Component c) {
         if (c instanceof JComponent jc) Sections.append(page, jc);

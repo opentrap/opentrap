@@ -51,6 +51,32 @@ public final class IntruderOptionsTest {
             Expect.isTrue(grep.size() >= 15, "a full default list");
         });
 
+        Harness.test("redirections, connection reuse and auto-pause start as the reference has them", () -> {
+            OptionsPanel p = new OptionsPanel();
+            AttackEngine.Options o = p.engineOptions();
+            Expect.equal(o.redirects, "never", "redirections are not followed");
+            Expect.isFalse(p.followRedirects(), "and the engine is told so");
+            Expect.isFalse(o.cookiesInRedirects, "cookies in redirections off");
+            Expect.isTrue(Boolean.TRUE.equals(o.keepAlive), "the attack overrides the project and reuses HTTP/1 connections");
+            Expect.isTrue(o.pauseExpressions.isEmpty(), "auto-pause has a list of its own, empty to begin with");
+            Expect.isFalse(o.pauseRegex || o.pauseCaseSensitive, "plain, case-insensitive matching");
+        });
+
+        Harness.test("the HTTP/2 preference is the project's unless the attack overrides it", () -> {
+            OptionsPanel p = new OptionsPanel();
+            opensuite.core.Settings s = new opensuite.core.SuiteContext().settings();
+            s.setBool(opensuite.core.NetworkConfig.HTTP2_DEFAULT, false);
+            Expect.isFalse(p.prefersHttp2(s), "follows the project when it says no");
+            s.setBool(opensuite.core.NetworkConfig.HTTP2_DEFAULT, true);
+            Expect.isTrue(p.prefersHttp2(s), "and when it says yes");
+            Expect.isTrue(p.prefersHttp2(null), "HTTP/2 preferred where there is no project to ask");
+        });
+
+        Harness.test("the grep-match list flags nothing until it is switched on", () -> {
+            OptionsPanel p = new OptionsPanel();
+            Expect.equal(p.responseGrep().columnCount(), 0, "no result columns from a fresh pane");
+        });
+
         Harness.test("a fresh engine Options has safe defaults", () -> {
             AttackEngine.Options o = new AttackEngine.Options();
             Expect.equal(o.retries, 0, "no retries unless configured");

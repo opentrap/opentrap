@@ -59,6 +59,14 @@ public class AttackEngine {
         public boolean storeResponses = true;
         /** Keep each result's payload whole; otherwise a long payload is kept by its start only. */
         public boolean storeFullPayloads = false;
+        /** Auto-pause looks for these, as plain text or as regular expressions. */
+        public java.util.List<String> pauseExpressions = java.util.List.of();
+        public boolean pauseRegex, pauseCaseSensitive;
+        /** Which redirections are followed: {@code never}, {@code onsite}, {@code inscope} or {@code always}. */
+        public String redirects = "always";
+        public boolean cookiesInRedirects;
+        /** Whether HTTP/1 connections are kept for the next request; null leaves it to the project's setting. */
+        public Boolean keepAlive;
         /** Write the attack beside the project file when it finishes. */
         public boolean saveToProject = false;
         public boolean baselineRequest = false;
@@ -156,13 +164,21 @@ public class AttackEngine {
 
         String substituted = substitute(markedText, combo.values());
         HttpMessage req = new HttpMessage(Bytes.bytes(substituted));
-        if (opts.setConnectionHeader) req.setHeader("Connection", "close");
+        boolean keep = opts.keepAlive != null ? opts.keepAlive : HttpClient.defaultKeepAlive;
+        if (opts.setConnectionHeader) req.setHeader("Connection", keep ? "keep-alive" : "close");
         if (opts.updateContentLength) req.updateContentLength();
 
         HttpClient.Options opt = new HttpClient.Options();
         opt.updateContentLength = false;   // already applied above
         opt.unpackGzip = true;
-        opt.followRedirects = followRedirects;
+        opt.followRedirects = followRedirects && !"never".equals(opts.redirects);
+        if ("onsite".equals(opts.redirects)) {
+            opt.redirectFilter = (from, to) -> from.host().equalsIgnoreCase(to.host()) && from.port() == to.port();
+        } else if ("inscope".equals(opts.redirects)) {
+            opt.redirectFilter = (from, to) -> ctx.scope().isInScope(to, "/");
+        }
+        opt.cookiesInRedirects = opts.cookiesInRedirects;
+        opt.keepAlive = keep;
         opt.session = ctx.sessions();
         opt.sessionTool = "intruder";
         opt.mode = mode;
@@ -198,13 +214,19 @@ public class AttackEngine {
         record(req, resp, r.remoteIp, ms, error);
     }
 
-    /** Whether any grep-match flag expression appears in the response, for auto-pause. */
+    /** Whether any of auto-pause's own expressions appears in the response. */
     private boolean grepFlagged(HttpMessage resp) {
         if (resp == null) return false;
-        Object[] cols = grep.evaluate(resp, null);
+        if (pauseGrep == null) {
+            pauseGrep = new ResponseGrep(new ResponseGrep.Match(opts.pauseExpressions, opts.pauseRegex,
+                    opts.pauseCaseSensitive, false), null, null);
+        }
+        Object[] cols = pauseGrep.evaluate(resp, null);
         for (Object c : cols) if (c instanceof Boolean b && b) return true;
         return false;
     }
+
+    private volatile ResponseGrep pauseGrep;
 
     private void record(HttpMessage req, HttpMessage resp, String remoteIp, long ms, String error) {
         SwingUtilities.invokeLater(() -> {

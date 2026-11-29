@@ -597,11 +597,10 @@ public class MessageEditor extends JPanel {
         close.addActionListener(e -> { inspectorBtn.setSelected(false); notesBtn.setSelected(false); actionsBtn.setSelected(false); hideFlyout(); });
         JPanel headRight = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         headRight.setOpaque(false);
-        JComponent width = LayoutIcons.createPanelWidth(i -> {
-            flyout.setPreferredSize(new Dimension((i == 0 ? 240 : 314) + 15 * Ui.fontGrowth(), 10));
-            flyout.revalidate();
-            if (dock != null) dock.revalidate();
-            revalidate();
+        // The pair of marks moves the panel to the left or the right of the message.
+        JComponent width = LayoutIcons.createDockSide(onLeft ? 0 : 1, i -> {
+            sideChosen = i == 0 ? BorderLayout.WEST : BorderLayout.EAST;
+            placeDock();
         });
         headRight.add(width);
         headRight.add(Box.createHorizontalStrut(6));
@@ -1103,6 +1102,7 @@ public class MessageEditor extends JPanel {
 
     /** Which edge the side panel stands at: BorderLayout.EAST unless Settings > Side panel says left. */
     public String dockSide() {
+        if (sideChosen != null) return sideChosen;
         Settings st = settings();
         return st != null && "left".equals(st.get("sidepanel.position", "right")) ? BorderLayout.WEST : BorderLayout.EAST;
     }
@@ -1124,6 +1124,8 @@ public class MessageEditor extends JPanel {
         }
     }
     private JPanel stripWrap;
+    /** The edge chosen on the panel's own heading, which outranks the setting for this editor. */
+    private String sideChosen;
     private LineGutter prettyGutter;
 
     private void loadActiveFromMessage() {

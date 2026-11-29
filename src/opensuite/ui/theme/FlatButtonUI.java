@@ -19,6 +19,9 @@ public class FlatButtonUI extends BasicButtonUI {
 
     private static final FlatButtonUI INSTANCE = new FlatButtonUI();
 
+    /** Client property: Boolean.TRUE draws the button white inside its outline. */
+    public static final String OUTLINED = "opensuite.button.outlined";
+
     public static ComponentUI createUI(JComponent c) { return INSTANCE; }
 
     @Override protected void installDefaults(AbstractButton b) {
@@ -34,10 +37,14 @@ public class FlatButtonUI extends BasicButtonUI {
         boolean primary = Boolean.TRUE.equals(b.getClientProperty(Theme.PRIMARY))
                 || (b instanceof JToggleButton && m.isSelected());
         boolean custom = b.isBackgroundSet() && !(b.getBackground() instanceof UIResource);
+        // The quiet one of a pair: the page's own white inside the usual outline.
+        boolean outlined = Boolean.TRUE.equals(b.getClientProperty(OUTLINED));
 
         if (b.isContentAreaFilled()) {
             Color fill;
-            if (custom) {
+            if (outlined && m.isEnabled()) {
+                fill = m.isPressed() ? Theme.SURFACE_2 : m.isRollover() ? Theme.SURFACE : Theme.CONTENT;
+            } else if (custom) {
                 fill = b.getBackground();
             } else if (!m.isEnabled()) {
                 // A disabled button goes white with its outline kept; a disabled
@@ -53,7 +60,7 @@ public class FlatButtonUI extends BasicButtonUI {
             g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
             g2.setColor(fill);
             g2.fill(new RoundRectangle2D.Float(0, 0, c.getWidth(), c.getHeight(), Theme.RADIUS * 2, Theme.RADIUS * 2));
-            if (!primary && !custom) {
+            if (outlined || (!primary && !custom)) {
                 g2.setColor(Theme.BUTTON_BORDER);
                 g2.draw(new RoundRectangle2D.Float(0.5f, 0.5f, c.getWidth() - 1, c.getHeight() - 1,
                         Theme.RADIUS * 2, Theme.RADIUS * 2));

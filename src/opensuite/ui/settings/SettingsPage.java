@@ -183,8 +183,9 @@ public class SettingsPage extends OptionsPage {
         });
         JPanel p = new JPanel(null) {
             @Override public void doLayout() {
-                sw.setBounds(13, (getHeight() - 14) / 2, 24, 14);
-                text.setBounds(47, 0, Math.max(0, getWidth() - 48), getHeight());
+                sw.setBounds(13, (getHeight() - opensuite.ui.SmallSwitch.HEIGHT) / 2, opensuite.ui.SmallSwitch.WIDTH, opensuite.ui.SmallSwitch.HEIGHT);
+                int x = 47 + 2 * Ui.fontGrowth();
+                text.setBounds(x, 0, Math.max(0, getWidth() - x - 1), getHeight());
             }
         };
         p.setBackground(Theme.CONTENT);

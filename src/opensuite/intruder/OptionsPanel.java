@@ -7,8 +7,6 @@ import opensuite.ui.Ui;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
-import java.io.BufferedReader;
-import java.io.FileReader;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -24,11 +22,6 @@ public class OptionsPanel extends OptionsPage {
         "error", "exception", "illegal", "invalid", "fail", "stack", "access",
         "directory", "file", "not found", "unknown", "SQL", "ODBC", "syntax", "ORA-"
     };
-
-    private final JTextField threads = Ui.shortField("5");
-    private final JTextField throttle = Ui.shortField("0");
-    private final JComboBox<HttpMode> mode = Ui.combo(HttpMode.values());
-    private final JCheckBox followRedirects = Ui.check("follow redirects", false);
 
     // Request headers.
     private final JCheckBox updateContentLength = Ui.check("update Content-Length header", true);
@@ -46,69 +39,62 @@ public class OptionsPanel extends OptionsPage {
     private final JCheckBox baselineRequest = Ui.check("make unmodified baseline request", true);
     private final JCheckBox dosMode = Ui.check("use denial-of-service mode (no results)", false);
 
-    // Auto-pause: pause the attack when a flag expression appears (or is missing).
+    // Auto-pause: pause the attack when an expression of its own list appears (or is missing).
     private final JCheckBox autoPause = Ui.check("enable auto-pause", false);
     private final JRadioButton pauseAppears = Ui.radio("Pause if an expression in the list appears in a response", true);
     private final JRadioButton pauseMissing = Ui.radio("Pause if an expression in the list is missing from a response", false);
+    private final ExpressionList pauseList = new ExpressionList();
+    private final JRadioButton pauseSimple = Ui.radio("Simple string", true);
+    private final JRadioButton pauseRegex = Ui.radio("Regex", false);
+    private final JCheckBox pauseCase = Ui.check("Case-sensitive match", false);
 
-    private final DefaultTableModel grepModel =
-            new DefaultTableModel(new Object[]{"Expression"}, 0) {
-                @Override public boolean isCellEditable(int r, int c) { return false; }
-            };
-    private final JTable grepTable = new JTable(grepModel);
-    private final JTextField grepEntry = Ui.field("");
-    private final JRadioButton matchSimple = Ui.radio("simple string", true);
-    private final JRadioButton matchRegex = Ui.radio("regex", false);
+    // Grep - Match.
+    private final JCheckBox flagMatches = Ui.check("Flag responses matching these expressions:", false);
+    private final ExpressionList grepList = new ExpressionList(DEFAULT_GREP);
+    private final JRadioButton matchSimple = Ui.radio("Simple string", true);
+    private final JRadioButton matchRegex = Ui.radio("Regex", false);
     private final JCheckBox matchCase = Ui.check("case sensitive match", false);
-    private final JCheckBox matchNoHeaders = Ui.check("exclude HTTP headers", false);
+    private final JCheckBox matchNoHeaders = Ui.check("exclude HTTP headers", true);
 
+    // Grep - Extract.
+    private final JCheckBox extractOn = Ui.check("Extract the following items from responses:", false);
     private final List<ResponseGrep.Extract> extracts = new ArrayList<>();
     private final DefaultTableModel extractModel =
-            new DefaultTableModel(new Object[]{"Name", "Extract"}, 0) {
+            new DefaultTableModel(new Object[]{"Extract"}, 0) {
                 @Override public boolean isCellEditable(int r, int c) { return false; }
             };
     private final JTable extractTable = new JTable(extractModel);
+    private final JTextField extractMax = Ui.shortField("100");
 
+    // Grep - Payloads.
     private final JCheckBox payloadGrep = Ui.check("search responses for payload strings", false);
     private final JCheckBox payloadCase = Ui.check("case sensitive match", false);
     private final JCheckBox payloadNoHeaders = Ui.check("exclude HTTP headers", false);
-    private final JCheckBox payloadEncoded = Ui.check("match against URL-encoded payloads as well", false);
+    private final JCheckBox payloadPreEncoded = Ui.check("Match against pre-URL-encoded payloads", true);
+
+    // Redirections.
+    private final JRadioButton[] follow = {
+        Ui.radio("Never", true), Ui.radio("On-site only", false), Ui.radio("In-scope only", false), Ui.radio("Always", false) };
+    private final JCheckBox redirectCookies = Ui.check("Process cookies in redirections", false);
+
+    // HTTP/1 connection reuse and HTTP version: each follows the project unless overridden here.
+    private final opensuite.ui.SmallSwitch h1Override = new opensuite.ui.SmallSwitch(true);
+    private final JCheckBox h1Reuse = Ui.check("Reuse HTTP/1 connections if the server supports it", true);
+    private final opensuite.ui.SmallSwitch h2Override = new opensuite.ui.SmallSwitch(false);
+    private final JCheckBox h2Default = Ui.check("Default to HTTP/2 if the server supports it", true);
 
     public OptionsPanel() {
-        for (String g : DEFAULT_GREP) grepModel.addRow(new Object[]{g});
-        Ui.styleTable(grepTable);
-        Ui.setWidths(grepTable, 260);
-        JScrollPane sp = Ui.scroll(grepTable);
-        sp.setPreferredSize(new Dimension(280, 150));
-
-        JButton add    = Ui.button("add");
-        JButton load   = Ui.button("load ...", "load expressions from a file");
-        JButton paste  = Ui.button("paste");
-        JButton delete = Ui.button("delete");
-        JButton clear  = Ui.button("clear");
-        add.addActionListener(e -> addEntry());
-        grepEntry.addActionListener(e -> addEntry());
-        load.addActionListener(e -> load());
-        paste.addActionListener(e -> paste());
-        delete.addActionListener(e -> {
-            int[] rows = grepTable.getSelectedRows();
-            for (int i = rows.length - 1; i >= 0; i--) grepModel.removeRow(rows[i]);
-        });
-        clear.addActionListener(e -> grepModel.setRowCount(0));
-
-        JPanel grepPanel = new JPanel(new BorderLayout(8, 4));
-        grepPanel.setOpaque(false);
-        grepPanel.add(sp, BorderLayout.CENTER);
-        grepPanel.add(Ui.buttonColumn(add, load, paste, delete, clear), BorderLayout.EAST);
-        grepPanel.add(Ui.row(grepEntry, add), BorderLayout.SOUTH);
-
         // In the reference's order. Each section's second gutter mark puts it
         // back as a new attack has it.
         restore = () -> saveToProject.setSelected(false);
-        section("Save attack",
+        JPanel save = section("Save attack",
                 Ui.note("Use this setting to save the attack with the project when it finishes. A saved attack is kept in a folder "
                         + "beside the project file and can be opened again from Intruder > Open saved attack."),
                 saveToProject);
+        // The reference's first heading shares its line with a button and so
+        // stands 3px lower with 5px more beneath; the same room is left here
+        // so every section after it lands on the same row.
+        save.setBorder(Ui.pad(11, opensuite.ui.Sections.MARGIN, 20, opensuite.ui.Sections.MARGIN));
         restore = () -> { updateContentLength.setSelected(true); setConnectionHeader.setSelected(true); };
         section("Request headers",
                 Ui.note("These settings control whether Intruder updates the configured request headers during attacks."),
@@ -121,54 +107,51 @@ public class OptionsPanel extends OptionsPage {
         restore = () -> { storeRequests.setSelected(true); storeResponses.setSelected(true); storeFullPayloads.setSelected(false);
                           baselineRequest.setSelected(true); dosMode.setSelected(false); };
         section("Attack results",
-                Ui.note("These settings control what information is captured in attack results. A baseline "
-                        + "request sends the original, unmarked request first so the results can be compared "
-                        + "against it. Denial-of-service mode sends the requests but stores no results."),
+                Ui.note("These settings control what information is captured in attack results."),
                 storeRequests, storeResponses, baselineRequest, dosMode, storeFullPayloads);
 
-        ButtonGroup pauseGroup = new ButtonGroup();
-        pauseGroup.add(pauseAppears);
-        pauseGroup.add(pauseMissing);
+        group(pauseAppears, pauseMissing);
+        group(pauseSimple, pauseRegex);
+        group(matchSimple, matchRegex);
+        group(follow);
         autoPause.addActionListener(e -> syncAutoPause());
         syncAutoPause();
-        restore = () -> { autoPause.setSelected(false); pauseAppears.setSelected(true); syncAutoPause(); };
+        restore = () -> { autoPause.setSelected(false); pauseAppears.setSelected(true); pauseList.set();
+                          pauseSimple.setSelected(true); pauseCase.setSelected(false); syncAutoPause(); };
         JPanel pauseOptions = new JPanel(new BorderLayout(22, 0));
         pauseOptions.setOpaque(false);
         JLabel optionsLabel = Ui.label("Options:");
         optionsLabel.setVerticalAlignment(SwingConstants.TOP);
         optionsLabel.setBorder(Ui.pad(3, 0, 0, 0));
         pauseOptions.add(optionsLabel, BorderLayout.WEST);
-        pauseAppears.setPreferredSize(new Dimension(pauseAppears.getPreferredSize().width, 20));
-        pauseMissing.setPreferredSize(new Dimension(pauseMissing.getPreferredSize().width, 20));
-        pauseOptions.add(opensuite.ui.Sections.column(5, pauseAppears, pauseMissing), BorderLayout.CENTER);
+        pauseOptions.add(stack(pauseAppears, pauseMissing), BorderLayout.CENTER);
         section("Auto-pause attack",
-                Ui.note("Use this setting to automatically pause the attack when a grep-match flag expression "
+                Ui.note("Use this setting to automatically pause the attack when a specified expression "
                         + "appears or is missing in a response."),
-                autoPause, opensuite.ui.Sections.gap(5), pauseOptions);
-        restore = () -> { grepModel.setRowCount(0); for (String g : DEFAULT_GREP) grepModel.addRow(new Object[]{g});
-                          matchSimple.setSelected(true); matchCase.setSelected(false); matchNoHeaders.setSelected(false); };
-        section("Grep - Match",
-                Ui.note("These settings can be used to flag result items containing specified expressions. Each "
-                        + "expression adds a column to the results table."),
-                grepPanel,
-                OptionsPage.labelRow("Match type:", Ui.row(matchSimple, matchRegex)),
-                matchCase, matchNoHeaders);
+                autoPause, opensuite.ui.Sections.gap(5), pauseOptions,
+                opensuite.ui.Sections.gap(5), opensuite.ui.Sections.fill(pauseList.panel()),
+                opensuite.ui.Sections.gap(10), beside("Match type:", stack(pauseSimple, pauseRegex)),
+                opensuite.ui.Sections.gap(5), pauseCase);
 
-        ButtonGroup matchType = new ButtonGroup();
-        matchType.add(matchSimple);
-        matchType.add(matchRegex);
+        restore = () -> { flagMatches.setSelected(false); grepList.set(DEFAULT_GREP);
+                          matchSimple.setSelected(true); matchCase.setSelected(false); matchNoHeaders.setSelected(true); };
+        section("Grep - Match",
+                Ui.note("These settings can be used to flag result items containing specified expressions."),
+                flagMatches, opensuite.ui.Sections.gap(5), opensuite.ui.Sections.fill(grepList.panel()),
+                opensuite.ui.Sections.gap(10), beside("Match type:", stack(matchSimple, matchRegex)),
+                opensuite.ui.Sections.gap(5), matchCase, matchNoHeaders);
 
         Ui.styleTable(extractTable);
-        Ui.setWidths(extractTable, 120, 300);
+        extractTable.setTableHeader(null);
         JScrollPane xsp = Ui.scroll(extractTable);
-        xsp.setPreferredSize(new Dimension(420, 110));
-        JButton xAdd    = Ui.button("add");
-        JButton xEdit   = Ui.button("edit");
-        JButton xRemove = Ui.button("remove");
-        JButton xDup    = Ui.button("duplicate");
-        JButton xUp     = Ui.button("up");
-        JButton xDown   = Ui.button("down");
-        JButton xClear  = Ui.button("clear");
+        xsp.setPreferredSize(new Dimension(200, 110));
+        JButton xAdd    = Ui.button("Add");
+        JButton xEdit   = Ui.button("Edit");
+        JButton xRemove = Ui.button("Remove");
+        JButton xDup    = Ui.button("Duplicate");
+        JButton xUp     = Ui.button("Up");
+        JButton xDown   = Ui.button("Down");
+        JButton xClear  = Ui.button("Clear");
         xAdd.addActionListener(e -> editExtract(-1));
         xEdit.addActionListener(e -> editExtract(extractTable.getSelectedRow()));
         xRemove.addActionListener(e -> {
@@ -188,38 +171,112 @@ public class OptionsPanel extends OptionsPage {
                 if (e.getClickCount() == 2) editExtract(extractTable.getSelectedRow());
             }
         });
-        JPanel extractPanel = new JPanel(new BorderLayout(8, 4));
+        JPanel extractPanel = new JPanel(new BorderLayout(5, 0));
         extractPanel.setOpaque(false);
+        extractPanel.add(Ui.buttonColumn(xAdd, xEdit, xRemove, xDup, xUp, xDown, xClear), BorderLayout.WEST);
         extractPanel.add(xsp, BorderLayout.CENTER);
-        extractPanel.add(Ui.buttonColumn(xAdd, xEdit, xRemove, xDup, xUp, xDown, xClear), BorderLayout.EAST);
-        restore = () -> { extracts.clear(); refreshExtracts(); };
+        restore = () -> { extractOn.setSelected(false); extracts.clear(); refreshExtracts(); extractMax.setText("100"); };
         section("Grep - Extract",
-                Ui.note("Extract useful information from each response into the results "
-                        + "table, such as a token, an error message or a user name. Each "
-                        + "rule adds a column."),
-                extractPanel);
+                Ui.note("These settings can be used to extract useful information from responses into the attack results table."),
+                extractOn, opensuite.ui.Sections.gap(5), opensuite.ui.Sections.fill(extractPanel),
+                opensuite.ui.Sections.gap(5), OptionsPage.fieldRow("Maximum capture length:", extractMax, ""));
 
         payloadGrep.addActionListener(e -> syncPayloadGrep());
         syncPayloadGrep();
         restore = () -> { payloadGrep.setSelected(false); payloadCase.setSelected(false); payloadNoHeaders.setSelected(false);
-                          payloadEncoded.setSelected(false); syncPayloadGrep(); };
+                          payloadPreEncoded.setSelected(true); syncPayloadGrep(); };
+        for (JCheckBox c : new JCheckBox[] { payloadCase, payloadNoHeaders, payloadPreEncoded, h1Reuse, h2Default }) {
+            // Set in beside its section's rows, each on the same 20px line as they are.
+            c.setBorder(Ui.pad(0, 2, 0, 0));
+            c.setPreferredSize(new Dimension(c.getPreferredSize().width, Ui.tall(20)));
+        }
         section("Grep - Payloads",
-                Ui.note("Flag result items whose response reflects the payload that was "
-                        + "submitted. Adds a column counting the reflections."),
+                Ui.note("These settings can be used to flag result items containing reflections of the submitted payload."),
                 payloadGrep,
-                OptionsPage.indent(payloadCase, 20),
-                OptionsPage.indent(payloadNoHeaders, 20),
-                OptionsPage.indent(payloadEncoded, 20));
-        restore = () -> followRedirects.setSelected(false);
+                OptionsPage.indent(payloadCase, 17),
+                OptionsPage.indent(payloadNoHeaders, 17),
+                OptionsPage.indent(payloadPreEncoded, 17));
+
+        restore = () -> { follow[0].setSelected(true); redirectCookies.setSelected(false); };
         section("Redirections",
                 Ui.note("These settings control how Intruder handles redirections when performing attacks."),
-                followRedirects);
-        restore = () -> mode.setSelectedIndex(0);
+                beside("Follow redirections:", stack(follow)),
+                redirectCookies);
+
+        h1Override.setOnToggle(this::syncOverrides);
+        h2Override.setOnToggle(this::syncOverrides);
+        syncOverrides();
+        restore = () -> { h1Override.setOn(true); h1Reuse.setSelected(true); syncOverrides(); };
+        section("HTTP/1 connection reuse",
+                Ui.note("Use this setting to control whether Intruder reuses the same connection for multiple HTTP/1 "
+                        + "requests during this attack. This can increase the speed of the attack."),
+                opensuite.ui.Sections.fill(overrideRow(h1Override, "Override the project-level HTTP/1 setting")),
+                opensuite.ui.Sections.gap(10), OptionsPage.indent(h1Reuse, 16));
+        restore = () -> { h2Override.setOn(false); h2Default.setSelected(true); syncOverrides(); };
         section("HTTP version",
-                Ui.note("These settings control which HTTP version Intruder uses for the attack. HTTP/1 is raw and "
-                        + "byte-exact; HTTP/2 and auto use the JDK transport."),
-                OptionsPage.labelRow("Send requests over:", mode));
+                Ui.note("Use this setting to control whether Intruder defaults to HTTP/1 or HTTP/2 for outbound "
+                        + "connections over TLS during this attack."),
+                opensuite.ui.Sections.fill(overrideRow(h2Override, "Override the project-level HTTP/2 setting")),
+                opensuite.ui.Sections.gap(10), OptionsPage.indent(h2Default, 16));
         restore = null;
+        // The reference lays this pane out a little wider than the panel shows
+        // and lets it scroll sideways, so its paragraphs break where they do there.
+        setMinWidth(MIN_WIDTH);
+        setWheelStep(25);   // the reference moves 25px a notch here
+    }
+
+    /** The width the pane is laid out at when the panel is narrower. */
+    private static final int MIN_WIDTH = 500;
+
+    private static void group(JRadioButton... radios) {
+        ButtonGroup g = new ButtonGroup();
+        for (JRadioButton r : radios) g.add(r);
+    }
+
+    /** Radios one under another, on the rhythm of the tick boxes. */
+    private static JPanel stack(JRadioButton... radios) {
+        for (JRadioButton r : radios) r.setPreferredSize(new Dimension(r.getPreferredSize().width, Ui.tall(20)));
+        return opensuite.ui.Sections.column(5, radios);
+    }
+
+    /** A label with its choices to the right, the label level with the first of them. */
+    private static JPanel beside(String label, JComponent choices) {
+        JPanel p = new JPanel(new BorderLayout(5, 0));
+        p.setOpaque(false);
+        JLabel l = Ui.label(label);
+        l.setVerticalAlignment(SwingConstants.TOP);
+        l.setBorder(Ui.pad(Ui.fontGrowth() == 0 ? 3 : 2, 0, 0, 0));
+        p.add(l, BorderLayout.WEST);
+        p.add(choices, BorderLayout.CENTER);
+        return p;
+    }
+
+    /** The boxed line that says whether this attack overrides a project-level setting. */
+    private static JPanel overrideRow(opensuite.ui.SmallSwitch sw, String label) {
+        JLabel text = Ui.label(label);
+        text.setForeground(opensuite.ui.Theme.TEXT);
+        text.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override public void mousePressed(java.awt.event.MouseEvent e) { sw.dispatchEvent(SwingUtilities.convertMouseEvent(text, e, sw)); }
+        });
+        JPanel p = new JPanel(null) {
+            @Override public void doLayout() {
+                sw.setBounds(13, (getHeight() - opensuite.ui.SmallSwitch.HEIGHT) / 2, opensuite.ui.SmallSwitch.WIDTH, opensuite.ui.SmallSwitch.HEIGHT);
+                int x = 47 + 2 * Ui.fontGrowth();
+                text.setBounds(x, 0, Math.max(0, getWidth() - x - 1), getHeight());
+            }
+        };
+        p.setBackground(opensuite.ui.Theme.CONTENT);
+        p.setBorder(BorderFactory.createLineBorder(opensuite.ui.Theme.BORDER));
+        p.setPreferredSize(new Dimension(300, Ui.tall(42)));
+        p.add(sw);
+        p.add(text);
+        return p;
+    }
+
+    /** A setting the project decides is shown as the project has it, and cannot be changed here. */
+    private void syncOverrides() {
+        h1Reuse.setEnabled(h1Override.isOn());
+        h2Default.setEnabled(h2Override.isOn());
     }
 
     /** What the next section's restore mark does; set just before each {@link #section} call. */
@@ -235,9 +292,9 @@ public class OptionsPanel extends OptionsPage {
     }
 
     private void syncAutoPause() {
-        boolean on = autoPause.isSelected();
-        pauseAppears.setEnabled(on);
-        pauseMissing.setEnabled(on);
+        // The choices stay live either way, as the reference leaves them.
+        pauseAppears.setEnabled(true);
+        pauseMissing.setEnabled(true);
     }
 
     private void selectExtract(int row) {
@@ -257,13 +314,14 @@ public class OptionsPanel extends OptionsPage {
         boolean on = payloadGrep.isSelected();
         payloadCase.setEnabled(on);
         payloadNoHeaders.setEnabled(on);
-        payloadEncoded.setEnabled(on);
+        payloadPreEncoded.setEnabled(on);
     }
 
     private void refreshExtracts() {
         extractModel.setRowCount(0);
         for (ResponseGrep.Extract x : extracts) {
-            extractModel.addRow(new Object[]{x.caption(), describe(x)});
+            String name = x.name() == null || x.name().isBlank() ? "" : x.name().trim() + ": ";
+            extractModel.addRow(new Object[]{name + describe(x)});
         }
     }
 
@@ -286,7 +344,6 @@ public class OptionsPanel extends OptionsPage {
         JTextField start = Ui.field(cur == null ? "" : cur.startAfter());
         JTextField end = Ui.field(cur == null ? "" : cur.endAt());
         JTextField regex = Ui.field(cur == null ? "" : cur.regex());
-        JTextField max = Ui.shortField(String.valueOf(cur == null ? 100 : cur.maxLength()));
         JCheckBox cs = Ui.check("case sensitive match", cur != null && cur.caseSensitive());
         JCheckBox noHeaders = Ui.check("exclude HTTP headers", cur != null && cur.excludeHeaders());
 
@@ -294,8 +351,7 @@ public class OptionsPanel extends OptionsPage {
                 "column name:", name,
                 "start after expression:", start,
                 "end at delimiter:", end,
-                "or extract by regex:", regex,
-                "maximum capture length:", Ui.natural(max));
+                "or extract by regex:", regex);
         JPanel body = Ui.vbox(
                 Ui.note("Give the text that comes just before the value and the delimiter "
                         + "that ends it, or a regex whose first group is the value. With no "
@@ -306,66 +362,31 @@ public class OptionsPanel extends OptionsPage {
         if (ok != JOptionPane.OK_OPTION) return;
         if (start.getText().isEmpty() && regex.getText().isEmpty()) return;
 
-        int limit;
-        try { limit = Math.max(0, Integer.parseInt(max.getText().trim())); }
-        catch (Exception ex) { limit = 100; }
+        int limit = intOf(extractMax, 100);
         ResponseGrep.Extract x = new ResponseGrep.Extract(name.getText().trim(), start.getText(),
                 end.getText(), regex.getText(), cs.isSelected(), noHeaders.isSelected(), limit);
         if (cur == null) extracts.add(x); else extracts.set(row, x);
+        extractOn.setSelected(true);   // a rule just written is meant to be used
         refreshExtracts();
-    }
-
-    private void addEntry() {
-        String t = grepEntry.getText().trim();
-        if (t.isEmpty()) return;
-        grepModel.addRow(new Object[]{t});
-        grepEntry.setText("");
-    }
-
-    private void load() {
-        JFileChooser fc = new JFileChooser();
-        if (fc.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
-        try (BufferedReader r = new BufferedReader(new FileReader(fc.getSelectedFile()))) {
-            String line;
-            while ((line = r.readLine()) != null) if (!line.isEmpty()) grepModel.addRow(new Object[]{line});
-        } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "could not read file: " + ex.getMessage());
-        }
-    }
-
-    private void paste() {
-        try {
-            String data = (String) Toolkit.getDefaultToolkit().getSystemClipboard()
-                    .getData(java.awt.datatransfer.DataFlavor.stringFlavor);
-            if (data == null) return;
-            for (String line : data.split("\r\n|\r|\n")) if (!line.isEmpty()) grepModel.addRow(new Object[]{line});
-        } catch (Exception ignored) {}
     }
 
     // ---------------- accessors ----------------
 
     /** Start from the suite-wide defaults kept under Settings > Intruder. */
     public void applyDefaults(opensuite.core.Settings s) {
-        threads.setText(String.valueOf(s.getInt(IntruderSettingsPanel.THREADS_KEY, 5)));
-        throttle.setText(String.valueOf(s.getInt(IntruderSettingsPanel.THROTTLE_KEY, 0)));
-        followRedirects.setSelected(s.getBool(IntruderSettingsPanel.REDIRECTS_KEY, false));
+        follow[s.getBool(IntruderSettingsPanel.REDIRECTS_KEY, false) ? 3 : 0].setSelected(true);
     }
 
-    public int threads() {
-        try { return Math.max(1, Integer.parseInt(threads.getText().trim())); }
-        catch (Exception e) { return 5; }
-    }
+    public boolean followRedirects() { return !follow[0].isSelected(); }
 
-    public boolean followRedirects() { return followRedirects.isSelected(); }
-
-    public long throttleMs() {
-        try { return Math.max(0, Long.parseLong(throttle.getText().trim())); }
-        catch (Exception e) { return 0; }
-    }
-
-    public HttpMode mode() {
-        HttpMode m = (HttpMode) mode.getSelectedItem();
-        return m == null ? HttpMode.HTTP_1 : m;
+    /**
+     * Whether the attack should go over HTTP/2 where the server speaks it:
+     * this attack's own choice when it overrides the project's setting, else
+     * the project's. Otherwise it is sent as byte-exact HTTP/1.
+     */
+    public boolean prefersHttp2(opensuite.core.Settings project) {
+        return h2Override.isOn() ? h2Default.isSelected()
+                : project == null || project.getBool(opensuite.core.NetworkConfig.HTTP2_DEFAULT, true);
     }
 
     private static int intOf(JTextField f, int def) {
@@ -387,25 +408,32 @@ public class OptionsPanel extends OptionsPage {
         o.dosMode = dosMode.isSelected();
         o.autoPause = autoPause.isSelected();
         o.pauseOnMissing = autoPause.isSelected() && pauseMissing.isSelected();
+        o.pauseExpressions = pauseList.items();
+        o.pauseRegex = pauseRegex.isSelected();
+        o.pauseCaseSensitive = pauseCase.isSelected();
+        o.redirects = follow[1].isSelected() ? "onsite" : follow[2].isSelected() ? "inscope" : follow[3].isSelected() ? "always" : "never";
+        o.cookiesInRedirects = redirectCookies.isSelected();
+        o.keepAlive = h1Override.isOn() ? Boolean.valueOf(h1Reuse.isSelected()) : null;
         return o;
     }
 
     /** The response analysis for the next attack, as configured on this tab. */
     public ResponseGrep responseGrep() {
+        int limit = intOf(extractMax, 100);
+        List<ResponseGrep.Extract> rules = new ArrayList<>();
+        if (extractOn.isSelected()) for (ResponseGrep.Extract x : extracts) {
+            rules.add(new ResponseGrep.Extract(x.name(), x.startAfter(), x.endAt(), x.regex(),
+                    x.caseSensitive(), x.excludeHeaders(), limit));
+        }
         return new ResponseGrep(
-                new ResponseGrep.Match(grepExpressions(), matchRegex.isSelected(),
+                new ResponseGrep.Match(flagMatches.isSelected() ? grepExpressions() : List.of(), matchRegex.isSelected(),
                         matchCase.isSelected(), matchNoHeaders.isSelected()),
-                extracts,
+                rules,
+                // Ticked, the payload is looked for as it was before encoding; unticked, in its encoded form as well.
                 new ResponseGrep.Payloads(payloadGrep.isSelected(), payloadCase.isSelected(),
-                        payloadNoHeaders.isSelected(), payloadEncoded.isSelected()));
+                        payloadNoHeaders.isSelected(), !payloadPreEncoded.isSelected()));
     }
 
-    public List<String> grepExpressions() {
-        List<String> out = new ArrayList<>();
-        for (int i = 0; i < grepModel.getRowCount(); i++) {
-            String s = String.valueOf(grepModel.getValueAt(i, 0));
-            if (s != null && !s.isEmpty()) out.add(s);
-        }
-        return out;
-    }
+    /** The grep-match list as it stands, whether or not it is in use. */
+    public List<String> grepExpressions() { return grepList.items(); }
 }

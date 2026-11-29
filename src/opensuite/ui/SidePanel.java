@@ -18,7 +18,7 @@ public final class SidePanel {
      * @param onWidth told 0 for the narrow panel and 1 for the wide one
      * @param onClose run when the close mark is pressed
      */
-    public static JPanel header(String title, IntConsumer onWidth, Runnable onClose) {
+    public static JPanel header(String title, int side, IntConsumer onSide, Runnable onClose) {
         JPanel head = new JPanel(new BorderLayout());
         head.setBackground(Theme.BG);
         head.setBorder(BorderFactory.createCompoundBorder(
@@ -27,7 +27,7 @@ public final class SidePanel {
         head.add(Ui.heading(title), BorderLayout.WEST);
         JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         right.setOpaque(false);
-        right.add(LayoutIcons.createPanelWidth(onWidth));
+        right.add(LayoutIcons.createDockSide(side, onSide));
         right.add(Box.createHorizontalStrut(6));
         JButton close = Glyphs.button(Glyphs.cross(19, Theme.TEXT), "Close this panel", onClose);
         close.setBorder(BorderFactory.createEmptyBorder());

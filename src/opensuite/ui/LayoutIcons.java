@@ -21,9 +21,13 @@ public final class LayoutIcons {
         return new Pill(new int[] { 0, 1, 2 }, new String[] { "Side by side", "Stacked", "One at a time" }, 0, onChoose);
     }
 
-    /** Narrow or wide side panel. */
-    public static JComponent createPanelWidth(IntConsumer onChoose) {
-        return new Pill(new int[] { 3, 4 }, new String[] { "Narrow panel", "Wide panel" }, 1, onChoose);
+    /**
+     * Which edge a side panel stands at: 0 for the left, 1 for the right.
+     *
+     * @param side the edge it stands at now
+     */
+    public static JComponent createDockSide(int side, IntConsumer onChoose) {
+        return new Pill(new int[] { 3, 4 }, new String[] { "Dock on the left", "Dock on the right" }, side, onChoose);
     }
 
     private static final class Pill extends JComponent {
