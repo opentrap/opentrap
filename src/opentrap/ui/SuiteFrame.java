@@ -520,6 +520,7 @@ public class SuiteFrame extends JFrame {
         java.util.List<String> names = order.isEmpty() ? java.util.List.of("Open browser", "Open command palette") : java.util.Arrays.asList(order.split("\\|"));
         for (String n : names) if (actions.containsKey(n)) tools.add(actions.get(n));
         tools.add(iconButton(ToolIcons.gear(), "Settings", () -> SettingsDialog.open(this, ctx)));
+        Hotkeys.install(ctx.settings(), this);
         // Ctrl+K opens the palette from anywhere in the window.
         getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(
                 KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_K, java.awt.event.InputEvent.CTRL_DOWN_MASK), "opentrap.palette");
@@ -642,6 +643,8 @@ public class SuiteFrame extends JFrame {
         mi.addActionListener(l);
         menu.add(mi);
     }
+
+    public SuiteContext context() { return ctx; }
 
     public void selectTool(String name) {
         for (int i = 0; i < tabs.getTabCount(); i++) {

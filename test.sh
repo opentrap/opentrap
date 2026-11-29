@@ -31,4 +31,9 @@ javac -nowarn -d build-tests -cp "lib/*:build" "${TEST_SRCS[@]}"
 
 echo "Running tests..."
 echo
-java -cp "lib/*:build:build-tests" RunTests
+# Settings persist to java.util.prefs. The tests get a preferences root of
+# their own, thrown away afterwards, so nothing a test sets can reach the
+# preferences of the person running them.
+PREFS="$(mktemp -d)"
+trap 'rm -rf "$PREFS"' EXIT
+java -Djava.util.prefs.userRoot="$PREFS" -Djava.util.prefs.systemRoot="$PREFS/system" -cp "lib/*:build:build-tests" RunTests

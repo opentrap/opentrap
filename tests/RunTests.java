@@ -69,6 +69,7 @@ public final class RunTests {
         new opentrap.ui.ProjectSlimTest().run();
         new opentrap.ui.ProjectFileTest().run();
         new opentrap.ui.FormStateTest().run();
+        new opentrap.ui.HotkeysTest().run();
         new opentrap.core.HttpClientOptionsTest().run();
         new opentrap.core.TrafficLogTest().run();
 

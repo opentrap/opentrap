@@ -57,6 +57,8 @@ public class HistoryContextMenu {
     }
 
     public void install() {
+        // Hotkeys reach this menu's items through the table.
+        table.putClientProperty(opentrap.ui.Hotkeys.MENU, (java.util.function.Supplier<JPopupMenu>) this::build);
         table.addMouseListener(new MouseAdapter() {
             @Override public void mousePressed(MouseEvent e)  { maybe(e); }
             @Override public void mouseReleased(MouseEvent e) { maybe(e); }
@@ -298,7 +300,11 @@ public class HistoryContextMenu {
     private void addK(JComponent menu, String label, String hotkey, Runnable action) {
         JMenuItem mi = new JMenuItem(label);
         mi.setFont(Ui.PLAIN);
-        if (hotkey != null) mi.setAccelerator(KeyStroke.getKeyStroke(hotkey.replace("Ctrl+", "ctrl ")));
+        // The key shown is the one the action is bound to now, which Settings > Hotkeys can change.
+        String bound = opentrap.ui.Hotkeys.bindingOf(ctx.settings(), label);
+        KeyStroke stroke = opentrap.ui.Hotkeys.keyStroke(bound.isEmpty() && hotkey != null
+                && opentrap.ui.Hotkeys.bound(ctx.settings(), hotkey) == null ? hotkey : bound);
+        if (stroke != null) mi.setAccelerator(stroke);
         mi.addActionListener(e -> action.run());
         menu.add(mi);
     }

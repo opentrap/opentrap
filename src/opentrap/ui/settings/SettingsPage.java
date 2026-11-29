@@ -184,11 +184,11 @@ public class SettingsPage extends OptionsPage {
 
     /** A flow row of items with a leading label. */
     /** A caption over a row of radios, as the side panel layouts are set out. */
-    public static JPanel radioGroup(String caption, JRadioButton[] radios) {
+    public static JPanel radioGroup(String caption, int between, JRadioButton[] radios) {
         JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         row.setOpaque(false);
         for (int i = 0; i < radios.length; i++) {
-            if (i > 0) row.add(Box.createHorizontalStrut(14));
+            if (i > 0) row.add(Box.createHorizontalStrut(between));
             radios[i].setBorder(Ui.pad(0, 2, 0, 0));
             radios[i].setIconTextGap(radios[i].getIconTextGap() + 3);
             row.add(radios[i]);
@@ -204,7 +204,7 @@ public class SettingsPage extends OptionsPage {
             @Override public Dimension getPreferredSize() { return new Dimension(83, 46); }
             @Override protected void paintComponent(Graphics g) {
                 g.setColor(opentrap.ui.Theme.BORDER);
-                g.fillRect(41, 0, 1, getHeight());
+                g.fillRect(42, 0, 1, getHeight());
             }
         };
     }

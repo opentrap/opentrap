@@ -236,6 +236,9 @@ public class MessageEditor extends JPanel {
         rawView = rawScroll;
         renderView = Ui.scroll(renderPane);
         applyViewSettings();
+        // Hotkeys reach the context menu's items from wherever in the editor the focus is.
+        java.util.function.Supplier<JPopupMenu> menuForHotkeys = this::buildMenu;
+        putClientProperty(Hotkeys.MENU, menuForHotkeys);
         views.addChangeListener(e -> { if (!rebuildingViews) onViewChanged(); });
         watchSettings(this);
 
@@ -1820,7 +1823,7 @@ public class MessageEditor extends JPanel {
             final String t = tool;
             JMenuItem mi = sendItem(t);
             if (mi == null) continue;
-            KeyStroke ks = shortcutFor(t);
+            KeyStroke ks = Hotkeys.keyStroke(Hotkeys.bindingOf(settings(), "Send to " + capitalise(t)));
             if (ks != null) mi.setAccelerator(ks);
             menu.add(mi);
             anySend = true;
@@ -1956,16 +1959,6 @@ public class MessageEditor extends JPanel {
             ctx.sendTo(t, service, req, resp, null);
         });
         return mi;
-    }
-
-    private static KeyStroke shortcutFor(String tool) {
-        int mod = Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
-        return switch (tool) {
-            case "intruder"  -> KeyStroke.getKeyStroke(KeyEvent.VK_I, mod);
-            case "repeater"  -> KeyStroke.getKeyStroke(KeyEvent.VK_R, mod);
-            case "organizer" -> KeyStroke.getKeyStroke(KeyEvent.VK_O, mod);
-            default -> null;
-        };
     }
 
     private void openResponseInBrowser() {

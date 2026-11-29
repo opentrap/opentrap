@@ -42,9 +42,9 @@ public class IntruderSettingsPanel extends SettingsPage {
                 "Auto-expanded when there is enough space", "Always collapsed");
         JPanel layout = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         layout.setOpaque(false);
-        layout.add(radioGroup("Position", position));
+        layout.add(radioGroup("Position", 15, position));
         layout.add(groupRule());
-        layout.add(radioGroup("Display mode", mode));
+        layout.add(radioGroup("Display mode", 12, mode));
         block("Default Intruder side panel layout", Kind.USER,
                 "Use these settings to choose the default layout of the Intruder side panel.",
                 () -> { s.remove(SIDE_POSITION); s.remove(SIDE_MODE); reselect(position, 1); reselect(mode, 0); },
