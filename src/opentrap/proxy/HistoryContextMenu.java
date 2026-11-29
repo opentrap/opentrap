@@ -148,7 +148,7 @@ public class HistoryContextMenu {
             addK(eng, label, null, () -> ctx.sendTo(t, first.service(), first.request() == null ? null : first.request().copy(),
                     first.response() == null ? null : first.response().copy(), null));
         }
-        addK(eng, "Schedule task", null, () -> JOptionPane.showMessageDialog(table, "Scheduled tasks are managed under Settings > Project > Tasks.", "Schedule task", JOptionPane.INFORMATION_MESSAGE));
+        addK(eng, "Schedule task", null, () -> JOptionPane.showMessageDialog(table, "Scheduled tasks are set under Settings > Tasks > Schedule tasks.", "Schedule task", JOptionPane.INFORMATION_MESSAGE));
         menu.add(eng);
         JMenu record = sub("Record an issue");
         addK(record, "Create a new issue", null, () -> newIssue(first));

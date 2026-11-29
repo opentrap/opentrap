@@ -224,6 +224,18 @@ public class SuiteContext {
         return true;
     }
 
+    private volatile Runnable resumeAll;
+    /** The task owner says how every paused task is set running again. */
+    public void setResumeAll(Runnable r) { this.resumeAll = r; }
+
+    /** Resume every paused task; returns false when nothing owns the tasks yet. */
+    public boolean resumeAllTasks() {
+        Runnable r = resumeAll;
+        if (r == null) return false;
+        r.run();
+        return true;
+    }
+
     /** True once a scan engine owner (the dashboard) has registered a launcher. */
     public boolean canScan() { return scanLauncher != null; }
 

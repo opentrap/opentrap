@@ -126,9 +126,9 @@ public final class ProjectPages {
                 "Use this setting to control whether tasks automatically start when they are created.",
                 () -> { s.set("tasks.autostart", "start"); r[0].setSelected(true); }, r[0], pause);
         p.block("Schedule tasks", SettingsPage.Kind.PROJECT,
-                "Use these settings to specify defined times at which tasks are performed.",
+                "Use these settings to specify defined times at which tasks are performed. A time is HH:mm, or yyyy-MM-dd HH:mm for one day only. A task is Pause tasks, Resume tasks, or a URL to scan.",
                 null, new KeyedTable(s, "tasks.schedule", new String[]{"Time", "Repeat", "Task"}, 150, "Add", "Edit", "Remove")
-                        .size(450, 150).widths(75, 75, 298));
+                        .size(450, 150).widths(75, 75, 298).choices("Repeat", opentrap.core.TaskSchedule.ONCE, opentrap.core.TaskSchedule.DAILY));
         return p;
     }
 

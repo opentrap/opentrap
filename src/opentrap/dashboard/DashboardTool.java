@@ -175,6 +175,8 @@ public class DashboardTool implements ToolModule {
         ctx.setScanLauncher((url, audit) ->
                 startSpiderFor(url, audit, opentrap.engine.ScanConfig.preset("Balanced"), 10));
         ctx.setPauseAll(() -> SwingUtilities.invokeLater(this::pauseAllTasks));
+        ctx.setResumeAll(() -> SwingUtilities.invokeLater(this::resumeAllTasks));
+        opentrap.core.TaskSchedule.start(ctx);
         ctx.addIssueListener(new SuiteContext.IssueListener() {
             @Override public void issueAdded(Issue i) { issuesRefresh.request(); }
             @Override public void issueUpdated(Issue i) { issuesRefresh.request(); }
@@ -2703,6 +2705,17 @@ public class DashboardTool implements ToolModule {
                 case 7 -> e.status() == 0 ? "" : String.valueOf(e.status());
                 default -> e.responseLen() == 0 ? "" : String.valueOf(e.responseLen());
             };
+        }
+    }
+
+    /** Set every paused task running again, with the passive work behind the live tasks. */
+    private void resumeAllTasks() {
+        if (ctx == null) return;
+        for (ScanTask t : ctx.tasks()) if (t.state() == ScanTask.State.PAUSED) {
+            t.setState(ScanTask.State.RUNNING);
+            if (t == liveAudit && passiveScanner != null) passiveScanner.setEnabled(true);
+            if (t == liveCrawl) opentrap.target.PassiveCrawl.setEnabled(true);
+            ctx.taskChanged(t);
         }
     }
 
