@@ -629,6 +629,20 @@ public final class Ui {
         }
     }
 
+    /**
+     * Columns that keep these proportions at any table width. Swing shares
+     * spare width equally but takes a shortfall in proportion, so the
+     * preferred widths are set far too large and the table shrinks them.
+     */
+    public static void proportionalWidths(JTable t, int... weights) {
+        distributeWidths(t, weights);
+        for (int i = 0; i < weights.length && i < t.getColumnModel().getColumnCount(); i++) {
+            javax.swing.table.TableColumn c = t.getColumnModel().getColumn(i);
+            c.setMinWidth(0);
+            c.setPreferredWidth(weights[i] * 100);
+        }
+    }
+
     public static void distributeWidths(JTable t, int... weights) {
         t.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
         t.getTableHeader().setResizingAllowed(true);

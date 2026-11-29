@@ -399,7 +399,7 @@ public class DashboardTool implements ToolModule {
         // controls (play or pause, settings, help) on the right; 74px in all.
         rightHeader.setText("Dashboard");
         rightHeader.setIcon(backIcon());
-        rightHeader.setIconTextGap(21);
+        rightHeader.setIconTextGap(21 + Ui.fontGrowth() / 2);
         rightHeader.setBorder(Ui.pad(2, 0, 0, 0));
 
         JPanel headerControls = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
@@ -414,19 +414,19 @@ public class DashboardTool implements ToolModule {
             }
         });
         headerControls.add(playPauseBtn);
-        headerControls.add(Box.createHorizontalStrut(10));
+        headerControls.add(Box.createHorizontalStrut(10 + Ui.fontGrowth()));
         headerControls.add(new HeaderIconButton("gear", 17, "View the selected task's configuration",
                 () -> openTaskSettings(selected, rightHeader)));
-        headerControls.add(Box.createHorizontalStrut(10));
+        headerControls.add(Box.createHorizontalStrut(10 + Ui.fontGrowth()));
         headerControls.add(new HeaderIconButton("help", 17, "Getting started",
                 () -> { if (ctx != null && ctx.frame() instanceof opensuite.ui.SuiteFrame sf) sf.selectTool("discover"); }));
 
         JPanel header = new JPanel(new BorderLayout());
         header.setOpaque(false);
-        header.setBorder(Ui.pad(23, 21, 34, 20));
+        header.setBorder(Ui.pad(23, 21, 34 + Ui.fontGrowth() / 2, 20 + Ui.fontGrowth() / 2));
         header.add(rightHeader, BorderLayout.WEST);
         header.add(headerControls, BorderLayout.EAST);
-        header.setPreferredSize(new Dimension(10, 74));
+        header.setPreferredSize(new Dimension(10, Ui.roomy(74)));
         right.add(header, BorderLayout.NORTH);
 
         taskTabs = new JTabbedPane();
@@ -476,10 +476,14 @@ public class DashboardTool implements ToolModule {
     /** The mark before the task title: a small arrowhead pointing back to the list. */
     private static javax.swing.Icon backIcon() {
         return new javax.swing.Icon() {
-            @Override public int getIconWidth() { return 15; }
-            @Override public int getIconHeight() { return 17; }
-            @Override public void paintIcon(Component c, Graphics g, int x, int y) {
+            private final double f = (17 + Ui.fontGrowth() / 2.0) / 17.0;
+            @Override public int getIconWidth() { return (int) Math.round(15 * f); }
+            @Override public int getIconHeight() { return (int) Math.round(17 * f); }
+            @Override public void paintIcon(Component c, Graphics g, int px, int py) {
                 Graphics2D g2 = (Graphics2D) g.create();
+                g2.translate(px, py);
+                g2.scale(f, f);
+                int x = 0, y = 0;
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                 g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
                 g2.setColor(Theme.TEXT);
@@ -590,10 +594,10 @@ public class DashboardTool implements ToolModule {
 
         JTable added = new JTable(addedModel);
         Ui.styleTable(added);
-        Ui.exactWidths(added, 129, 57, 189, 70, 82);
+        Ui.proportionalWidths(added, 129, 57, 189, 70, 82);
 
         leftCards.setOpaque(false);
-        leftCards.add(framed(added), "added");
+        leftCards.add(framed(added, "No items to show", "Items found in the crawl will display here."), "added");
         leftCards.add(framed(summaryTable), "issues");
 
         leftHead = sectionHeader("Items added to site map", sectionIcon("folder"), "View site map", () -> {
@@ -657,8 +661,61 @@ public class DashboardTool implements ToolModule {
     private final AddedModel addedModel = new AddedModel();
 
     /** A table in a hairline frame, filling its card. */
-    private static JScrollPane framed(JTable t) {
-        JScrollPane sp = new JScrollPane(t);
+    private static JScrollPane framed(JTable t) { return framed(t, null, null); }
+
+    /**
+     * The same, with a message in the middle of the table while it is empty:
+     * a small drawing of our own (three linked tiles), a heading and a line of text.
+     */
+    private static JScrollPane framed(JTable t, String emptyTitle, String emptyText) {
+        JScrollPane sp = new JScrollPane(t) {
+            @Override public void paint(Graphics g) {
+                super.paint(g);
+                if (emptyTitle == null || t.getRowCount() > 0) return;
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                Theme.textSmoothing(g2);
+                Rectangle v = getViewport().getBounds();
+                float k = Theme.FONT_SIZE / 13f;
+                int art = Math.round(69 * k), gap1 = Math.round(49 * k), gap2 = Math.round(41 * k);
+                Font big = Ui.BOLD.deriveFont((float) Math.round(19 * k));
+                FontMetrics fb = g2.getFontMetrics(big), fp = g2.getFontMetrics(Ui.PLAIN);
+                int capBig = Math.round(15 * k), capSmall = Theme.FONT_SIZE;
+                int block = art + gap1 + capBig + gap2 + capSmall;
+                int cx = v.x + v.width / 2, top = v.y + Math.max(8, (v.height - block) / 2 + Math.round(7 * k));
+                if (v.height < block + 16) { g2.dispose(); return; }
+
+                // Three tiles joined by two lines: a little site map.
+                g2.translate(cx - Math.round(61 * k), top);
+                g2.scale(k, k);
+                g2.setColor(Theme.dark ? Theme.BORDER : new Color(0x93, 0xB2, 0xCF));
+                g2.setStroke(new BasicStroke(3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g2.drawLine(22, 16, 61, 16); g2.drawLine(61, 16, 61, 52); g2.drawLine(61, 34, 100, 34); g2.drawLine(61, 52, 78, 52);
+                g2.setColor(Theme.CONTROL);
+                int[][] tiles = { { 0, 0 }, { 78, 18 }, { 56, 37 } };
+                for (int[] at : tiles) {
+                    g2.setColor(Theme.CONTROL);
+                    g2.fillRoundRect(at[0], at[1], 44, 32, 10, 10);
+                    g2.setColor(Theme.dark ? Theme.BG : Color.WHITE);
+                    g2.setStroke(new BasicStroke(2.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                    g2.drawLine(at[0] + 12, at[1] + 12, at[0] + 32, at[1] + 12);
+                    g2.drawLine(at[0] + 12, at[1] + 20, at[0] + 26, at[1] + 20);
+                }
+                g2.dispose();
+
+                g2 = (Graphics2D) g.create();
+                Theme.textSmoothing(g2);
+                g2.setColor(Theme.dark ? Theme.TEXT : Color.BLACK);
+                g2.setFont(big);
+                int y = top + art + gap1 + capBig;
+                g2.drawString(emptyTitle, cx - fb.stringWidth(emptyTitle) / 2, y);
+                g2.setColor(Theme.TEXT);
+                g2.setFont(Ui.PLAIN);
+                g2.drawString(emptyText, cx - fp.stringWidth(emptyText) / 2, y + gap2 + capSmall - 5);
+                g2.dispose();
+            }
+        };
+        t.getModel().addTableModelListener(e -> sp.repaint());
         sp.setBorder(BorderFactory.createLineBorder(Ui.GRID));
         sp.getVerticalScrollBar().setUnitIncrement(16);
         t.setFillsViewportHeight(true);
@@ -745,7 +802,7 @@ public class DashboardTool implements ToolModule {
         if (icon != null) { h.setIcon(boxed14(icon)); h.setIconTextGap(10); }
         row.add(h, BorderLayout.WEST);
         if (linkText != null) row.add(accentLink(linkText, onLink), BorderLayout.EAST);
-        row.setPreferredSize(new Dimension(10, 17));
+        row.setPreferredSize(new Dimension(10, Ui.tall(17)));
         JPanel p = new JPanel(new BorderLayout());
         p.setOpaque(false);
         p.add(row, BorderLayout.NORTH);
@@ -762,10 +819,11 @@ public class DashboardTool implements ToolModule {
     private static javax.swing.Icon boxed14(javax.swing.Icon icon) {
         javax.swing.Icon t = opensuite.ui.Glyphs.trimmed(icon);
         return new javax.swing.Icon() {
-            @Override public int getIconWidth() { return 14; }
-            @Override public int getIconHeight() { return 14; }
+            private final int box = 14 + Ui.fontGrowth();
+            @Override public int getIconWidth() { return box; }
+            @Override public int getIconHeight() { return box; }
             @Override public void paintIcon(Component c, Graphics g, int x, int y) {
-                t.paintIcon(c, g, x + (14 - t.getIconWidth()) / 2, y + (14 - t.getIconHeight()) / 2);
+                t.paintIcon(c, g, x + (box - t.getIconWidth()) / 2, y + (box - t.getIconHeight()) / 2);
             }
         };
     }
@@ -867,7 +925,7 @@ public class DashboardTool implements ToolModule {
     }
 
     private static final int CONFIG_COLUMN = Ui.column(99, Ui.BOLD, "Configuration:");
-    private static final int PROGRESS_COLUMN = Ui.column(144, Ui.BOLD, "Audit items in progress:");
+    private static final int PROGRESS_COLUMN = Ui.column(144, Ui.BOLD, "Site map items added:");
 
     /** One caption and value: an 18px row with the value {@code column} px in, rows 26px apart. */
     private static JPanel kv(JLabel caption, int column, JComponent value) {
@@ -1274,11 +1332,13 @@ public class DashboardTool implements ToolModule {
 
     /** Small grey line icons for the summary section headings. */
     private static javax.swing.Icon sectionIcon(String kind) {
-        int s = 16;
+        int s = 16 + Ui.fontGrowth();
         java.awt.image.BufferedImage img =
                 new java.awt.image.BufferedImage(s, s, java.awt.image.BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = img.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+        g.scale(s / 16.0, s / 16.0);
         g.setColor(Theme.TEXT);
         g.setStroke(new BasicStroke(1.2f));
         switch (kind) {
@@ -1357,7 +1417,7 @@ public class DashboardTool implements ToolModule {
             cards.put(t, card);
             card.setAlignmentX(Component.LEFT_ALIGNMENT);
             taskList.add(card);
-            taskList.add(Box.createVerticalStrut(4));
+            taskList.add(Box.createVerticalStrut(Math.max(0, 4 - 2 * Ui.fontGrowth())));
             if (t == selected) selectionStillPresent = true;
         }
 
@@ -1814,7 +1874,8 @@ public class DashboardTool implements ToolModule {
             this.task = task;
             setOpaque(false);
             // 8px of shadow all round, then 20px of padding inside the card.
-            setBorder(Ui.pad(28, 28, 28, 31));
+            int g = Ui.fontGrowth();
+            setBorder(Ui.pad(28 + g / 2, 28, 28 - g / 2, 31 + g / 2));
 
             boolean passive  = task.type() == ScanTask.Type.LIVE_PASSIVE;
             boolean finished = task.state() == ScanTask.State.FINISHED;
@@ -1829,22 +1890,23 @@ public class DashboardTool implements ToolModule {
             controls.setOpaque(false);
             if (!finished) {
                 controls.add(new HeaderIconButton(running ? "pause" : "play", 17, running ? "Pause" : "Resume", this::toggleState));
-                controls.add(Box.createHorizontalStrut(13));
+                controls.add(Box.createHorizontalStrut(13 + g));
             }
             controls.add(new MenuButton());
 
-            JPanel titleRow = new JPanel(new BorderLayout(6, 0));
+            JPanel titleRow = new JPanel(new BorderLayout(6 + 2 * g, 0));
             titleRow.setOpaque(false);
             titleRow.add(title, BorderLayout.CENTER);
             titleRow.add(controls, BorderLayout.EAST);
             titleRow.setPreferredSize(new Dimension(10, 17));
             titleRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 17));
+            int wrap = 300 + 10 * g;
 
             // The description wraps inside the card, 300px at most.
             JTextArea config = opensuite.ui.Sections.text(task.configuration());
-            config.setSize(new Dimension(300, 10));
-            config.setPreferredSize(new Dimension(300, config.getPreferredSize().height));
-            config.setMaximumSize(new Dimension(300, config.getPreferredSize().height));
+            config.setSize(new Dimension(wrap, 10));
+            config.setPreferredSize(new Dimension(wrap, config.getPreferredSize().height));
+            config.setMaximumSize(new Dimension(wrap, config.getPreferredSize().height));
             config.addMouseListener(new java.awt.event.MouseAdapter() {
                 @Override public void mousePressed(java.awt.event.MouseEvent e) { selectTask(task); }
             });
@@ -1855,7 +1917,7 @@ public class DashboardTool implements ToolModule {
             titleRow.setAlignmentX(LEFT_ALIGNMENT);
             config.setAlignmentX(LEFT_ALIGNMENT);
             head.add(titleRow);
-            head.add(Box.createVerticalStrut(15));
+            head.add(Box.createVerticalStrut(15 + g / 2));
             head.add(config);
 
             // The passive audit is a simple on/off capture stage, so it shows a
@@ -1864,12 +1926,15 @@ public class DashboardTool implements ToolModule {
             boolean crawl = task.type() == ScanTask.Type.LIVE_ACTIVE;
             JComponent progress = (passive || finished) ? null : new ProgressStrip(task);
 
-            JPanel stateRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-            stateRow.setBorder(Ui.pad(0, -8, 0, 0));
+            int stateGap = 8 + 3 * g;
+            JPanel stateRow = new JPanel(new FlowLayout(FlowLayout.LEFT, stateGap, 0));
+            stateRow.setBorder(Ui.pad(0, -stateGap, 0, 0));
             stateRow.setOpaque(false);
             if (passive && !finished) {
                 // On/off toggle for the continuous passive capture stage.
-                stateRow.add(Ui.label("Capturing"));
+                JLabel capturing = Ui.label("Capturing");
+                capturing.setBorder(Ui.pad(0, 0, g, 0));   // the switch grows downwards; the word keeps its line
+                stateRow.add(capturing);
                 ToggleSwitch sw = new ToggleSwitch(running);
                 sw.setOnToggle(this::toggleState);
                 stateRow.add(sw);
@@ -1906,8 +1971,10 @@ public class DashboardTool implements ToolModule {
             if (tail != null) {
                 tail.setAlignmentX(LEFT_ALIGNMENT);
                 tail.setMaximumSize(new Dimension(Integer.MAX_VALUE, tail.getPreferredSize().height));
-                body.add(Box.createVerticalStrut(8));
+                body.add(Box.createVerticalStrut(Ui.roomy(8)));
                 body.add(tail);
+            } else if (g > 0) {
+                body.add(Box.createVerticalStrut(g));   // a card that ends on its switch has that much more beneath it
             }
 
             add(body, BorderLayout.CENTER);
@@ -1950,10 +2017,11 @@ public class DashboardTool implements ToolModule {
             JLabel lbl = Ui.label("Issues:");
             lbl.setForeground(GREY_TEXT);
             row.add(lbl);
-            row.add(Box.createHorizontalStrut(6));
-            row.add(pill(task.high(),   HIGH_COL));   row.add(Box.createHorizontalStrut(5));
-            row.add(pill(task.medium(), MEDIUM_COL)); row.add(Box.createHorizontalStrut(5));
-            row.add(pill(task.low(),    LOW_COL));    row.add(Box.createHorizontalStrut(5));
+            int gap = 5 + 2 * Ui.fontGrowth() + Ui.fontGrowth() / 2;   // 10 at the usual 13px
+            row.add(Box.createHorizontalStrut(6 + 3 * Ui.fontGrowth()));
+            row.add(pill(task.high(),   HIGH_COL));   row.add(Box.createHorizontalStrut(gap));
+            row.add(pill(task.medium(), MEDIUM_COL)); row.add(Box.createHorizontalStrut(gap));
+            row.add(pill(task.low(),    LOW_COL));    row.add(Box.createHorizontalStrut(gap));
             row.add(pill(task.info(),   INFO_COL));
             return row;
         }
@@ -1991,7 +2059,7 @@ public class DashboardTool implements ToolModule {
             }
             java.awt.geom.RoundRectangle2D card = new java.awt.geom.RoundRectangle2D.Float(8, 8, w - 16, h - 16, 8, 8);
             // The selected card is tinted and carries a bar down its right edge.
-            g2.setColor(selectedLook ? (Theme.dark ? Theme.CONTROL_TINT : new Color(0xEB, 0xF1, 0xF6)) : Theme.CARD);
+            g2.setColor(selectedLook ? (Theme.dark ? Theme.CONTROL_TINT : new Color(0xEB, 0xF1, 0xF6)) : Theme.dark ? Theme.CARD : new Color(0xFB, 0xFB, 0xFB));
             g2.fill(card);
             if (Theme.dark) { g2.setColor(Ui.GRID); g2.draw(card); }
             if (selectedLook) {
@@ -2198,7 +2266,7 @@ public class DashboardTool implements ToolModule {
 
         ToggleSwitch(boolean on) {
             this.on = on;
-            Dimension d = new Dimension(29, 17);
+            Dimension d = new Dimension(29 + 2 * Ui.fontGrowth(), 17 + Ui.fontGrowth());
             setPreferredSize(d);
             setMinimumSize(d);
             setMaximumSize(d);
@@ -2241,7 +2309,7 @@ public class DashboardTool implements ToolModule {
                 g2.setColor(bg);
                 g2.fillRoundRect(0, 0, w - 1, h - 1, h, h);   // radius = height: a capsule
                 g2.setColor(Color.WHITE);
-                g2.setFont(Ui.BOLD.deriveFont(11f));
+                g2.setFont(Ui.BOLD);
                 FontMetrics fm = g2.getFontMetrics();
                 int tw = fm.stringWidth(text);
                 int tx = (w - tw) / 2;
@@ -2250,9 +2318,10 @@ public class DashboardTool implements ToolModule {
                 g2.dispose();
             }
             @Override public Dimension getPreferredSize() {
-                FontMetrics fm = getFontMetrics(Ui.BOLD.deriveFont(11f));
-                int w = Math.max(26, fm.stringWidth(text) + 16);
-                return new Dimension(w, 20);
+                // 32 by 18 painted at the usual 13px, as measured.
+                FontMetrics fm = getFontMetrics(Ui.BOLD);
+                int w = Math.max(Ui.em(27) + 1, fm.stringWidth(text) + Ui.em(16));
+                return new Dimension(w, Ui.fontGrowth() > 0 ? Ui.em(15) + 1 : 20);
             }
             @Override public Dimension getMinimumSize() { return getPreferredSize(); }
             @Override public Dimension getMaximumSize() { return getPreferredSize(); }
