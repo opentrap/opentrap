@@ -72,7 +72,7 @@ public class SuiteContext {
     // Upstream proxy chaining: installed as the HttpClient's proxy provider so
     // every tool's outbound traffic can be routed through an HTTP or SOCKS proxy.
     private final UpstreamProxyManager upstreamProxies = new UpstreamProxyManager(settings);
-    { HttpClient.setProxyProvider(upstreamProxies); NetworkConfig.bind(settings); }
+    { HttpClient.setProxyProvider(upstreamProxies); NetworkConfig.bind(settings); PlatformAuth.bind(settings); }
 
     // Settings > Project > Scope, "Drop all out-of-scope requests": no tool sends
     // a request outside the scope chosen there, the suite's or a custom one.

@@ -79,6 +79,16 @@ public class HttpMessage implements Serializable {
 
     public boolean hasHeader(String name) { return header(name) != null; }
 
+    /** Every value of a header that may be sent more than once, in order. */
+    public List<String> headers(String name) {
+        List<String> out = new java.util.ArrayList<>();
+        String prefix = name.toLowerCase(java.util.Locale.ROOT) + ":";
+        for (String line : headerLines()) {
+            if (line.toLowerCase(java.util.Locale.ROOT).startsWith(prefix)) out.add(line.substring(prefix.length()).trim());
+        }
+        return out;
+    }
+
     /** Replace a header's value, or append the header when absent. */
     public void setHeader(String name, String value) {
         List<String> lines = Bytes.lines(headerText());

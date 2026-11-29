@@ -246,6 +246,15 @@ public class HttpClient {
                 req.updateContentLength();
             }
             Result one = sendOnce(cur, req, opt, mode);
+            // Settings > Network > Connections > Platform authentication: a 401 is answered with the host's credentials.
+            if (one.ok() && one.response.statusCode() == 401) {
+                final HttpService to = cur;
+                Options kept = new Options();
+                copy(opt, kept);
+                kept.keepAlive = true;   // an NTLM handshake lives on one connection
+                kept.mode = HttpMode.HTTP_1;
+                one = PlatformAuth.answer(cur, req, one, m -> sendOnce(to, m, kept, HttpMode.HTTP_1));
+            }
             r.remoteIp = one.remoteIp;
             r.error = one.error;
             r.response = one.response;

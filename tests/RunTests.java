@@ -76,6 +76,7 @@ public final class RunTests {
         new opentrap.core.TrafficLogTest().run();
         new opentrap.core.RestApiTest().run();
         new opentrap.core.NetworkConfigTest().run();
+        new opentrap.core.PlatformAuthTest().run();
         new opentrap.core.LaunchTest().run();
         new opentrap.core.DropOutOfScopeTest().run();
 

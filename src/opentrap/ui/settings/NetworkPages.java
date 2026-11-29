@@ -23,7 +23,7 @@ public final class NetworkPages {
                 SettingsPage.check(s, "auth.platform", true, "Do platform authentication"),
                 opentrap.ui.Sections.gap(5),
                 new KeyedTable(s, "auth.platform.rows", new String[]{"Enabled", "Destination host", "Type", "Username", "Password", "Domain", "Domain hostname"}, 150)
-                        .hide("Password").size(510, 150).buttons(87, 32, 10).widths(60, 149, 72, 60, 60, 109),
+                        .hide("Password").choices("Type", "Basic", "NTLMv2", "Digest").size(510, 150).buttons(87, 32, 10).widths(60, 149, 72, 60, 60, 109),
                 opentrap.ui.Sections.gap(5),
                 SettingsPage.check(s, "auth.prompt", false, "Prompt for credentials on platform authentication failure"));
         p.block("Timeouts", SettingsPage.Kind.PROJECT,

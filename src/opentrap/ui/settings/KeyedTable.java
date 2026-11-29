@@ -181,22 +181,33 @@ public final class KeyedTable extends JPanel {
         table.setRowSelectionInterval(to, to);
     }
 
+    private final java.util.Map<String, String[]> choices = new java.util.HashMap<>();
+
+    /** A column whose value is one of a fixed few: the form offers them in a list. */
+    public KeyedTable choices(String column, String... values) { choices.put(column, values); return this; }
+
     private String[] form(String[] editing) {
         int from = enabledColumn ? 1 : 0;
-        JTextField[] fields = new JTextField[cols.length];
-        Object[] formParts = new Object[(cols.length - from) * 2];
-        for (int c = from, i = 0; c < cols.length; c++, i += 2) {
+        JComponent[] fields = new JComponent[cols.length];
+        java.util.List<Object> formParts = new ArrayList<>();
+        for (int c = from; c < cols.length; c++) {
             if (locked.contains(cols[c])) continue;
-            fields[c] = Ui.field(editing == null || c >= editing.length ? "" : editing[c]);
-            if (cols[c].toLowerCase().contains("password")) {
-                JPasswordField pf = Ui.passwordField(fields[c].getText());
+            String value = editing == null || c >= editing.length ? "" : editing[c];
+            if (choices.containsKey(cols[c])) {
+                JComboBox<String> box = Ui.combo(choices.get(cols[c]));
+                for (String v : choices.get(cols[c])) if (v.equalsIgnoreCase(value)) box.setSelectedItem(v);
+                fields[c] = box;
+            } else if (cols[c].toLowerCase().contains("password")) {
+                JPasswordField pf = Ui.passwordField(value);
                 pf.setFont(Ui.PLAIN);
                 fields[c] = pf;
+            } else {
+                fields[c] = Ui.field(value);
             }
-            formParts[i] = cols[c] + ":";
-            formParts[i + 1] = fields[c];
+            formParts.add(cols[c] + ":");
+            formParts.add(fields[c]);
         }
-        JPanel f = Ui.form(formParts);
+        JPanel f = Ui.form(formParts.toArray());
         f.setBorder(Ui.pad(10, 10, 10, 10));
         int ok = JOptionPane.showConfirmDialog(this, f, (editing == null ? "Add" : "Edit") + " entry", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
         if (ok != JOptionPane.OK_OPTION) return null;
@@ -204,7 +215,9 @@ public final class KeyedTable extends JPanel {
         if (editing != null && enabledColumn) r[0] = editing[0];
         for (int c = from; c < cols.length; c++) {
             if (fields[c] == null) { r[c] = editing != null && c < editing.length ? editing[c] : ""; continue; }
-            r[c] = fields[c] instanceof JPasswordField pf ? new String(pf.getPassword()) : fields[c].getText().strip();
+            r[c] = fields[c] instanceof JPasswordField pf ? new String(pf.getPassword())
+                    : fields[c] instanceof JComboBox<?> box ? String.valueOf(box.getSelectedItem())
+                    : ((JTextField) fields[c]).getText().strip();
         }
         return r;
     }

@@ -77,6 +77,26 @@ public class SuiteFrame extends JFrame {
         // including ones restored from a project.
         ctx.store().setAuditCapBytes(opentrap.core.ProjectOptions.auditMemoryBytes(ctx.settings()));
         ctx.wsStore().setCapBytes(opentrap.core.ProjectOptions.wsMemoryBytes(ctx.settings()));
+        // "Prompt for credentials on platform authentication failure": asked once per host, kept for the session.
+        opentrap.core.PlatformAuth.setPrompter((host, schemes) -> {
+            opentrap.core.PlatformAuth.Login[] typed = new opentrap.core.PlatformAuth.Login[1];
+            Runnable ask = () -> {
+                JTextField user = Ui.field("", 20), domain = Ui.field("", 20);
+                JPasswordField password = Ui.passwordField("");
+                password.setFont(Ui.PLAIN);
+                JPanel form = Ui.vbox(Ui.label(host + " asks for credentials (" + schemes + ")."), Box.createVerticalStrut(8),
+                        Ui.form("Username:", user, "Password:", password, "Domain (NTLM only):", domain));
+                form.setBorder(Ui.pad(10, 10, 10, 10));
+                if (JOptionPane.showConfirmDialog(this, form, "Platform authentication", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION
+                        && !user.getText().isBlank())
+                    typed[0] = new opentrap.core.PlatformAuth.Login("", user.getText().strip(), new String(password.getPassword()), domain.getText().strip(), "");
+            };
+            try {
+                if (SwingUtilities.isEventDispatchThread()) ask.run(); else SwingUtilities.invokeAndWait(ask);
+            } catch (Exception e) { return null; }
+            return typed[0];
+        });
+
         // New connections take their timeouts from the Timeouts setting.
         Runnable timeouts = () -> opentrap.core.HttpClient.setDefaultTimeouts(
                 ctx.settings().getInt("timeout.connect", 120), ctx.settings().getInt("timeout.read", 120));
