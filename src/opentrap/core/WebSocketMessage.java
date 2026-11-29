@@ -131,7 +131,7 @@ public final class WebSocketMessage implements Serializable {
 
     /** Rebuild a frame from an index record and reconnect it to {@code store}. */
     public static WebSocketMessage fromIndex(byte[] b, ProjectStore store) throws IOException, ClassNotFoundException {
-        try (ObjectInputStream ois = ProjectObjectFilter.open(new ByteArrayInputStream(b))) {
+        try (ObjectInputStream ois = ProjectObjectFilter.forWsIndex(new ByteArrayInputStream(b))) {
             WebSocketMessage m = (WebSocketMessage) ois.readObject();
             m.payloadStore = store;
             return m;

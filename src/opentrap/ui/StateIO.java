@@ -313,6 +313,7 @@ public final class StateIO {
         java.util.LinkedHashMap<Integer, LogEntry> byNumber = new java.util.LinkedHashMap<>();
         List<WebSocketMessage> frames = new ArrayList<>();
         byte[][] snapshot = { null };
+        InvalidClassException[] rejected = { null };
         store.scan((type, offset, data) -> {
             try {
                 if (type == ProjectStore.ENTRY) {
@@ -327,10 +328,16 @@ public final class StateIO {
                 } else if (type == ProjectStore.SNAPSHOT) {
                     snapshot[0] = data;
                 }
+            } catch (InvalidClassException ice) {
+                if (rejected[0] == null) rejected[0] = ice;
             } catch (Exception ex) {
                 Debug.error("skipping a corrupt project record at " + offset, ex);
             }
         });
+        if (rejected[0] != null) {
+            try { store.close(); } catch (IOException ignore) {}
+            throw rejected[0];
+        }
         List<LogEntry> entries = new ArrayList<>(byNumber.values());
         ctx.store().useStore(store);   // keep recording into this same file
         ctx.wsStore().useStore(store); // the WebSocket frames too
@@ -376,7 +383,7 @@ public final class StateIO {
         java.util.List<opentrap.core.Issue> issues;
         java.util.Map<String, java.io.Serializable> toolStates;
         java.util.List<opentrap.core.ScanTask.Snapshot> tasks;
-        try (ObjectInputStream ois = ProjectObjectFilter.open(new ByteArrayInputStream(block))) {
+        try (ObjectInputStream ois = ProjectObjectFilter.forSnapshot(new ByteArrayInputStream(block))) {
             scope = (Scope) ois.readObject();
             settings = (java.util.Map<String, String>) ois.readObject();
             session = (opentrap.session.SessionManager.State) ois.readObject();
@@ -414,7 +421,7 @@ public final class StateIO {
         try (ZipInputStream zis = new ZipInputStream(new BufferedInputStream(new FileInputStream(file)))) {
             ZipEntry e = zis.getNextEntry();
             if (e == null) throw new IOException("Input file is not in correct format");
-            ObjectInputStream ois = ProjectObjectFilter.open(zis);
+            ObjectInputStream ois = ProjectObjectFilter.forArchive(zis);
             int version = ois.readInt();
             if (version > 6) {
                 ctx.alert("suite", "This file was saved by a later version - restore may fail");

@@ -4,26 +4,50 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.ObjectInputFilter;
 import java.io.ObjectInputStream;
+import java.util.HashSet;
 import java.util.Set;
 
 /**
- * Strict deserialization allowlist and resource bounds for OpenTRAP project files
- * (v6 zip archives and v7 {@link ProjectStore} records).
+ * Strict per-site deserialization allowlists and resource bounds for OpenTRAP
+ * project files (v6 zip archives and v7 {@link ProjectStore} records).
  *
- * <p>Only the exact JDK value/collection types and OpenTRAP domain classes
- * written by {@code StateIO}, {@link LogEntry#indexBytes()}, and
- * {@link WebSocketMessage#indexBytes()} are permitted. Everything else on the
+ * <p>Each read site gets only the exact JDK value/collection types and OpenTRAP
+ * domain classes written by its matching serializer. Everything else on the
  * classpath is rejected before instantiation.
  */
 public final class ProjectObjectFilter {
 
-    private static final long MAX_DEPTH = 32;
-    private static final long MAX_REFS = 2_000_000;
-    private static final long MAX_BYTES = 512L * 1024 * 1024;
-    private static final long MAX_ARRAY = 64L * 1024 * 1024;
+    private static final long SNAPSHOT_MAX_DEPTH = 32;
+    private static final long SNAPSHOT_MAX_REFS = 2_000_000;
+    private static final long SNAPSHOT_MAX_BYTES = 512L * 1024 * 1024;
+    private static final long SNAPSHOT_MAX_ARRAY = 64L * 1024 * 1024;
 
-    private static final Set<String> ALLOWED = Set.of(
-            // Core JDK value and collection types present in .otrap graphs.
+    private static final long ENTRY_MAX_DEPTH = 16;
+    private static final long ENTRY_MAX_REFS = 1024;
+    private static final long INDEX_MAX_BYTES = 16L * 1024 * 1024;
+    private static final long INDEX_MAX_ARRAY = 16L * 1024 * 1024;
+
+    private static final long WS_MAX_DEPTH = 8;
+    private static final long WS_MAX_REFS = 256;
+
+    private static final Set<String> ENTRY_INDEX_ALLOWED = Set.of(
+            "java.lang.String",
+            "java.util.Date",
+            "opentrap.core.LogEntry",
+            "opentrap.core.HttpService",
+            "opentrap.core.HttpMessage"
+    );
+
+    private static final Set<String> WS_INDEX_ALLOWED = Set.of(
+            "java.lang.String",
+            "java.lang.Enum",
+            "opentrap.core.WebSocketMessage",
+            "opentrap.core.WebSocketMessage$Direction",
+            "opentrap.core.WebSocketMessage$Op"
+    );
+
+    private static final Set<String> SNAPSHOT_ALLOWED = Set.of(
+            // Core JDK value and collection types present in session-state graphs.
             "java.lang.Object",
             "java.lang.String",
             "java.lang.Number",
@@ -36,7 +60,6 @@ public final class ProjectObjectFilter {
             "java.lang.Byte",
             "java.lang.Character",
             "java.lang.Enum",
-            "java.util.Date",
             "java.util.ArrayList",
             "java.util.LinkedList",
             "java.util.Arrays$ArrayList",
@@ -60,15 +83,9 @@ public final class ProjectObjectFilter {
             "java.util.Map$Entry",
             "java.util.concurrent.CopyOnWriteArrayList",
 
-            // OpenTRAP domain classes and enums.
-            "opentrap.core.LogEntry",
-            "opentrap.core.WebSocketMessage",
-            "opentrap.core.WebSocketMessage$Direction",
-            "opentrap.core.WebSocketMessage$Op",
+            // OpenTRAP domain classes and enums serialized by StateIO.sessionStateBytes.
             "opentrap.core.HttpMessage",
             "opentrap.core.HttpService",
-            "opentrap.core.Param",
-            "opentrap.core.Param$Type",
             "opentrap.core.Scope",
             "opentrap.core.Scope$Rule",
             "opentrap.core.Issue",
@@ -77,9 +94,6 @@ public final class ProjectObjectFilter {
             "opentrap.core.Issue$Dedupe",
             "opentrap.core.ScanTask$Snapshot",
             "opentrap.core.ScanTask$Type",
-            "opentrap.core.Settings",
-            "opentrap.core.Alert",
-            "opentrap.core.ResourcePool",
             "opentrap.session.SessionManager$State",
             "opentrap.session.CookieJar",
             "opentrap.session.Cookie",
@@ -91,36 +105,73 @@ public final class ProjectObjectFilter {
             "opentrap.session.Extraction$From",
             "opentrap.organizer.OrganizerItem",
             "opentrap.proxy.HistoryFilter",
-            "opentrap.proxy.ProxyRule",
-            "opentrap.proxy.ProxyListener",
-            "opentrap.proxy.ProxyListener$Bind",
-            "opentrap.proxy.ProxyListener$Cert",
-            "opentrap.proxy.MatchReplaceRule",
             "opentrap.repeater.RepeaterTool$TabState"
     );
 
-    private static final ObjectInputFilter FILTER = info -> {
-        if (info.depth() > MAX_DEPTH
-                || info.references() > MAX_REFS
-                || info.streamBytes() > MAX_BYTES
-                || info.arrayLength() > MAX_ARRAY) {
-            return ObjectInputFilter.Status.REJECTED;
-        }
-        Class<?> c = info.serialClass();
-        if (c == null) return ObjectInputFilter.Status.UNDECIDED;
-        while (c.isArray()) c = c.getComponentType();
-        if (c.isPrimitive()) return ObjectInputFilter.Status.ALLOWED;
-        return ALLOWED.contains(c.getName())
-                ? ObjectInputFilter.Status.ALLOWED
-                : ObjectInputFilter.Status.REJECTED;
-    };
+    private static final Set<String> ARCHIVE_ALLOWED = union(SNAPSHOT_ALLOWED, Set.of(
+            "java.util.Date",
+            "opentrap.core.LogEntry"
+    ));
+
+    private static final ObjectInputFilter ENTRY_FILTER = filterFor(
+            ENTRY_INDEX_ALLOWED, ENTRY_MAX_DEPTH, ENTRY_MAX_REFS, INDEX_MAX_BYTES, INDEX_MAX_ARRAY);
+    private static final ObjectInputFilter WS_FILTER = filterFor(
+            WS_INDEX_ALLOWED, WS_MAX_DEPTH, WS_MAX_REFS, INDEX_MAX_BYTES, INDEX_MAX_ARRAY);
+    private static final ObjectInputFilter SNAPSHOT_FILTER = filterFor(
+            SNAPSHOT_ALLOWED, SNAPSHOT_MAX_DEPTH, SNAPSHOT_MAX_REFS, SNAPSHOT_MAX_BYTES, SNAPSHOT_MAX_ARRAY);
+    private static final ObjectInputFilter ARCHIVE_FILTER = filterFor(
+            ARCHIVE_ALLOWED, SNAPSHOT_MAX_DEPTH, SNAPSHOT_MAX_REFS, SNAPSHOT_MAX_BYTES, SNAPSHOT_MAX_ARRAY);
 
     private ProjectObjectFilter() {}
 
-    /** Open an {@link ObjectInputStream} with the project allowlist filter attached. */
-    public static ObjectInputStream open(InputStream in) throws IOException {
+    private static Set<String> union(Set<String> base, Set<String> extra) {
+        Set<String> all = new HashSet<>(base);
+        all.addAll(extra);
+        return Set.copyOf(all);
+    }
+
+    private static ObjectInputFilter filterFor(
+            Set<String> allowed, long maxDepth, long maxRefs, long maxBytes, long maxArray) {
+        return info -> {
+            if (info.depth() > maxDepth
+                    || info.references() > maxRefs
+                    || info.streamBytes() > maxBytes
+                    || info.arrayLength() > maxArray) {
+                return ObjectInputFilter.Status.REJECTED;
+            }
+            Class<?> c = info.serialClass();
+            if (c == null) return ObjectInputFilter.Status.UNDECIDED;
+            while (c.isArray()) c = c.getComponentType();
+            if (c.isPrimitive()) return ObjectInputFilter.Status.ALLOWED;
+            return allowed.contains(c.getName())
+                    ? ObjectInputFilter.Status.ALLOWED
+                    : ObjectInputFilter.Status.REJECTED;
+        };
+    }
+
+    private static ObjectInputStream openWith(InputStream in, ObjectInputFilter filter) throws IOException {
         ObjectInputStream ois = new ObjectInputStream(in);
-        ois.setObjectInputFilter(FILTER);
+        ois.setObjectInputFilter(filter);
         return ois;
+    }
+
+    /** Open a stream for a single v7 {@link LogEntry} index record. */
+    public static ObjectInputStream forEntryIndex(InputStream in) throws IOException {
+        return openWith(in, ENTRY_FILTER);
+    }
+
+    /** Open a stream for a single v7 {@link WebSocketMessage} index record. */
+    public static ObjectInputStream forWsIndex(InputStream in) throws IOException {
+        return openWith(in, WS_FILTER);
+    }
+
+    /** Open a stream for a v7 session-state snapshot record. */
+    public static ObjectInputStream forSnapshot(InputStream in) throws IOException {
+        return openWith(in, SNAPSHOT_FILTER);
+    }
+
+    /** Open a stream for a v6 zip archive. */
+    public static ObjectInputStream forArchive(InputStream in) throws IOException {
+        return openWith(in, ARCHIVE_FILTER);
     }
 }
