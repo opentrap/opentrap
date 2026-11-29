@@ -69,7 +69,12 @@ public class LoggerTool implements ToolModule {
         JButton help = opentrap.ui.Glyphs.button(opentrap.ui.Glyphs.help(), "About the Logger", () -> JOptionPane.showMessageDialog(ctx.frame(),
                 "Every request any tool makes, as it happens. The capture filter limits what is kept; the view filter what is shown.",
                 "Logger", JOptionPane.INFORMATION_MESSAGE));
+        // Measured from the reference: the bars are 22px tall, the first 10px under the tab strip.
+        logging.setBorder(Ui.pad(0, 2, 0, 6));
+        help.setPreferredSize(new Dimension(help.getPreferredSize().width, 22));
+        logging.setPreferredSize(new Dimension(logging.getPreferredSize().width, 22));
         JPanel captureBar = Ui.filterBar(capture, logging, help);
+        captureBar.setBorder(Ui.pad(10, 10, 5, 3));
 
         viewFilterLabel.setText("View filter: Showing all items");
         JButton view = Ui.filterButton();
@@ -91,12 +96,16 @@ public class LoggerTool implements ToolModule {
             m.add(clear);
             return m;
         });
+        kebab.setBorder(Ui.pad(3, 10, 3, 5));
         JPanel viewBar = Ui.filterBar(view, search, kebab);
+        viewBar.setBorder(Ui.pad(5, 10, 20, 3));   // the table starts 20px under the view filter
         JPanel bar = Ui.vbox(captureBar, viewBar);
 
         opentrap.ui.MessagePair detail = new opentrap.ui.MessagePair(reqView, respView);
         this.pair = detail;
-        JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, Ui.scrollPlain(table), detail);
+        JScrollPane tableScroll = Ui.scrollPlain(table);
+        tableScroll.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.BORDER));
+        JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, tableScroll, detail);
         split.setDividerSize(1);
         Ui.balance(split, 0.5);
 

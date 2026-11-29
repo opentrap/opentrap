@@ -59,6 +59,8 @@ public final class InstalledPanel extends JPanel {
         JButton remove = Ui.button("Remove", "unload the selected extension");
         JButton up = Ui.button("Up");
         JButton down = Ui.button("Down");
+        // Nothing to remove or move until a row is picked, as in the reference.
+        Runnable picked = () -> { boolean on = table.getSelectedRow() >= 0; remove.setEnabled(on); up.setEnabled(on); down.setEnabled(on); };
         add.addActionListener(e -> {
             LoadExtensionDialog.Result r = LoadExtensionDialog.show(this);
             if (r != null) load(r);
@@ -83,7 +85,8 @@ public final class InstalledPanel extends JPanel {
             if (e.getColumn() == 0) { items.get(r).enabled = Boolean.TRUE.equals(model.getValueAt(r, 0)); updateTotalImpact(); }
             if (e.getColumn() == 4) items.get(r).autoReload = Boolean.TRUE.equals(model.getValueAt(r, 4));
         });
-        table.getSelectionModel().addListSelectionListener(e -> { if (!e.getValueIsAdjusting()) showSelected(); });
+        table.getSelectionModel().addListSelectionListener(e -> { if (!e.getValueIsAdjusting()) showSelected(); picked.run(); });
+        picked.run();
 
         // The heading with the help mark at the far right, then the one-line
         // description with the search box at its right.
@@ -112,13 +115,13 @@ public final class InstalledPanel extends JPanel {
         JPanel headRow = new JPanel(new BorderLayout());
         headRow.setOpaque(false);
         JLabel title = Ui.heading("OpenTRAP extensions");
-        title.setBorder(Ui.pad(0, 1, 2, 0));
+        title.setBorder(Ui.pad(1, 0, 1, 0));
         headRow.add(title, BorderLayout.WEST);
         headRow.add(help, BorderLayout.EAST);
         headRow.setPreferredSize(new Dimension(10, 21));
         JPanel blurbRow = new JPanel(new BorderLayout());
         blurbRow.setOpaque(false);
-        blurb.setBorder(Ui.pad(0, 1, 9, 0));
+        blurb.setBorder(Ui.pad(0, 0, 9, 0));
         blurbRow.add(blurb, BorderLayout.CENTER);
         blurbRow.add(find, BorderLayout.EAST);
         blurbRow.setPreferredSize(new Dimension(10, 22));

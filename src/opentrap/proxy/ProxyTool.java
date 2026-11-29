@@ -344,6 +344,7 @@ public class ProxyTool implements ToolModule {
             openBrowser.setFont(Ui.BOLD);
             openBrowser.setIcon(globeIcon());
             openBrowser.setIconTextGap(8);
+            openBrowser.setBorder(Ui.pad(3, 11, 3, 21));   // the globe sits nearer the edge than a plain label would
             openBrowser.setPreferredSize(new Dimension(134, BUTTON_HEIGHT));
             openBrowser.addActionListener(ev -> launchBrowser.run());
             JButton help = opentrap.ui.Glyphs.button(opentrap.ui.Glyphs.help(20, Theme.TEXT), "About interception", () -> JOptionPane.showMessageDialog(this,
@@ -359,13 +360,13 @@ public class ProxyTool implements ToolModule {
                 m.add(settings);
                 return m;
             });
-            more.setPreferredSize(new Dimension(20, BUTTON_HEIGHT));
+            more.setPreferredSize(new Dimension(18, BUTTON_HEIGHT));
             JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
             right.setOpaque(false);
             right.add(openBrowser);
-            right.add(Box.createHorizontalStrut(18));
+            right.add(Box.createHorizontalStrut(19));
             right.add(help);
-            right.add(Box.createHorizontalStrut(9));
+            right.add(Box.createHorizontalStrut(10));
             right.add(more);
             JPanel bar = new JPanel(new BorderLayout());
             bar.setOpaque(false);
