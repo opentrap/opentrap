@@ -347,7 +347,50 @@ public final class SettingsDialog {
         leftTop.add(searchRow, BorderLayout.NORTH);
         leftTop.add(pillRow, BorderLayout.SOUTH);
         left.add(leftTop, BorderLayout.NORTH);
-        JScrollPane ts = new JScrollPane(tree);
+        // Beneath the tree, under a rule, the Configuration library has a row of its own.
+        boolean[] libraryOn = { false };
+        JComponent libraryRow = new JComponent() {
+            @Override protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                Theme.textSmoothing(g2);
+                int top = 12, h = Ui.tall(26);
+                g2.setColor(Theme.BORDER);
+                g2.fillRect(21, 0, getWidth() - 41, 1);
+                if (libraryOn[0]) {
+                    g2.setColor(UIManager.getColor("Tree.selectionBackground"));
+                    g2.fillRoundRect(11, top, getWidth() - 21, h, 8, 8);
+                }
+                Icon book = Glyphs.book(14, Theme.TEXT);
+                book.paintIcon(this, g2, 18, top + (h - book.getIconHeight()) / 2);
+                g2.setFont(Ui.PLAIN);
+                FontMetrics fm = g2.getFontMetrics();
+                g2.setColor(Theme.TEXT);
+                g2.drawString("Configuration library", 37, top + (h - fm.getHeight()) / 2 + fm.getAscent());
+                g2.dispose();
+            }
+        };
+        libraryRow.setPreferredSize(new Dimension(10, 12 + Ui.tall(26) + 12));
+        libraryRow.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override public void mousePressed(java.awt.event.MouseEvent e) {
+                if (e.getY() < 12) return;
+                tree.clearSelection();
+                libraryOn[0] = true;
+                libraryRow.repaint();
+                show.accept("Configuration library");
+            }
+        });
+        tree.addTreeSelectionListener(e -> {
+            if (tree.getSelectionCount() > 0 && libraryOn[0]) { libraryOn[0] = false; libraryRow.repaint(); }
+        });
+        JPanel treeColumn = new JPanel(new BorderLayout());
+        treeColumn.setBackground(Theme.CONTENT);
+        treeColumn.add(tree, BorderLayout.NORTH);
+        JPanel foot = new JPanel(new BorderLayout());
+        foot.setOpaque(false);
+        foot.add(libraryRow, BorderLayout.NORTH);
+        treeColumn.add(foot, BorderLayout.CENTER);
+        JScrollPane ts = new JScrollPane(treeColumn);
         ts.setBorder(null);
         ts.setOpaque(false);
         ts.getViewport().setBackground(Theme.CONTENT);
@@ -365,7 +408,7 @@ public final class SettingsDialog {
         // Open at the requested page, now and whenever the window is asked for again.
         java.util.function.Consumer<String> go = cat -> {
             String path = "Configuration library".equals(cat) ? "Configuration library" : pathFor(cat);
-            if ("Configuration library".equals(path)) { tree.clearSelection(); show.accept(path); }
+            if ("Configuration library".equals(path)) { tree.clearSelection(); libraryOn[0] = true; libraryRow.repaint(); show.accept(path); }
             else if (byPath.containsKey(path)) { selectPath(tree, path); show.accept(path); }
         };
         go.accept(category);
@@ -407,7 +450,7 @@ public final class SettingsDialog {
         if (c instanceof Container k) for (Component child : k.getComponents()) collectPages(child, out);
     }
 
-    private static final int TREE_LEFT = 25, TREE_INDENT_L = 1, TREE_INDENT_R = 11 + Ui.fontGrowth();
+    private static final int TREE_LEFT = 25 - Math.round(1.5f * Ui.fontGrowth()), TREE_INDENT_L = 1, TREE_INDENT_R = 11 + Math.round(1.5f * Ui.fontGrowth());
 
     /** The mark under a section's help mark: a gear whose menu restores, loads or saves settings. */
     private static JButton sectionGear(Window d, SuiteContext ctx, Map<String, JComponent> built, String path) {
