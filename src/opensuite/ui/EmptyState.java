@@ -90,6 +90,16 @@ public final class EmptyState {
         return wrap;
     }
 
+    /** Put one more line, centred, under an empty state's buttons. */
+    public static JPanel withFooter(JPanel state, JComponent footer, int gap) {
+        if (state.getComponentCount() > 0 && state.getComponent(0) instanceof JPanel col) {
+            footer.setAlignmentX(Component.CENTER_ALIGNMENT);
+            col.add(Box.createVerticalStrut(gap));
+            col.add(footer);
+        }
+        return state;
+    }
+
     /** An illustration drawn in proportion to the font in use. */
     private static Icon scaled(Icon art) {
         if (art == null || Ui.fontGrowth() == 0) return art;
@@ -115,7 +125,9 @@ public final class EmptyState {
     }
 
     private static String escape(String s) {
-        return s == null ? "" : s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+        // Text between \u0001 and \u0002 is set in bold.
+        return s == null ? "" : s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                .replace("\u0001", "<b>").replace("\u0002", "</b>");
     }
 
     /**

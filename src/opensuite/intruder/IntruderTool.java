@@ -31,17 +31,58 @@ public class IntruderTool implements ToolModule {
     }
 
     /** One attack configuration: everything a numbered tab holds. */
+    /** Set once "Don't show this again" is chosen on the Payloads introduction. */
+    static final String PAYLOADS_INTRO_HIDDEN = "intruder.payloads.introHidden";
+
     private final class AttackTab extends JPanel {
         final TargetPanel target = new TargetPanel();
         final PositionsPanel positions = new PositionsPanel();
         final PayloadsPanel payloads = new PayloadsPanel();
         final OptionsPanel options = new OptionsPanel();
         final ResourcePoolPanel resourcePool = new ResourcePoolPanel();
+        /** The Payloads pane: an introduction until there is a position to fill, then the payloads themselves. */
+        final CardLayout payloadCards = new CardLayout();
+        final JPanel payloadPane = new JPanel(payloadCards);
+        boolean introClosed;
+
+        /** Show the introduction while there are no positions and it has not been closed. */
+        void showPayloadPane() {
+            boolean hidden = introClosed || positions.positionCount() > 0
+                    || (ctx != null && ctx.settings().getBool(PAYLOADS_INTRO_HIDDEN, false));
+            payloadCards.show(payloadPane, hidden ? "payloads" : "intro");
+        }
+
+        private JPanel payloadsIntro() {
+            JButton close = Ui.button("Close");
+            close.addActionListener(e -> { introClosed = true; showPayloadPane(); });
+            JButton more = Ui.primaryButton("Learn more", "open the project documentation");
+            more.addActionListener(e -> opensuite.ui.EmptyState.openDocs());
+            JLabel never = new JLabel("Don't show this again");
+            never.setFont(Ui.PLAIN);
+            never.setForeground(opensuite.ui.Theme.ACCENT);
+            never.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            never.addMouseListener(new java.awt.event.MouseAdapter() {
+                @Override public void mouseClicked(java.awt.event.MouseEvent e) {
+                    if (ctx != null) ctx.settings().setBool(PAYLOADS_INTRO_HIDDEN, true);
+                    introClosed = true;
+                    showPayloadPane();
+                }
+            });
+            JPanel p = opensuite.ui.EmptyState.of(opensuite.ui.EmptyState.art(0.85), 33, "Payloads",
+                    "To get started, highlight the part of the request or target you want to replace, then click \u0001Add \u00a7\u0002 to set a payload position.",
+                    239, opensuite.ui.Theme.BG, close, more);
+            return opensuite.ui.EmptyState.withFooter(p, never, 30);
+        }
 
         AttackTab() {
             super(new BorderLayout());
-            positions.onChange(() ->
-                    payloads.setAttack(positions.attackType(), positions.positionCount()));
+            payloadPane.setOpaque(false);
+            payloadPane.add(payloadsIntro(), "intro");
+            payloadPane.add(payloads, "payloads");
+            positions.onChange(() -> {
+                    payloads.setAttack(positions.attackType(), positions.positionCount());
+                    showPayloadPane(); });
+            showPayloadPane();
             positions.setStartAction(() -> startAttack(this));
             payloads.setStartAction(() -> startAttack(this));
             payloads.setAttack(positions.attackType(), positions.positionCount());
@@ -65,7 +106,7 @@ public class IntruderTool implements ToolModule {
             strip.setOpaque(false);
             ButtonGroup group = new ButtonGroup();
             Object[][] items = {
-                {"Payloads", payloads, opensuite.ui.Glyphs.section(18, opensuite.ui.Theme.TEXT)},
+                {"Payloads", payloadPane, opensuite.ui.Glyphs.section(18, opensuite.ui.Theme.TEXT)},
                 {"Resource pool", resourcePool, opensuite.ui.Glyphs.clock(18, opensuite.ui.Theme.TEXT)},
                 {"Settings", options, opensuite.ui.Glyphs.gear(18, opensuite.ui.Theme.TEXT)},
             };
@@ -207,6 +248,7 @@ public class IntruderTool implements ToolModule {
                     t.target.set(svc);
                     t.positions.setRequest(svc, req);
                     t.payloads.setAttack(t.positions.attackType(), t.positions.positionCount());
+                    t.showPayloadPane();
                 }));
         opensuite.ui.TabStrip.tabMenu(tabs, this::tabMenu, c -> renameTab(tabs.indexOfComponent(c)));
     }
@@ -260,6 +302,7 @@ public class IntruderTool implements ToolModule {
         t.target.setUpdateHostHeader(from.target.updateHostHeader());
         t.positions.setMarkedText(from.positions.markedText());
         t.payloads.setAttack(t.positions.attackType(), t.positions.positionCount());
+        t.showPayloadPane();
     }
 
     /** The right-click menu of one tab's header, as the reference offers it. */
@@ -315,6 +358,7 @@ public class IntruderTool implements ToolModule {
             AttackTab t = current() != null ? current() : newTab(null);
             t.positions.setMarkedText(marked);
             t.payloads.setAttack(t.positions.attackType(), t.positions.positionCount());
+            t.showPayloadPane();
             return;
         }
         if (!(state instanceof List<?> saved) || saved.isEmpty()) return;
@@ -326,6 +370,7 @@ public class IntruderTool implements ToolModule {
             if (row.length > S_HOST) t.target.setUpdateHostHeader(Boolean.parseBoolean(row[S_HOST]));
             t.positions.setMarkedText(row[S_MARKED]);
             t.payloads.setAttack(t.positions.attackType(), t.positions.positionCount());
+            t.showPayloadPane();
         }
         if (attackTabs().isEmpty()) newTab(null);
         // Keep the tab numbering above any restored numeric title.
