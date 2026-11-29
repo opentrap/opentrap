@@ -404,4 +404,18 @@ public final class ProjectStartupDialog extends JDialog {
 
     /** Whether to open without automatically starting scanning tasks. */
     public boolean pauseTasks() { return pause.isSelected(); }
+
+    /** Whether the owner ticked "Trust this project file". */
+    public boolean trustFile() { return trust.isSelected(); }
+
+    /**
+     * Settings > Suite > Startup behavior: whether "Pause automated tasks" starts
+     * ticked, and whether project files are trusted without asking. When they
+     * are not, the trust box is the owner's to tick.
+     */
+    public void applyDefaults(boolean pauseByDefault, boolean alwaysTrust) {
+        pause.setSelected(pauseByDefault);
+        trust.setEnabled(!alwaysTrust);
+        trust.setSelected(alwaysTrust);
+    }
 }

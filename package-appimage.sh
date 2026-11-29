@@ -91,6 +91,12 @@ SCALE="$("$HERE/usr/bin/OpenTRAP" --print-scale 2>/dev/null | tr -d '[:space:]')
 case "$SCALE" in
   1.25|1.5|2|2.0|3|3.0) export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:+$JAVA_TOOL_OPTIONS }-Dsun.java2d.uiScale=$SCALE -Dopentrap.scaled=$SCALE" ;;
 esac
+# Settings > Suite > Performance > Maximum memory usage: a custom limit is left
+# in this file as a number of megabytes. Without it, half of system memory.
+if [ -r "$HOME/.opentrap/memory-mb" ]; then
+  MB="$(tr -cd '0-9' < "$HOME/.opentrap/memory-mb" | cut -c1-7)"
+  if [ -n "$MB" ] && [ "$MB" -ge 256 ]; then export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:+$JAVA_TOOL_OPTIONS }-Xmx${MB}m"; fi
+fi
 exec "$HERE/usr/bin/OpenTRAP" "$@"
 RUN
 chmod +x AppDir/AppRun

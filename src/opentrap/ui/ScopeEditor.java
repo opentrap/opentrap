@@ -23,7 +23,13 @@ public class ScopeEditor extends JPanel {
     private final SuiteContext ctx;
     private final Scope scope;
     private final CardLayout cards = new CardLayout();
-    private final JPanel body = new JPanel(cards);
+    /** As tall as the card on show, not as the taller of the two. */
+    private final JPanel body = new JPanel(cards) {
+        @Override public Dimension getPreferredSize() {
+            for (Component c : getComponents()) if (c.isVisible()) return c.getPreferredSize();
+            return super.getPreferredSize();
+        }
+    };
     private final JCheckBox advanced;
     private final RulePanel simpleInclude, simpleExclude, advancedInclude, advancedExclude;
 

@@ -73,7 +73,6 @@ public class SuiteFrame extends JFrame {
             configLibrary.reload();
             return configLibrary;
         });
-        SettingsDialog.register("Project", () -> new ProjectSettingsPanel(ctx));
         // The audit traffic and WebSocket frame caps follow their settings,
         // including ones restored from a project.
         ctx.store().setAuditCapBytes(opentrap.core.ProjectOptions.auditMemoryBytes(ctx.settings()));

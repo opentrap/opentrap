@@ -174,6 +174,7 @@ public class DashboardTool implements ToolModule {
         // Let a right-click in the site map or history start a scan through us.
         ctx.setScanLauncher((url, audit) ->
                 startSpiderFor(url, audit, opentrap.engine.ScanConfig.preset("Balanced"), 10));
+        ctx.setPauseAll(() -> SwingUtilities.invokeLater(this::pauseAllTasks));
         ctx.addIssueListener(new SuiteContext.IssueListener() {
             @Override public void issueAdded(Issue i) { issuesRefresh.request(); }
             @Override public void issueUpdated(Issue i) { issuesRefresh.request(); }
@@ -284,12 +285,7 @@ public class DashboardTool implements ToolModule {
         btns.add(Box.createHorizontalStrut(20));
         btns.add(new HeaderIconButton("pause", 21, "Pause all tasks", () -> {
             if (ctx == null) return;
-            for (ScanTask t : ctx.tasks()) if (t.state() == ScanTask.State.RUNNING) {
-                t.setState(ScanTask.State.PAUSED);
-                if (t == liveAudit && passiveScanner != null) passiveScanner.setEnabled(false);
-                if (t == liveCrawl) opentrap.target.PassiveCrawl.setEnabled(false);
-                ctx.taskChanged(t);
-            }
+            pauseAllTasks();
         }));
         btns.add(Box.createHorizontalStrut(10));
         btns.add(new HeaderIconButton("gear", 21, "Task settings", () -> {
@@ -2707,6 +2703,17 @@ public class DashboardTool implements ToolModule {
                 case 7 -> e.status() == 0 ? "" : String.valueOf(e.status());
                 default -> e.responseLen() == 0 ? "" : String.valueOf(e.responseLen());
             };
+        }
+    }
+
+    /** Pause every running task: scans, and the live tasks with the passive work behind them. */
+    private void pauseAllTasks() {
+        if (ctx == null) return;
+        for (ScanTask t : ctx.tasks()) if (t.state() == ScanTask.State.RUNNING) {
+            t.setState(ScanTask.State.PAUSED);
+            if (t == liveAudit && passiveScanner != null) passiveScanner.setEnabled(false);
+            if (t == liveCrawl) opentrap.target.PassiveCrawl.setEnabled(false);
+            ctx.taskChanged(t);
         }
     }
 }

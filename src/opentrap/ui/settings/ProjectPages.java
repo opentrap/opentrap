@@ -26,11 +26,29 @@ public final class ProjectPages {
                 null, new ScopeEditor(ctx, ctx.scope()));
         JRadioButton[] r = SettingsPage.radios(s, "scope.outOfScope.mode", "suite", new String[]{"suite", "custom"},
                 "Use suite scope [defined above]", "Use custom scope");
+        JCheckBox drop = SettingsPage.check(s, "scope.dropOutOfScope", false, "Drop all out-of-scope requests");
+        // The custom scope has its own tables, shown only while it is the one in use.
+        ScopeEditor custom = new ScopeEditor(ctx, ctx.dropScope());
+        JPanel customHolder = new JPanel(new BorderLayout());
+        customHolder.setOpaque(false);
+        customHolder.setBorder(Ui.pad(10, 12, 0, 0));
+        customHolder.add(custom, BorderLayout.CENTER);
+        ctx.addScopeListener(ctx::saveDropScope);
+        Runnable show = () -> {
+            for (JRadioButton b : r) b.setEnabled(drop.isSelected());
+            customHolder.setVisible(drop.isSelected() && r[1].isSelected());
+            customHolder.revalidate();
+        };
+        drop.addItemListener(e -> show.run());
+        for (JRadioButton b : r) b.addItemListener(e -> show.run());
+        show.run();
         p.block("Out-of-scope request handling", SettingsPage.Kind.PROJECT,
                 "Use these settings to stop the tools making any requests to out-of-scope hosts, by dropping them at the proxy.",
-                () -> { s.setBool("scope.dropOutOfScope", false); s.set("scope.outOfScope.mode", "suite"); },
-                SettingsPage.check(s, "scope.dropOutOfScope", false, "Drop all out-of-scope requests"),
-                OptionsPage.indent(Ui.vbox(r[0], r[1]), 24));
+                () -> { s.setBool("scope.dropOutOfScope", false); s.set("scope.outOfScope.mode", "suite"); r[0].setSelected(true); },
+                drop, opentrap.ui.Sections.gap(4),
+                OptionsPage.indent(Ui.vbox(r[0], Box.createVerticalStrut(3), r[1]), 12),
+                customHolder);
+        ProjectExtras.history(p, ctx);
         return p;
     }
 
@@ -92,7 +110,7 @@ public final class ProjectPages {
                 null, new PoolsTable());
         JRadioButton[] r = SettingsPage.radios(s, "tasks.autostart", "start", new String[]{"start", "pause"}, "Start tasks", "Pause tasks");
         JPanel pause = OptionsPage.indent(r[1], 0);
-        pause.setBorder(Ui.pad(4, 0, 0, 0));
+        pause.setBorder(Ui.pad(4, 2, 0, 0));
         pause.setPreferredSize(new Dimension(r[1].getPreferredSize().width, r[1].getPreferredSize().height + 3));
         p.block("New task auto-start", SettingsPage.Kind.PROJECT,
                 "Use this setting to control whether tasks automatically start when they are created.",
@@ -209,6 +227,7 @@ public final class ProjectPages {
                 "Use these settings to control logging of HTTP requests and responses to log files.",
                 () -> { SettingsPage.clearPrefix(s, "logging."); for (JCheckBox b : boxes) b.setSelected(false); },
                 rows.toArray(new Component[0]));
+        ProjectExtras.file(p, ctx);
         return p;
     }
 

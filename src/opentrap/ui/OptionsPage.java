@@ -54,7 +54,8 @@ public class OptionsPage extends JPanel {
             if (c == null) continue;
             if (c instanceof JTextArea ta && ta.getLineWrap()) {
                 if (description == null && body.isEmpty()) { description = ta.getText(); continue; }
-                c = Sections.text(ta.getText());
+                // Text already made for a section keeps what was set on it; a note is restyled.
+                if (!Sections.isFill(ta)) c = Sections.text(ta.getText());
             }
             if (c instanceof JComponent jc && jc.getClientProperty(ROW_LABEL) instanceof JLabel l) {
                 labelWidth = Math.max(labelWidth, l.getPreferredSize().width);

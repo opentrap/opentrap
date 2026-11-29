@@ -136,7 +136,7 @@ public final class CommandPalette {
     public static List<String> settingsPaths() {
         return List.of(
                 "Tools > Proxy", "Tools > Intruder", "Tools > Repeater", "Tools > Sequencer", "Tools > Comparer", "Tools > Browser",
-                "Project > Scope", "Project > Collaborator", "Project > Tasks", "Project > Automatic backup", "Project > Logging", "Project > Project file",
+                "Project > Scope", "Project > Collaborator", "Project > Tasks", "Project > Automatic backup", "Project > Logging",
                 "Sessions",
                 "Network > Connections", "Network > DNS", "Network > TLS", "Network > HTTP",
                 "User interface > Side panel", "User interface > Message editor", "User interface > Hotkeys", "User interface > Display",

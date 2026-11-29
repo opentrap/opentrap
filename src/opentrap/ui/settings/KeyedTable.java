@@ -67,7 +67,7 @@ public final class KeyedTable extends JPanel {
         for (String b : buttons.length == 0 ? new String[]{"Add", "Edit", "Remove"} : buttons) {
             JButton btn = Ui.button(b);
             switch (b) {
-                case "Add" -> btn.addActionListener(e -> { String[] r = form(null); if (r != null) { rows.add(r); save(); model.fireTableDataChanged(); } });
+                case "Add" -> btn.addActionListener(e -> { String[] r = adder != null ? adder.get() : form(null); if (r != null) { rows.add(r); save(); model.fireTableDataChanged(); } });
                 case "Edit" -> btn.addActionListener(e -> { int i = table.getSelectedRow(); if (i >= 0) { String[] r = form(rows.get(i)); if (r != null) { rows.set(i, r); save(); model.fireTableDataChanged(); } } });
                 case "Remove" -> btn.addActionListener(e -> { int i = table.getSelectedRow(); if (i >= 0) { rows.remove(i); save(); model.fireTableDataChanged(); } });
                 case "Up" -> btn.addActionListener(e -> move(-1));
@@ -103,6 +103,22 @@ public final class KeyedTable extends JPanel {
     private final List<JButton> buttonList;
     private final JScrollPane scroll;
     private int width = 540, height, buttonWidth = 87, pitch = 27, gap = 5;
+
+    private final java.util.Set<String> locked = new java.util.HashSet<>();
+
+    /** Columns the form neither shows nor changes: they are set when the row is made. */
+    public KeyedTable lock(String... columns) { locked.addAll(java.util.Arrays.asList(columns)); return this; }
+
+    private java.util.function.Supplier<String[]> adder;
+
+    /** Make new rows some other way than the form: the supplier returns the row, or null to add nothing. */
+    public KeyedTable adder(java.util.function.Supplier<String[]> adder) { this.adder = adder; return this; }
+
+    /** What the buttons say, in the order they were asked for. */
+    public KeyedTable labels(String... texts) {
+        for (int i = 0; i < texts.length && i < buttonList.size(); i++) buttonList.get(i).setText(texts[i]);
+        return this;
+    }
 
     /** The table's size on the page; its arrow doubles the height to show more rows. */
     public KeyedTable size(int width, int height) { this.width = width; this.height = height; arrange(); return this; }
@@ -156,6 +172,7 @@ public final class KeyedTable extends JPanel {
         JTextField[] fields = new JTextField[cols.length];
         Object[] formParts = new Object[(cols.length - from) * 2];
         for (int c = from, i = 0; c < cols.length; c++, i += 2) {
+            if (locked.contains(cols[c])) continue;
             fields[c] = Ui.field(editing == null || c >= editing.length ? "" : editing[c]);
             if (cols[c].toLowerCase().contains("password")) {
                 JPasswordField pf = Ui.passwordField(fields[c].getText());
@@ -171,7 +188,10 @@ public final class KeyedTable extends JPanel {
         if (ok != JOptionPane.OK_OPTION) return null;
         String[] r = blank();
         if (editing != null && enabledColumn) r[0] = editing[0];
-        for (int c = from; c < cols.length; c++) r[c] = fields[c] instanceof JPasswordField pf ? new String(pf.getPassword()) : fields[c].getText().strip();
+        for (int c = from; c < cols.length; c++) {
+            if (fields[c] == null) { r[c] = editing != null && c < editing.length ? editing[c] : ""; continue; }
+            r[c] = fields[c] instanceof JPasswordField pf ? new String(pf.getPassword()) : fields[c].getText().strip();
+        }
         return r;
     }
 

@@ -73,6 +73,72 @@ public class SuiteContext {
     // every tool's outbound traffic can be routed through an HTTP or SOCKS proxy.
     private final UpstreamProxyManager upstreamProxies = new UpstreamProxyManager(settings);
     { HttpClient.setProxyProvider(upstreamProxies); }
+
+    // Settings > Project > Scope, "Drop all out-of-scope requests": no tool sends
+    // a request outside the scope chosen there, the suite's or a custom one.
+    public static final String DROP_OUT_OF_SCOPE = "scope.dropOutOfScope", DROP_MODE = "scope.outOfScope.mode",
+            DROP_CUSTOM = "scope.outOfScope.custom";
+    private final Scope dropScope = new Scope();
+    private volatile String dropScopeSaved = "";
+
+    /** The custom scope of "Drop all out-of-scope requests". */
+    public Scope dropScope() { return dropScope; }
+
+    /** Why a request to this place is dropped, or null when it may be sent. */
+    public String dropReason(HttpService svc, HttpMessage request) {
+        if (!settings.getBool(DROP_OUT_OF_SCOPE, false)) return null;
+        Scope sc = "custom".equals(settings.get(DROP_MODE, "suite")) ? dropScope : scope;
+        String path = "/";
+        try { if (request != null && request.path() != null) path = request.path(); } catch (RuntimeException ignored) { }
+        boolean in;
+        try { in = sc.isInScope(svc, path); } catch (RuntimeException e) { in = true; }
+        return in ? null : "dropped: out of scope (Settings > Project > Scope)";
+    }
+
+    /** Keep the custom drop scope in the settings, so it travels with the project. */
+    public void saveDropScope() {
+        try {
+            java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+            try (java.io.ObjectOutputStream out = new java.io.ObjectOutputStream(bytes)) { out.writeObject(dropScope); }
+            String text = dropScope.include().isEmpty() && dropScope.exclude().isEmpty() ? "" : java.util.Base64.getEncoder().encodeToString(bytes.toByteArray());
+            if (text.equals(dropScopeSaved)) return;
+            dropScopeSaved = text;
+            if (text.isEmpty()) settings.remove(DROP_CUSTOM); else settings.set(DROP_CUSTOM, text);
+        } catch (java.io.IOException e) {
+            Debug.error("could not save the custom drop scope", e);
+        }
+    }
+
+    private void loadDropScope() {
+        String text = settings.get(DROP_CUSTOM, "");
+        if (text.equals(dropScopeSaved)) return;
+        dropScopeSaved = text;
+        dropScope.include().clear();
+        dropScope.exclude().clear();
+        if (text.isEmpty()) return;
+        // Only the scope classes are read back, whatever the setting holds.
+        try (java.io.ObjectInputStream in = new java.io.ObjectInputStream(new java.io.ByteArrayInputStream(java.util.Base64.getDecoder().decode(text)))) {
+            in.setObjectInputFilter(info -> {
+                Class<?> c = info.serialClass();
+                if (c == null) return java.io.ObjectInputFilter.Status.UNDECIDED;
+                while (c.isArray()) c = c.getComponentType();
+                return c == Scope.class || c == Scope.Rule.class || c.isPrimitive() || c == String.class || c == Object.class
+                        || java.util.List.class.isAssignableFrom(c) || c == Boolean.class || c == Integer.class || c == Number.class
+                        ? java.io.ObjectInputFilter.Status.ALLOWED : java.io.ObjectInputFilter.Status.REJECTED;
+            });
+            Scope saved = (Scope) in.readObject();
+            dropScope.include().addAll(saved.include());
+            dropScope.exclude().addAll(saved.exclude());
+        } catch (Exception e) {
+            Debug.error("could not read the custom drop scope", e);
+        }
+    }
+
+    {
+        loadDropScope();
+        settings.addListener(key -> { if (key == null || DROP_CUSTOM.equals(key)) loadDropScope(); });
+        HttpClient.setGate(this::dropReason);
+    }
     // The Organizer's shelf of saved items, persisted with the project.
     private final opentrap.organizer.OrganizerStore organizer = new opentrap.organizer.OrganizerStore();
     private final List<Alert> alerts = new ArrayList<>();
@@ -108,6 +174,10 @@ public class SuiteContext {
 
     private final TrafficLog trafficLog = new TrafficLog(settings);
     { store.addListener(trafficLog); }
+    private final RestApi restApi = new RestApi(this);
+    /** The service of Settings > Suite > REST API. */
+    public RestApi restApi() { return restApi; }
+
     /** The log files of Settings > Project > Logging. */
     public TrafficLog trafficLog() { return trafficLog; }
     public opentrap.oast.Collaborator collaborator() { return collaborator; }
@@ -176,6 +246,18 @@ public class SuiteContext {
     private volatile ScanLauncher scanLauncher;
 
     public void setScanLauncher(ScanLauncher l) { this.scanLauncher = l; }
+
+    private volatile Runnable pauseAll;
+    /** The task owner (the dashboard) says how every running task is paused. */
+    public void setPauseAll(Runnable r) { this.pauseAll = r; }
+
+    /** Pause every running task; returns false when nothing owns the tasks yet. */
+    public boolean pauseAllTasks() {
+        Runnable r = pauseAll;
+        if (r == null) return false;
+        r.run();
+        return true;
+    }
 
     /** True once a scan engine owner (the dashboard) has registered a launcher. */
     public boolean canScan() { return scanLauncher != null; }

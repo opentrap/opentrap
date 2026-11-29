@@ -37,15 +37,25 @@ public class SettingsPage extends OptionsPage {
      * Add a block. {@code restore} may be null when the block has nothing to
      * reset (an informational block, or one whose controls save themselves).
      */
+    private boolean restoreMark;
+
+    /** The next block shows the restore mark in place of the gear, as the reference does where restoring is all there is. */
+    public SettingsPage restoreMark() { restoreMark = true; return this; }
+
     public JPanel block(String title, Kind kind, String description, Runnable restore, Component... parts) {
         kinds.add(kind);
         blockTitles.add(title);
         if (restore != null) restorers.add(restore);
 
-        // The gear under the help mark opens the section's own menu.
-        JButton mark = Glyphs.button(Glyphs.gear(21, Theme.TEXT), "Settings for this section", null);
-        mark.setBorder(null);
+        // The gear under the help mark opens the section's own menu. A section whose only
+        // action is going back to its defaults shows that instead.
+        boolean plain = restoreMark && restore != null;
+        restoreMark = false;
+        JButton mark = plain ? Glyphs.button(Glyphs.restore(21, Theme.TEXT), "Restore defaults", null)
+                : Glyphs.button(Glyphs.gear(21, Theme.TEXT), "Settings for this section", null);
+        mark.setBorder(plain ? Ui.pad(6, 0, 0, 0) : null);   // the arrow sits lower than the gear
         mark.addActionListener(e -> {
+            if (plain) { restore.run(); return; }
             JPopupMenu m = new JPopupMenu();
             JMenuItem reset = new JMenuItem("Restore defaults");
             reset.setFont(Ui.PLAIN);
@@ -133,14 +143,24 @@ public class SettingsPage extends OptionsPage {
 
     /** A path field with a chooser button. */
     public static JPanel pathRow(Settings s, String key, String def, boolean folder, String buttonText) {
+        JComponent[] parts = path(s, key, def, folder, buttonText, 0);
+        return Ui.row(parts[0], parts[1]);
+    }
+
+    /**
+     * A path field of the given width (0 for its natural width) and the button
+     * that picks the path, for a caller that lays them out on a line of its own.
+     */
+    public static JComponent[] path(Settings s, String key, String def, boolean folder, String buttonText, int width) {
         JTextField f = text(s, key, def, 40);
+        if (width > 0) f.setPreferredSize(new Dimension(width, 22));
         JButton pick = Ui.button(buttonText);
         pick.addActionListener(e -> {
             JFileChooser fc = new JFileChooser(f.getText().isBlank() ? System.getProperty("user.home") : f.getText());
             if (folder) fc.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
             if (fc.showOpenDialog(f) == JFileChooser.APPROVE_OPTION) f.setText(fc.getSelectedFile().getAbsolutePath());
         });
-        return Ui.row(f, pick);
+        return new JComponent[] { f, pick };
     }
 
     /** Client property on an override row: its switch. */
@@ -194,6 +214,8 @@ public class SettingsPage extends OptionsPage {
             if (c instanceof JComponent jc) {
                 jc.setAlignmentY(Component.CENTER_ALIGNMENT);
                 // BoxLayout sizes by the minimum and maximum, which a set preferred size does not change.
+                // A text field with a column count takes its width from that, whatever size it was given.
+                if (jc.isPreferredSizeSet() && jc instanceof JTextField tf) tf.setColumns(0);
                 if (jc.isPreferredSizeSet()) { jc.setMinimumSize(jc.getPreferredSize()); jc.setMaximumSize(jc.getPreferredSize()); }
             }
             width += c.getPreferredSize().width;

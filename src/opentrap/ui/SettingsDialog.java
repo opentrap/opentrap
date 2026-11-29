@@ -87,7 +87,6 @@ public final class SettingsDialog {
         out.add(new Page("Project", "Tasks", () -> ProjectPages.tasks(ctx)));
         out.add(new Page("Project", "Automatic backup", () -> ProjectPages.backup(ctx)));
         out.add(new Page("Project", "Logging", () -> ProjectPages.logging(ctx)));
-        out.add(new Page("Project", "Project file", registered("Project")));
         // Sessions
         out.add(new Page(null, "Sessions", registered("Sessions")));
         // Network
@@ -128,7 +127,7 @@ public final class SettingsDialog {
         return switch (category) {
             case "General" -> "User interface > Display";
             case "Proxy", "Intruder", "Repeater", "Sequencer", "Comparer", "Browser" -> "Tools > " + category;
-            case "Project" -> "Project > Project file";
+            case "Project" -> "Project > Logging";
             case "Scope" -> "Project > Scope";
             case "Collaborator" -> "Project > Collaborator";
             case "Tasks" -> "Project > Tasks";

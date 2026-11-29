@@ -62,7 +62,7 @@ public class LoggerTool implements ToolModule {
         int capMb = ctx.settings().getInt(opentrap.core.ProjectOptions.AUDIT_MEMORY_MB, opentrap.core.ProjectOptions.DEFAULT_AUDIT_MEMORY_MB);
         JButton capture = Ui.filterButton();
         capture.setText("Capture filter: Logger memory limit set to " + capMb + "MB | Capturing requests up to 1MB; capturing responses up to 1MB");
-        capture.addActionListener(e -> opentrap.ui.SettingsDialog.open(ctx.frame(), ctx, "Project > Project file"));
+        capture.addActionListener(e -> opentrap.ui.SettingsDialog.open(ctx.frame(), ctx, "Suite > Performance"));
         JCheckBox logging = Ui.switchBox("Logging on", true);
         logging.setToolTipText("stop or resume recording new traffic here");
         logging.addActionListener(e -> loggingOn = logging.isSelected());

@@ -293,6 +293,8 @@ public final class StateIO {
      * saved by an older build, the previous zip format.
      */
     public static int restore(SuiteContext ctx, File file) throws Exception {
+        opening = file;
+        installId(ctx.settings());
         if (ProjectStore.looksLikeStore(file)) return openV7(ctx, file);
         int n = restoreV6(ctx, file);
         // Migrate the old zip format to the single-file store in place and bind
@@ -366,6 +368,74 @@ public final class StateIO {
         return size > 16L * 1024 * 1024 && size > live * 2 + 4L * 1024 * 1024;
     }
 
+    // ---- trust (Settings > Suite > Startup behavior > Unrecognized project files) ----
+
+    /** Marks the installation that saved a project; it travels in the file with the other settings. */
+    public static final String INSTALL_ID = "suite.installId";
+    public static final String ALWAYS_TRUST = "startup.trustProjects";
+    private static final java.util.Set<String> TRUSTED_ONCE = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** This installation's mark, made the first time it is asked for. */
+    public static String installId(opentrap.core.Settings s) {
+        String id = s.get(INSTALL_ID, "");
+        if (id.isEmpty()) { id = java.util.UUID.randomUUID().toString(); s.set(INSTALL_ID, id); }
+        return id;
+    }
+
+    /** The owner chose to trust this file for the open that follows. */
+    public static void trustOnce(File f) { if (f != null) TRUSTED_ONCE.add(f.getAbsolutePath()); }
+
+    private static volatile File opening;
+
+    /** Whether the settings a file brings are taken as they are: it was saved here, or the owner trusts it. */
+    static boolean trusted(SuiteContext ctx, java.util.Map<String, String> saved) {
+        File f = opening;
+        boolean once = f != null && TRUSTED_ONCE.remove(f.getAbsolutePath());
+        if (once || ctx.settings().getBool(ALWAYS_TRUST, true)) return true;
+        String theirs = saved == null ? null : saved.get(INSTALL_ID);
+        return theirs != null && theirs.equals(installId(ctx.settings()));
+    }
+
+    /**
+     * What an untrusted file may still set: only what describes the project
+     * itself. Everything that could make this machine do something (services,
+     * paths, the browser, upstream proxies, hotkeys, session rules) stays as it is here.
+     */
+    static java.util.Map<String, String> harmless(java.util.Map<String, String> saved) {
+        java.util.Map<String, String> out = new java.util.LinkedHashMap<>();
+        if (saved == null) return out;
+        for (java.util.Map.Entry<String, String> e : saved.entrySet()) {
+            String k = e.getKey();
+            if (k == null) continue;
+            if (k.startsWith("project.") || k.equals(ProjectOptionsKeys.LOG_OUT_OF_SCOPE) || k.equals(ProjectOptionsKeys.OUT_OF_SCOPE_CHOICE)
+                    || k.equals(ProjectOptionsKeys.SCOPE_ADVANCED)) out.put(k, e.getValue());
+        }
+        return out;
+    }
+
+    private static final class ProjectOptionsKeys {
+        static final String LOG_OUT_OF_SCOPE = opentrap.core.ProjectOptions.LOG_OUT_OF_SCOPE;
+        static final String OUT_OF_SCOPE_CHOICE = opentrap.core.ProjectOptions.OUT_OF_SCOPE_CHOICE;
+        static final String SCOPE_ADVANCED = opentrap.core.ProjectOptions.SCOPE_ADVANCED;
+    }
+
+    /** Restore a file's settings and session rules, in full if it is trusted and pared down if not. */
+    private static void applySettings(SuiteContext ctx, java.util.Map<String, String> settings,
+                                      opentrap.session.SessionManager.State session) {
+        if (trusted(ctx, settings)) {
+            // The mark of the installation that saved it is theirs, not ours.
+            java.util.Map<String, String> all = settings == null ? null : new java.util.LinkedHashMap<>(settings);
+            if (all != null) all.remove(INSTALL_ID);
+            ctx.settings().restore(all);
+            if (session != null) ctx.sessions().restore(session);
+        } else {
+            ctx.settings().restore(harmless(settings));
+            ctx.alert("suite", "This project file was saved by another installation and is not trusted: its history, scope and "
+                    + "issues were opened, its settings and session handling rules were not (Settings > Suite > Startup behavior).");
+        }
+        installId(ctx.settings());
+    }
+
     /** Apply a session-state snapshot (everything but the history) to the context. */
     @SuppressWarnings("unchecked")
     static void applySessionState(SuiteContext ctx, byte[] block) throws Exception {
@@ -386,8 +456,7 @@ public final class StateIO {
             ctx.scope().exclude().clear();
             ctx.scope().exclude().addAll(scope.exclude());
         }
-        ctx.settings().restore(settings);
-        if (session != null) ctx.sessions().restore(session);
+        applySettings(ctx, settings, session);
         if (organizer != null) ctx.organizer().restore(organizer);
         if (issues != null) ctx.restoreIssues(issues);
         if (tasks != null) ctx.restoreTasks(tasks);
@@ -445,8 +514,7 @@ public final class StateIO {
                 ctx.scope().exclude().clear();
                 ctx.scope().exclude().addAll(scope.exclude());
             }
-            ctx.settings().restore(settings);
-            if (session != null) ctx.sessions().restore(session);
+            applySettings(ctx, settings, session);
             if (organizer != null) ctx.organizer().restore(organizer);
             if (savedIssues != null) ctx.restoreIssues(savedIssues);
             if (savedTasks != null) ctx.restoreTasks(savedTasks);

@@ -67,6 +67,18 @@ public final class Sections {
         return l;
     }
 
+    /** Wrapping text set {@code above} pixels lower than the column would put it. */
+    public static JTextArea text(String s, int above) {
+        JTextArea a = text(s);
+        a.setBorder(BorderFactory.createEmptyBorder(above, 0, 0, 0));
+        return a;
+    }
+
+    /** Whether a component was made to take the full width of its column. */
+    public static boolean isFill(Component c) {
+        return c instanceof JComponent jc && Boolean.TRUE.equals(jc.getClientProperty(FILL));
+    }
+
     /** A fixed vertical gap between two controls of a section. */
     public static Component gap(int px) { return Box.createRigidArea(new Dimension(0, px)); }
 
@@ -336,10 +348,11 @@ public final class Sections {
         /** The height a child needs when it is laid out {@code w} wide. */
         private static int heightAt(Component c, int w) {
             if (c instanceof JTextArea a && a.getLineWrap()) {
-                if (w <= 0) return a.getFontMetrics(a.getFont()).getHeight();
+                Insets pad = a.getInsets();
+                if (w <= 0) return a.getFontMetrics(a.getFont()).getHeight() + pad.top + pad.bottom;
                 javax.swing.text.View v = a.getUI().getRootView(a);
-                v.setSize(w, Integer.MAX_VALUE);
-                return (int) Math.ceil(v.getPreferredSpan(javax.swing.text.View.Y_AXIS));
+                v.setSize(w - pad.left - pad.right, Integer.MAX_VALUE);
+                return (int) Math.ceil(v.getPreferredSpan(javax.swing.text.View.Y_AXIS)) + pad.top + pad.bottom;
             }
             if (fills(c) && c instanceof Container k && k.getLayout() instanceof Stack s) {
                 return s.layoutSize(k, w).height;

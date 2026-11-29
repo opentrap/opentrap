@@ -56,4 +56,11 @@ if [ ! -f "$DIR/dist/opentrap.jar" ]; then
     echo "dist/opentrap.jar not found. Build it first:  ./build.sh" >&2
     exit 1
 fi
-exec java -XX:MaxRAMPercentage=50 -XX:+UseG1GC -XX:G1PeriodicGCInterval=300000 "${ARGS[@]}" -jar "$DIR/dist/opentrap.jar" "$@"
+# Settings > Suite > Performance > Maximum memory usage: a custom limit is left
+# in this file as a number of megabytes. Without it, half of system memory.
+MEMORY=(-XX:MaxRAMPercentage=50)
+if [ -r "$HOME/.opentrap/memory-mb" ]; then
+    MB="$(tr -cd '0-9' < "$HOME/.opentrap/memory-mb" | cut -c1-7)"
+    if [ -n "$MB" ] && [ "$MB" -ge 256 ]; then MEMORY=("-Xmx${MB}m"); fi
+fi
+exec java "${MEMORY[@]}" -XX:+UseG1GC -XX:G1PeriodicGCInterval=300000 "${ARGS[@]}" -jar "$DIR/dist/opentrap.jar" "$@"

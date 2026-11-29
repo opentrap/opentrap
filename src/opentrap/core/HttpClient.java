@@ -75,6 +75,12 @@ public class HttpClient {
     private static volatile ProxyProvider proxyProvider;
     public static void setProxyProvider(ProxyProvider p) { proxyProvider = p; }
 
+    /** Decides whether a request may be sent at all; a reason refuses it, null lets it go. */
+    public interface Gate { String refuse(HttpService svc, HttpMessage request); }
+
+    private static volatile Gate gate;
+    public static void setGate(Gate g) { gate = g; }
+
     private static SSLSocketFactory permissiveFactory;
 
     /** Testing tools must reach hosts with broken certificates, so trust all. */
@@ -193,6 +199,13 @@ public class HttpClient {
     }
 
     public Result send(HttpService svc, HttpMessage request, Options opt) {
+        Gate g = gate;
+        String refused = g == null ? null : g.refuse(svc, request);
+        if (refused != null) {
+            Result dropped = new Result();
+            dropped.error = refused;
+            return dropped;
+        }
         Result r = null;
         for (int attempt = 0; attempt <= 1; attempt++) {
             HttpMessage start = request.copy();

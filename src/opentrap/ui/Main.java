@@ -79,6 +79,9 @@ public class Main {
             Debug.log("scale already applied; no relaunch needed");
         }
 
+        // Settings > Suite > Temporary files location, before anything makes a temporary file.
+        Debug.log("temporary files in " + opentrap.core.Launch.applyTempDir(new opentrap.core.Settings()));
+
         System.setProperty("awt.useSystemAAFontSettings", "on");
         System.setProperty("swing.aatext", "true");
         Theme.install();
@@ -105,6 +108,13 @@ public class Main {
             ctx.store().useDiskStore(home.resolve("traffic"));
             ctx.wsStore().useDiskStore(home.resolve("ws-traffic"));
             SuiteFrame frame = new SuiteFrame(ctx, TITLE);
+            ctx.restApi().sync();   // listens only if Settings > Suite > REST API has it running
+            // Settings > Suite > Performance: the memory limit goes to the launchers, the log runs while ticked.
+            opentrap.core.Launch.writeMemoryFile(ctx.settings(), home);
+            ctx.settings().addListener(key -> {
+                if (key == null || key.startsWith("perf.memory.")) opentrap.core.Launch.writeMemoryFile(ctx.settings(), home);
+            });
+            opentrap.core.Launch.startPerformanceLog(ctx);
             // Under --debug, report what the interface was doing whenever it
             // stops answering, so a freeze comes with its reason attached.
             EdtWatchdog.install();
@@ -148,6 +158,7 @@ public class Main {
             // Otherwise choose the project in a dialog owned by the visible window.
             Debug.log("showing startup project dialog");
             ProjectStartupDialog startup = new ProjectStartupDialog(frame, TITLE);
+            startup.applyDefaults(ctx.settings().getBool("startup.pauseTasks", true), ctx.settings().getBool(StateIO.ALWAYS_TRUST, true));
             startup.setVisible(true);
             Debug.log("startup dialog closed: proceeded=" + startup.proceeded()
                     + " mode=" + startup.mode());
@@ -179,7 +190,11 @@ public class Main {
                     // Off the event thread with a progress dialog: a large
                     // project must never freeze the window while it loads.
                     final String projectName = startup.projectName();
+                    final boolean pause = startup.pauseTasks();
+                    if (startup.trustFile()) StateIO.trustOnce(projectFile);
                     StateIO.restoreAsync(ctx, frame, projectFile, n -> {
+                        // "Pause automated tasks": the reopened project's scans and live tasks wait to be resumed.
+                        if (pause) ctx.pauseAllTasks();
                         ctx.setProjectFile(projectFile);
                         RecentProjects.record(projectName, projectFile);
                         ctx.alert("suite", "Opened project " + projectFile.getName() + " (" + n + " items)");
