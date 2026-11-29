@@ -2,9 +2,11 @@ package opentrap.ui.settings;
 
 import opentrap.core.Settings;
 import opentrap.core.SuiteContext;
+import opentrap.ui.OptionsPage;
 import opentrap.ui.Ui;
 
 import javax.swing.*;
+import java.awt.Dimension;
 
 /** Settings > Tools pages that no tool owns: Comparer, and the browser's data / running / logging blocks. */
 public final class ToolPages {
@@ -25,28 +27,42 @@ public final class ToolPages {
     public static SettingsPage browser(SuiteContext ctx, JComponent existing) {
         Settings s = ctx.settings();
         SettingsPage p = new SettingsPage();
-        if (existing != null) p.addSection(existing);
-        String def = System.getProperty("user.home") + "/.opentrap/browser";
+        String def = opentrap.proxy.BrowserFlags.defaultDataFolder(), logDef = opentrap.proxy.BrowserFlags.defaultLogFolder();
+        JComponent[] data = SettingsPage.path(s, "browser.dataFolder", def, true, "Select folder ...", 364);
+        JComponent[] log = SettingsPage.path(s, "browser.logFolder", logDef, true, "Select folder ...", 364);
+        for (JComponent[] row : new JComponent[][]{data, log}) row[1].setPreferredSize(new Dimension(124, 22));
+        JButton clear = clearButton(s);
+        clear.setPreferredSize(new Dimension(87, 22));
         p.block("Browser data", SettingsPage.Kind.USER,
-                "Choose whether the suite's browser keeps its profile (cookies, local storage, history) between launches, and where.",
-                () -> { s.setBool("browser.storeData", true); s.set("browser.dataFolder", def); },
+                "Use this setting to control the storage of settings and history for OpenTRAP's browser. If you deselect this setting, you stop "
+              + "storing browser data, but any past data is retained.",
+                () -> { s.setBool("browser.storeData", true); s.set("browser.dataFolder", def); ((JTextField) data[0]).setText(def); },
                 SettingsPage.check(s, "browser.storeData", true, "Store browser data"),
-                Ui.note("Browser data folder (we recommend using a dedicated folder)"),
-                SettingsPage.pathRow(s, "browser.dataFolder", def, true, "Select folder ..."),
-                Ui.note("Remove all files from the specified folder. The browser must be closed first."),
-                clearButton(s));
+                opentrap.ui.Sections.gap(5),
+                opentrap.ui.Sections.caption("Browser data folder (we recommend using a dedicated folder)"),
+                SettingsPage.line(22, data[0], 5, data[1]),
+                opentrap.ui.Sections.gap(15),
+                opentrap.ui.Sections.text("Remove all files from the specified folder, including files that weren't created by OpenTRAP."),
+                opentrap.ui.Sections.gap(5),
+                clear);
+        JLabel note = opentrap.ui.Sections.caption("Note: Scanning hostile websites without the sandbox increases the risk of your local system being compromised");
         p.block("Browser running", SettingsPage.Kind.PROJECT,
-                "How the browser process is started.",
+                "Use these settings to control whether OpenTRAP's browser can run without a sandbox or attempt to use the GPU.",
                 () -> { s.setBool("browser.noSandbox", false); s.setBool("browser.gpu", true); },
-                SettingsPage.check(s, "browser.noSandbox", false, "Allow the browser to run without a sandbox"),
-                Ui.note("Scanning hostile websites without the sandbox increases the risk to your machine. Leave this off unless the browser cannot start otherwise."),
+                SettingsPage.check(s, "browser.noSandbox", false, "Allow OpenTRAP's browser to run without a sandbox"),
+                OptionsPage.indent(note, 17),
+                opentrap.ui.Sections.gap(5),
                 SettingsPage.check(s, "browser.gpu", true, "Use the GPU"));
         p.block("Browser logging", SettingsPage.Kind.PROJECT,
-                "Keep a log of the communication between the suite and its browser, for diagnosing problems.",
-                () -> { s.setBool("browser.log", false); s.set("browser.logFolder", System.getProperty("user.home") + "/.opentrap/logs/browser"); },
+                "If this setting is selected then communication with OpenTRAP's browser is logged to the specified folder. A new pair of log "
+              + "files is started each time the browser is launched.",
+                () -> { s.setBool("browser.log", false); s.set("browser.logFolder", logDef); ((JTextField) log[0]).setText(logDef); },
                 SettingsPage.check(s, "browser.log", false, "Log browser communication"),
-                Ui.note("Log folder"),
-                SettingsPage.pathRow(s, "browser.logFolder", System.getProperty("user.home") + "/.opentrap/logs/browser", true, "Select folder ..."));
+                opentrap.ui.Sections.gap(5),
+                opentrap.ui.Sections.caption("Log folder"),
+                SettingsPage.line(22, log[0], 5, log[1]));
+        // OpenTRAP's own browser settings follow the reference's.
+        if (existing != null) p.addSection(existing);
         return p;
     }
 

@@ -115,6 +115,7 @@ public class Main {
                 if (key == null || key.startsWith("perf.memory.")) opentrap.core.Launch.writeMemoryFile(ctx.settings(), home);
             });
             opentrap.core.Launch.startPerformanceLog(ctx);
+            AutoBackup.start(ctx);   // Settings > Project > Automatic backup
             // Under --debug, report what the interface was doing whenever it
             // stops answering, so a freeze comes with its reason attached.
             EdtWatchdog.install();

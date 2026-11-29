@@ -148,9 +148,18 @@ public final class EmbeddedBrowser {
             return "Could not read the CA fingerprint: " + e.getMessage();
         }
 
-        Path profile = Path.of(System.getProperty("user.home"), ".opentrap", "browser");
+        // Settings > Tools > Browser: where the profile lives, or a throwaway one when data is not stored.
+        opentrap.core.Settings settings = server.settings();
+        final boolean keep = BrowserFlags.storesData(settings);
+        Path profile;
+        try {
+            profile = keep ? BrowserFlags.dataFolder(settings) : java.nio.file.Files.createTempDirectory("opentrap-browser");
+        } catch (java.io.IOException e) {
+            return "Could not create a temporary browser profile: " + e.getMessage();
+        }
         profile.toFile().mkdirs();
         clearCache(profile);
+        final Path used = profile;
 
         List<String> cmd = new ArrayList<>();
         cmd.add(binary);
@@ -177,6 +186,7 @@ public final class EmbeddedBrowser {
         // requests. Minimise the disk cache and clear any stale entries below.
         cmd.add("--disk-cache-size=1");
         cmd.addAll(BrowserFlags.forTesting(relaxSecurity));
+        cmd.addAll(BrowserFlags.fromSettings(settings));
         // Its own window class, which the desktop maps to OpenTRAP's own icon
         // through the entry installed below, so the testing browser is never
         // mistaken for the user's everyday one in the taskbar.
@@ -196,6 +206,8 @@ public final class EmbeddedBrowser {
                     .redirectError(ProcessBuilder.Redirect.DISCARD)
                     .start();
             BrowserWindowIcon.watch(running);
+            // A profile that is not stored goes when the browser does.
+            if (!keep) running.onExit().thenRun(() -> deleteTree(used.toFile()));
             return null;
         } catch (Exception e) {
             return "Failed to launch the browser: " + e.getMessage();

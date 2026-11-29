@@ -114,6 +114,9 @@ public class ProxyServer {
         return "http://opentrap/show/" + token;
     }
 
+    /** The suite's settings, for what is launched on the proxy's behalf. */
+    public opentrap.core.Settings settings() { return ctx.settings(); }
+
     public ProxyServer(SuiteContext ctx, Path caDir) throws Exception {
         this.ctx = ctx;
         this.ca = new CertificateAuthority(caDir);

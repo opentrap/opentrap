@@ -726,6 +726,7 @@ public class SuiteFrame extends JFrame {
                     Debug.error("tool '" + m.name() + "' failed to shut down", e);
                 }
             }
+            AutoBackup.onCleanExit(ctx);
             dispose();
             System.exit(0);
         }

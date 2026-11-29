@@ -72,6 +72,28 @@ public final class Interactsh {
 
     public String serverHost()    { return serverHost; }
     public String serverUrl()     { return serverUrl; }
+
+    private volatile String pollLocation = "";
+    private volatile boolean pollPlainHttp;
+
+    /**
+     * Poll somewhere other than the server's own address (empty for the server
+     * itself), and over plain HTTP when asked: for a private server whose
+     * polling endpoint sits on another host or has no certificate.
+     */
+    public void pollAt(String location, boolean plainHttp) {
+        this.pollLocation = location == null ? "" : location.trim();
+        this.pollPlainHttp = plainHttp;
+    }
+
+    /** Where interactions are fetched from. */
+    String pollBase() {
+        String base = pollLocation.isEmpty() ? serverUrl : pollLocation;
+        if (!base.contains("://")) base = "https://" + base;
+        while (base.endsWith("/")) base = base.substring(0, base.length() - 1);
+        if (pollPlainHttp && base.startsWith("https://")) base = "http://" + base.substring("https://".length());
+        return base;
+    }
     public String correlationId() { return correlationId; }
     public boolean isRegistered() { return registered; }
 
@@ -128,7 +150,7 @@ public final class Interactsh {
         List<Interaction> out = new ArrayList<>();
         if (!registered) return out;
         HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(
-                serverUrl + "/poll?id=" + correlationId + "&secret=" + secret))
+                pollBase() + "/poll?id=" + correlationId + "&secret=" + secret))
                 .timeout(Duration.ofSeconds(15)).GET();
         if (!token.isEmpty()) b.header("Authorization", token);
         HttpResponse<String> r = http.send(b.build(), HttpResponse.BodyHandlers.ofString());

@@ -65,8 +65,13 @@ public final class Collaborator {
      */
     public synchronized String start() {
         stop();
+        if (settings != null && "none".equals(settings.get("oast.mode", "default"))) {
+            setStatus("switched off in Settings > Project > Collaborator");
+            return "Collaborator is switched off (Settings > Project > Collaborator).";
+        }
         try {
             Interactsh c = new Interactsh(serverUrl(), token());
+            if (settings != null) c.pollAt(settings.get("oast.polling", ""), settings.getBool("oast.pollHttp", false));
             c.register();
             client = c;
             running = true;

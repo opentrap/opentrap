@@ -67,17 +67,13 @@ public final class NetworkPages {
         SettingsPage p = new SettingsPage();
         JRadioButton[] r = SettingsPage.radios(s, "dns.mode", "system", new String[]{"system", "ipv4", "ipv6"},
                 "Use system's default behavior", "Prefer IPv4", "Prefer IPv6");
-        JButton clear = Ui.button("Clear DNS cache", "forget every cached name lookup");
-        clear.addActionListener(e -> {
-            java.security.Security.setProperty("networkaddress.cache.ttl", "0");
-            JOptionPane.showMessageDialog(clear, "The DNS cache has been cleared.", "DNS", JOptionPane.INFORMATION_MESSAGE);
-        });
-        p.block("DNS resolution", SettingsPage.Kind.PROJECT,
-                "Which address family the tools prefer when a name resolves to both IPv4 and IPv6 addresses.",
-                () -> s.set("dns.mode", "system"), r[0], r[1], r[2], clear);
+        p.block("Preferred IP version for DNS resolution", SettingsPage.Kind.PROJECT,
+                "Use this setting to choose how OpenTRAP prioritizes IP addresses during DNS lookups.",
+                () -> { s.set("dns.mode", "system"); r[0].setSelected(true); }, r[0], r[1], r[2]);
         p.block("Hostname resolution overrides", SettingsPage.Kind.PROJECT,
-                "Resolve these hostnames to fixed IP addresses instead of asking DNS, as a hosts file would.",
-                null, new KeyedTable(s, "dns.overrides", new String[]{"Enabled", "Hostname", "IP address"}, 110));
+                "Use these settings to specify mappings of hostnames to IP addresses.",
+                null, new KeyedTable(s, "dns.overrides", new String[]{"Enabled", "Hostname", "IP address"}, 150)
+                        .size(360, 150).widths(60, 149, 150));
         return p;
     }
 
@@ -89,25 +85,32 @@ public final class NetworkPages {
                 "Use the default protocols and ciphers of your Java installation",
                 "Use custom protocols and ciphers");
         p.block("TLS negotiation", SettingsPage.Kind.PROJECT,
-                "How the tools negotiate TLS with servers, and whether server certificates are checked.",
-                () -> SettingsPage.clearPrefix(s, "tls."),
-                Ui.bold("TLS trust"),
+                "Use these settings to control the TLS protocols and ciphers that OpenTRAP uses when performing TLS negotiation with upstream "
+              + "servers. Use these settings with caution, as misconfiguration may break your outgoing TLS connections.",
+                () -> { SettingsPage.clearPrefix(s, "tls."); r[0].setSelected(true); },
+                opentrap.ui.Sections.caption("TLS trust"),
                 SettingsPage.check(s, "tls.verifyUpstream", false, "Verify upstream TLS"),
-                Ui.bold("Protocols and ciphers"), r[0], r[1], r[2],
-                Ui.bold("TLS negotiation workarounds"),
+                opentrap.ui.Sections.gap(5),
+                r[0], r[1], r[2],
+                opentrap.ui.Sections.gap(10),
+                opentrap.ui.Sections.caption("TLS negotiation workarounds"),
                 SettingsPage.check(s, "tls.unsafeRenegotiation", false, "Allow unsafe renegotiation (required for some client certificates)"),
                 SettingsPage.check(s, "tls.noSessionResume", false, "Disable TLS session resume"));
         p.block("Client TLS certificates", SettingsPage.Kind.BOTH,
-                "Certificates the tools present to servers that ask for client authentication, per host.",
+                "Use these settings to configure the client TLS certificates that OpenTRAP will use when a destination host requests one. You can "
+              + "configure multiple certificates, and specify the hosts for which each certificate should be used. When a host requests a client "
+              + "TLS certificate, OpenTRAP uses the first certificate in the list whose host configuration matches the name of the host being contacted.",
                 null,
                 SettingsPage.overrideRow(s, "tls.client.overrideProject"),
-                new KeyedTable(s, "tls.client.rows", new String[]{"Enabled", "Host", "Type", "Alias", "Subject", "Issuer", "Intermediate CA", "Key"}, 110, "Add", "Remove", "Up", "Down"));
-        p.block("Server TLS certificates", SettingsPage.Kind.PROJECT,
-                "The certificates servers have presented during this project. Double-click one to see its details.",
-                null, new KeyedTable(s, "tls.server.rows", new String[]{"Host", "Name", "Issuer"}, 90, "Remove"));
+                new KeyedTable(s, "tls.client.rows", new String[]{"Enabled", "Host", "Type", "Alias", "Subject", "Issuer", "Intermediate CA", "Key"}, 150, "Add", "Remove", "Up", "Down")
+                        .size(672, 150).widths(48, 96, 36, 72, 119, 120, 119, 61));
+        p.restoreMark().block("Server TLS certificates", SettingsPage.Kind.PROJECT,
+                "This panel shows a list of the unique TLS certificates received from web servers. Double-click an item to show the full details of the certificate.",
+                () -> s.remove("tls.server.rows"),
+                new KeyedTable(s, "tls.server.rows", new String[]{"Host", "Name", "Issuer"}, 150, "Remove").size(540, 150));
         p.block("Custom CA certificates", SettingsPage.Kind.USER,
                 "Additional certificate authorities to trust when verifying upstream TLS.",
-                null, new KeyedTable(s, "tls.ca.rows", new String[]{"Name"}, 80, "Add", "Remove"));
+                null, new KeyedTable(s, "tls.ca.rows", new String[]{"Name"}, 150, "Add", "Remove").size(360, 150));
         p.block("Java TLS settings", SettingsPage.Kind.USER,
                 "Low-level settings of the Java runtime's TLS stack. Both need a restart to take effect.",
                 () -> { s.setBool("tls.java.unblockAlgorithms", true); s.setBool("tls.java.disableSni", false); },
@@ -120,22 +123,31 @@ public final class NetworkPages {
         Settings s = ctx.settings();
         SettingsPage p = new SettingsPage();
         p.block("Allowed redirect types", SettingsPage.Kind.PROJECT,
-                "Which kinds of redirection the tools follow when a task is set to follow redirections.",
+                "Use these settings to control the redirection types that OpenTRAP uses in situations where it is configured to follow redirections.",
                 () -> SettingsPage.clearPrefix(s, "http.redirect."),
+                opentrap.ui.Sections.text("When following redirections, understand the following types:"),
+                opentrap.ui.Sections.gap(5),
                 SettingsPage.check(s, "http.redirect.3xx", true, "3xx status code with Location header"),
                 SettingsPage.check(s, "http.redirect.refreshHeader", true, "Refresh header"),
                 SettingsPage.check(s, "http.redirect.metaRefresh", true, "Meta refresh tag"),
                 SettingsPage.check(s, "http.redirect.javascript", false, "JavaScript-driven"),
                 SettingsPage.check(s, "http.redirect.anyLocation", false, "Any status code with Location header"));
+        // The same tables as the target scope, over the URLs whose responses do not end.
+        opentrap.ui.ScopeEditor streaming = new opentrap.ui.ScopeEditor(ctx, ctx.streamingScope(), "http.streaming.advanced", true);
+        ctx.addScopeListener(ctx::saveDropScope);
         p.block("Streaming responses", SettingsPage.Kind.PROJECT,
-                "Some responses never end (server-sent events, long polling). Responses from these URLs are shown as they arrive "
-              + "rather than waited for, and the tools do not try to process them whole.",
-                () -> SettingsPage.clearPrefix(s, "http.streaming."),
-                SettingsPage.check(s, "http.streaming.advanced", false, "Use advanced scope control"),
-                new KeyedTable(s, "http.streaming.prefixes", new String[]{"Enabled", "Prefix", "Include subdomains"}, 90, "Add", "Edit", "Remove", "Paste URL", "Load ..."),
+                "Use these settings to specify which URLs return \"streaming\" responses, which do not terminate.",
+                () -> { SettingsPage.clearPrefix(s, "http.streaming."); streaming.refresh(); },
+                opentrap.ui.Sections.text("OpenTRAP handles streaming responses differently depending on the tool:\n"
+                        + "\u2022 Proxy passes these responses straight through to the client as data is received.\n"
+                        + "\u2022 Repeater updates the response panel in real time as data is received. You can set a timeout under Tools > Repeater > Streaming responses timeout.\n"
+                        + "\u2022 Other tools ignore streaming responses and close the connection.", 1),
+                opentrap.ui.Sections.gap(5),
+                streaming,
+                opentrap.ui.Sections.gap(10),
                 SettingsPage.check(s, "http.streaming.store", true, "Store streaming responses (may result in large temp files)"),
                 SettingsPage.check(s, "http.streaming.stripChunked", true, "Strip chunked encoding metadata in streaming responses"),
-                SettingsPage.check(s, "http.streaming.eventStream", true, "Treat responses with the text/event-stream MIME type as streaming"));
+                SettingsPage.check(s, "http.streaming.eventStream", true, "<html>Treat responses with the <code>text/event-stream</code> MIME type as streaming</html>"));
         p.block("Status 100 response handling", SettingsPage.Kind.PROJECT,
                 "How interim 100 Continue responses are treated.",
                 () -> { s.setBool("http.100.understand", true); s.setBool("http.100.remove", false); },

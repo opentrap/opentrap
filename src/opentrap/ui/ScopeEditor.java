@@ -34,17 +34,26 @@ public class ScopeEditor extends JPanel {
     private final RulePanel simpleInclude, simpleExclude, advancedInclude, advancedExclude;
 
     public ScopeEditor(SuiteContext ctx, Scope scope) {
+        this(ctx, scope, ProjectOptions.SCOPE_ADVANCED, false);
+    }
+
+    /**
+     * An editor for a scope other than the target's: {@code advancedKey} is the
+     * setting that remembers its own "advanced" tick, and with {@code single}
+     * there is one table of URLs and nothing to exclude.
+     */
+    public ScopeEditor(SuiteContext ctx, Scope scope, String advancedKey, boolean single) {
         super();
         this.ctx = ctx;
         this.scope = scope;
         setLayout(new BorderLayout());
         setOpaque(false);
 
-        advanced = Ui.check("Use advanced scope control", ctx.settings().getBool(ProjectOptions.SCOPE_ADVANCED, false));
+        advanced = Ui.check("Use advanced scope control", ctx.settings().getBool(advancedKey, false));
         advanced.setToolTipText("edit the rules as protocol, host, port and file regexes");
         advanced.setAlignmentX(LEFT_ALIGNMENT);
         advanced.addActionListener(e -> {
-            ctx.settings().setBool(ProjectOptions.SCOPE_ADVANCED, advanced.isSelected());
+            ctx.settings().setBool(advancedKey, advanced.isSelected());
             showMode();
         });
         advanced.setBorder(Ui.pad(0, 2, 0, 0));
@@ -55,8 +64,8 @@ public class ScopeEditor extends JPanel {
         advancedInclude = new RulePanel(scope.include(), true, true);
         advancedExclude = new RulePanel(scope.exclude(), false, true);
         body.setOpaque(false);
-        body.add(tables(simpleInclude, simpleExclude), "simple");
-        body.add(tables(advancedInclude, advancedExclude), "advanced");
+        body.add(single ? simpleInclude : tables(simpleInclude, simpleExclude), "simple");
+        body.add(single ? advancedInclude : tables(advancedInclude, advancedExclude), "advanced");
         add(Sections.column(0, advanced, Sections.gap(20), body), BorderLayout.CENTER);
         showMode();
 

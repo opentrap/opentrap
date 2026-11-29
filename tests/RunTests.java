@@ -71,6 +71,7 @@ public final class RunTests {
         new opentrap.ui.FormStateTest().run();
         new opentrap.ui.HotkeysTest().run();
         new opentrap.ui.ProjectTrustTest().run();
+        new opentrap.ui.AutoBackupTest().run();
         new opentrap.core.HttpClientOptionsTest().run();
         new opentrap.core.TrafficLogTest().run();
         new opentrap.core.RestApiTest().run();

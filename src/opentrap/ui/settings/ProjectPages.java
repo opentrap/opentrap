@@ -28,7 +28,7 @@ public final class ProjectPages {
                 "Use suite scope [defined above]", "Use custom scope");
         JCheckBox drop = SettingsPage.check(s, "scope.dropOutOfScope", false, "Drop all out-of-scope requests");
         // The custom scope has its own tables, shown only while it is the one in use.
-        ScopeEditor custom = new ScopeEditor(ctx, ctx.dropScope());
+        ScopeEditor custom = new ScopeEditor(ctx, ctx.dropScope(), "scope.outOfScope.advanced", false);
         JPanel customHolder = new JPanel(new BorderLayout());
         customHolder.setOpaque(false);
         customHolder.setBorder(Ui.pad(10, 12, 0, 0));
@@ -59,7 +59,7 @@ public final class ProjectPages {
         String mode = s.get(Collaborator.SERVER_KEY, "").isEmpty() ? "default" : s.get("oast.mode", "private");
         JRadioButton useDefault = Ui.radio("Use the default Collaborator server", "default".equals(mode));
         JRadioButton none = Ui.radio("Don't use Collaborator", "none".equals(mode));
-        JRadioButton priv = Ui.radio("Use a private Collaborator server", "private".equals(mode));
+        JRadioButton priv = Ui.radio("Use a private Collaborator server:", "private".equals(mode));
         ButtonGroup g = new ButtonGroup();
         g.add(useDefault); g.add(none); g.add(priv);
         JTextField server = Ui.field("private".equals(mode) ? s.get(Collaborator.SERVER_KEY, "") : "");
@@ -90,14 +90,24 @@ public final class ProjectPages {
                     ? "Health check passed. Registered with " + collab.serverUrl() + "\nPayload host: " + collab.payloadHost()
                     : "Health check failed: " + err, "Collaborator health check", err == null ? JOptionPane.INFORMATION_MESSAGE : JOptionPane.WARNING_MESSAGE);
         });
-        p.block("Collaborator server", SettingsPage.Kind.BOTH,
-                "The Collaborator server catches out-of-band interactions (DNS, HTTP, SMTP) that a target makes to hostnames the "
-              + "scanner planted, which is how blind vulnerabilities are confirmed. Use the default public server, or your own.",
+        for (JTextField f : new JTextField[]{server, polling, token}) f.setPreferredSize(new Dimension(316, 22));
+        JLabel[] labels = { opentrap.ui.Sections.caption("Server location:"), opentrap.ui.Sections.caption("Polling location (optional):"),
+                opentrap.ui.Sections.caption("Auth token (optional):") };
+        for (JLabel l : labels) l.setPreferredSize(new Dimension(142, 18));
+        JPanel block = p.block("Collaborator server", SettingsPage.Kind.BOTH,
+                "The Collaborator server is an external service that OpenTRAP can use to help discover many kinds of vulnerabilities, by catching "
+              + "the out-of-band interactions (DNS, HTTP, SMTP) a target makes to hostnames the scanner planted. You can use the default "
+              + "public server, or deploy your own instance and use that.",
                 () -> { useDefault.setSelected(true); server.setText(""); polling.setText(""); token.setText(""); s.setBool("oast.pollHttp", false); },
                 SettingsPage.overrideRow(s, "oast.overrideProject"),
                 useDefault, none, priv,
-                OptionsPage.indent(Ui.form("Server location:", server, "Polling location (optional):", polling, "Auth token (optional):", token), 24),
-                unencrypted, health);
+                opentrap.ui.Sections.gap(0),
+                OptionsPage.indent(Ui.vbox(SettingsPage.line(22, labels[0], server), Box.createVerticalStrut(5),
+                        SettingsPage.line(22, labels[1], polling), Box.createVerticalStrut(5),
+                        SettingsPage.line(22, labels[2], token)), 20),
+                opentrap.ui.Sections.gap(5),
+                unencrypted, opentrap.ui.Sections.gap(5), health);
+        block.setBorder(BorderFactory.createCompoundBorder(Ui.pad(4, 0, 0, 0), block.getBorder()));
         return p;
     }
 
@@ -192,12 +202,23 @@ public final class ProjectPages {
         JCheckBox inScope = SettingsPage.check(s, "backup.inScopeOnly", false, "Include in-scope items only");
         JCheckBox progress = SettingsPage.check(s, "backup.progress", false, "Show progress dialog during backups");
         JCheckBox delete = SettingsPage.check(s, "backup.deleteOnExit", false, "Delete backup file on clean shutdown of OpenTRAP");
-        for (JComponent c : new JComponent[]{auto, mins, inScope, progress, delete}) c.setEnabled(disk);
-        p.block("Automatic backup [disk projects only]", SettingsPage.Kind.USER,
-                disk ? "Write a copy of the project file on a timer, so a crash loses at most this many minutes of work."
-                     : "This is a temporary project, which is never written to disk; open or create a disk project to enable backups.",
+        mins.setPreferredSize(new Dimension(54, 22));
+        auto.setBorder(Ui.pad(0, 2, 0, 0));
+        for (JCheckBox c : new JCheckBox[]{inScope, progress, delete}) c.setPreferredSize(new Dimension(c.getPreferredSize().width, 20));
+        String why = "This is a temporary project, which is never written to disk. Open or create a disk project to enable backups.";
+        for (JComponent c : new JComponent[]{auto, mins, inScope, progress, delete}) {
+            c.setEnabled(disk);
+            if (!disk) c.setToolTipText(why);
+        }
+        // The copy goes beside the project file, with .bak added to its name.
+        JPanel block = p.block("Automatic backup [disk projects only]", SettingsPage.Kind.USER,
+                "Automatic project backup saves a copy of the OpenTRAP project file periodically in the background. Use these settings to "
+              + "configure automatic project backups in OpenTRAP.",
                 () -> SettingsPage.clearPrefix(s, "backup."),
-                Ui.row(auto, mins, Ui.label("minutes")), inScope, progress, delete);
+                Ui.vbox(SettingsPage.line(22, auto, 7, mins, 5, opentrap.ui.Sections.caption("minutes")), Box.createVerticalStrut(5),
+                        OptionsPage.indent(inScope, 19), Box.createVerticalStrut(5), OptionsPage.indent(progress, 19),
+                        Box.createVerticalStrut(5), OptionsPage.indent(delete, 19)));
+        block.setBorder(BorderFactory.createCompoundBorder(Ui.pad(4, 0, 0, 0), block.getBorder()));
         return p;
     }
 

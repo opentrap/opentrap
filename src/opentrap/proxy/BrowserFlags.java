@@ -120,6 +120,42 @@ public final class BrowserFlags {
         return out;
     }
 
+    // ---- Settings > Tools > Browser ----
+
+    public static final String STORE_DATA = "browser.storeData", DATA_FOLDER = "browser.dataFolder",
+            NO_SANDBOX = "browser.noSandbox", GPU = "browser.gpu", LOG = "browser.log", LOG_FOLDER = "browser.logFolder";
+
+    public static String defaultDataFolder() { return System.getProperty("user.home") + "/.opentrap/browser"; }
+    public static String defaultLogFolder() { return System.getProperty("user.home") + "/.opentrap/logs/browser"; }
+
+    /** Whether the browser's profile is kept from one launch to the next. */
+    public static boolean storesData(opentrap.core.Settings s) { return s == null || s.getBool(STORE_DATA, true); }
+
+    /** The folder the browser keeps its profile in. */
+    public static java.nio.file.Path dataFolder(opentrap.core.Settings s) {
+        String dir = s == null ? "" : s.get(DATA_FOLDER, "").trim();
+        return java.nio.file.Path.of(dir.isEmpty() ? defaultDataFolder() : dir);
+    }
+
+    /** The flags the Browser running and Browser logging settings ask for. */
+    public static List<String> fromSettings(opentrap.core.Settings s) {
+        List<String> out = new ArrayList<>();
+        if (s == null) return out;
+        if (s.getBool(NO_SANDBOX, false)) out.add("--no-sandbox");
+        if (!s.getBool(GPU, true)) out.add("--disable-gpu");
+        if (s.getBool(LOG, false)) {
+            String dir = s.get(LOG_FOLDER, "").trim();
+            java.io.File folder = new java.io.File(dir.isEmpty() ? defaultLogFolder() : dir);
+            if (folder.isDirectory() || folder.mkdirs()) {
+                String stamp = new java.text.SimpleDateFormat("yyyyMMdd-HHmmss").format(new java.util.Date());
+                out.add("--enable-logging");
+                out.add("--log-file=" + new java.io.File(folder, "browser-" + stamp + ".log").getAbsolutePath());
+                out.add("--log-net-log=" + new java.io.File(folder, "browser-" + stamp + "-network.json").getAbsolutePath());
+            }
+        }
+        return out;
+    }
+
     /**
      * A short description of the state, for the status line and the alert log.
      */
