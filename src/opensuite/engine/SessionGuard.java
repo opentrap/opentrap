@@ -115,6 +115,7 @@ public final class SessionGuard {
      */
     public void logLeftAlone() {
         for (String page : auth.avoid) task.log("Out of scope for this scan: " + page);
+        if (!auth.avoid.isEmpty()) task.log("Those pages are left alone over http and https, on any port of their host");
         if (auth.mode == ScanAuth.Mode.NONE || !auth.avoid.isEmpty()) return;
         boolean known = false;
         if (auth.skipLogout) {
@@ -136,7 +137,7 @@ public final class SessionGuard {
 
     /** The pattern that guesses a site's log-out links by their names. */
     public static String logoutGuess(String site) {
-        return "(?i)" + eitherScheme(site) + "/[^?#]*(log[-_]?out|sign[-_]?out|log[-_]?off|sign[-_]?off)[^?#]*(\\?.*)?";
+        return eitherScheme(site) + "/[^?#]*(log[-_]?out|sign[-_]?out|log[-_]?off|sign[-_]?off)[^?#]*(\\?.*)?";
     }
 
     /**
@@ -168,20 +169,20 @@ public final class SessionGuard {
     private static final java.util.regex.Pattern ADDRESS = java.util.regex.Pattern.compile("(?i)https?://([^/?#]*)(.*)");
 
     /**
-     * A site or a whole address as a pattern that holds whether it is asked for
-     * over http or https. A page that ends the session does so either way, and
-     * an application often answers on both, so naming one names the other. With
-     * no port, or the usual one, the usual port of either is covered; a port of
-     * its own is kept as it is.
+     * A site or a whole address as a pattern for that page on its host however
+     * it is reached: over http or https, on any port, in capitals or not. An
+     * application often answers on both schemes, on ports that cannot be told
+     * one from the other (8080 and 8443, say), and a page that ends the session
+     * does so whichever way it is asked for. Leaving one page too many alone
+     * costs a scan little; asking for the wrong one costs it its session.
      */
     static String eitherScheme(String address) {
         java.util.regex.Matcher m = ADDRESS.matcher(address == null ? "" : address.trim());
-        if (!m.matches()) return starred(address == null ? "" : address.trim());
-        String host = m.group(1), port = "";
+        if (!m.matches()) return "(?i)" + starred(address == null ? "" : address.trim());
+        String host = m.group(1);
         int colon = host.lastIndexOf(':');
-        if (colon > 0 && host.substring(colon + 1).matches("\\d+")) { port = host.substring(colon + 1); host = host.substring(0, colon); }
-        boolean usual = port.isEmpty() || port.equals("80") || port.equals("443");
-        return "https?://" + starred(host) + (usual ? "(:(80|443))?" : ":" + port) + starred(m.group(2));
+        if (colon > 0 && host.substring(colon + 1).matches("\\d+")) host = host.substring(0, colon);
+        return "(?i)https?://" + starred(host) + "(:\\d+)?" + starred(m.group(2));
     }
 
     /**

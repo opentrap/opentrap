@@ -237,8 +237,13 @@ public final class ScanAuthTest {
             Expect.isFalse("https://app.test/logout-help".matches(picked), "not a longer page");
             Expect.isFalse("https://other.test/logout".matches(picked), "not another host");
             String ported = SessionGuard.avoidPatterns("http://127.0.0.1:8392/logout", sites).get(0);
-            Expect.isTrue("https://127.0.0.1:8392/logout".matches(ported), "a port of its own is kept, either scheme");
-            Expect.isFalse("http://127.0.0.1:8393/logout".matches(ported), "another port is another application");
+            Expect.isTrue("https://127.0.0.1:8392/logout".matches(ported), "the same port over https");
+            Expect.isTrue("https://127.0.0.1:8443/logout".matches(ported), "https on a port of its own");
+            Expect.isTrue("https://127.0.0.1/logout".matches(ported), "and on the usual port");
+            Expect.isTrue("http://127.0.0.1:8392/Logout?x=1".matches(ported), "in capitals too");
+            Expect.isFalse("http://127.0.0.2:8392/logout".matches(ported), "not another host");
+            Expect.isFalse("http://127.0.0.1:8392/logout/all".matches(ported), "not a page beneath it");
+            Expect.isTrue("http://127.0.0.1:8392/logout/all".matches(SessionGuard.avoidPatterns("http://127.0.0.1:8392/logout*", sites).get(0)), "unless * says so");
             String path = SessionGuard.avoidPatterns("/signout", sites).get(0);
             Expect.isTrue("https://app.test/signout".matches(path), "a typed path too");
             Expect.isTrue("https://app.test/user/Log-Out".matches(SessionGuard.logoutGuess("http://app.test")), "and log out links by name");

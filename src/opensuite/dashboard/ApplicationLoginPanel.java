@@ -484,7 +484,7 @@ public final class ApplicationLoginPanel extends JPanel {
         });
         JPanel p = new JPanel(new BorderLayout(0, 8));
         p.add(Ui.note("Type the addresses the scan must not request, one on a line. A whole address (https://app.example/logout), "
-                + "a path that holds at every target (/logout), or * for anything (/admin/*). An address is left alone over http and https alike."), BorderLayout.NORTH);
+                + "a path that holds at every target (/logout), or * for anything (/admin/*). A page is left alone over http and https, on any port of its host."), BorderLayout.NORTH);
         p.add(Ui.scroll(typed), BorderLayout.CENTER);
         if (JOptionPane.showConfirmDialog(this, p, "Out of scope for this scan", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return;
         for (String v : typedAddresses(typed.getText())) if (!avoid.contains(v)) { avoid.add(v); avoidModel.addElement(v); }
@@ -538,7 +538,7 @@ public final class ApplicationLoginPanel extends JPanel {
         sp.setPreferredSize(new Dimension(Ui.em(560), Ui.em(280)));
         JPanel p = new JPanel(new BorderLayout(0, 8));
         p.add(Ui.note("A scan requests every page it finds. Select the pages it must not request: log out, and anything else that ends "
-                + "your session or changes the account. Hold Ctrl to select several. A page is left alone over http and https alike."), BorderLayout.NORTH);
+                + "your session or changes the account. Hold Ctrl to select several. A page is left alone over http and https, on any port of its host."), BorderLayout.NORTH);
         p.add(sp, BorderLayout.CENTER);
         if (JOptionPane.showConfirmDialog(this, p, "Out of scope for this scan", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return;
         for (String v : list.getSelectedValuesList()) if (!avoid.contains(v)) { avoid.add(v); avoidModel.addElement(v); }
