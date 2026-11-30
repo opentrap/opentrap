@@ -43,18 +43,75 @@ public class OrganizerTool implements ToolModule {
     private JLabel titleLabel;
     private JButton filterButton;
     private String search = "";
+    /** The contents filter: the usual one for a table of requests, with the Organizer's own two groups. */
+    private final opensuite.proxy.HistoryFilter filter = new opensuite.proxy.HistoryFilter();
+    private final java.util.Map<String, java.util.Map<String, Boolean>> filterGroups = new java.util.LinkedHashMap<>();
+    private static final String BY_TOOL = "Filter by tool", BY_STATUS = "Filter by status";
+    {
+        java.util.Map<String, Boolean> tools = new java.util.LinkedHashMap<>();
+        for (String t : new String[]{"Target", "Proxy", "Scanner", "Intruder", "Repeater", "Sequencer", "Logger", "Extensions"}) tools.put(t, true);
+        java.util.Map<String, Boolean> statuses = new java.util.LinkedHashMap<>();
+        for (String s : new String[]{"New", "Ignored", "In progress", "Done", "Postponed"}) statuses.put(s, true);
+        filterGroups.put(BY_TOOL, tools);
+        filterGroups.put(BY_STATUS, statuses);
+    }
+
+    /** Whether an item passes the filter settings. */
+    private boolean passes(OrganizerItem it) {
+        for (var t : filterGroups.get(BY_TOOL).entrySet())
+            if (!t.getValue() && t.getKey().equalsIgnoreCase(it.sourceTool)) return false;
+        Boolean status = filterGroups.get(BY_STATUS).get(it.statusLabel());
+        if (status != null && !status) return false;
+        if (it.service == null || it.request == null) return true;
+        opensuite.core.LogEntry e = new opensuite.core.LogEntry(it.sourceTool, it.service, it.request);
+        if (it.response != null) e.setResponse(it.response);
+        e.setNotes(it.notes);
+        filter.scope = ctx == null ? null : ctx.scope();
+        return filter.test(e);
+    }
+
+    /** What the filter bar says: what the settings hide, then what the search box narrows to. */
+    private String filterText() {
+        List<String> parts = new ArrayList<>();
+        String usual = filter.summary();
+        if (!usual.equals("Showing all items")) parts.add(usual);
+        for (var g : filterGroups.entrySet()) {
+            List<String> off = new ArrayList<>();
+            for (var b : g.getValue().entrySet()) if (!b.getValue()) off.add(b.getKey());
+            if (!off.isEmpty()) parts.add((parts.isEmpty() ? "Hiding " : "hiding ") + String.join(", ", off)
+                    + (g.getKey().equals(BY_TOOL) ? " items" : " status"));
+        }
+        if (!search.isEmpty()) parts.add((parts.isEmpty() ? "Showing" : "showing") + " items matching \"" + search + "\"");
+        return "Filter settings: " + (parts.isEmpty() ? "Showing all items" : String.join("; ", parts));
+    }
+
+    /** The open tool's name as the Tool column shows it: "Proxy", "Repeater". Empty when it cannot be told. */
+    private static String sentFrom() {
+        for (Frame f : Frame.getFrames()) {
+            if (f instanceof opensuite.ui.SuiteFrame sf && f.isVisible()) {
+                String t = sf.selectedTool();
+                if (t.equals("dashboard")) return "Scanner";
+                return t.isEmpty() ? "" : Character.toUpperCase(t.charAt(0)) + t.substring(1);
+            }
+        }
+        return "";
+    }
 
     @Override public String name() { return "organizer"; }
 
     @Override public void init(SuiteContext ctx) {
         this.ctx = ctx;
         this.store = ctx.organizer();
-        ctx.registerSink("organizer", (svc, req, resp, cap) -> SwingUtilities.invokeLater(() -> {
+        ctx.registerSink("organizer", (svc, req, resp, cap) -> {
+          // The tool an item came from is the one that was open when it was sent.
+          final String from = sentFrom();
+          SwingUtilities.invokeLater(() -> {
             OrganizerItem it = new OrganizerItem(svc, req == null ? null : req.copy(),
-                    resp == null ? null : resp.copy(), cap, "sent");
+                    resp == null ? null : resp.copy(), cap, from);
             it.collection = INBOX;
             store.add(it);
-        }));
+          });
+        });
         store.addListener(() -> SwingUtilities.invokeLater(() -> {
             syncCollections();
             model.refresh();
@@ -275,9 +332,9 @@ public class OrganizerTool implements ToolModule {
     private JComponent buildFilterBar() {
         filterButton = Ui.filterButton();
         filterButton.setText("Filter settings: Showing all items");
-        filterButton.addActionListener(e -> JOptionPane.showMessageDialog(filterButton,
-                "The search box beside this bar filters the collection's contents.",
-                "Filter settings", JOptionPane.INFORMATION_MESSAGE));
+        filterButton.addActionListener(e -> new opensuite.proxy.FilterDialog(
+                SwingUtilities.getWindowAncestor(filterButton), "Organizer filter", filter, false, filterGroups,
+                () -> { model.refresh(); updateEmpty(); refreshFilterText(); }).setVisible(true));
         JTextField find = Ui.searchField(16);
         find.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
             void go() { search = find.getText().strip().toLowerCase(); model.refresh(); updateEmpty(); refreshFilterText(); }
@@ -294,9 +351,7 @@ public class OrganizerTool implements ToolModule {
 
     private void refreshFilterText() {
         if (filterButton == null) return;
-        filterButton.setText(search.isEmpty()
-                ? "Filter settings: Showing all items"
-                : "Filter settings: Showing items matching \"" + search + "\"");
+        filterButton.setText(filterText());
     }
 
     /** Delete, clear and move-to-collection on a row. */
@@ -395,6 +450,7 @@ public class OrganizerTool implements ToolModule {
                 for (OrganizerItem it : store.all()) {
                     if (!it.collection().equals(want)) continue;
                     if (!search.isEmpty() && !matches(it)) continue;
+                    if (!passes(it)) continue;
                     out.add(it);
                 }
             }
@@ -429,7 +485,7 @@ public class OrganizerTool implements ToolModule {
             return switch (c) {
                 case 0 -> r + 1;
                 case 1 -> fmt.format(new java.util.Date(it.time));
-                case 2 -> it.status;
+                case 2 -> it.statusLabel();
                 case 3 -> it.sourceTool;
                 case 4 -> it.request == null ? "" : it.request.method();
                 case 5 -> it.host();

@@ -659,34 +659,10 @@ public class MessageEditor extends JPanel {
         return new ImageIcon(img);
     }
 
-    /** The Notes flyout: a formatting toolbar over the plain-text notes. */
+    /** The Notes flyout: a plain place to write, with nothing above it, as in the reference. */
     private JComponent notesPanel() {
-        JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEFT, 2, 2));
-        bar.setOpaque(false);
-        JComboBox<String> size = Ui.combo(new String[]{"Aa", "Small", "Normal", "Large", "Heading"});
-        size.setToolTipText("text size");
-        size.addActionListener(e -> { String v = String.valueOf(size.getSelectedItem()); if ("Heading".equals(v)) wrapSelection("# ", ""); });
-        bar.add(Glyphs.button(Glyphs.pencil(14, Theme.ICON), "Text style", null));
-        bar.add(size);
-        bar.add(Glyphs.button(textGlyph("B", true, false), "Bold", () -> wrapSelection("**", "**")));
-        bar.add(Glyphs.button(textGlyph("I", false, true), "Italic", () -> wrapSelection("_", "_")));
-        bar.add(Glyphs.button(textGlyph("S", false, false), "Strikethrough", () -> wrapSelection("~~", "~~")));
-        bar.add(Glyphs.button(textGlyph("\u2022", false, false), "Bulleted list", () -> prefixLines("- ")));
-        bar.add(Glyphs.button(textGlyph("1.", false, false), "Numbered list", () -> prefixLines("1. ")));
-        bar.add(Glyphs.button(Glyphs.export(14, Theme.ICON), "Insert link", () -> {
-            String url = JOptionPane.showInputDialog(this, "Link URL:");
-            if (url != null && !url.isBlank()) notesArea.insert("[" + (notesArea.getSelectedText() == null ? url : notesArea.getSelectedText()) + "](" + url + ")", notesArea.getCaretPosition());
-        }));
-        bar.add(Glyphs.button(Glyphs.export(14, Theme.ICON), "Open notes in a window", () -> {
-            JFrame f = new JFrame("Notes");
-            f.setContentPane(Ui.scroll(notesArea));
-            f.setSize(600, 400);
-            f.setLocationRelativeTo(this);
-            f.setVisible(true);
-        }));
         JPanel p = new JPanel(new BorderLayout());
         p.setOpaque(false);
-        p.add(bar, BorderLayout.NORTH);
         p.add(Ui.scroll(notesArea), BorderLayout.CENTER);
         return p;
     }
@@ -797,19 +773,6 @@ public class MessageEditor extends JPanel {
         gc.weightx = 1;
         p.add(c, gc);
         return p;
-    }
-
-    private void wrapSelection(String before, String after) {
-        int a = notesArea.getSelectionStart(), b = notesArea.getSelectionEnd();
-        String sel = a == b ? "text" : notesArea.getSelectedText();
-        notesArea.replaceRange(before + sel + after, a, b);
-    }
-
-    private void prefixLines(String prefix) {
-        try {
-            int from = notesArea.getLineOfOffset(notesArea.getSelectionStart()), to = notesArea.getLineOfOffset(notesArea.getSelectionEnd());
-            for (int l = to; l >= from; l--) notesArea.insert(prefix, notesArea.getLineStartOffset(l));
-        } catch (Exception ignore) { }
     }
 
     private void hideFlyout() {

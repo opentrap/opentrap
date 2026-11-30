@@ -32,7 +32,7 @@ public class ExtensionsTool implements ToolModule {
         return new Tab[]{
                 new Tab("Installed", new InstalledPanel()),
                 new Tab("Store", new StorePanel()),
-                new Tab("APIs", new ApisPanel()),
+                new Tab("APIs", new ApisPanel(ctx == null ? null : ctx.settings())),
                 new Tab("Custom scan checks", new ScriptLibraryPanel(
                         ScriptLibraryPanel.Function.SCAN_CHECK,
                         "Custom scan checks",

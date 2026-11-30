@@ -35,12 +35,34 @@ public final class FilterDialog extends JDialog {
     private final JCheckBox regex, caseSensitive, negative;
 
     /**
+     * Further groups of tick boxes a table can add beside the usual ones, such
+     * as the Organizer's "Filter by tool" and "Filter by status": a group's
+     * title, then each box's label and whether it is ticked. Apply writes the
+     * boxes back into the same maps.
+     */
+    private final java.util.Map<String, java.util.Map<String, Boolean>> groups;
+    private final java.util.Map<String, java.util.Map<String, Boolean>> groupsOpened = new java.util.LinkedHashMap<>();
+    private final java.util.Map<String, java.util.Map<String, JCheckBox>> groupBoxes = new java.util.LinkedHashMap<>();
+
+    /**
      * @param siteMap true for the site map, which offers "hide not-found items"
      *                and "hide empty folders"; false for a history table, which
      *                offers "hide items without responses" instead.
      */
     public FilterDialog(Window owner, String title, HistoryFilter filter, boolean siteMap, Runnable onApply) {
+        this(owner, title, filter, siteMap, null, onApply);
+    }
+
+    public FilterDialog(Window owner, String title, HistoryFilter filter, boolean siteMap,
+                        java.util.Map<String, java.util.Map<String, Boolean>> groups, Runnable onApply) {
         super(owner, title, ModalityType.APPLICATION_MODAL);
+        this.groups = groups == null ? new java.util.LinkedHashMap<>() : groups;
+        for (var g : this.groups.entrySet()) {
+            groupsOpened.put(g.getKey(), new java.util.LinkedHashMap<>(g.getValue()));
+            java.util.Map<String, JCheckBox> boxes = new java.util.LinkedHashMap<>();
+            for (var b : g.getValue().entrySet()) boxes.put(b.getKey(), Ui.check(b.getKey(), b.getValue()));
+            groupBoxes.put(g.getKey(), boxes);
+        }
         // Dispose on the window-manager close too, not only the buttons.
         setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         this.f = filter;
@@ -101,6 +123,12 @@ public final class FilterDialog extends JDialog {
                 two(html, otherText, script, images, xml, css, json, otherBinary)), c);
         c.gridx = 2; grid.add(section("Filter by status code", stack(s2, s3, s4, s5)), c);
         if (siteMap) { c.gridx = 3; grid.add(section("Folders", stack(emptyFolders)), c); }
+        // A table's own groups take the column at the right: the first above, the second below.
+        java.util.List<String> extra = new java.util.ArrayList<>(groupBoxes.keySet());
+        if (!extra.isEmpty()) {
+            c.gridx = 3;
+            grid.add(section(extra.get(0), two(groupBoxes.get(extra.get(0)).values().toArray(new JComponent[0]))), c);
+        }
 
         c.gridy = 1; c.insets = new Insets(10, 0, 0, 12);
         c.gridx = 0; grid.add(section("Filter by search term",
@@ -110,6 +138,10 @@ public final class FilterDialog extends JDialog {
         c.gridx = 2; c.gridwidth = siteMap ? 2 : 1;
         grid.add(section("Filter by annotation", stack(notes, highlighted)), c);
         c.gridwidth = 1;
+        if (extra.size() > 1) {
+            c.gridx = 3;
+            grid.add(section(extra.get(1), two(groupBoxes.get(extra.get(1)).values().toArray(new JComponent[0]))), c);
+        }
 
         JButton showAll = Ui.button("Show all", "show every item: clear every filter");
         JButton hideAll = Ui.button("Hide all", "hide every content type");
@@ -117,9 +149,9 @@ public final class FilterDialog extends JDialog {
         JButton apply = Ui.button("Apply");
         JButton applyClose = Ui.primaryButton("Apply & close", "apply the filter and close");
         JButton cancel = Ui.button("Cancel");
-        showAll.addActionListener(e -> load(cleared()));
+        showAll.addActionListener(e -> { load(cleared()); setGroups(null, true); });
         hideAll.addActionListener(e -> setAllMime(false));
-        revert.addActionListener(e -> load(opened));
+        revert.addActionListener(e -> { load(opened); setGroups(groupsOpened, false); });
         apply.addActionListener(e -> commit());
         applyClose.addActionListener(e -> { commit(); dispose(); });
         cancel.addActionListener(e -> dispose());
@@ -140,6 +172,13 @@ public final class FilterDialog extends JDialog {
         HistoryFilter c = f.copy();
         c.showAll();
         return c;
+    }
+
+    /** Set a table's own boxes: from saved values, or all to one value. */
+    private void setGroups(java.util.Map<String, java.util.Map<String, Boolean>> from, boolean all) {
+        for (var g : groupBoxes.entrySet())
+            for (var b : g.getValue().entrySet())
+                b.getValue().setSelected(from == null ? all : from.get(g.getKey()).getOrDefault(b.getKey(), true));
     }
 
     private void setAllMime(boolean on) {
@@ -186,6 +225,8 @@ public final class FilterDialog extends JDialog {
         f.searchRegex = regex.isSelected();
         f.searchCaseSensitive = caseSensitive.isSelected();
         f.searchNegative = negative.isSelected();
+        for (var g : groupBoxes.entrySet())
+            for (var b : g.getValue().entrySet()) groups.get(g.getKey()).put(b.getKey(), b.getValue().isSelected());
         if (onApply != null) onApply.run();
     }
 

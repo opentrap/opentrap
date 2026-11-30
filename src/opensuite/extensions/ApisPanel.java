@@ -24,7 +24,21 @@ public final class ApisPanel extends JPanel {
     private final JTextArea view = new JTextArea();
     private final JLabel count = Ui.label("");
 
-    public ApisPanel() {
+    private final opensuite.core.Settings settings;
+    private final java.util.Map<String, Boolean> unsaved = new java.util.HashMap<>();   // the options, where there are no settings to keep them
+
+    private boolean option(String key) {
+        return settings != null ? settings.getBool(key, false) : unsaved.getOrDefault(key, false);
+    }
+
+    private void setOption(String key, boolean on) {
+        if (settings != null) settings.setBool(key, on); else unsaved.put(key, on);
+    }
+
+    public ApisPanel() { this(null); }
+
+    public ApisPanel(opensuite.core.Settings settings) {
+        this.settings = settings;
         super(new BorderLayout(0, 8));
         setOpaque(false);
         setBorder(Ui.pad(10, 12, 10, 12));
@@ -120,23 +134,88 @@ public final class ApisPanel extends JPanel {
         JPanel fl = new JPanel(new FlowLayout(FlowLayout.LEFT, 2, 0));
         fl.setOpaque(false);
         fl.add(Glyphs.button(Glyphs.help(), "Reference text for the selected type", null));
-        fl.add(Glyphs.button(Glyphs.gear(), "Viewer settings", null));
+        // The same search bar as a message editor: options on the cog, previous and next, the box, the count.
+        JButton cog = Glyphs.button(Glyphs.gear(), "Search settings", null);
         JTextField find = Ui.field("");
         find.putClientProperty("JTextField.placeholderText", "Search");
-        find.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
-            private void go() {
-                String q = find.getText();
-                int n = 0;
-                if (!q.isEmpty()) {
-                    String t = view.getText();
-                    int i = 0;
-                    while ((i = t.indexOf(q, i)) >= 0) { n++; if (n == 1) { view.setCaretPosition(i); view.moveCaretPosition(i + q.length()); } i += q.length(); }
-                }
-                count.setText(n + " highlights");
+        final java.util.List<int[]> hits = new java.util.ArrayList<>();
+        final int[] at = {-1};
+        final Object[] marks = {null};
+        Runnable show = () -> {
+            // Every match is tinted; the one being visited is selected and brought into view.
+            javax.swing.text.Highlighter hl = view.getHighlighter();
+            hl.removeAllHighlights();
+            javax.swing.text.Highlighter.HighlightPainter tint =
+                    new javax.swing.text.DefaultHighlighter.DefaultHighlightPainter(new Color(0xFF, 0xE0, 0x82));
+            for (int[] h : hits) { try { hl.addHighlight(h[0], h[1], tint); } catch (javax.swing.text.BadLocationException ignore) { } }
+            count.setText(hits.size() + (hits.size() == 1 ? " highlight" : " highlights"));
+            if (at[0] >= 0 && at[0] < hits.size()) {
+                int[] h = hits.get(at[0]);
+                view.setCaretPosition(h[0]);
+                view.moveCaretPosition(h[1]);
             }
-            public void insertUpdate(javax.swing.event.DocumentEvent e) { go(); }
-            public void removeUpdate(javax.swing.event.DocumentEvent e) { go(); }
-            public void changedUpdate(javax.swing.event.DocumentEvent e) { go(); }
+        };
+        Runnable rescan = () -> {
+            hits.clear();
+            at[0] = -1;
+            String q = find.getText();
+            if (!q.isEmpty()) {
+                boolean cs = option("editor.search.caseSensitive"), rx = option("editor.search.regex");
+                try {
+                    java.util.regex.Matcher m = java.util.regex.Pattern.compile(rx ? q : java.util.regex.Pattern.quote(q),
+                            cs ? 0 : java.util.regex.Pattern.CASE_INSENSITIVE).matcher(view.getText());
+                    while (m.find() && hits.size() < 5000) {
+                        if (m.end() > m.start()) hits.add(new int[]{m.start(), m.end()});
+                    }
+                } catch (java.util.regex.PatternSyntaxException bad) { /* an unfinished pattern matches nothing */ }
+                if (!hits.isEmpty()) at[0] = 0;
+            }
+            show.run();
+        };
+        cog.addActionListener(e -> {
+            JPopupMenu menu = new JPopupMenu();
+            JPanel box = new JPanel();
+            box.setLayout(new BoxLayout(box, BoxLayout.Y_AXIS));
+            box.setBackground(Theme.CONTENT);
+            box.setBorder(Ui.pad(4, 6, 4, 10));
+            String[][] options = {
+                    {"editor.search.caseSensitive", "Case sensitive"},
+                    {"editor.search.regex", "Regex"},
+                    {"editor.search.autoScroll", "Auto-scroll to match when text changes"}};
+            for (String[] o : options) {
+                JCheckBox tick = Ui.check(o[1], option(o[0]));
+                tick.setOpaque(false);
+                tick.addActionListener(ev -> { setOption(o[0], tick.isSelected()); rescan.run(); });
+                box.add(tick);
+            }
+            menu.add(box);
+            menu.show(cog, 0, -menu.getPreferredSize().height);
+        });
+        JButton prev = Glyphs.button(Glyphs.arrow(15, Theme.TEXT, 3), "Previous match", () -> {
+            if (hits.isEmpty()) return;
+            at[0] = (at[0] - 1 + hits.size()) % hits.size();
+            show.run();
+        });
+        JButton next = Glyphs.button(Glyphs.arrow(15, Theme.TEXT, 0), "Next match", () -> {
+            if (hits.isEmpty()) return;
+            at[0] = (at[0] + 1) % hits.size();
+            show.run();
+        });
+        fl.add(cog);
+        fl.add(prev);
+        fl.add(next);
+        find.addActionListener(e -> next.doClick());
+        find.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            public void insertUpdate(javax.swing.event.DocumentEvent e) { rescan.run(); }
+            public void removeUpdate(javax.swing.event.DocumentEvent e) { rescan.run(); }
+            public void changedUpdate(javax.swing.event.DocumentEvent e) { rescan.run(); }
+        });
+        // A new type in the viewer is searched afresh, so the count is always of what is shown.
+        view.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            private void later() { SwingUtilities.invokeLater(rescan); }
+            public void insertUpdate(javax.swing.event.DocumentEvent e) { later(); }
+            public void removeUpdate(javax.swing.event.DocumentEvent e) { later(); }
+            public void changedUpdate(javax.swing.event.DocumentEvent e) { }
         });
         count.setText("0 highlights");
         footer.add(fl, BorderLayout.WEST);

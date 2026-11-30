@@ -677,6 +677,12 @@ public class SuiteFrame extends JFrame {
 
     public SuiteContext context() { return ctx; }
 
+    /** The name of the tool whose tab is open, in small letters ("proxy"), or empty. */
+    public String selectedTool() {
+        int i = tabs.getSelectedIndex();
+        return i < 0 ? "" : plainTitle(tabs.getTitleAt(i));
+    }
+
     public void selectTool(String name) {
         for (int i = 0; i < tabs.getTabCount(); i++) {
             if (plainTitle(tabs.getTitleAt(i)).equals(name)) { tabs.setSelectedIndex(i); return; }
