@@ -106,6 +106,7 @@ public final class RunTests {
         new opensuite.core.LaunchTest().run();
         new opensuite.core.DropOutOfScopeTest().run();
         new opensuite.ui.RowSelectionTest().run();
+        new opensuite.core.SuiteContextRegistryTest().run();
 
         System.exit(Harness.report());
     }
