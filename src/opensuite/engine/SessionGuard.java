@@ -81,13 +81,59 @@ public final class SessionGuard {
      * each site, and the ones the user listed.
      */
     public List<String> logoutPatterns() {
-        // A set: the same site given as http and as https comes to the same pattern.
-        java.util.Set<String> out = new java.util.LinkedHashSet<>();
+        return new ArrayList<>(skipRules().keySet());
+    }
+
+    /** Why a URL was skipped, for the list the scan gives of what it left out. */
+    public static final String WHY_LOGOUT = "log out link", WHY_LISTED = "out of scope for this scan",
+            WHY_TRACE = "stack trace reference", WHY_LOOP = "crawl loop";
+
+    /**
+     * The same patterns, each with the reason it is there. A crawl loop is
+     * not among them: its pattern is only made once the loop has been seen
+     * and confirmed, by {@link #loopCheck()}.
+     */
+    public java.util.Map<String, String> skipRules() {
+        // A map: the same site given as http and as https comes to the same pattern.
+        java.util.Map<String, String> out = new java.util.LinkedHashMap<>();
+        for (String typed : auth.avoid) for (String p : avoidPatterns(typed, sites)) out.putIfAbsent(p, WHY_LISTED);
         if (auth.mode != ScanAuth.Mode.NONE && auth.skipLogout)
-            for (String site : sites) out.add(logoutGuess(site));
-        for (String typed : auth.avoid) out.addAll(avoidPatterns(typed, sites));
-        if (auth.skipLoops) { out.add(LOOP); out.add(SOURCE_POSITION); }
-        return new ArrayList<>(out);
+            for (String site : sites) out.putIfAbsent(logoutGuess(site), WHY_LOGOUT);
+        if (auth.skipLoops) out.putIfAbsent(SOURCE_POSITION, WHY_TRACE);
+        return out;
+    }
+
+    /** The check that confirms a crawl loop before anything is skipped for one, or null when the scan was told not to look. */
+    public LoopCheck loopCheck() {
+        return auth.skipLoops ? new LoopCheck(this::fetch) : null;
+    }
+
+    /** Request a URL as the scanner would, with the scan's headers and session. Null when there was no answer. */
+    LoopCheck.Page fetch(String url) {
+        try {
+            HttpService svc = HttpService.parse(url);
+            if (svc == null) return null;
+            String rest = url.substring(url.indexOf("://") + 3);
+            int slash = rest.indexOf('/');
+            String target = slash < 0 ? "/" : rest.substring(slash);
+            int hash = target.indexOf('#');
+            if (hash >= 0) target = target.substring(0, hash);
+            String host = slash < 0 ? rest : rest.substring(0, slash);
+            opensuite.core.HttpMessage req = new opensuite.core.HttpMessage(opensuite.core.Bytes.bytes(
+                    "GET " + target + " HTTP/1.1\r\nHost: " + host + "\r\nAccept: */*\r\nConnection: close\r\n\r\n"));
+            for (ScanAuth.Header h : sent(live))
+                if (h.site().isEmpty() || h.site().equals(svc.url())) req.setHeader(h.name(), h.value());
+            opensuite.core.HttpClient.Options opt = new opensuite.core.HttpClient.Options();
+            opt.followRedirects = false;
+            opensuite.core.HttpClient.Result r = new opensuite.core.HttpClient().send(svc, req, opt);
+            if (!r.ok() || r.response == null) return null;
+            // A target that is failing settles nothing.
+            int status = r.response.statusCode();
+            if (status >= 500 || status == 429 || status == 408) return null;
+            return new LoopCheck.Page(status, r.response.bodyText());
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     /**
@@ -157,8 +203,9 @@ public final class SessionGuard {
         }
         for (String page : auth.avoid) task.log("Out of scope for this scan: " + page);
         if (!auth.avoid.isEmpty()) task.log("Those pages are left alone over http and https, on any port of their host");
-        if (auth.skipLoops) task.log("Addresses that are not pages are left alone: ones that repeat themselves (/a/b/a/b/a/b, a crawl going "
-                + "round in a loop) and places in source files from a stack trace (/app/file.js:68:18)");
+        if (auth.skipLoops) task.log("Crawl loop detection is enabled. A URL that repeats a folder name three times (/a/b/a/b/a/b) is requested "
+                + "once and compared with the same URL without the repeats: identical responses confirm a loop, and further URLs of that "
+                + "form are skipped. Stack trace references (/app/file.js:68:18) are skipped.");
         if (auth.mode == ScanAuth.Mode.NONE || !auth.avoid.isEmpty()) return;
         boolean known = false;
         if (auth.skipLogout) {
@@ -358,6 +405,7 @@ public final class SessionGuard {
             for (String r : rules) { try { api.removeScanHeader(r); } catch (Exception ignored) { } }
             rules.clear();
         }
+        try { api.clearGlobalVar(sessionVar()); } catch (Exception ignored) { }
         try { api.setSpiderAcceptCookies(true); } catch (Exception ignored) { }
     }
 
@@ -370,7 +418,48 @@ public final class SessionGuard {
             throw new Exception("the scan engine did not answer when asked for its header rules (" + e.getMessage() + ")");
         }
         for (String r : known) if (r != null && r.startsWith(rulePrefix)) api.removeScanHeader(r);
+        try { api.clearGlobalVar(sessionVar()); } catch (Exception ignored) { /* none was left */ }
     }
+
+    /** The variable Open Suite's add-on reads this scan's session from. */
+    private String sessionVar() { return "opensuite.sess." + task.number; }
+
+    /** The values each session header and cookie has had in this scan, the latest last: by site, name and, for a cookie, its name. */
+    private final java.util.Map<String, java.util.LinkedHashSet<String>> valuesSeen = new java.util.LinkedHashMap<>();
+
+    /**
+     * The session as the add-on reads it: a rule to a line, "c" for a cookie
+     * or "h" for a header, the pattern of the addresses it goes to, its name,
+     * its value now, then the values it had earlier in the scan. The earlier
+     * values let the add-on tell a request recorded under an older session,
+     * which is brought up to date, from one whose value a check has changed,
+     * which is sent as the check wrote it.
+     */
+    static String sessionRules(java.util.Collection<ScanAuth.Header> session, java.util.Map<String, java.util.LinkedHashSet<String>> seen) {
+        StringBuilder out = new StringBuilder();
+        for (ScanAuth.Header h : session) {
+            String url = regex(h.site()) + "(/.*)?";
+            if (h.name().equalsIgnoreCase("cookie")) {
+                for (java.util.Map.Entry<String, String> c : ScanAuth.parseCookies(h.value()).entrySet())
+                    rule(out, "c", url, c.getKey(), c.getValue(), seen.computeIfAbsent(h.key() + "\n" + c.getKey(), k -> new java.util.LinkedHashSet<>()));
+            } else {
+                rule(out, "h", url, h.name(), h.value(), seen.computeIfAbsent(h.key(), k -> new java.util.LinkedHashSet<>()));
+            }
+        }
+        return out.toString();
+    }
+
+    private static void rule(StringBuilder out, String kind, String url, String name, String value, java.util.LinkedHashSet<String> seen) {
+        seen.remove(value);
+        out.append(kind).append(' ').append(enc(url)).append(' ').append(enc(name)).append(' ').append(enc(value));
+        // The latest earlier values, as many as a long scan with a short-lived session is likely to need.
+        List<String> earlier = new ArrayList<>(seen);
+        for (int i = Math.max(0, earlier.size() - 40); i < earlier.size(); i++) out.append(' ').append(enc(earlier.get(i)));
+        out.append('\n');
+        seen.add(value);
+    }
+
+    private static String enc(String s) { return java.net.URLEncoder.encode(s, java.nio.charset.StandardCharsets.UTF_8); }
 
     /** Give the engine the current headers, replacing the ones it had for this scan. */
     private void apply() throws Exception {
@@ -379,13 +468,26 @@ public final class SessionGuard {
             rules.clear();
             boolean cookie = false;
             int n = 0;
+            // The add-on puts the session on a request itself, and leaves a header or cookie alone when a
+            // check has changed it. An engine without it has the session forced on by header rules, as before.
+            boolean byGate = api.gateVersion() >= 2;
+            java.util.Map<String, ScanAuth.Header> session = new java.util.LinkedHashMap<>();
+            for (ScanAuth.Header h : live)
+                for (String site : h.site().isEmpty() ? sites : Set.of(h.site()))
+                    session.put(site + "\n" + h.name().toLowerCase(java.util.Locale.ROOT), new ScanAuth.Header(site, h.name(), h.value()));
+            if (byGate) {
+                api.setGlobalVar(sessionVar(), sessionRules(session.values(), valuesSeen));
+                for (ScanAuth.Header h : session.values()) if (h.name().equalsIgnoreCase("cookie")) cookie = true;
+            }
             List<ScanAuth.Header> all = new ArrayList<>(auth.extra);
-            all.addAll(live);   // the session's value wins over a typed header of the same name
+            if (!byGate) all.addAll(live);   // the session's value wins over a typed header of the same name
             java.util.Map<String, ScanAuth.Header> bySiteAndName = new java.util.LinkedHashMap<>();
             for (ScanAuth.Header h : all) {
                 for (String site : h.site().isEmpty() ? sites : Set.of(h.site()))
                     bySiteAndName.put(site + "\n" + h.name().toLowerCase(java.util.Locale.ROOT), new ScanAuth.Header(site, h.name(), h.value()));
             }
+            // The header rules run after the add-on: a typed header the session also carries is left to the session.
+            if (byGate) bySiteAndName.keySet().removeAll(session.keySet());
             for (ScanAuth.Header h : bySiteAndName.values()) {
                 String name = rulePrefix + (++n);
                 api.addScanHeader(name, regex(h.site()) + "(/.*)?", h.name(), h.value());

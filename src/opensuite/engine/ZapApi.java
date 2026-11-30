@@ -391,6 +391,31 @@ public final class ZapApi {
         call("script", "action", "clearGlobalVar", p("varKey", key));
     }
 
+    private volatile int gateVersion = -1;
+
+    /**
+     * The version of Open Suite's own add-on in this engine, or 0 when it is
+     * not there. Version 2 applies a scan's session itself, sparing a header
+     * or cookie that a check has changed, and holds one scan without holding
+     * the others of the same site.
+     */
+    public int gateVersion() {
+        int v = gateVersion;
+        if (v >= 0) return v;
+        v = 0;
+        try {
+            for (JsonValue a : arr(call("autoupdate", "view", "installedAddons", null), "installedAddons")) {
+                if (!"opensuitegate".equalsIgnoreCase(str(a, "id"))) continue;
+                String ver = str(a, "version");
+                v = ver == null ? 1 : Integer.parseInt(ver.replaceAll("[^0-9].*$", ""));
+            }
+        } catch (Exception e) {
+            return 0;   // asked again next time: the engine may only be busy
+        }
+        gateVersion = v;
+        return v;
+    }
+
     /** Add or take away an argument the engine starts its browsers with. */
     public void setBrowserArgument(String argument, boolean on) throws Exception {
         Map<String, String> q = p("browser", "chrome", "argument", argument);
@@ -444,6 +469,35 @@ public final class ZapApi {
      * reads ZAP's site tree, so it combines the traditional and AJAX spiders
      * with no double counting.
      */
+    /** Every URL the engine has in its site tree under this site. */
+    public List<String> urls(String baseurl) throws Exception {
+        List<String> out = new java.util.ArrayList<>();
+        for (JsonValue u : arr(call("core", "view", "urls", p("baseurl", baseurl)), "urls")) {
+            String url = u.asString();
+            if (url != null) out.add(url);
+        }
+        return out;
+    }
+
+    /** Take a URL out of the engine's site tree, so it is neither counted nor audited. */
+    public void deleteSiteNode(String url) throws Exception {
+        call("core", "action", "deleteSiteNode", p("url", url));
+    }
+
+    /** The URLs a crawl found and did not request because they were outside what it may request. */
+    public List<String> spiderOutOfScope(String scanId) throws Exception {
+        List<String> out = new java.util.ArrayList<>();
+        JsonValue r = call("spider", "view", "fullResults", p("scanId", scanId));
+        for (JsonValue part : arr(r, "fullResults")) {
+            if (part == null || !part.isObject()) continue;
+            for (JsonValue u : arr(part, "urlsOutOfScope")) {
+                String url = u.isObject() ? str(u, "url") : u.asString();
+                if (url != null) out.add(url);
+            }
+        }
+        return out;
+    }
+
     public int uniqueLocations(String baseurl) throws Exception {
         java.util.Set<String> nodes = new java.util.HashSet<>();
         for (JsonValue u : arr(call("core", "view", "urls", p("baseurl", baseurl)), "urls")) {

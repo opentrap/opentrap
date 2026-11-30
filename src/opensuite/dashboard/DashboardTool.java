@@ -2809,7 +2809,8 @@ public class DashboardTool implements ToolModule {
                 guard.logLeftAlone();
                 guard.applyFormTokens();
                 guard.applyLogoutAvoidance();
-                zs.setAvoid(guard.logoutPatterns());
+                zs.setSkipRules(guard.skipRules());
+                zs.setLoopCheck(guard.loopCheck());
                 zs.crawlAndAudit(fseeds, thenAudit, cfg, task);
             } catch (Exception ex) {
                 task.log("Scan engine error: " + ex.getMessage());

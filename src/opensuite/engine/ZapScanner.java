@@ -54,6 +54,113 @@ public final class ZapScanner {
         this.avoid = patterns == null ? java.util.List.of() : java.util.List.copyOf(patterns);
     }
 
+    private java.util.Map<String, java.util.regex.Pattern> skipWhy = java.util.Map.of();
+    private LoopCheck loops;
+    /** What the scan left out under its own rules, by reason. Kept in the order found. */
+    private final java.util.Map<String, java.util.Set<String>> skipped = new java.util.LinkedHashMap<>();
+
+    /**
+     * The same patterns with the reason each is there, so the scan can say
+     * what it left out and why. Each reason takes the patterns that carry it.
+     */
+    public void setSkipRules(java.util.Map<String, String> patternToReason) {
+        java.util.Map<String, java.util.regex.Pattern> why = new java.util.LinkedHashMap<>();
+        if (patternToReason != null) for (java.util.Map.Entry<String, String> e : patternToReason.entrySet()) {
+            try { why.put(e.getKey(), java.util.regex.Pattern.compile(e.getKey())); } catch (RuntimeException ignore) { }
+            reasons.put(e.getKey(), e.getValue());
+        }
+        skipWhy = why;
+        setAvoid(patternToReason == null ? null : new java.util.ArrayList<>(patternToReason.keySet()));
+    }
+    private final java.util.Map<String, String> reasons = new java.util.HashMap<>();
+
+    /** The check that confirms a crawl loop before anything is skipped for one. Null for none. */
+    public void setLoopCheck(LoopCheck check) { this.loops = check; }
+
+    /** The reason a URL is one this scan leaves out under its own rules, or null when it is not. */
+    String whySkipped(String url) {
+        if (url == null) return null;
+        if (loops != null && loops.isLoop(url)) return SessionGuard.WHY_LOOP;
+        for (java.util.Map.Entry<String, java.util.regex.Pattern> e : skipWhy.entrySet())
+            if (e.getValue().matcher(url).matches()) return reasons.get(e.getKey());
+        return null;
+    }
+
+    private void noteSkipped(String url) {
+        String why = whySkipped(url);
+        if (why != null) skipped.computeIfAbsent(why, k -> new java.util.LinkedHashSet<>()).add(url);
+    }
+
+    /**
+     * Settle any crawl loop among the URLs found so far. A confirmed loop is
+     * excluded from then on, and the few of its URLs already found are taken
+     * out of the engine's site tree, so they are neither counted nor audited.
+     */
+    private void checkLoops(String site, ScanTask task) {
+        if (loops == null) return;
+        try {
+            java.util.List<String> urls = api.urls(site);
+            for (LoopCheck.Finding f : loops.examine(site, urls)) {
+                if (f.loop()) {
+                    api.excludeFromContext(SCOPE_CONTEXT, f.pattern());
+                    task.log("Crawl loop confirmed: " + f.sample() + " returns the same response as " + f.shorter()
+                            + ". URLs on " + f.site() + " that repeat /" + f.name() + "/ three or more times are skipped from now on.");
+                } else {
+                    task.log("Not a crawl loop: " + f.sample() + " returns a different response from " + f.shorter()
+                            + ". URLs that repeat /" + f.name() + "/ are kept.");
+                }
+                ctx.taskChanged(task);
+            }
+            for (String u : urls) {
+                if (!loops.isLoop(u) || !dropped.add(u)) continue;
+                noteSkipped(u);
+                try { api.deleteSiteNode(u); } catch (Exception ignore) { /* it stays in the tree, out of scope */ }
+            }
+        } catch (Exception e) {
+            Debug.log("crawl loop check failed: " + e);
+        }
+    }
+    private final java.util.Set<String> dropped = new java.util.HashSet<>();
+
+    /** How many URLs of one reason the log lists before it gives the count of the rest. */
+    private static final int LISTED = 100;
+
+    /** Say in the task's log what the crawl left out under the scan's own rules, URL by URL. */
+    private void reportSkipped(ScanTask task) {
+        int total = 0;
+        java.util.List<String> counts = new java.util.ArrayList<>();
+        for (java.util.Map.Entry<String, java.util.Set<String>> e : skipped.entrySet()) {
+            total += e.getValue().size();
+            counts.add(e.getValue().size() + " " + e.getKey());
+        }
+        if (total == 0) {
+            if (!skipWhy.isEmpty() || loops != null) task.log("No URL was skipped under this scan's rules.");
+            return;
+        }
+        task.log("Skipped " + total + " URL(s) under this scan's rules: " + String.join(", ", counts) + ". They are listed below.");
+        for (java.util.Map.Entry<String, java.util.Set<String>> e : skipped.entrySet()) {
+            int n = 0;
+            for (String url : e.getValue()) {
+                if (++n > LISTED) { task.log("Skipped (" + e.getKey() + "): " + (e.getValue().size() - LISTED) + " more"); break; }
+                task.log("Skipped (" + e.getKey() + "): " + url);
+            }
+        }
+    }
+
+    /**
+     * Say when a crawl was ended by its time limit and not by running out of
+     * pages, and whether it was still finding new ones: that is a crawl cut
+     * short, and what it did not reach is not audited.
+     */
+    static String timeLimitNote(String what, int limitMin, long ranMs, long sinceNewMs) {
+        if (limitMin <= 0 || ranMs < limitMin * 60_000L - 5_000) return null;
+        String limit = limitMin + (limitMin == 1 ? " minute" : " minutes");
+        return sinceNewMs < 60_000
+                ? what + " stopped at its time limit (" + limit + ") while still discovering new locations. Coverage is incomplete: "
+                        + "use a deeper scan configuration to continue."
+                : what + " stopped at its time limit (" + limit + "). No new location was discovered in its final minute.";
+    }
+
     /** One request to audit on its own. */
     public record Item(HttpService service, HttpMessage request) {}
 
@@ -114,6 +221,7 @@ public final class ZapScanner {
                         continue;
                     }
                     boolean paused = false;
+                    ScanGate.running(task.number, aid == null || aid.isBlank() ? null : "A" + aid);
                     while (aid != null && !aid.isBlank()) {
                         if (task.cancelled()) { stopQuietly(() -> api.ascanStop(aid)); break; }
                         if (task.state() == ScanTask.State.PAUSED) {
@@ -244,7 +352,9 @@ public final class ZapScanner {
                 crawlTask.log("The engine gave no crawl id for " + seed.url());
                 continue;
             }
+            ScanGate.running(crawlTask.number, "S" + sid);
             boolean zapPaused = false;
+            long crawlBegan = System.currentTimeMillis(), lastNew = crawlBegan;
             while (true) {
                 // Stop the moment the task is deleted, so nothing keeps crawling.
                 if (crawlTask.cancelled()) { stopQuietly(() -> api.spiderStop(sid)); break; }
@@ -261,15 +371,24 @@ public final class ZapScanner {
                 if (zapPaused) { stopQuietly(() -> api.spiderResume(sid)); ScanGate.release(api, crawlTask.number); zapPaused = false; }
                 int st = api.spiderStatus(sid);
                 drain("crawl", true, crawlTask);
+                checkLoops(seed.service().url(), crawlTask);
                 int loc = totalLocations(seeds);
                 if (loc >= 0 && loc != lastLoc) {
                     crawlTask.setDiscoveredLocations(loc);
                     crawlTask.log("Discovered " + loc + " location(s)");
+                    if (loc > lastLoc) lastNew = System.currentTimeMillis();
                     lastLoc = loc;
                 }
                 ctx.taskChanged(crawlTask);
                 if (st >= 100) break;
                 Thread.sleep(1000);
+            }
+            ScanGate.running(crawlTask.number, null);
+            if (!crawlTask.cancelled()) {
+                long now = System.currentTimeMillis();
+                String cut = timeLimitNote("Crawl", cfg.crawlDurationMin(), now - crawlBegan, now - lastNew);
+                if (cut != null) crawlTask.log(cut);
+                try { for (String u : api.spiderOutOfScope(sid)) noteSkipped(u); } catch (Exception ignore) { /* the list is then shorter */ }
             }
             drain("crawl", true, crawlTask);
             // AJAX crawl (headless Chromium) for JavaScript-rendered routes.
@@ -277,6 +396,10 @@ public final class ZapScanner {
         }
 
         drain("crawl", true, crawlTask);
+        for (Seed seed : seeds) checkLoops(seed.service().url(), crawlTask);
+        int kept = totalLocations(seeds);
+        if (kept >= 0) crawlTask.setDiscoveredLocations(kept);
+        if (!crawlTask.cancelled()) reportSkipped(crawlTask);
         crawlTask.log(crawlTask.cancelled()
                 ? "Crawl stopped"
                 : "Crawl finished: " + crawlTask.requests() + " request(s)");
@@ -344,6 +467,7 @@ public final class ZapScanner {
                     doneSeeds++;
                     continue;
                 }
+                ScanGate.running(auditTask.number, "A" + aid);
                 boolean auditPaused = false;
                 while (true) {
                     if (auditTask.cancelled()) { stopQuietly(() -> api.ascanStop(aid)); break; }
@@ -380,6 +504,7 @@ public final class ZapScanner {
                     if (st >= 100) break;
                     Thread.sleep(2000);
                 }
+                ScanGate.running(auditTask.number, null);
                 pullAlerts(seed.service().url(), auditTask, seen);
                 drain("audit", false, auditTask);
                 doneSeeds++;
@@ -416,6 +541,9 @@ public final class ZapScanner {
             + " sandbox\" at Settings > Tools > Browser.";
     private boolean warnedNoBrowser;
 
+    /** A browser crawl with no time limit ends when it has found nothing new for this long. */
+    static final long AJAX_IDLE_MS = 10 * 60_000L;
+
     /**
      * Run ZAP's AJAX spider (a real headless Chromium) over the seed, so that
      * JavaScript-rendered links and routes are discovered and fed to the audit.
@@ -448,33 +576,47 @@ public final class ZapScanner {
             ctx.taskChanged(crawlTask);
             // Bound to the scope context like the traditional crawl.
             api.ajaxSpiderScan(seedUrl, contextId == null ? null : SCOPE_CONTEXT);
+            ScanGate.running(crawlTask.number, "J");
 
             // Local wall-clock backstop mirroring the engine's own time budget, so
-            // the loop still ends even if the engine does not stop itself. An
-            // unlimited budget (0) gets a generous local cap so a runaway SPA crawl
-            // cannot block the scan for ever.
-            int budgetMin = cfg.ajaxMaxDurationMin() > 0 ? cfg.ajaxMaxDurationMin() : 60;
-            long budgetMs = budgetMin * 60_000L;
-            long deadline = System.currentTimeMillis() + budgetMs;
+            // the loop still ends even if the engine does not stop itself. With no
+            // time limit the crawl ends when the browser has nothing left to try, or
+            // when it has gone a good while without finding anything new: a
+            // single-page application can be clicked through for ever.
+            boolean limited = cfg.ajaxMaxDurationMin() > 0;
+            long began = System.currentTimeMillis(), lastNew = began;
+            long deadline = limited ? began + cfg.ajaxMaxDurationMin() * 60_000L : Long.MAX_VALUE;
             int lastLoc = -1;
             String baseurl = HttpService.parse(seedUrl).url();
             while ("running".equalsIgnoreCase(api.ajaxSpiderStatus())) {
                 // A deleted task stops the AJAX spider (the finally block below).
                 if (crawlTask.cancelled()) break;
                 drain("crawl", true, crawlTask);
+                checkLoops(baseurl, crawlTask);
                 int loc = locations(baseurl);
                 if (loc >= 0 && loc != lastLoc) {
                     crawlTask.setDiscoveredLocations(loc);
                     crawlTask.log("Discovered " + loc + " location(s)");
+                    if (loc > lastLoc) lastNew = System.currentTimeMillis();
                     lastLoc = loc;
                 }
                 ctx.taskChanged(crawlTask);
-                if (System.currentTimeMillis() > deadline) {
-                    crawlTask.log("AJAX crawl time budget reached; stopping");
+                long now = System.currentTimeMillis();
+                if (now > deadline) {
+                    try { api.ajaxSpiderStop(); } catch (Exception ignore) { }
+                    break;
+                }
+                if (!limited && now - lastNew > AJAX_IDLE_MS) {
+                    crawlTask.log("AJAX crawl stopped: no new location was discovered in the last " + (AJAX_IDLE_MS / 60_000) + " minutes");
                     try { api.ajaxSpiderStop(); } catch (Exception ignore) { }
                     break;
                 }
                 Thread.sleep(1500);
+            }
+            if (!crawlTask.cancelled()) {
+                long now = System.currentTimeMillis();
+                String cut = timeLimitNote("AJAX crawl", cfg.ajaxMaxDurationMin(), now - began, now - lastNew);
+                if (cut != null) crawlTask.log(cut);
             }
             drain("crawl", true, crawlTask);
             crawlTask.log("AJAX crawl finished");
@@ -487,6 +629,7 @@ public final class ZapScanner {
             // Always stop the AJAX spider so ZAP releases its headless browsers,
             // even if the crawl was interrupted or threw.
             try { api.ajaxSpiderStop(); } catch (Exception ignore) { }
+            ScanGate.running(crawlTask.number, null);
         }
         ctx.taskChanged(crawlTask);
     }

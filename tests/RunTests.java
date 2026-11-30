@@ -50,6 +50,7 @@ public final class RunTests {
         new opensuite.engine.ScanConfigStoreTest().run();
         new opensuite.engine.CrawlWatchTest().run();
         new opensuite.engine.ScanGateTest().run();
+        new opensuite.engine.LoopCheckTest().run();
         new opensuite.core.FreezeWatchTest().run();
         new opensuite.oast.CollaboratorServersTest().run();
         new opensuite.dashboard.PageImageTest().run();

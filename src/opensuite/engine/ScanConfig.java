@@ -75,10 +75,11 @@ public record ScanConfig(
                     true, 5, 10, 40,
                     "MEDIUM", "MEDIUM",
                     INJECT_ALL, RPC_ALL, 0, 0);
+            // No time limit on either crawl: Deep ends when it runs out of pages.
             case "Deep" -> new ScanConfig(
                     "Deep",
-                    0, 10, true,
-                    true, 20, 0, 0,
+                    0, 0, true,
+                    true, 0, 0, 0,
                     "INSANE", "MEDIUM",
                     INJECT_ALL, RPC_ALL, 0, 0);
             case "Balanced" -> balanced();
