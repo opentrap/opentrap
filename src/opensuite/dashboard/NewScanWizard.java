@@ -250,16 +250,19 @@ public class NewScanWizard extends JDialog {
         updateButtons();
     }
 
-    /** The sites this project has had an answer from, as "http://host:port", the latest first. */
+    /**
+     * The sites the user's own browsing reached, newest first. Traffic the
+     * scanner made is not counted: an address a crawl happened upon is not
+     * one the user chose.
+     */
     private static java.util.List<String> seenSites(SuiteContext ctx) {
         java.util.LinkedHashSet<String> out = new java.util.LinkedHashSet<>();
         try {
             java.util.List<opensuite.core.LogEntry> all = ctx.store().all();
             for (int i = all.size() - 1, looked = 0; i >= 0 && looked < 20000; i--, looked++) {
                 opensuite.core.LogEntry e = all.get(i);
-                if (e == null || e.service() == null || out.contains(e.service().url())) continue;
-                // Only a site that has answered for itself: a link the crawl tried and got nothing from, or
-                // only a gateway's "could not reach it", is not a place to start.
+                if (e == null || e.service() == null || !"proxy".equals(e.tool()) || out.contains(e.service().url())) continue;
+                // Only a site that has answered for itself, not a gateway's "could not reach it".
                 if (e.error() != null && !e.error().isBlank()) continue;
                 opensuite.core.HttpMessage answer = e.response();
                 if (answer != null && answer.statusCode() > 0 && answer.statusCode() < 500) out.add(e.service().url());
@@ -269,11 +272,11 @@ public class NewScanWizard extends JDialog {
     }
 
     /**
-     * Where a scan of a scope rule's host would start. A rule that names a
-     * host for any protocol or any port does not say where the application
-     * is; the project's own traffic does, so the sites really seen at that
-     * host are offered (http://host:3000/ and not a guessed https://host/).
-     * Only a host with no traffic is guessed at, from what the rule does say.
+     * Where a scan of a scope rule's host would start, when the rule itself
+     * does not say: it names a host for any protocol or any port. The URL is
+     * offered only when the user's own browsing reached exactly one site that
+     * the rule covers. With none, or with several, nothing is offered: which
+     * address to scan is the user's to state, never the tool's to guess.
      */
     static java.util.List<String> startingUrls(String protocol, String host, String port, java.util.Collection<String> seen) {
         boolean anyProtocol = protocol == null || protocol.isBlank() || "any".equalsIgnoreCase(protocol);
@@ -286,14 +289,10 @@ public class NewScanWizard extends JDialog {
                 if (!anyProtocol && !site.toLowerCase(java.util.Locale.ROOT).startsWith(protocol.toLowerCase(java.util.Locale.ROOT) + "://")) continue;
                 if (!anyPort && svc.port() != Integer.parseInt(port)) continue;
                 String u = svc.url() + "/";
-                if (!out.contains(u) && out.size() < 5) out.add(u);
+                if (!out.contains(u)) out.add(u);
             } catch (RuntimeException ignored) { }
         }
-        if (!out.isEmpty()) return out;
-        String scheme = anyProtocol || "https".equalsIgnoreCase(protocol) ? "https" : "http";
-        boolean usual = anyPort || port.equals("https".equals(scheme) ? "443" : "80");
-        out.add(scheme + "://" + host + (usual ? "" : ":" + port) + "/");
-        return out;
+        return out.size() == 1 ? out : new java.util.ArrayList<>();
     }
 
     /** The same for a prefix rule written without a protocol: "host", "host:port" or either with a path. */
@@ -319,7 +318,7 @@ public class NewScanWizard extends JDialog {
                 if (r.isPrefix()) {
                     String p = r.prefix;
                     if (!p.contains("://")) {
-                        // A prefix with no protocol: start where its host was really seen, as below.
+                        // A prefix with no protocol does not say where to start: see startingUrls.
                         if (seen == null) seen = seenSites(ctx);
                         for (String u : prefixUrls(p, seen)) sb.append(u).append('\n');
                         continue;

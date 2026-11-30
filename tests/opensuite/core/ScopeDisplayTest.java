@@ -14,9 +14,9 @@ public final class ScopeDisplayTest {
     public void run() {
         Harness.suite("scope display");
 
-        Harness.test("an auto-created host rule displays as plain text", () -> {
+        Harness.test("a bare host rule displays as plain text", () -> {
             Scope scope = new Scope();
-            scope.includeHost(new HttpService("testaspnet.vulnweb.com", 443, true));
+            Scope.Rule bare = new Scope.Rule(); bare.prefix = "testaspnet.vulnweb.com"; scope.include().add(bare);
             Scope.Rule r = scope.include().get(scope.include().size() - 1);
             Expect.equal(r.describe(), "testaspnet.vulnweb.com", "host reads cleanly");
             Expect.isTrue(r.isPrefix(), "a target host is a prefix rule");

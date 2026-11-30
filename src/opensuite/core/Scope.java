@@ -310,20 +310,33 @@ public class Scope implements Serializable {
     }
 
     /**
-     * Include a whole host regardless of scheme or port.
+     * The prefixes that stand for the site a scan was started on, and for
+     * nothing wider: that scheme, host and port. A scan of one port must not
+     * put the host's other ports in scope, where another application may be
+     * running that nobody asked to have tested.
      *
-     * <p>Used when spidering a target, where the tester means "test this host"
-     * and should not be tripped up by http versus https. A scheme-specific rule
-     * would, for example, put an http-only site out of scope the moment the
-     * crawler fell back from https to http.
+     * <p>A site on the usual port is covered over http and https alike (ports
+     * 80 and 443 only), since the one commonly redirects to the other and
+     * both are the same site. A site on a port of its own is that port only.
      */
-    public void includeHost(HttpService svc) {
-        // A prefix with no scheme matches any scheme and any port.
-        String p = svc.host().toLowerCase(Locale.ROOT);
-        for (Rule r : include) if (p.equals(r.prefix)) { r.enabled = true; return; }
-        Rule r = new Rule();
-        r.prefix = p;
-        include.add(r);
+    public static java.util.List<String> sitePrefixes(HttpService svc) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        String own = prefixFor(svc, null, true);
+        if (own != null) out.add(own);
+        if (svc.port() == (svc.secure() ? 443 : 80)) {
+            String other = prefixFor(HttpService.of(svc.host(), svc.secure() ? 80 : 443, !svc.secure()), null, true);
+            if (other != null && !out.contains(other)) out.add(other);
+        }
+        return out;
+    }
+
+    /** Include the site a scan was started on: see {@link #sitePrefixes}. */
+    public void includeSite(HttpService svc) {
+        for (String p : sitePrefixes(svc)) {
+            boolean have = false;
+            for (Rule r : include) if (p.equals(r.prefix)) { r.enabled = true; have = true; }
+            if (!have) include.add(Rule.prefix(p, false));
+        }
     }
 
     public void excludeUrl(HttpService svc, String path, boolean wholeHost) {

@@ -532,7 +532,7 @@ public final class ApplicationLoginPanel extends JPanel {
         showOptionsLabel();
         JButton select = Ui.button("Select...", "Select pages to exclude from this scan");
         JButton unselect = Ui.button("Remove", "Allow the scan to request the selected page again");
-        JButton addTyped = Ui.button("Add...", "Enter URLs to exclude from this scan");
+        JButton addTyped = Ui.button("Enter URL...", "Type the URLs to exclude from this scan");
         addTyped.addActionListener(e -> addAvoid());
         select.addActionListener(e -> selectAvoid());
         unselect.addActionListener(e -> {
@@ -545,12 +545,12 @@ public final class ApplicationLoginPanel extends JPanel {
         JPanel avoidHead = new JPanel(new BorderLayout(8, 0));
         avoidHead.setOpaque(false);
         avoidHead.add(Ui.bold("Pages excluded from this scan"), BorderLayout.WEST);
-        avoidHead.add(Ui.row(addTyped, select, unselect), BorderLayout.EAST);
+        avoidHead.add(Ui.row(select, addTyped, unselect), BorderLayout.EAST);
         JPanel avoidRow = new JPanel(new BorderLayout(0, 4));
         avoidRow.setOpaque(false);
         avoidRow.add(avoidHead, BorderLayout.NORTH);
         avoidRow.add(avoidScroll, BorderLayout.CENTER);
-        JLabel avoidNote = Ui.label("Add or select logout pages and any other page that ends the session, so that the scan stays logged in.");
+        JLabel avoidNote = Ui.label("Select or enter logout pages and any other page that ends the session, so that the scan stays logged in.");
         avoidNote.setForeground(Theme.MUTED);
         skipLoops.setOpaque(false);
         skipLoops.setToolTipText("<html>Some applications return a page for any URL, so a crawl can generate new URLs indefinitely.<br>"

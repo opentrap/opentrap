@@ -401,8 +401,11 @@ public final class ScanAuth {
         return (response.headerText() + response.bodyText()).replace("\r\n", "\n");
     }
 
-    /** One sending of a check: the status and the response as {@link #shown} gives it, or why there was none. */
-    public record Answer(int status, String shown, String error) {
+    /**
+     * One sending of a check: the request as it was sent, the status and the
+     * response as {@link #shown} gives it, or why there was none.
+     */
+    public record Answer(String sent, int status, String shown, String error) {
         public boolean ok() { return error == null; }
     }
 
@@ -411,9 +414,10 @@ public final class ScanAuth {
         HttpClient.Options opt = new HttpClient.Options();
         opt.followRedirects = false;
         opt.updateContentLength = true;
-        HttpClient.Result r = new HttpClient().send(c.service, dressed(c, headers, withSession), opt);
-        if (!r.ok()) return new Answer(0, "", String.valueOf(r.error));
-        return new Answer(r.response.statusCode(), shown(r.response), null);
+        HttpMessage out = dressed(c, headers, withSession);
+        HttpClient.Result r = new HttpClient().send(c.service, out, opt);
+        if (!r.ok()) return new Answer(shown(out), 0, "", String.valueOf(r.error));
+        return new Answer(shown(out), r.response.statusCode(), shown(r.response), null);
     }
 
     /** Send the check with the given headers and say whether the answer is a logged-in one. */

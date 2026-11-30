@@ -38,9 +38,9 @@ public final class ScopePrefixTest {
             Expect.isFalse(s.isInScope(new HttpService("notexample.com", 443, true), "/"), "not a suffix trick");
         });
 
-        Harness.test("a bare host from the scan wizard matches any scheme and port", () -> {
+        Harness.test("a bare host matches any scheme and port", () -> {
             Scope s = new Scope();
-            s.includeHost(HTTPS);
+            Scope.Rule bare = new Scope.Rule(); bare.prefix = "example.com"; s.include().add(bare);
             Expect.isTrue(s.isInScope(HTTPS, "/"), "https");
             Expect.isTrue(s.isInScope(HTTP, "/x"), "http");
             Expect.isTrue(s.isInScope(new HttpService("example.com", 8443, true), "/"), "another port");

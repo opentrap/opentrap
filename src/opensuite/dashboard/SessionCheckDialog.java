@@ -27,8 +27,10 @@ import java.util.List;
 
 /**
  * Where a session check is made. The user selects a request, the request is
- * sent with the scan's session and its real response is shown, and the user
- * marks text in it that is there only while logged in. The text is then
+ * sent with the scan's session and without it, and both requests and their
+ * real responses are shown: the requests, so it can be seen which cookie,
+ * token or other header carries the session; the responses, so the user can
+ * mark text that is there only while logged in. The text is then
  * proven on the application before the check can be added: it must be in
  * every response with the session and absent without it.
  *
@@ -40,6 +42,8 @@ final class SessionCheckDialog {
 
     /** The most of a response that is put on screen. The whole of it is searched whatever is shown. */
     static final int SHOWN = 400_000;
+    /** The width of the window's contents, in the units of {@link Ui#em}. */
+    private static final int WIDE = 860;
 
     /**
      * @param candidates the requests to choose from
@@ -66,14 +70,14 @@ final class SessionCheckDialog {
         JLabel count = Ui.label(" ");
         count.setForeground(Theme.MUTED);
 
-        JTextArea with = area(), without = area();
+        JTextArea with = area(), without = area(), withSent = area(), withoutSent = area();
         JTabbedPane answers = new JTabbedPane();
-        answers.addTab("Response with the session", Ui.scroll(with));
-        answers.addTab("Response without the session", Ui.scroll(without));
-        without.setText("Shown once the text has been verified.");
+        answers.setFont(Ui.PLAIN);
+        answers.addTab("With the session", pair(withSent, with));
+        answers.addTab("Without the session", pair(withoutSent, without));
 
         JTextField text = Ui.field("", 34);
-        JButton use = Ui.button("Use selection", "Use the text selected in the response as the logged-in text, and verify it");
+        JButton use = Ui.button("Use selection", "Use the text selected in the response with the session as the logged-in text, and verify it");
         JButton suggest = Ui.button("Suggest", "List text found in the response with the session and not in the response without it");
         JButton verify = Ui.button("Verify", "Send the request " + ScanAuth.TIMES + " times with the session and once without it, and check the text each time");
         JLabel result = Ui.label("Select a request.");
@@ -104,17 +108,23 @@ final class SessionCheckDialog {
             current[0] = c;
             unproven.run();
             int mine = ++turn[0];
-            with.setText("");
-            without.setText("Shown once the text has been verified.");
+            for (JTextArea t : new JTextArea[] {with, without, withSent, withoutSent}) t.setText("");
             answers.setSelectedIndex(0);
-            result.setText("Sending the request with the session...");
+            result.setText("Sending the request with the session and without it...");
             new Thread(() -> {
-                ScanAuth.Answer a = ScanAuth.ask(c, all, true);
+                ScanAuth.Answer a = ScanAuth.ask(c, all, true), b = ScanAuth.ask(c, all, false);
                 SwingUtilities.invokeLater(() -> {
                     if (mine != turn[0]) return;
+                    show(withSent, a.sent());
+                    show(withoutSent, b.sent());
+                    if (a.ok()) show(with, a.shown());
+                    if (b.ok()) show(without, b.shown());
                     if (!a.ok()) { result.setText("No response with the session (" + a.error() + ")."); return; }
-                    show(with, a.shown());
-                    result.setText("Returned " + a.status() + ". Select text in the response that appears only while logged in, then press Use selection.");
+                    String said = "Returned " + a.status() + " with the session and "
+                            + (b.ok() ? String.valueOf(b.status()) : "no response") + " without it. "
+                            + "Select text that appears only while logged in, then press Use selection.";
+                    result.setText(said);
+                    result.setToolTipText(said);
                 });
             }, "session-check-send").start();
         };
@@ -139,8 +149,8 @@ final class SessionCheckDialog {
                     if (mine != turn[0]) return;
                     result.setText(got.said());
                     result.setToolTipText(got.said());
-                    if (got.with() != null && got.with().ok()) show(with, got.with().shown());
-                    if (got.without() != null && got.without().ok()) show(without, got.without().shown());
+                    if (got.with() != null) { show(withSent, got.with().sent()); if (got.with().ok()) show(with, got.with().shown()); }
+                    if (got.without() != null) { show(withoutSent, got.without().sent()); if (got.without().ok()) show(without, got.without().shown()); }
                     // A refusal is explained by the response that caused it: bring that one to the front.
                     if (got.misleading()) answers.setSelectedIndex(1);
                     if (got.ok() && wanted.equals(text.getText())) { proven[0] = c; add.setEnabled(true); }
@@ -166,7 +176,7 @@ final class SessionCheckDialog {
             JTextArea shown = answers.getSelectedIndex() == 0 ? with : null;
             String picked = shown == null ? null : shown.getSelectedText();
             if (picked == null || picked.isBlank()) {
-                result.setText("Select text in the response with the session first.");
+                result.setText("Select text in the response on the With the session tab first.");
                 return;
             }
             text.setText(picked);
@@ -185,6 +195,7 @@ final class SessionCheckDialog {
                 SwingUtilities.invokeLater(() -> {
                     suggest.setEnabled(true);
                     if (mine != turn[0]) return;
+                    show(withoutSent, out.sent());
                     if (out.ok()) show(without, out.shown());
                     if (found.isEmpty()) {
                         result.setText(in.ok() && out.ok() ? "No text was found that is only in the response with the session. Select another request."
@@ -214,18 +225,18 @@ final class SessionCheckDialog {
         find.add(search, BorderLayout.CENTER);
         find.add(count, BorderLayout.EAST);
         JScrollPane listScroll = Ui.scroll(list);
-        listScroll.setPreferredSize(new Dimension(Ui.em(700), Ui.em(118)));
+        listScroll.setPreferredSize(new Dimension(Ui.em(WIDE), Ui.em(104)));
         JPanel top = new JPanel(new BorderLayout(0, 6));
         top.setOpaque(false);
         JTextArea note = Ui.note("Select a request whose response shows that you are logged in, such as an account page or an API call that returns your details. "
-                + "The request is sent with the scan's session and its response is shown below. Mark text that appears only while logged in: "
-                + "the session is treated as valid for as long as the response contains that text.");
-        Ui.sizeNote(note, Ui.em(700));
+                + "It is sent with the scan's session and without it, and both requests and responses are shown below. Mark text that appears only "
+                + "while logged in: the session is treated as valid for as long as the response contains that text.");
+        Ui.sizeNote(note, Ui.em(WIDE));
         top.add(note, BorderLayout.NORTH);
         top.add(find, BorderLayout.CENTER);
         top.add(listScroll, BorderLayout.SOUTH);
 
-        answers.setPreferredSize(new Dimension(Ui.em(700), Ui.em(250)));
+        answers.setPreferredSize(new Dimension(Ui.em(WIDE), Ui.em(290)));
 
         JPanel textRow = new JPanel(new BorderLayout(8, 0));
         textRow.setOpaque(false);
@@ -258,6 +269,26 @@ final class SessionCheckDialog {
         SwingUtilities.invokeLater(search::requestFocusInWindow);
         dialog.setVisible(true);
         return chosen[0];
+    }
+
+    /** A request and its response side by side, each under its name. */
+    private static JComponent pair(JTextArea request, JTextArea response) {
+        javax.swing.JSplitPane split = new javax.swing.JSplitPane(javax.swing.JSplitPane.HORIZONTAL_SPLIT,
+                titled("Request", request), titled("Response", response));
+        split.setBorder(null);
+        split.setDividerSize(6);
+        split.setResizeWeight(0.42);
+        return split;
+    }
+
+    private static JComponent titled(String title, JTextArea area) {
+        JPanel p = new JPanel(new BorderLayout(0, 4));
+        p.setOpaque(false);
+        p.setBorder(Ui.pad(6, 0, 0, 0));
+        p.add(Ui.bold(title), BorderLayout.NORTH);
+        p.add(Ui.scroll(area), BorderLayout.CENTER);
+        p.setMinimumSize(new Dimension(Ui.em(120), 0));
+        return p;
     }
 
     private static JTextArea area() {

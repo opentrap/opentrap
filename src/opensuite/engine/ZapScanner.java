@@ -290,10 +290,10 @@ public final class ZapScanner {
         if (inc == 0) {
             // No usable include rule: bind the scan to the targets themselves.
             for (Seed seed : seeds) {
-                opensuite.core.Scope.Rule r = new opensuite.core.Scope.Rule();
-                r.prefix = seed.service().host().toLowerCase(java.util.Locale.ROOT);
-                String re = r.urlRegex();
-                if (re != null) { api.includeInContext(SCOPE_CONTEXT, re); inc++; }
+                for (String p : opensuite.core.Scope.sitePrefixes(seed.service())) {
+                    String re = opensuite.core.Scope.Rule.prefix(p, false).urlRegex();
+                    if (re != null) { api.includeInContext(SCOPE_CONTEXT, re); inc++; }
+                }
             }
         }
         for (opensuite.core.Scope.Rule r : ctx.scope().exclude()) {

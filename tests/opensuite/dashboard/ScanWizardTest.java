@@ -33,18 +33,36 @@ public final class ScanWizardTest {
     public void run() {
         Harness.suite("scan wizard");
 
-        Harness.test("a new scan starts where the scoped host was really seen", () -> {
-            java.util.List<String> seen = java.util.List.of("http://127.0.0.1:3000", "https://shop.test", "http://127.0.0.1:8392", "http://shop.test");
-            Expect.equal(NewScanWizard.startingUrls("any", "127.0.0.1", "", seen),
-                    java.util.List.of("http://127.0.0.1:3000/", "http://127.0.0.1:8392/"), "any protocol and port: each site seen there");
-            Expect.equal(NewScanWizard.startingUrls("any", "127.0.0.1", "8392", seen), java.util.List.of("http://127.0.0.1:8392/"), "a named port");
-            Expect.equal(NewScanWizard.startingUrls("http", "shop.test", "", seen), java.util.List.of("http://shop.test/"), "a named protocol");
-            Expect.equal(NewScanWizard.startingUrls("any", "new.test", "", seen), java.util.List.of("https://new.test/"), "never seen: guessed");
-            Expect.equal(NewScanWizard.startingUrls("http", "new.test", "8080", seen), java.util.List.of("http://new.test:8080/"), "never seen, with a port");
-            Expect.equal(NewScanWizard.prefixUrls("127.0.0.1", seen),
-                    java.util.List.of("http://127.0.0.1:3000/", "http://127.0.0.1:8392/"), "a prefix that is only a host");
+        Harness.test("a scope rule that names only a host offers a start only when there is one to offer", () -> {
+            java.util.List<String> seen = java.util.List.of("http://127.0.0.1:3000", "https://shop.test", "http://127.0.0.1:4200", "http://one.test:8080");
+            java.util.List<String> none = java.util.List.of();
+            Expect.equal(NewScanWizard.startingUrls("any", "127.0.0.1", "", seen), none, "two sites at the host: neither is offered");
+            Expect.equal(NewScanWizard.startingUrls("any", "127.0.0.1", "3000", seen), java.util.List.of("http://127.0.0.1:3000/"), "a named port: the one site there");
+            Expect.equal(NewScanWizard.startingUrls("any", "one.test", "", seen), java.util.List.of("http://one.test:8080/"), "one site at the host");
+            Expect.equal(NewScanWizard.startingUrls("http", "shop.test", "", seen), none, "a protocol the host was not seen on");
+            Expect.equal(NewScanWizard.startingUrls("any", "new.test", "", seen), none, "never seen: nothing is guessed");
+            Expect.equal(NewScanWizard.prefixUrls("127.0.0.1", seen), none, "a prefix that is only a host, seen on two ports");
             Expect.equal(NewScanWizard.prefixUrls("127.0.0.1:3000/rest", seen), java.util.List.of("http://127.0.0.1:3000/rest"), "a prefix with a port and a path");
-            Expect.equal(NewScanWizard.prefixUrls("new.test", seen), java.util.List.of("https://new.test/"), "a prefix never seen: guessed, as before");
+            Expect.equal(NewScanWizard.prefixUrls("new.test", seen), none, "a prefix never seen");
+        });
+
+        Harness.test("a scan puts its own site in scope and not the host's other ports", () -> {
+            opensuite.core.Scope s = new opensuite.core.Scope();
+            s.includeSite(opensuite.core.HttpService.parse("http://127.0.0.1:3000/"));
+            Expect.equal(s.include().size(), 1, "one rule");
+            Expect.equal(s.include().get(0).prefix, "http://127.0.0.1:3000", "the site as scanned");
+            Expect.isTrue(s.isInScope(opensuite.core.HttpService.parse("http://127.0.0.1:3000/"), "/rest/x"), "the site");
+            Expect.isFalse(s.isInScope(opensuite.core.HttpService.parse("http://127.0.0.1:4200/"), "/"), "another port of the host");
+            Expect.isFalse(s.isInScope(opensuite.core.HttpService.parse("http://127.0.0.1/"), "/"), "the host's usual port");
+            s.includeSite(opensuite.core.HttpService.parse("http://127.0.0.1:3000/"));
+            Expect.equal(s.include().size(), 1, "not added twice");
+
+            opensuite.core.Scope usual = new opensuite.core.Scope();
+            usual.includeSite(opensuite.core.HttpService.parse("http://shop.test/"));
+            Expect.isTrue(usual.isInScope(opensuite.core.HttpService.parse("https://shop.test/"), "/"), "http redirecting to https stays in scope");
+            Expect.isTrue(usual.isInScope(opensuite.core.HttpService.parse("http://shop.test/"), "/"), "as does http");
+            Expect.isFalse(usual.isInScope(opensuite.core.HttpService.parse("https://shop.test:8443/"), "/"), "but no other port");
+            Expect.isFalse(usual.isInScope(opensuite.core.HttpService.parse("https://api.shop.test/"), "/"), "and no other host");
         });
 
         Harness.test("the page picker finds a page by a piece of its address", () -> {

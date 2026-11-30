@@ -11,11 +11,14 @@ import java.util.List;
 
 /**
  * The Live crawl view. It has two faces, chosen with the two buttons at its
- * top: the browser, which is the page the scan's own browser has open (or
- * had open last), and the activity, which says in plain words what the scan
- * is doing: its stage, whether it is logged in, what it has found and the
- * requests it sent last. With nothing chosen it shows the browser when there
- * is a page to show and the activity when there is not.
+ * top: the browser, which is the page the scan's own browser has open now,
+ * and the activity, which says in plain words what the scan is doing: its
+ * stage, whether it is logged in, what it has found and the requests it sent
+ * last. The browser is shown only while it is live: a picture of a page the
+ * browser no longer has open would pass for what the scan is doing now. So
+ * the view turns to the browser when the browser stage starts and back to
+ * the activity when it ends, and the browser face then says it is not
+ * crawling, as it did before the stage began.
  */
 public final class CrawlGraph extends JPanel {
 
@@ -201,35 +204,37 @@ public final class CrawlGraph extends JPanel {
         return java.util.Objects.equals(shown, next) || now - shownAt >= HOLD_MS;
     }
 
-    /** The browser being shown has gone: whatever is shown next is no longer live. */
-    public void liveEnded() { liveAt = 0; }
+    /**
+     * How long after its last live picture a browser is still taken to be at
+     * work. A crawl closes one browser and opens the next with a pause
+     * between; without this the view would turn to the activity and back at
+     * every such pause.
+     */
+    static final int GRACE_MS = 5000;
+    private final javax.swing.Timer settle = new javax.swing.Timer(GRACE_MS, e -> notLive(liveKey));
+    { settle.setRepeats(false); }
 
     /**
-     * Show the last page a scan's browser had open, for a scan that is not
-     * crawling now: paused, finished, or busy with something that needs no
-     * browser. {@code token} names that page, so showing it again costs
-     * nothing. With no page kept, the map of locations is shown.
+     * The scan on show has no browser open now: its browser stage is over,
+     * has not begun, or the scan is paused or finished. The picture is taken
+     * down and the view goes back to the activity, whichever face had been
+     * picked while the browser was live.
      */
-    public void showLast(Object key, Object token, java.util.function.Supplier<java.awt.image.BufferedImage> image, int cssWidth,
-                         String url, String title, String state, long seenAt) {
-        // A live picture came a moment ago: this is only the dashboard refreshing, not the crawl ending.
-        if (key == liveKey && System.currentTimeMillis() - liveAt < 1500) return;
-        liveKey = null;
-        if (token == null) {
-            lastToken = null;
-            if (pageShown) { pageShown = false; page.set(null, null, 0); arrange(); }
+    public void notLive(Object key) {
+        // A live picture came a moment ago: the browser may only be between two pages. Look again when its time is up.
+        long since = System.currentTimeMillis() - liveAt;
+        if (key == liveKey && since < GRACE_MS) {
+            if (pageShown) { settle.setInitialDelay((int) (GRACE_MS - since) + 50); settle.restart(); }
             return;
         }
-        if (token != lastToken) {
-            java.awt.image.BufferedImage img = image.get();
-            if (img == null) { showLast(key, null, null, 0, null, null, state, 0); return; }
-            lastToken = token;
-            page.set(img, null, cssWidth);
-        }
-        words(title, url, "Paused".equals(state) ? StateChip.PAUSED : StateChip.IDLE, state,
-                "Last seen " + java.time.LocalTime.ofInstant(java.time.Instant.ofEpochMilli(seenAt), java.time.ZoneId.systemDefault())
-                        .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss")));
-        if (!pageShown) { pageShown = true; arrange(); }
+        settle.stop();
+        liveKey = null;
+        lastToken = null;
+        if (!pageShown) return;
+        pageShown = false;
+        page.set(null, null, 0);
+        chosen = null;
+        arrange();
     }
 
     private void words(String title, String url, int kind, String state, String note) {

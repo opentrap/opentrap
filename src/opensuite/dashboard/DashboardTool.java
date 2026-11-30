@@ -446,19 +446,17 @@ public class DashboardTool implements ToolModule {
         allTabs.add(new Object[] { "Logger", buildTaskLoggerTab() });
         allTabs.add(new Object[] { "Audit log", buildAuditLogTab() });
         allTabs.add(new Object[] { "Live crawl view", crawlGraph });
-        // The page the scan's own browser has open: shown live while the tab is open on that scan,
-        // and looked at now and then otherwise, so its last page is there to show afterwards.
+        // The page the scan's own browser has open: shown live while the tab is open on that scan.
         new opensuite.engine.CrawlWatch(this::zapEngine).start(
                 () -> watchedScan() != null,
                 () -> { ScanTask w = watchedScan(); return w != null && w == selected && crawlGraph.isShowing(); },
                 f -> {
                     if (f == null) {
-                        SwingUtilities.invokeLater(() -> { crawlGraph.liveEnded(); showLastPage(selected); });
+                        SwingUtilities.invokeLater(() -> crawlGraph.notLive(selected));
                         return;
                     }
                     ScanTask w = watchedScan();
                     if (w == null) return;
-                    lastPages.put(w, new LastPage(f.jpeg(), f.cssWidth(), f.url(), f.title(), System.currentTimeMillis()));
                     if (w != selected || !crawlGraph.isShowing()) return;
                     java.awt.image.BufferedImage fitted = crawlGraph.prepare(f.image(), f.cssWidth());
                     SwingUtilities.invokeLater(() -> {
@@ -477,9 +475,6 @@ public class DashboardTool implements ToolModule {
         return right;
     }
 
-    /** The last page a scan's browser was seen on: the picture as the browser sent it, and what the page was. */
-    private record LastPage(byte[] jpeg, int cssWidth, String url, String title, long at) {}
-    private final Map<ScanTask, LastPage> lastPages = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
     /** The scans that crawl, whatever they are doing now: a scan keeps its Live crawl view once the crawl is over. */
     private final java.util.Set<ScanTask> crawlScans =
             java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(new IdentityHashMap<>()));
@@ -491,18 +486,6 @@ public class DashboardTool implements ToolModule {
         if (ctx == null) return null;
         for (ScanTask x : ctx.tasks()) if (x.state() == ScanTask.State.RUNNING && crawlScans.contains(x)) return x;
         return null;
-    }
-
-    /** Show the last page this scan's browser had open, with what the scan is doing now; or the map of locations when none was kept. */
-    private void showLastPage(ScanTask t) {
-        if (t == null) return;
-        LastPage lp = lastPages.get(t);
-        String state = t.state() == ScanTask.State.PAUSED ? "Paused" : t.state() == ScanTask.State.FINISHED ? "Finished" : "Not crawling";
-        if (lp == null) { crawlGraph.showLast(t, null, null, 0, null, null, state, 0); return; }
-        crawlGraph.showLast(t, lp, () -> {
-            try { return javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(lp.jpeg())); }
-            catch (java.io.IOException e) { return null; }
-        }, lp.cssWidth(), lp.url(), lp.title(), state, lp.at());
     }
 
     /** Every tab a task can have, in order: title, component. */
@@ -1604,7 +1587,6 @@ public class DashboardTool implements ToolModule {
         if (t == liveCrawl) opensuite.target.PassiveCrawl.setEnabled(false);
         rerun.remove(t);
         crawlScans.remove(t);
-        lastPages.remove(t);
         // The task's config and its already-saved marker go with it; leaving
         // them held every task (deleted included) for the whole session.
         taskConfigs.remove(t);
@@ -2502,7 +2484,7 @@ public class DashboardTool implements ToolModule {
         } else {
             crawlGraph.clear();
         }
-        showLastPage(t);
+        crawlGraph.notLive(t);
 
         // A scan shows the same row of tabs while it crawls as while it audits,
         // the Live crawl view among them.
@@ -2730,7 +2712,7 @@ public class DashboardTool implements ToolModule {
                     "Scan engine required", JOptionPane.WARNING_MESSAGE);
             return;
         }
-        // Parse every URL, add each host to scope, and collect the seeds.
+        // Parse every URL, add each site (not the whole host: its other ports stay out) to scope, and collect the seeds.
         java.util.List<opensuite.engine.ZapScanner.Seed> seeds = new ArrayList<>();
         for (String raw : urls) {
             String url = raw.trim();
@@ -2750,7 +2732,7 @@ public class DashboardTool implements ToolModule {
             } catch (Exception ignored) {}
             String seedUrl = svc.url() + (pathq.startsWith("/") ? pathq : "/" + pathq);
             if (!ctx.scope().isInScope(svc, pathq)) {
-                ctx.scope().includeHost(svc);
+                ctx.scope().includeSite(svc);
                 ctx.scopeChanged();
             }
             seeds.add(new opensuite.engine.ZapScanner.Seed(svc, seedUrl));

@@ -44,7 +44,7 @@ public final class ScopeUrlRegexTest {
 
         Harness.test("a scheme-less host prefix takes any scheme and port", () -> {
             Scope s = new Scope();
-            s.includeHost(HttpService.parse("https://shop.example:8443/"));
+            Scope.Rule bare = new Scope.Rule(); bare.prefix = "shop.example"; s.include().add(bare);
             Scope.Rule r = s.include().get(0);
             Expect.isTrue(hits(r, "https://shop.example:8443/cart"), "the port it was seen on");
             Expect.isTrue(hits(r, "http://shop.example/"), "plain http");
