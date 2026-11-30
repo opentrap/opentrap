@@ -2,37 +2,26 @@
 
 <img src="icon/wordmark.svg" alt="Open Suite" height="56">
 
-<p><strong>Open Traffic Replay and Analysis Proxy</strong><br>
-A free and open-source alternative to Burp Suite, built on the trusted OWASP ZAP engine.</p>
+<p>A free and open-source alternative to Burp Suite, built on the trusted OWASP ZAP engine.</p>
 
 <p>
-<img src="https://img.shields.io/badge/licence-AGPL--3.0-e5484d?style=flat-square" alt="Licence">
-<img src="https://img.shields.io/badge/Java-17%2B-5b8def?style=flat-square" alt="Java">
-<img src="https://img.shields.io/badge/platform-Linux-9aa7b4?style=flat-square&logo=linux&logoColor=white" alt="Platform">
-<img src="https://img.shields.io/badge/status-active%20development-3fb950?style=flat-square" alt="Status">
-</p>
-
-<p>
-<a href="https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-x86_64.appimage"><img src="https://img.shields.io/badge/Download-AppImage%20for%20Linux-3fb950?style=for-the-badge&logo=linux&logoColor=white" alt="Download the latest AppImage for Linux"></a>
+<a href="https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-x86_64.appimage"><img src="https://img.shields.io/badge/Download-AppImage%20for%20Linux-EC673A?style=for-the-badge&labelColor=414143&logo=linux&logoColor=white" alt="Download the latest AppImage for Linux"></a>
 &nbsp;
-<a href="https://github.com/scottsturrock/open-suite/stargazers"><img src="https://img.shields.io/github/stars/scottsturrock/open-suite?style=for-the-badge&logo=github&logoColor=white&label=Star&color=e5484d" alt="Star on GitHub"></a>
+<a href="https://github.com/scottsturrock/open-suite/releases/latest"><img src="https://img.shields.io/badge/All%20releases-414143?style=for-the-badge&logo=github&logoColor=white" alt="All releases"></a>
 &nbsp;
-<a href="https://github.com/scottsturrock/open-suite/releases/latest"><img src="https://img.shields.io/badge/All%20releases-30363d?style=for-the-badge&logo=github&logoColor=white" alt="All releases"></a>
+<a href="https://github.com/scottsturrock/open-suite/stargazers"><img src="https://img.shields.io/github/stars/scottsturrock/open-suite?style=for-the-badge&logo=github&logoColor=white&label=Star&labelColor=414143&color=EC673A" alt="Star on GitHub"></a>
+&nbsp;
+<a href="LICENSE"><img src="https://img.shields.io/badge/Licence-AGPL--3.0-414143?style=for-the-badge" alt="Licence: GNU AGPL v3.0"></a>
 </p>
-
-<sub><b>Share:</b>
-<a href="https://twitter.com/intent/tweet?text=Open%20Suite%2C%20an%20open-source%20web%20security%20testing%20suite&url=https%3A%2F%2Fgithub.com%2Fscottsturrock%2Fopen-suite">X</a> &middot;
-<a href="https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fgithub.com%2Fscottsturrock%2Fopen-suite">LinkedIn</a> &middot;
-<a href="https://www.reddit.com/submit?url=https%3A%2F%2Fgithub.com%2Fscottsturrock%2Fopen-suite&title=Open%20Suite">Reddit</a> &middot;
-<a href="https://news.ycombinator.com/submitlink?u=https%3A%2F%2Fgithub.com%2Fscottsturrock%2Fopen-suite&t=Open%20Suite">Hacker News</a>
-</sub>
 
 </div>
 
-<p align="center"><b>One command to download and run it:</b></p>
+Download and run it:
 
-```
-wget https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-x86_64.appimage && chmod +x opensuite-x86_64.appimage && ./opensuite-x86_64.appimage
+```sh
+wget https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-x86_64.appimage
+chmod +x opensuite-x86_64.appimage
+./opensuite-x86_64.appimage
 ```
 
 <div align="center">
@@ -120,8 +109,8 @@ contribution is wanted. You do not need permission to improve it.
 - Found a security problem in Open Suite itself? [SECURITY.md](SECURITY.md)
   explains how to report it privately.
 
-If Open Suite is useful to you, star the repository and share it (buttons at the
-top). See [CONTRIBUTING.md](CONTRIBUTING.md) to get started, then open an issue or
+If Open Suite is useful to you, star the repository (button at the top) and
+share it. See [CONTRIBUTING.md](CONTRIBUTING.md) to get started, then open an issue or
 a pull request.
 
 ## Roadmap

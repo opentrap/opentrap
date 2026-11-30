@@ -43,7 +43,6 @@ public final class AboutDialog {
         StringBuilder sb = new StringBuilder();
         sb.append("<html><body style='font-family:Dialog;font-size:12pt;width:380px'>");
         sb.append("<div style='font-size:16pt;font-weight:bold'>Open Suite</div>");
-        sb.append("<div style='color:").append(muted).append("'>Open Traffic Replay and Analysis Proxy</div>");
         sb.append("<p>An open-source web security testing suite built around an intercepting proxy.</p>");
         sb.append("<table cellpadding='1' cellspacing='0'>");
         row(sb, "Build", Main.VERSION);
