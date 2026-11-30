@@ -37,18 +37,23 @@ public final class SiteProgressTest {
             Expect.isTrue(p.several(), "a scan of several sites");
         });
 
-        Harness.test("the summary says where the scan is among its sites", () -> {
+        Harness.test("the summary counts the sites done, which only goes up, and names what is being done", () -> {
             SiteProgress p = new SiteProgress();
             for (String h : new String[] {"a", "b", "c"}) p.add("http://" + h + ".example", null);
             for (String h : new String[] {"a", "b", "c"}) p.set("http://" + h + ".example", SiteProgress.Status.CRAWLING);
-            Expect.equal(p.summary(), "Crawling 3 of 3 sites", "all crawled together");
-            p.set("http://a.example", SiteProgress.Status.FINISHED);
+            Expect.equal(p.summary(), "Crawling 3 sites", "all crawled together");
+            p.set("http://a.example", SiteProgress.Status.WAITING);
+            Expect.equal(p.summary(), "Crawling 3 sites", "one waiting its turn does not change the count");
+            p.set("http://a.example", SiteProgress.Status.AUDITING);
             p.set("http://b.example", SiteProgress.Status.AUDITING);
-            p.set("http://c.example", SiteProgress.Status.CRAWLED);
-            Expect.equal(p.summary(), "Auditing site 2 of 3: b.example", "the site being audited");
+            Expect.equal(p.summary(), "Auditing 2 sites, 0 of 3 done", "audits side by side");
+            p.set("http://a.example", SiteProgress.Status.FINISHED);
+            Expect.equal(p.summary(), "Auditing b.example, 1 of 3 done", "one audit left is named");
             p.set("http://b.example", SiteProgress.Status.FAILED, "refused");
+            p.set("http://c.example", SiteProgress.Status.CRAWLING);
+            Expect.equal(p.summary(), "Crawling c.example, 2 of 3 done", "a failed site is done with too");
             p.set("http://c.example", SiteProgress.Status.SKIPPED);
-            Expect.equal(p.summary(), "3 sites", "all over");
+            Expect.equal(p.summary(), "All 3 sites done", "all over");
         });
 
         Harness.test("a scan of one site has no summary of its own", () -> {

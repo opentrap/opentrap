@@ -112,25 +112,31 @@ public final class SiteProgress {
     }
 
     /**
-     * Where the scan as a whole stands, in a few words, for the task's card:
-     * "Crawling 4 of 6 sites", "Auditing site 2 of 6: host". Empty for a scan
-     * of one site, which the card already describes.
+     * Where the scan as a whole stands, in a few words, for the task's card.
+     * The count is of sites that are over, so it only ever goes up; what is
+     * being done now is named before it: "Crawling 5 sites", then "Auditing 3
+     * sites, 2 of 5 done", then "All 5 sites done". Empty for a
+     * scan of one site, which the card already describes.
      */
     public String summary() {
         if (!several()) return "";
-        int n = sites.size(), over = 0;
-        Site auditing = null;
-        int crawling = 0, at = 0, i = 0;
+        int n = sites.size(), over = 0, auditing = 0, crawling = 0;
+        Site oneAudit = null, oneCrawl = null;
         for (Site s : sites) {
-            i++;
             if (s.status.over()) over++;
-            if (s.status == Status.CRAWLING) crawling++;
-            if (s.status == Status.AUDITING) { auditing = s; at = i; }
+            else if (s.status == Status.AUDITING) { auditing++; oneAudit = s; }
+            else if (s.status == Status.CRAWLING) { crawling++; oneCrawl = s; }
         }
-        if (over == n) return n + " sites";
-        if (auditing != null) return "Auditing site " + at + " of " + n + ": " + auditing.host();
-        if (crawling > 0) return "Crawling " + crawling + " of " + n + " sites" + (over > 0 ? ", " + over + " done" : "");
-        return over + " of " + n + " sites done";
+        if (over == n) return "All " + n + " sites done";
+        String done = over + " of " + n + " done";
+        String now = auditing == 1 ? "Auditing " + oneAudit.host()
+                : auditing > 1 ? "Auditing " + auditing + " sites"
+                : crawling == 1 ? "Crawling " + oneCrawl.host()
+                : crawling > 1 ? "Crawling " + crawling + " sites"
+                : "";
+        // Nothing is over yet and every site is still being crawled: the plain statement.
+        if (over == 0 && auditing == 0) return "Crawling " + n + " sites";
+        return now.isEmpty() ? "Sites: " + done : now + ", " + done;
     }
 
     /**

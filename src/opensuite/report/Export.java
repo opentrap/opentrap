@@ -64,7 +64,33 @@ public final class Export {
                 .append(" &middot; ").append(issues.size()).append(" findings &middot; ")
                 .append("High ").append(high).append(", Medium ").append(med)
                 .append(", Low ").append(low).append(", Information ").append(info).append("</p>\n");
-        for (Issue i : issues) {
+        // Findings at several sites are given site by site, with the list of sites first.
+        java.util.Map<String, List<Issue>> bySite = bySite(issues);
+        boolean grouped = bySite.size() > 1;
+        if (grouped) {
+            b.append("<h2>Sites</h2>\n<table style=\"border-collapse:collapse\">\n<tr><th align=\"left\">Site</th><th>High</th><th>Medium</th><th>Low</th><th>Information</th></tr>\n");
+            int n = 0;
+            for (java.util.Map.Entry<String, List<Issue>> en : bySite.entrySet()) {
+                int h = 0, m = 0, l = 0, f = 0;
+                for (Issue i : en.getValue()) switch (i.severity()) {
+                    case HIGH -> h++; case MEDIUM -> m++; case LOW -> l++; default -> f++;
+                }
+                b.append("<tr><td style=\"padding:2px 24px 2px 0\"><a href=\"#site").append(++n).append("\">").append(Advisory.esc(en.getKey())).append("</a></td>")
+                        .append("<td align=\"center\">").append(h).append("</td><td align=\"center\">").append(m)
+                        .append("</td><td align=\"center\">").append(l).append("</td><td align=\"center\">").append(f).append("</td></tr>\n");
+            }
+            b.append("</table>\n");
+        }
+        List<Issue> ordered = new java.util.ArrayList<>();
+        for (List<Issue> g : bySite.values()) ordered.addAll(g);
+        String siteNow = null;
+        int siteNo = 0;
+        for (Issue i : ordered) {
+            String site = siteOf(i);
+            if (grouped && !site.equals(siteNow)) {
+                siteNow = site;
+                b.append("<hr>\n<h1 id=\"site").append(++siteNo).append("\">").append(Advisory.esc(site)).append("</h1>\n");
+            }
             b.append("<hr>\n<h2>").append(Advisory.esc(i.title())).append("</h2>\n");
             b.append("<p><span class=\"sev ").append(i.severity().label()).append("\">")
                     .append(i.severity().label()).append("</span> &middot; confidence ")
@@ -87,6 +113,18 @@ public final class Export {
         }
         b.append("</body></html>\n");
         return b.toString();
+    }
+
+    /** The site a finding is at, as a report names it: its address without a path. */
+    static String siteOf(Issue i) {
+        return i.service() != null ? i.service().url() : i.host() == null ? "" : i.host();
+    }
+
+    /** The findings site by site, sites in the order they first appear and findings in the order given. */
+    static java.util.Map<String, List<Issue>> bySite(List<Issue> issues) {
+        java.util.Map<String, List<Issue>> out = new java.util.LinkedHashMap<>();
+        for (Issue i : issues) out.computeIfAbsent(siteOf(i), k -> new java.util.ArrayList<>()).add(i);
+        return out;
     }
 
     private static void section(StringBuilder b, String title, String body) {

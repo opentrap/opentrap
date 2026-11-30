@@ -159,8 +159,9 @@ run on it, its findings and its requests, and a paused scan sends nothing at all
 
 Give a scan several sites and it stays one task. Every site is crawled from the
 start and listed in the task's summary with its own status, locations, requests and
-findings; each is then audited in turn. One box narrows every tab to a single site,
-a right-click skips a site, and an address entered twice is scanned once.
+findings, and the sites are audited side by side. One box narrows every tab to a
+single site, a right-click skips a site, an address entered twice is scanned once,
+and the report lists the findings site by site.
 
 ## Highlights
 

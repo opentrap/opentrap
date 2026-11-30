@@ -41,6 +41,22 @@ public final class ExportTest {
     public void run() {
         Harness.suite("export");
 
+        Harness.test("findings at several sites are reported site by site", () -> {
+            Issue a1 = Issue.builder("First at A").high().certain().service(new HttpService("a.example.com", 443, true)).path("/one").build();
+            Issue b1 = Issue.builder("Only at B").high().certain().service(new HttpService("b.example.com", 80, false)).path("/two").build();
+            Issue a2 = Issue.builder("Second at A").high().certain().service(new HttpService("a.example.com", 443, true)).path("/three").build();
+            String html = Export.issuesHtml(List.of(a1, b1, a2));
+            Expect.isTrue(html.contains("<h2>Sites</h2>"), "a list of the sites first");
+            Expect.isTrue(html.contains(">https://a.example.com</h1>") && html.contains(">http://b.example.com</h1>"), "a heading for each site");
+            int first = html.indexOf("First at A"), second = html.indexOf("Second at A"), other = html.indexOf("Only at B");
+            Expect.isTrue(first < second && second < other, "a site's findings are together, sites in the order first seen");
+        });
+
+        Harness.test("findings at one site have no site headings", () -> {
+            String html = Export.issuesHtml(List.of(sample()));
+            Expect.isTrue(!html.contains("<h2>Sites</h2>"), "nothing to group");
+        });
+
         Harness.test("the HTML report includes the finding and escapes markup", () -> {
             String html = Export.issuesHtml(List.of(sample()));
             Expect.isTrue(html.contains("Reflected &lt;XSS&gt;"), "title escaped");

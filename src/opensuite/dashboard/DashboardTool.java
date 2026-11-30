@@ -1246,8 +1246,15 @@ public class DashboardTool implements ToolModule {
     }
 
     private void exportIssuesReport() {
-        opensuite.report.Export.reportDialog(ctx == null ? null : ctx.frame(),
-                ctx == null ? new ArrayList<>() : ctx.issues(), "opensuite-report");
+        // The report is of what the tab lists: this task's findings, at the one site shown if it is narrowed to one.
+        List<Issue> listed = new ArrayList<>();
+        for (int i = 0; i < issuesModel.getRowCount(); i++) { Issue is = issuesModel.issueAt(i); if (is != null) listed.add(is); }
+        String name = "opensuite-report";
+        if (siteFilter != null && selected != null) {
+            opensuite.core.SiteProgress.Site st = selected.sites().get(siteFilter);
+            if (st != null) name += "-" + st.host().replaceAll("[^A-Za-z0-9.-]", "_");
+        }
+        opensuite.report.Export.reportDialog(ctx == null ? null : ctx.frame(), listed, name);
     }
 
     private final javax.swing.table.DefaultTableModel eventModel = new javax.swing.table.DefaultTableModel(
@@ -1330,7 +1337,18 @@ public class DashboardTool implements ToolModule {
         if (eventTable == null) return;
         java.util.List<ScanTask.Event> lines = t == null ? java.util.List.of() : t.events();
         // The same task with the same last line has nothing new to show.
-        String shown = (t == null ? 0 : t.number) + "/" + lines.size() + "/" + (lines.isEmpty() ? 0 : lines.get(lines.size() - 1).at());
+        // Narrowed to one site, the lines are those that name it.
+        String named = null;
+        if (siteFilter != null && t != null) {
+            opensuite.core.SiteProgress.Site st = t.sites().get(siteFilter);
+            if (st != null) named = st.host();
+        }
+        if (named != null) {
+            java.util.List<ScanTask.Event> own = new ArrayList<>();
+            for (ScanTask.Event e : lines) if (e.line().contains(named)) own.add(e);
+            lines = own;
+        }
+        String shown = (t == null ? 0 : t.number) + "/" + named + "/" + lines.size() + "/" + (lines.isEmpty() ? 0 : lines.get(lines.size() - 1).at());
         if (shown.equals(eventsShown)) return;
         eventsShown = shown;
         eventModel.setRowCount(0);
@@ -2652,7 +2670,7 @@ public class DashboardTool implements ToolModule {
             List<LogEntry> latest = new ArrayList<>();
             for (int i = scanLogModel.getRowCount() - 1; i >= 0 && latest.size() < CrawlGraph.HISTORY; i--) {
                 LogEntry en = scanLogModel.at(i);
-                if (en == null || en.request() == null || en.service() == null
+                if (en == null || en.request() == null || en.service() == null || !atShownSite(en.service())
                         || (en.time() != null && en.time().getTime() < t.startedAt())) continue;
                 latest.add(en);
             }
@@ -2662,8 +2680,13 @@ public class DashboardTool implements ToolModule {
                     : !t.sites().summary().isEmpty() ? t.sites().summary()
                     : t.type() == ScanTask.Type.LIVE_ACTIVE ? "Crawling" : t.type() == ScanTask.Type.AUDIT ? "Auditing" : "Running";
             String session = t.session().isEmpty() ? "No login configured" : t.session();
-            crawlGraph.setActivity(stage, session, t.discoveredLocations() + (t.discoveredLocations() == 1 ? " location, " : " locations, ")
-                    + t.requests() + (t.requests() == 1 ? " request" : " requests"), latest, t.sessionHeaders());
+            // Every site's figures, or those of the one site shown.
+            opensuite.core.SiteProgress.Site one = siteFilter == null ? null : t.sites().get(siteFilter);
+            String found = one == null
+                    ? t.discoveredLocations() + (t.discoveredLocations() == 1 ? " location, " : " locations, ")
+                            + t.requests() + (t.requests() == 1 ? " request" : " requests")
+                    : one.host() + ": " + one.status().label() + ", " + one.locations() + (one.locations() == 1 ? " location" : " locations");
+            crawlGraph.setActivity(stage, session, found, latest, t.sessionHeaders());
         } else {
             crawlGraph.clear();
         }

@@ -148,9 +148,10 @@ window in front of the user.
 
 **A scan of several sites is one task.** `ZapScanner.crawlAndAudit` starts the
 engine's crawler on every site at once, sharing the scan's thread setting between
-them, then gives each site its browser crawl and its audit in turn, in the order
-the crawls ended: the engine runs one browser crawl at a time, and audits side by
-side would multiply the load. `core/SiteProgress` holds each site's status for the
+them, then gives each site its browser crawl in turn, in the order the crawls
+ended, because the engine runs one browser crawl at a time. A site's audit starts
+the moment its own crawling is over and runs beside the others' (`Audits`, at most
+`AUDITS_AT_ONCE` together), sharing the thread setting between them. `core/SiteProgress` holds each site's status for the
 task (saved with it), and the dashboard draws the Summary's site list, the card's
 progress line and the site filter from it. A site the user skips is stopped where
 it is; one nothing could be fetched from is marked failed and the rest go on.

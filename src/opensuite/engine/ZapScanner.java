@@ -467,35 +467,26 @@ public final class ZapScanner {
         ScanGate.running(crawlTask.number, null);
         drain("crawl", true, crawlTask);
 
-        // ---- then each site in turn: its browser crawl, and its audit -------
-        // The browser crawl and the audit are the heavy parts, and the engine runs
-        // one browser crawl at a time, so the sites take these in turn, in the
-        // order their crawls ended. Findings for the first site arrive while the
-        // later ones wait.
+        // ---- then the browser crawl, one site at a time, and the audits together ----
+        // The engine runs one browser crawl at a time, so the sites take that in
+        // turn, in the order their crawls ended. A site's audit starts the moment
+        // its own crawling is over and runs beside the others': the scan does not
+        // wait for one site to be audited before it starts on the next.
         final ScanTask auditTask = crawlTask;
-        boolean auditSetUp = false;
-        Map<String, Issue.Severity> seen = new HashMap<>();
-        int doneSeeds = 0;
-        // Throttled proof-of-life for the event log. The active-scan
-        // percentage can sit at 0 for a while as the engine builds its
-        // attack queue, so - like the crawl's "Discovered N locations" - the
-        // audit reports what it has done so far whenever the numbers move, at
-        // most about once every 15s, so a flat bar never reads as hung.
-        long lastProgressLog = 0;
-        int lastLoggedReq = -1, lastLoggedFind = -1;
+        final Audits audits = new Audits(seeds.size(), several, cfg, contextId, auditTask);
         try {
             for (int turn = 0; turn < ready.size(); turn++) {
                 Seed seed = ready.get(turn);
                 String site = seed.service().url();
                 boolean lastCrawl = turn == ready.size() - 1;
                 if (crawlTask.cancelled()) break;
-                if (skipped(sites, site, crawlTask)) { doneSeeds++; continue; }
+                if (skipped(sites, site, crawlTask)) { audits.passed(); continue; }
 
                 // AJAX crawl (headless Chromium) for JavaScript-rendered routes.
                 if (cfg.ajaxSpider()) {
                     sites.set(site, opensuite.core.SiteProgress.Status.CRAWLING, "Browser crawl");
                     ctx.taskChanged(crawlTask);
-                    runAjaxCrawl(seed.url(), contextId, cfg, crawlTask, sites.get(site));
+                    runAjaxCrawl(seed.url(), contextId, cfg, crawlTask, sites.get(site), audits);
                 }
                 drain("crawl", true, crawlTask);
                 checkLoops(site, crawlTask);
@@ -503,7 +494,7 @@ public final class ZapScanner {
                 int kept = totalLocations(seeds);
                 if (kept >= 0) crawlTask.setDiscoveredLocations(kept);
                 if (crawlTask.cancelled()) break;
-                if (skipped(sites, site, crawlTask)) { doneSeeds++; continue; }
+                if (skipped(sites, site, crawlTask)) { audits.passed(); continue; }
                 opensuite.core.SiteProgress.Site mine = sites.get(site);
                 if (several) crawlTask.log("Crawl finished: " + label(seed) + ", "
                         + (mine == null ? 0 : mine.locations()) + " location(s)");
@@ -514,119 +505,23 @@ public final class ZapScanner {
                 }
                 sites.set(site, thenAudit ? opensuite.core.SiteProgress.Status.CRAWLED : opensuite.core.SiteProgress.Status.FINISHED, "");
                 ctx.taskChanged(crawlTask);
-                if (!thenAudit) { doneSeeds++; continue; }
-
-                // ---- audit: the same task goes on to audit what it crawled -------
-                // One job is one task, as in the reference: the card that said it was
-                // crawling now says it is auditing and carries the issue counts.
-                if (!auditSetUp) {
-                    auditSetUp = true;
-                    auditTask.setType(ScanTask.Type.AUDIT);
-                    try {
-                        int rules = 0;
-                        for (JsonValue s : api.activeScanners())
-                            if ("true".equals(ZapApi.str(s, "enabled"))) rules++;
-                        auditTask.setAuditItemsTotal(rules);
-                    } catch (Exception ignore) { /* leave at 0 if ZAP cannot report it */ }
-                    // Apply the tier's audit settings once before starting.
-                    try {
-                        api.setAllAttackStrength(cfg.attackStrength());
-                        api.setAllAlertThreshold(cfg.alertThreshold());
-                        api.setInjectableParams(cfg.injectableMask());
-                        api.setInjectableRpc(cfg.rpcMask());
-                        api.setActiveDelayMs(cfg.delayMs());
-                        api.setActiveMaxScanDuration(cfg.scanDurationMin());
-                    } catch (Exception ignore) { /* use the engine defaults */ }
-                    auditTask.log("Auditing with the ZAP active rules (" + cfg.name()
-                            + ": strength " + cfg.attackStrength() + ", threshold " + cfg.alertThreshold() + ")...");
-                    ctx.taskChanged(auditTask);
-                }
-                // The audit is bound to the scope context: only what the crawl
-                // found inside it is attacked. Nothing crawled for this seed, or
-                // a seed the scope no longer covers, is skipped with a note
-                // rather than driving the loop with an id the engine rejected.
-                String started;
-                try {
-                    started = api.ascanScan(seed.url(), contextId);
-                } catch (Exception e) {
-                    auditTask.log("Nothing to audit for " + label(seed) + ": " + e.getMessage());
-                    sites.set(site, opensuite.core.SiteProgress.Status.FINISHED, "Nothing to audit");
-                    ctx.taskChanged(auditTask);
-                    doneSeeds++;
-                    continue;
-                }
-                final String aid = started;
-                if (aid == null || aid.isBlank()) {
-                    auditTask.log("Nothing to audit for " + label(seed)
-                            + (crawlTask.discoveredLocations() <= 0 ? " (no crawlable content found)" : ""));
-                    sites.set(site, opensuite.core.SiteProgress.Status.FINISHED, "Nothing to audit");
-                    doneSeeds++;
-                    continue;
-                }
-                sites.set(site, opensuite.core.SiteProgress.Status.AUDITING, "");
-                if (several) auditTask.log("Auditing " + label(seed));
-                RuleFeed rules = new RuleFeed(api, aid, auditTask.rules());
-                rules.pull();   // at once: the add-on listens to the scan from its first request or from this
-                ScanGate.running(auditTask.number, "A" + aid);
-                boolean auditPaused = false, left = false;
-                while (true) {
-                    if (auditTask.cancelled()) { stopQuietly(() -> api.ascanStop(aid)); break; }
-                    opensuite.core.SiteProgress.Site now = sites.get(site);
-                    if (now != null && now.skipAsked()) { stopQuietly(() -> api.ascanStop(aid)); left = true; break; }
-                    if (auditTask.state() == ScanTask.State.PAUSED) {
-                        if (!auditPaused) {
-                            ScanGate.hold(api, auditTask.number, List.of(seed.service().url()));   // a pause sends nothing more
-                            stopQuietly(() -> api.ascanPause(aid));
-                            auditPaused = true;
-                        }
-                        Thread.sleep(500);
-                        continue;
-                    }
-                    if (auditPaused) { stopQuietly(() -> api.ascanResume(aid)); ScanGate.release(api, auditTask.number); auditPaused = false; }
-                    int st = api.ascanStatus(aid);
-                    // Overall progress blends finished seeds with the current one.
-                    auditTask.setItemsTotal(100);
-                    auditTask.setItemsDone(Math.min(100, (doneSeeds * 100 + Math.max(0, st)) / seeds.size()));
-                    rules.pull();
-                    pullAlerts(seed.service().url(), auditTask, seen);
-                    drain("audit", false, auditTask);
-                    long nowMs = System.currentTimeMillis();
-                    int req = auditTask.requests();
-                    // De-duplicated findings this task raised, not the raw alert count.
-                    String asrc = "Scan " + auditTask.number;
-                    int finds = 0;
-                    for (Issue is : ctx.issues()) if (is.foundBy(asrc)) finds++;
-                    if (nowMs - lastProgressLog >= 15000 && (req != lastLoggedReq || finds != lastLoggedFind)) {
-                        auditTask.log("Auditing " + label(seed) + ": "
-                                + req + " request(s), " + finds + " finding(s) so far");
-                        lastProgressLog = nowMs;
-                        lastLoggedReq = req;
-                        lastLoggedFind = finds;
-                    }
-                    ctx.taskChanged(auditTask);
-                    if (st >= 100) break;
-                    Thread.sleep(2000);
-                }
-                ScanGate.running(auditTask.number, null);
-                rules.pull();
-                pullAlerts(seed.service().url(), auditTask, seen, true);
-                drain("audit", false, auditTask);
-                doneSeeds++;
-                if (left) {
-                    auditTask.log("Skipped the rest of " + label(seed) + ", as asked");
-                    sites.set(site, opensuite.core.SiteProgress.Status.SKIPPED, "Skipped during its audit");
-                } else if (!auditTask.cancelled()) {
-                    sites.set(site, opensuite.core.SiteProgress.Status.FINISHED, "");
-                    if (several) auditTask.log("Audit finished: " + label(seed));
-                }
-                ctx.taskChanged(auditTask);
+                if (!thenAudit) { audits.passed(); continue; }
+                audits.add(seed);
+                audits.poll();
+            }
+            // Every crawl is over: the audits still running are seen through.
+            while (audits.busy()) {
+                if (!audits.poll()) break;
+                Thread.sleep(auditTask.state() == ScanTask.State.PAUSED ? 500 : 2000);
             }
             if (ready.isEmpty() && !crawlTask.cancelled()) {
                 // No site could be crawled: the reasons are in the log, one a site.
                 crawlTask.log("Crawl finished: " + crawlTask.requests() + " request(s)");
             }
-            if (crawlTask.cancelled()) crawlTask.log(auditSetUp ? "Audit stopped" : "Crawl stopped");
-            else if (thenAudit && auditSetUp) {
+            if (crawlTask.cancelled()) {
+                audits.stopAll();
+                crawlTask.log(audits.setUp ? "Audit stopped" : "Crawl stopped");
+            } else if (thenAudit && audits.setUp) {
                 // The findings as the task lists them, not every alert the engine raised for them.
                 String src = "Scan " + auditTask.number;
                 int finds = 0;
@@ -634,10 +529,217 @@ public final class ZapScanner {
                 auditTask.log("Audit finished: " + finds + " finding(s)");
             }
         } finally {
+            audits.stopAll();
             sites.stopRest();
-            auditTask.setItemsTotal(Math.max(auditTask.itemsTotal(), 0));
             auditTask.setState(ScanTask.State.FINISHED);
             ctx.taskChanged(auditTask);
+        }
+    }
+
+    /** The most sites audited at the same moment. Others wait for one to end. */
+    static final int AUDITS_AT_ONCE = 6;
+
+    /** One site's audit as the engine runs it. */
+    private static final class Audit {
+        final Seed seed;
+        final String aid;
+        final RuleFeed rules;
+        boolean paused, over;
+        int status;
+        Audit(Seed seed, String aid, RuleFeed rules) { this.seed = seed; this.aid = aid; this.rules = rules; }
+    }
+
+    /**
+     * The audits of one scan, run side by side. A site is added when its crawl
+     * is over; {@link #poll} is called every second or two for as long as any
+     * is running, from the loop that is crawling other sites or from the one
+     * that waits for the audits to end.
+     */
+    private final class Audits {
+        private final int total;
+        private final boolean several;
+        private final ScanConfig cfg;
+        private final String contextId;
+        private final ScanTask task;
+        private final opensuite.core.SiteProgress sites;
+        private final java.util.List<Audit> running = new ArrayList<>();
+        private final java.util.ArrayDeque<Seed> waiting = new java.util.ArrayDeque<>();
+        private final Map<String, Issue.Severity> seen = new HashMap<>();
+        boolean setUp;
+        private int done;            // sites with nothing more to audit: audited, skipped, failed, or never to be
+        private boolean held;
+        // Throttled proof-of-life for the event log. The active-scan
+        // percentage can sit at 0 for a while as the engine builds its
+        // attack queue, so - like the crawl's "Discovered N locations" - the
+        // audit reports what it has done so far whenever the numbers move, at
+        // most about once every 15s, so a flat bar never reads as hung.
+        private long lastProgressLog;
+        private int lastLoggedReq = -1, lastLoggedFind = -1;
+
+        Audits(int total, boolean several, ScanConfig cfg, String contextId, ScanTask task) {
+            this.total = Math.max(1, total);
+            this.several = several;
+            this.cfg = cfg;
+            this.contextId = contextId;
+            this.task = task;
+            this.sites = task.sites();
+        }
+
+        boolean busy() { return !running.isEmpty() || !waiting.isEmpty(); }
+
+        /** A site that will not be audited: it still counts towards the whole. */
+        void passed() { done++; }
+
+        /** Queue a site's audit. It starts at the next poll if fewer than the most allowed are running. */
+        void add(Seed seed) { waiting.add(seed); }
+
+        private void setUp() {
+            if (setUp) return;
+            setUp = true;
+            // One job is one task, as in the reference: the card that said it was
+            // crawling now says it is auditing and carries the issue counts.
+            task.setType(ScanTask.Type.AUDIT);
+            try {
+                int rules = 0;
+                for (JsonValue s : api.activeScanners())
+                    if ("true".equals(ZapApi.str(s, "enabled"))) rules++;
+                task.setAuditItemsTotal(rules);
+            } catch (Exception ignore) { /* leave at 0 if ZAP cannot report it */ }
+            // Apply the tier's audit settings once before starting.
+            try {
+                api.setAllAttackStrength(cfg.attackStrength());
+                api.setAllAlertThreshold(cfg.alertThreshold());
+                api.setInjectableParams(cfg.injectableMask());
+                api.setInjectableRpc(cfg.rpcMask());
+                api.setActiveDelayMs(cfg.delayMs());
+                api.setActiveMaxScanDuration(cfg.scanDurationMin());
+                // The thread setting is the scan's: sites audited together share it.
+                if (several && crawlThreads > 0)
+                    api.setActiveThreadPerHost(Math.max(2, crawlThreads / Math.min(total, AUDITS_AT_ONCE)));
+            } catch (Exception ignore) { /* use the engine defaults */ }
+            task.log("Auditing with the ZAP active rules (" + cfg.name()
+                    + ": strength " + cfg.attackStrength() + ", threshold " + cfg.alertThreshold() + ")...");
+            ctx.taskChanged(task);
+        }
+
+        private void start(Seed seed) {
+            String site = seed.service().url();
+            if (skipped(sites, site, task)) { done++; return; }
+            setUp();
+            // The audit is bound to the scope context: only what the crawl
+            // found inside it is attacked. Nothing crawled for this seed, or
+            // a seed the scope no longer covers, is skipped with a note
+            // rather than driving the loop with an id the engine rejected.
+            String aid;
+            try {
+                aid = api.ascanScan(seed.url(), contextId);
+            } catch (Exception e) {
+                task.log("Nothing to audit for " + label(seed) + ": " + e.getMessage());
+                sites.set(site, opensuite.core.SiteProgress.Status.FINISHED, "Nothing to audit");
+                done++;
+                return;
+            }
+            if (aid == null || aid.isBlank()) {
+                task.log("Nothing to audit for " + label(seed)
+                        + (task.discoveredLocations() <= 0 ? " (no crawlable content found)" : ""));
+                sites.set(site, opensuite.core.SiteProgress.Status.FINISHED, "Nothing to audit");
+                done++;
+                return;
+            }
+            sites.set(site, opensuite.core.SiteProgress.Status.AUDITING, "");
+            if (several) task.log("Auditing " + label(seed));
+            Audit a = new Audit(seed, aid, new RuleFeed(api, aid, task.rules()));
+            a.rules.pull();   // at once: the add-on listens to the scan from its first request or from this
+            running.add(a);
+            mark();
+        }
+
+        /** One audit can be held by itself. Several are held by their sites. */
+        private void mark() {
+            ScanGate.running(task.number, running.size() == 1 ? "A" + running.get(0).aid : null);
+        }
+
+        /** Stop whatever is still running: the task was deleted, or the scan is ending. */
+        void stopAll() {
+            for (Audit a : running) { final String id = a.aid; stopQuietly(() -> api.ascanStop(id)); }
+            running.clear();
+            waiting.clear();
+            if (held) { ScanGate.release(api, task.number); held = false; }
+            ScanGate.running(task.number, null);
+        }
+
+        /**
+         * Look at every running audit once: follow a pause or a skip, take its
+         * new findings and requests, and close it when it is done. Starts the
+         * audits that were waiting for room. False when the task was deleted.
+         */
+        boolean poll() throws Exception {
+            if (task.cancelled()) { stopAll(); return false; }
+            if (task.state() == ScanTask.State.PAUSED) {
+                if (!held && !running.isEmpty()) {
+                    java.util.List<String> at = new ArrayList<>();
+                    for (Audit a : running) at.add(a.seed.service().url());
+                    ScanGate.hold(api, task.number, at);   // a pause sends nothing more
+                    for (Audit a : running) { final String id = a.aid; stopQuietly(() -> api.ascanPause(id)); }
+                    held = true;
+                }
+                return true;
+            }
+            if (held) {
+                for (Audit a : running) { final String id = a.aid; stopQuietly(() -> api.ascanResume(id)); }
+                ScanGate.release(api, task.number);
+                held = false;
+            }
+            while (!waiting.isEmpty() && running.size() < AUDITS_AT_ONCE) start(waiting.poll());
+            if (running.isEmpty()) { progress(); return true; }
+
+            for (Audit a : new ArrayList<>(running)) {
+                final String id = a.aid;
+                String site = a.seed.service().url();
+                opensuite.core.SiteProgress.Site own = sites.get(site);
+                boolean left = own != null && own.skipAsked();
+                if (left) stopQuietly(() -> api.ascanStop(id));
+                else a.status = api.ascanStatus(id);
+                a.rules.pull();
+                pullAlerts(site, task, seen, left || a.status >= 100);
+                if (!left && a.status < 100) continue;
+                running.remove(a);
+                done++;
+                if (left) {
+                    task.log("Skipped the rest of " + label(a.seed) + ", as asked");
+                    sites.set(site, opensuite.core.SiteProgress.Status.SKIPPED, "Skipped during its audit");
+                } else {
+                    sites.set(site, opensuite.core.SiteProgress.Status.FINISHED, "");
+                    if (several) task.log("Audit finished: " + label(a.seed));
+                }
+                mark();
+            }
+            drain("audit", false, task);
+            progress();
+            long nowMs = System.currentTimeMillis();
+            int req = task.requests();
+            // De-duplicated findings this task raised, not the raw alert count.
+            String asrc = "Scan " + task.number;
+            int finds = 0;
+            for (Issue is : ctx.issues()) if (is.foundBy(asrc)) finds++;
+            if (!running.isEmpty() && nowMs - lastProgressLog >= 15000 && (req != lastLoggedReq || finds != lastLoggedFind)) {
+                String what = running.size() == 1 ? label(running.get(0).seed) : running.size() + " sites";
+                task.log("Auditing " + what + ": " + req + " request(s), " + finds + " finding(s) so far");
+                lastProgressLog = nowMs;
+                lastLoggedReq = req;
+                lastLoggedFind = finds;
+            }
+            ctx.taskChanged(task);
+            return true;
+        }
+
+        /** The whole scan's progress: the sites done, and how far those being audited have got. */
+        private void progress() {
+            if (!setUp) return;
+            long sum = (long) done * 100;
+            for (Audit a : running) sum += Math.max(0, Math.min(100, a.status));
+            task.setItemsTotal(100);
+            task.setItemsDone((int) Math.min(100, sum / total));
         }
     }
 
@@ -707,7 +809,7 @@ public final class ZapScanner {
      * JavaScript-rendered links and routes are discovered and fed to the audit.
      * Bounded by a time budget; absence of the add-on or a browser is not fatal.
      */
-    private void runAjaxCrawl(String seedUrl, String contextId, ScanConfig cfg, ScanTask crawlTask, opensuite.core.SiteProgress.Site own) {
+    private void runAjaxCrawl(String seedUrl, String contextId, ScanConfig cfg, ScanTask crawlTask, opensuite.core.SiteProgress.Site own, Audits audits) {
         // The engine's browser follows the same sandbox setting as Open Suite's
         // own. Where the system refuses the sandbox and the setting is off, the
         // browser cannot start: say so, rather than crawl nothing in silence.
@@ -751,6 +853,8 @@ public final class ZapScanner {
                 // A deleted task stops the AJAX spider (the finally block below), and so does a site the user skips.
                 if (crawlTask.cancelled()) break;
                 if (own != null && own.skipAsked()) break;
+                // Other sites' audits go on while this one is crawled.
+                if (audits != null && !audits.poll()) break;
                 drain("crawl", true, crawlTask);
                 checkLoops(baseurl, crawlTask);
                 int loc = locations(baseurl);
