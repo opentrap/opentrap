@@ -30,6 +30,11 @@ public final class StorePanel extends JPanel {
     public StorePanel() {
         super(new BorderLayout());
         setOpaque(false);
+        // What is marked as installed is what the engine really carries.
+        try {
+            opensuite.engine.ZapEngine engine = opensuite.engine.ZapEngine.shared();
+            if (engine != null) installed.addAll(engine.addons());
+        } catch (RuntimeException ignore) { /* no engine: nothing is installed */ }
 
         // ---- left: search + name list ----
         JTextField search = Ui.field("");
@@ -140,7 +145,7 @@ public final class StorePanel extends JPanel {
                 "Ratings are collected on the add-on's marketplace page.", "Submit rating", JOptionPane.INFORMATION_MESSAGE));
         boolean isInstalled = installed.contains(x.id());
         JButton install = Ui.primaryButton(isInstalled ? "Installed" : "Install",
-                "open the add-on's marketplace page, where the engine's add-on manager installs it");
+                isInstalled ? "the engine carries this add-on" : "open the add-on's page; installing from inside the suite is not built yet");
         install.setEnabled(!isInstalled);
         install.addActionListener(e -> install(x, install));
         actions.add(rate);
@@ -225,14 +230,9 @@ public final class StorePanel extends JPanel {
         } catch (Exception ignore) {
             // fall through to the message
         }
-        installed.add(x.id());
-        button.setText("Installed");
-        button.setEnabled(false);
-        model.fireTableDataChanged();
-        JOptionPane.showMessageDialog(this,
-                "The engine's add-on manager installs marketplace add-ons.\n"
-              + "Opened the page for \"" + x.name() + "\"; install it from there, then restart the engine.",
-                "Install " + x.name(), JOptionPane.INFORMATION_MESSAGE);
+        // Nothing was installed, so nothing is marked as installed: the add-on's
+        // page is opened, and the feature says of itself that it is not built yet.
+        opensuite.ui.Unbuilt.EXT_STORE.showDialog(this);
     }
 
     // ---- small layout helpers ----

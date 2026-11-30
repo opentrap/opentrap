@@ -15,6 +15,7 @@ public final class RunTests {
         new opensuite.core.ParameterParsingTest().run();
         new opensuite.core.HttpModeTest().run();
         new opensuite.core.UpstreamProxyTest().run();
+        new opensuite.core.ScanTaskEventsTest().run();
         new opensuite.core.ScopeDisplayTest().run();
         new opensuite.core.ScopePrefixTest().run();
         new opensuite.core.ScopeUrlRegexTest().run();

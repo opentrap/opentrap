@@ -32,6 +32,7 @@ public class ScanTask {
     private volatile long startedAt = System.currentTimeMillis();
     private volatile byte[] lastShot;   // latest rendered-page screenshot (crawl tasks)
     private final List<String> log = new CopyOnWriteArrayList<>();
+    private final List<Long> logAt = new CopyOnWriteArrayList<>();   // when each line was logged, in step with log
 
     public ScanTask(Type type, String title, String configuration) {
         this.number = SEQ.incrementAndGet();
@@ -61,14 +62,20 @@ public class ScanTask {
                            int high, int medium, int low, int info,
                            int requests, int itemsTotal, int itemsDone,
                            int discoveredLocations, int auditItemsTotal,
-                           long startedAt, byte[] lastShot, List<String> log)
+                           long startedAt, byte[] lastShot, List<String> log, long[] logAt)
             implements java.io.Serializable {}
 
     public Snapshot snapshot() {
         return new Snapshot(number, type, title, configuration, scope,
                 high.get(), medium.get(), low.get(), info.get(),
                 requests, itemsTotal, itemsDone, discoveredLocations, auditItemsTotal,
-                startedAt, lastShot, logLines());
+                startedAt, lastShot, logLines(), logTimes());
+    }
+
+    private synchronized long[] logTimes() {
+        long[] at = new long[logAt.size()];
+        for (int i = 0; i < at.length; i++) at[i] = logAt.get(i);
+        return at;
     }
 
     public static ScanTask fromSnapshot(Snapshot s) {
@@ -83,7 +90,15 @@ public class ScanTask {
         t.auditItemsTotal = s.auditItemsTotal();
         t.startedAt = s.startedAt();
         t.lastShot = s.lastShot();
-        if (s.log() != null) t.log.addAll(s.log());
+        if (s.log() != null) {
+            // A project saved before lines carried their own times has none: those lines take the task's start.
+            long[] at = s.logAt();
+            boolean timed = at != null && at.length == s.log().size();
+            for (int i = 0; i < s.log().size(); i++) {
+                t.log.add(s.log().get(i));
+                t.logAt.add(timed ? at[i] : s.startedAt());
+            }
+        }
         setCounter(s.number());
         return t;
     }
@@ -148,11 +163,21 @@ public class ScanTask {
         return itemsTotal <= 0 ? 0 : Math.min(1.0, (double) itemsDone / itemsTotal);
     }
 
-    public void log(String line) {
+    public synchronized void log(String line) {
         log.add(line);
-        if (log.size() > 500) log.remove(0);
+        logAt.add(System.currentTimeMillis());
+        if (log.size() > 500) { log.remove(0); logAt.remove(0); }
     }
     public List<String> logLines() { return new ArrayList<>(log); }
+
+    /** One line of the task's log with the time it was logged. */
+    public record Event(long at, String line) {}
+
+    public synchronized List<Event> events() {
+        List<Event> out = new ArrayList<>(log.size());
+        for (int i = 0; i < log.size(); i++) out.add(new Event(i < logAt.size() ? logAt.get(i) : startedAt, log.get(i)));
+        return out;
+    }
 
     public String stateLabel() {
         return switch (state) { case RUNNING -> "Running"; case PAUSED -> "Paused"; case FINISHED -> "Finished"; };

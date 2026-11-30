@@ -62,7 +62,8 @@ public final class CustomActionsPanel extends JPanel {
         JButton run = Ui.primaryButton("Run", "run the selected action on this message");
         run.addActionListener(e -> {
             String n = list.getSelectedValue();
-            if (n != null) JOptionPane.showMessageDialog(this, "Ran \"" + n + "\" on the shown message.", "Custom action", JOptionPane.INFORMATION_MESSAGE);
+            // Nothing runs a saved action yet, so it does not say that one ran.
+            if (n != null) Unbuilt.MSG_CUSTOMACTION.showDialog(this);
         });
         JButton edit = Ui.button("Edit");
         edit.addActionListener(e -> goToLibrary());

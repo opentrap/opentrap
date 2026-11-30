@@ -1159,12 +1159,14 @@ public class DashboardTool implements ToolModule {
         chips.setOpaque(false);
         chips.add(new JLabel(opensuite.ui.Glyphs.funnel(16, Theme.ICON)));
         chips.add(Ui.label("Filter"));
+        java.util.Map<String, JToggleButton> kinds = new java.util.LinkedHashMap<>();
         for (String t : new String[]{"Critical", "Error", "Info", "Debug"}) {
             JToggleButton b = new JToggleButton(t, !t.equals("Debug"));
             b.setFont(Ui.BOLD);
             b.setFocusable(false);
             b.setMargin(new Insets(2, 10, 2, 10));
             chips.add(b);
+            kinds.put(t, b);
         }
         JTextField search = Ui.searchField(14);
         eventTable = new JTable(eventModel);
@@ -1173,11 +1175,25 @@ public class DashboardTool implements ToolModule {
         lightHeader(eventTable);
         javax.swing.table.TableRowSorter<javax.swing.table.DefaultTableModel> sorter = new javax.swing.table.TableRowSorter<>(eventModel);
         eventTable.setRowSorter(sorter);
+        // A row shows when its type's button is pressed in and it holds the searched text.
+        Runnable go = () -> {
+            String q = search.getText().strip().toLowerCase(java.util.Locale.ROOT);
+            sorter.setRowFilter(new RowFilter<javax.swing.table.DefaultTableModel, Integer>() {
+                @Override public boolean include(Entry<? extends javax.swing.table.DefaultTableModel, ? extends Integer> row) {
+                    JToggleButton kind = kinds.get(String.valueOf(row.getValue(1)));
+                    if (kind != null && !kind.isSelected()) return false;
+                    if (q.isEmpty()) return true;
+                    for (int c = 0; c < row.getValueCount(); c++)
+                        if (String.valueOf(row.getValue(c)).toLowerCase(java.util.Locale.ROOT).contains(q)) return true;
+                    return false;
+                }
+            });
+        };
+        for (JToggleButton kind : kinds.values()) kind.addActionListener(e -> go.run());
         search.getDocument().addDocumentListener(new DocumentListener() {
-            private void go() { String q = search.getText().strip(); sorter.setRowFilter(q.isEmpty() ? null : RowFilter.regexFilter("(?i)" + java.util.regex.Pattern.quote(q))); }
-            @Override public void insertUpdate(DocumentEvent e) { go(); }
-            @Override public void removeUpdate(DocumentEvent e) { go(); }
-            @Override public void changedUpdate(DocumentEvent e) { go(); }
+            @Override public void insertUpdate(DocumentEvent e) { go.run(); }
+            @Override public void removeUpdate(DocumentEvent e) { go.run(); }
+            @Override public void changedUpdate(DocumentEvent e) { go.run(); }
         });
         JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
         right.setOpaque(false);
@@ -1207,12 +1223,23 @@ public class DashboardTool implements ToolModule {
     /** Refill the event table from the task's log lines. */
     private void refreshEventTable(ScanTask t) {
         if (eventTable == null) return;
-        java.util.List<String> lines = t == null ? java.util.List.of() : t.logLines();
-        if (eventModel.getRowCount() == lines.size()) return;
+        java.util.List<ScanTask.Event> lines = t == null ? java.util.List.of() : t.events();
+        // The same task with the same last line has nothing new to show.
+        String shown = (t == null ? 0 : t.number) + "/" + lines.size() + "/" + (lines.isEmpty() ? 0 : lines.get(lines.size() - 1).at());
+        if (shown.equals(eventsShown)) return;
+        eventsShown = shown;
         eventModel.setRowCount(0);
-        String when = new java.text.SimpleDateFormat("HH:mm:ss d MMM yyyy").format(new java.util.Date(t == null ? 0 : t.startedAt()));
-        for (String line : lines) eventModel.addRow(new Object[]{when, "Info", t == null ? "" : "Task " + t.number, line});
+        java.text.SimpleDateFormat when = new java.text.SimpleDateFormat("HH:mm:ss d MMM yyyy");
+        for (ScanTask.Event e : lines) {
+            eventModel.addRow(new Object[]{when.format(new java.util.Date(e.at())), eventType(e.line()), "Task " + t.number, e.line()});
+        }
         eventCards.show(eventArea, lines.isEmpty() ? "empty" : "table");
+    }
+    private String eventsShown = "";
+
+    /** A line that reports something going wrong is an error; every other line is information. */
+    static String eventType(String line) {
+        return java.util.regex.Pattern.compile("(?i)\\b(error|failed|could not|was not accepted)\\b").matcher(line).find() ? "Error" : "Info";
     }
 
     /** A chronological log of findings as they were detected. */

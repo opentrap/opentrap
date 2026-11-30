@@ -168,6 +168,22 @@ public final class ZapEngine {
 
     public boolean available() { return jar != null || bundled; }
 
+    /**
+     * The identifiers of the add-ons this engine carries, read from the names
+     * of the files in its add-on folder ("ascanrules-release-78.zap" is
+     * ascanrules). Empty when the engine has not been unpacked yet.
+     */
+    public java.util.Set<String> addons() {
+        java.util.Set<String> ids = new java.util.TreeSet<>();
+        Path dir = jar != null ? Path.of(jar).resolveSibling("plugin") : extractDir().resolve("plugin");
+        if (!Files.isDirectory(dir)) return ids;
+        try (var s = Files.list(dir)) {
+            s.map(p -> p.getFileName().toString()).filter(n -> n.endsWith(".zap") && n.indexOf('-') > 0)
+                    .forEach(n -> ids.add(n.substring(0, n.indexOf('-'))));
+        } catch (IOException ignore) { /* none to report */ }
+        return ids;
+    }
+
     /** Every process the engine has started, its browsers among them. None for an engine that was not started here. */
     public java.util.List<ProcessHandle> descendants() {
         Process p = proc;
