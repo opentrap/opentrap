@@ -62,14 +62,14 @@ public class ScanTask {
                            int high, int medium, int low, int info,
                            int requests, int itemsTotal, int itemsDone,
                            int discoveredLocations, int auditItemsTotal,
-                           long startedAt, byte[] lastShot, List<String> log, long[] logAt, String rules)
+                           long startedAt, byte[] lastShot, List<String> log, long[] logAt, String rules, String sites)
             implements java.io.Serializable {}
 
     public Snapshot snapshot() {
         return new Snapshot(number, type, title, configuration, scope,
                 high.get(), medium.get(), low.get(), info.get(),
                 requests, itemsTotal, itemsDone, discoveredLocations, auditItemsTotal,
-                startedAt, lastShot, logLines(), logTimes(), rules.save());
+                startedAt, lastShot, logLines(), logTimes(), rules.save(), sites.save());
     }
 
     private synchronized long[] logTimes() {
@@ -99,6 +99,7 @@ public class ScanTask {
                 t.logAt.add(timed ? at[i] : s.startedAt());
             }
         }
+        t.sites.load(s.sites());   // absent from a project saved before a scan kept its sites
         t.rules.load(s.rules());   // absent from a project saved before audits kept this
         setCounter(s.number());
         return t;
@@ -237,6 +238,9 @@ public class ScanTask {
     private volatile String waiting = "";
 
     /** Why a running scan is sending nothing just now, in a few words; empty when it is not held up. */
+    private final SiteProgress sites = new SiteProgress();
+    /** The sites this scan covers and how far each has got; empty for a task that is not a scan of sites. */
+    public SiteProgress sites() { return sites; }
     private final RuleProgress rules = new RuleProgress();
 
     /** Which rules the audit has started on which addresses; empty for a task that is not an audit. */

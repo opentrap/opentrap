@@ -52,6 +52,7 @@ public final class RunTests {
         new opensuite.engine.ScanGateTest().run();
         new opensuite.engine.LoopCheckTest().run();
         new opensuite.core.MemoryUseTest().run();
+        new opensuite.core.SiteProgressTest().run();
         new opensuite.engine.AlertFeedTest().run();
         new opensuite.engine.RuleProgressTest().run();
         new opensuite.core.FreezeWatchTest().run();

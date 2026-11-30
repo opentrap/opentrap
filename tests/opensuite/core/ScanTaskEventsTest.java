@@ -41,7 +41,7 @@ public final class ScanTaskEventsTest {
             ScanTask.Snapshot s = t.snapshot();
             ScanTask.Snapshot old = new ScanTask.Snapshot(s.number(), s.type(), s.title(), s.configuration(), s.scope(),
                     s.high(), s.medium(), s.low(), s.info(), s.requests(), s.itemsTotal(), s.itemsDone(),
-                    s.discoveredLocations(), s.auditItemsTotal(), 12345L, s.lastShot(), s.log(), null, null);
+                    s.discoveredLocations(), s.auditItemsTotal(), 12345L, s.lastShot(), s.log(), null, null, null);
             Expect.equal(ScanTask.fromSnapshot(old).events().get(0).at(), 12345L, "the task's start");
         });
 

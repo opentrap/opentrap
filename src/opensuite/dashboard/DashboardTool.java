@@ -91,6 +91,20 @@ public class DashboardTool implements ToolModule {
     private ScanTask detachedTask;
     private final CrawlGraph crawlGraph = new CrawlGraph();
     private final AuditItemsModel auditItemsModel = new AuditItemsModel();
+    // A scan of several sites: its sites, each with its own progress, and the one site the tabs are narrowed to.
+    private final SitesModel sitesModel = new SitesModel();
+    private JPanel sitesCard;
+    private JTable sitesTable;
+    private JScrollPane sitesScroll;
+    private final JComboBox<String> siteBox = Ui.combo(new String[] {ALL_SITES});
+    private static final String ALL_SITES = "All sites";
+    private String siteFilter;                 // the site shown alone ("http://host:port"), or null for every site
+    private ScanTask siteBoxFor;
+    private int siteBoxCount = -1;
+    private boolean siteBoxFilling;
+    private javax.swing.table.TableRowSorter<AuditItemsModel> auditItemsSorter;
+    private javax.swing.table.TableRowSorter<ScanLogModel> taskLogSorter;
+    private String auditItemsSearch = "";
     private JTable auditItemsTable;
     private MessageEditor auditBaseRequest;
     private final java.util.Map<ScanTask, LiveTaskDialog.Result> liveTaskSettings = new IdentityHashMap<>();
@@ -409,7 +423,9 @@ public class DashboardTool implements ToolModule {
         rightHeader.setIconTextGap(21 + Ui.fontGrowth() / 2);
         rightHeader.setBorder(Ui.pad(2, 0, 0, 0));
 
-        JPanel headerControls = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        // One row, centred on one line: the box that narrows a scan to one site is taller than the marks beside it.
+        JPanel headerControls = new JPanel();
+        headerControls.setLayout(new BoxLayout(headerControls, BoxLayout.X_AXIS));
         headerControls.setOpaque(false);
         playPauseBtn = new HeaderIconButton("pause", 17, "Pause or resume the selected task", () -> {
             if (selected != null && selected.state() != ScanTask.State.FINISHED) {
@@ -420,6 +436,19 @@ public class DashboardTool implements ToolModule {
                 if (ctx != null) ctx.taskChanged(selected);
             }
         });
+        siteBox.setToolTipText(Ui.tip("Show one site of this scan alone in every tab"));
+        siteBox.setVisible(false);
+        siteBox.setMaximumSize(new Dimension(Ui.em(190), siteBox.getPreferredSize().height));
+        siteBox.addActionListener(e -> {
+            if (siteBoxFilling) return;
+            Object pick = siteBox.getSelectedItem();
+            String site = null;
+            if (pick != null && !ALL_SITES.equals(pick) && selected != null)
+                for (opensuite.core.SiteProgress.Site st : selected.sites().all()) if (st.host().equals(pick)) site = st.site();
+            showSite(site);
+        });
+        headerControls.add(siteBox);
+        headerControls.add(Box.createHorizontalStrut(14 + Ui.fontGrowth()));
         headerControls.add(playPauseBtn);
         headerControls.add(Box.createHorizontalStrut(10 + Ui.fontGrowth()));
         headerControls.add(new HeaderIconButton("gear", 17, "View the selected task's configuration",
@@ -430,7 +459,7 @@ public class DashboardTool implements ToolModule {
 
         JPanel header = new JPanel(new BorderLayout());
         header.setOpaque(false);
-        header.setBorder(Ui.pad(23, 21, 34 + Ui.fontGrowth() / 2, 20 + Ui.fontGrowth() / 2));
+        header.setBorder(Ui.pad(18, 21, 29 + Ui.fontGrowth() / 2, 20 + Ui.fontGrowth() / 2));
         header.add(rightHeader, BorderLayout.WEST);
         header.add(headerControls, BorderLayout.EAST);
         header.setPreferredSize(new Dimension(10, Ui.roomy(74)));
@@ -683,10 +712,64 @@ public class DashboardTool implements ToolModule {
         rightCol.add(logCard, BorderLayout.CENTER);
 
         // Two equal columns on white, 20px apart and 20px in from every side.
+        // A scan of several sites lists them above its findings, each with its own progress.
+        sitesTable = new JTable(sitesModel) {
+            // What a site is waiting for, or why it failed, on hover; and what a right-click offers.
+            @Override public String getToolTipText(java.awt.event.MouseEvent e) {
+                opensuite.core.SiteProgress.Site st = sitesModel.at(rowAtPoint(e.getPoint()));
+                if (st == null) return null;
+                String more = st.note().isEmpty() ? "" : st.note() + ". ";
+                return Ui.tip(st.host() + ": " + st.status().label() + ". " + more + "Right-click to show this site alone or to skip it");
+            }
+        };
+        Ui.styleTable(sitesTable);
+        Ui.proportionalWidths(sitesTable, 170, 90, 85, 85, 60);
+        sitesTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        ToolTipManager.sharedInstance().registerComponent(sitesTable);
+        sitesTable.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override public void mousePressed(java.awt.event.MouseEvent e) { menu(e); }
+            @Override public void mouseReleased(java.awt.event.MouseEvent e) { menu(e); }
+            private void menu(java.awt.event.MouseEvent e) {
+                if (!e.isPopupTrigger()) return;
+                int row = sitesTable.rowAtPoint(e.getPoint());
+                opensuite.core.SiteProgress.Site st = sitesModel.at(row);
+                ScanTask t = selected;
+                if (st == null || t == null) return;
+                sitesTable.setRowSelectionInterval(row, row);
+                JPopupMenu m = new JPopupMenu();
+                JMenuItem only = new JMenuItem("Show only " + st.host());
+                only.addActionListener(a -> showSite(st.site()));
+                JMenuItem every = new JMenuItem("Show all sites");
+                every.setEnabled(siteFilter != null);
+                every.addActionListener(a -> showSite(null));
+                JMenuItem skip = new JMenuItem("Skip " + st.host());
+                skip.setEnabled(t.state() != ScanTask.State.FINISHED && !st.status().over() && !st.skipAsked());
+                skip.addActionListener(a -> {
+                    if (t.sites().skip(st.site())) {
+                        t.log("Skipping " + st.host() + ": asked for by the user");
+                        if (ctx != null) ctx.taskChanged(t);
+                    }
+                });
+                m.add(only); m.add(every); m.addSeparator(); m.add(skip);
+                m.show(sitesTable, e.getX(), e.getY());
+            }
+        });
+        sitesScroll = framed(sitesTable);
+        sitesCard = card();
+        sitesCard.setLayout(new BorderLayout());
+        sitesCard.setBorder(Ui.pad(20, 20, 20, 20));
+        sitesCard.add(sectionHeader("Sites in this scan", sectionIcon("folder"), null, null), BorderLayout.NORTH);
+        sitesCard.add(sitesScroll, BorderLayout.CENTER);
+        sitesCard.setVisible(false);
+        JPanel leftCol = new JPanel(new BorderLayout(0, 20));
+        leftCol.setOpaque(false);
+        leftCol.add(sitesCard, BorderLayout.NORTH);
+        leftCol.add(vulnsCard, BorderLayout.CENTER);
+
         JPanel holder = new JPanel(new GridLayout(1, 2, 20, 0));
         holder.setBackground(Theme.CONTENT);
         holder.setBorder(Ui.pad(20, 20, 20, 20));
-        holder.add(vulnsCard);
+        holder.add(leftCol);
         holder.add(rightCol);
         return holder;
     }
@@ -1665,11 +1748,12 @@ public class DashboardTool implements ToolModule {
         JTextField search = Ui.field("");
         search.putClientProperty("JTextField.placeholderText", "Search");
         javax.swing.table.TableRowSorter<AuditItemsModel> sorter = new javax.swing.table.TableRowSorter<>(auditItemsModel);
+        auditItemsSorter = sorter;
         auditItemsTable.setRowSorter(sorter);
         search.getDocument().addDocumentListener(new DocumentListener() {
             private void go() {
-                String q = search.getText().strip();
-                sorter.setRowFilter(q.isEmpty() ? null : RowFilter.regexFilter("(?i)" + java.util.regex.Pattern.quote(q)));
+                auditItemsSearch = search.getText().strip();
+                filterTaskTables();
             }
             @Override public void insertUpdate(DocumentEvent e) { go(); }
             @Override public void removeUpdate(DocumentEvent e) { go(); }
@@ -1915,7 +1999,8 @@ public class DashboardTool implements ToolModule {
         Ui.styleTable(table);
         Ui.distributeWidths(table, 48, 95, 60, 70, 170, 200, 150, 60, 70);
         lightHeader(table);
-        table.setRowSorter(new javax.swing.table.TableRowSorter<>(scanLogModel));
+        taskLogSorter = new javax.swing.table.TableRowSorter<>(scanLogModel);
+        table.setRowSorter(taskLogSorter);
         Ui.newestFirst(table, 0);
         MessageEditor req = newEditor(MessageEditor.REQUEST);
         MessageEditor resp = newEditor(MessageEditor.RESPONSE);
@@ -2174,6 +2259,9 @@ public class DashboardTool implements ToolModule {
                 if (task.state() == ScanTask.State.PAUSED && !task.note().isEmpty()) return task.note();
                 if (task.state() != ScanTask.State.RUNNING || task == liveCrawl) return task.stateLabel();
                 if (!task.waiting().isEmpty()) return task.waiting();
+                // A scan of several sites says where it is among them.
+                String among = task.sites().summary();
+                if (!among.isEmpty()) return among;
                 return crawl ? "Crawling" : audit ? "Auditing" : task.stateLabel();
             }
             // A scan that never ran says so, and why, where it would have said it finished.
@@ -2571,6 +2659,7 @@ public class DashboardTool implements ToolModule {
             String stage = t.state() == ScanTask.State.FINISHED ? (t.note().isEmpty() ? "Finished" : t.note())
                     : t.state() == ScanTask.State.PAUSED ? (t.note().isEmpty() ? "Paused" : t.note())
                     : !t.waiting().isEmpty() ? t.waiting()
+                    : !t.sites().summary().isEmpty() ? t.sites().summary()
                     : t.type() == ScanTask.Type.LIVE_ACTIVE ? "Crawling" : t.type() == ScanTask.Type.AUDIT ? "Auditing" : "Running";
             String session = t.session().isEmpty() ? "No login configured" : t.session();
             crawlGraph.setActivity(stage, session, t.discoveredLocations() + (t.discoveredLocations() == 1 ? " location, " : " locations, ")
@@ -2583,6 +2672,7 @@ public class DashboardTool implements ToolModule {
         // A scan shows the same row of tabs while it crawls as while it audits,
         // the Live crawl view among them.
         rightCards.show(rightBody, "scan");
+        syncSites(t);
         applyIssueTables();
         auditItemsModel.sync(t, allIssues, issuesStamp);
 
@@ -2667,7 +2757,7 @@ public class DashboardTool implements ToolModule {
         if (t != null && t.type() != ScanTask.Type.LIVE_PASSIVE) {
             String source = "Scan " + t.number;
             rows = new ArrayList<>();
-            for (Issue i : allIssues) if (i.foundBy(source)) rows.add(i);
+            for (Issue i : allIssues) if (i.foundBy(source) && atShownSite(i.service())) rows.add(i);
         }
         summaryModel.setIssues(rows);
         issuesModel.setIssues(rows);
@@ -2817,7 +2907,13 @@ public class DashboardTool implements ToolModule {
         }
         // Parse every URL, add each site (not the whole host: its other ports stay out) to scope, and collect the seeds.
         java.util.List<opensuite.engine.ZapScanner.Seed> seeds = new ArrayList<>();
-        for (String raw : urls) {
+        // An address given twice is scanned once.
+        java.util.List<String> once = opensuite.core.SiteProgress.withoutRepeats(urls);
+        int listed = 0;
+        for (String u : urls) if (u != null && !u.isBlank()) listed++;
+        final int repeats = listed - once.size();
+        boolean scopeGrew = false;
+        for (String raw : once) {
             String url = raw.trim();
             if (url.isEmpty()) continue;
             HttpService svc = HttpService.parse(url);
@@ -2836,10 +2932,12 @@ public class DashboardTool implements ToolModule {
             String seedUrl = svc.url() + (pathq.startsWith("/") ? pathq : "/" + pathq);
             if (!ctx.scope().isInScope(svc, pathq)) {
                 ctx.scope().includeSite(svc);
-                ctx.scopeChanged();
+                scopeGrew = true;
             }
             seeds.add(new opensuite.engine.ZapScanner.Seed(svc, seedUrl));
         }
+        // Said once for the scan, however many sites it added: what follows a change of scope is asked once.
+        if (scopeGrew) ctx.scopeChanged();
         if (seeds.isEmpty()) return;
 
         // The card reads like the reference: what the job is, of what, and the
@@ -2847,13 +2945,16 @@ public class DashboardTool implements ToolModule {
         // "Crawl and audit - Lightweight".
         String first = seeds.get(0).service().host();
         String what = kind != null ? kind : (thenAudit ? "Crawl and audit" : "Crawl");
-        String title = seeds.size() == 1 ? what + " of " + first
-                : what + " of " + first + " +" + (seeds.size() - 1) + " more";
+        java.util.Set<String> distinct = new java.util.LinkedHashSet<>();
+        for (opensuite.engine.ZapScanner.Seed sd : seeds) distinct.add(sd.service().url());
+        String title = distinct.size() == 1 ? what + " of " + first : what + " of " + distinct.size() + " sites";
         opensuite.core.ScanTask task = new opensuite.core.ScanTask(
                 opensuite.core.ScanTask.Type.LIVE_ACTIVE, title, what + " - " + cfg.name());
-        task.setScope(seeds.size() == 1 ? seeds.get(0).service().url() : seeds.size() + " targets");
+        task.setScope(distinct.size() == 1 ? seeds.get(0).service().url() : distinct.size() + " sites");
         ctx.addTask(task);
         taskConfigs.put(task, cfg);
+        for (opensuite.engine.ZapScanner.Seed sd : seeds) task.sites().add(sd.service().url(), sd.url());
+        if (repeats > 0) task.log("Removed " + repeats + " duplicate URL" + (repeats == 1 ? "" : "s") + ": each address is scanned once");
         if (isolated) task.log("Isolated scan: results are kept with this task and not merged into the site map or issue log.");
         // Remember how to run this exact scan again, for the task's "Scan again".
         final java.util.List<String> againUrls = new ArrayList<>(urls);
@@ -2876,7 +2977,7 @@ public class DashboardTool implements ToolModule {
                 // Threads are set once here, not per target.
                 try { ze.api().setSpiderThreads(threads); ze.api().setActiveThreadPerHost(threads); }
                 catch (Exception ignored) {}
-                task.log("Engine ready. Crawling " + fseeds.size() + " target(s)");
+                task.log("Engine ready. Crawling " + fseeds.size() + (fseeds.size() == 1 ? " site" : " sites"));
                 ctx.taskChanged(task);
                 // The scan's login: its headers go on the scanner's requests for as long as it runs.
                 guard = new opensuite.engine.SessionGuard(ctx, ze.api(), auth, fseeds, task);
@@ -2896,6 +2997,7 @@ public class DashboardTool implements ToolModule {
                 guard.applyLogoutAvoidance();
                 zs.setSkipRules(guard.skipRules());
                 zs.setLoopCheck(guard.loopCheck());
+                zs.setCrawlThreads(threads);
                 zs.crawlAndAudit(fseeds, thenAudit, cfg, task);
             } catch (Exception ex) {
                 task.log("Scan engine error: " + ex.getMessage());
@@ -2907,6 +3009,138 @@ public class DashboardTool implements ToolModule {
         }, "zap-scan");
         zth.setDaemon(true);
         zth.start();
+    }
+
+    // --------------------------------------------------------- the sites of a scan
+
+    /** Whether something at this service belongs to what the tabs show: every site, or the one chosen. */
+    private boolean atShownSite(HttpService svc) {
+        return siteFilter == null || (svc != null && svc.url().equalsIgnoreCase(siteFilter));
+    }
+
+    /** Narrow every tab of the selected task to one of its sites, or back to all of them with null. */
+    private void showSite(String site) {
+        if (java.util.Objects.equals(site, siteFilter)) return;
+        siteFilter = site;
+        siteBoxFilling = true;
+        try {
+            String host = null;
+            if (site != null && selected != null) {
+                opensuite.core.SiteProgress.Site st = selected.sites().get(site);
+                if (st != null) host = st.host();
+            }
+            siteBox.setSelectedItem(host == null ? ALL_SITES : host);
+        } finally { siteBoxFilling = false; }
+        tablesStamp = -1;          // the issue tables are filled again
+        filterTaskTables();
+        refreshRight();
+    }
+
+    /** The Audit items and Logger tables: what was searched for, at the site shown. */
+    private void filterTaskTables() {
+        final String site = siteFilter;
+        if (auditItemsSorter != null) {
+            java.util.List<RowFilter<Object, Object>> both = new ArrayList<>();
+            if (!auditItemsSearch.isEmpty()) both.add(RowFilter.regexFilter("(?i)" + java.util.regex.Pattern.quote(auditItemsSearch)));
+            if (site != null) both.add(new RowFilter<Object, Object>() {
+                @Override public boolean include(Entry<?, ?> en) {
+                    AuditItem it = auditItemsModel.at((Integer) en.getIdentifier());
+                    return it != null && opensuite.core.RuleProgress.site(it.url).equalsIgnoreCase(opensuite.core.RuleProgress.site(site));
+                }
+            });
+            auditItemsSorter.setRowFilter(both.isEmpty() ? null : RowFilter.andFilter(both));
+        }
+        if (taskLogSorter != null) {
+            taskLogSorter.setRowFilter(site == null ? null : new RowFilter<ScanLogModel, Integer>() {
+                @Override public boolean include(Entry<? extends ScanLogModel, ? extends Integer> en) {
+                    LogEntry le = scanLogModel.at(en.getIdentifier());
+                    return le != null && le.service() != null && le.service().url().equalsIgnoreCase(site);
+                }
+            });
+        }
+    }
+
+    /** Bring the list of sites, and the box that narrows the tabs to one, in line with the selected task. */
+    private void syncSites(ScanTask t) {
+        opensuite.core.SiteProgress sp = t == null ? null : t.sites();
+        boolean several = sp != null && sp.several();
+        if (t != siteBoxFor || (sp != null && sp.size() != siteBoxCount)) {
+            boolean other = t != siteBoxFor;
+            siteBoxFor = t;
+            siteBoxCount = sp == null ? -1 : sp.size();
+            siteBoxFilling = true;
+            try {
+                siteBox.removeAllItems();
+                siteBox.addItem(ALL_SITES);
+                if (several) for (opensuite.core.SiteProgress.Site st : sp.all()) siteBox.addItem(st.host());
+            } finally { siteBoxFilling = false; }
+            // Another task starts with every site showing.
+            if (other && siteFilter != null) { siteFilter = null; tablesStamp = -1; filterTaskTables(); }
+        }
+        siteBox.setVisible(several);
+        if (sitesCard == null) return;
+        sitesModel.sync(several ? t : null);
+        if (sitesCard.isVisible() != several) { sitesCard.setVisible(several); sitesCard.revalidate(); }
+        if (several) {
+            // As tall as its rows up to eight, then it scrolls.
+            int rowsShown = Math.min(8, sitesModel.getRowCount());
+            int h = sitesTable.getTableHeader().getPreferredSize().height + rowsShown * sitesTable.getRowHeight() + 4;
+            if (sitesScroll.getPreferredSize().height != h) {
+                sitesScroll.setPreferredSize(new Dimension(10, h));
+                sitesCard.revalidate();
+            }
+        }
+    }
+
+    /** The sites of a scan of several, one to a row: where each has got to and what it has produced. */
+    private final class SitesModel extends AbstractTableModel {
+        private final String[] cols = {"Site", "Status", "Locations", "Requests", "Issues"};
+        private List<opensuite.core.SiteProgress.Site> rows = List.of();
+        private java.util.Map<String, Integer> requests = java.util.Map.of(), issues = java.util.Map.of();
+
+        opensuite.core.SiteProgress.Site at(int r) { return r >= 0 && r < rows.size() ? rows.get(r) : null; }
+
+        void sync(ScanTask t) {
+            List<opensuite.core.SiteProgress.Site> now = t == null ? List.of() : t.sites().all();
+            java.util.Map<String, Integer> req = new java.util.HashMap<>(), iss = new java.util.HashMap<>();
+            if (t != null) {
+                // Requests are the scan's own to that site since it started; issues are those this scan found there.
+                for (int i = 0; i < scanLogModel.getRowCount(); i++) {
+                    LogEntry e = scanLogModel.at(i);
+                    if (e == null || e.service() == null || !isScanEntry(e)
+                            || (e.time() != null && e.time().getTime() < t.startedAt())) continue;
+                    req.merge(e.service().url().toLowerCase(java.util.Locale.ROOT), 1, Integer::sum);
+                }
+                String source = "Scan " + t.number;
+                for (Issue is : allIssues) {
+                    if (is.service() == null || !is.foundBy(source)) continue;
+                    iss.merge(is.service().url().toLowerCase(java.util.Locale.ROOT), 1, Integer::sum);
+                }
+            }
+            boolean sameRows = now.size() == rows.size();
+            if (sameRows) for (int i = 0; i < now.size(); i++) if (now.get(i) != rows.get(i)) { sameRows = false; break; }
+            rows = now;
+            requests = req;
+            issues = iss;
+            if (!sameRows) fireTableDataChanged();
+            else if (!rows.isEmpty()) fireTableRowsUpdated(0, rows.size() - 1);
+        }
+
+        @Override public int getRowCount() { return rows.size(); }
+        @Override public int getColumnCount() { return cols.length; }
+        @Override public String getColumnName(int c) { return cols[c]; }
+        @Override public Class<?> getColumnClass(int c) { return c >= 2 ? Integer.class : String.class; }
+        @Override public Object getValueAt(int r, int c) {
+            opensuite.core.SiteProgress.Site st = rows.get(r);
+            String key = st.site().toLowerCase(java.util.Locale.ROOT);
+            return switch (c) {
+                case 0 -> st.host();
+                case 1 -> st.skipAsked() && !st.status().over() ? "Skipping" : st.status().label();
+                case 2 -> st.locations();
+                case 3 -> requests.getOrDefault(key, 0);
+                default -> issues.getOrDefault(key, 0);
+            };
+        }
     }
 
     // --------------------------------------------------------- table model
