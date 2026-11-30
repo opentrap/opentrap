@@ -43,6 +43,51 @@ public final class ScanAuth {
      * remembers both answers, so a later answer can be told to be one, the
      * other, or neither.
      */
+    /**
+     * The names of form fields that carry a fresh token on every request, for
+     * the scanner to refresh before each test. The engine knows the usual
+     * names already; these are any others this application uses.
+     */
+    public List<String> formTokens = new ArrayList<>();
+
+    /** The token names the engine knows without being told. A field whose name contains one of them is covered. */
+    static final List<String> USUAL_TOKENS = List.of("anticsrf", "csrftoken", "__requestverificationtoken", "csrfmiddlewaretoken",
+            "authenticity_token", "owasp_csrftoken", "anoncsrf", "csrf_token", "_csrf", "_csrfsecret", "__csrf_magic", "csrf", "_token");
+
+    private static final java.util.regex.Pattern HIDDEN_INPUT = java.util.regex.Pattern.compile(
+            "(?is)<input\\b[^>]*\\btype\\s*=\\s*[\"']?hidden\\b[^>]*>");
+    private static final java.util.regex.Pattern NAME_ATTR = java.util.regex.Pattern.compile(
+            "(?is)\\bname\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))");
+
+    /**
+     * The hidden fields of forms seen at these sites whose names the engine
+     * would not take for a token by itself: what to offer when asked which
+     * fields might be tokens. Nothing is guessed about what a field is for.
+     */
+    public static List<String> hiddenFields(List<LogEntry> history, Set<String> sites, int limit) {
+        List<String> out = new ArrayList<>();
+        for (int i = history.size() - 1, looked = 0; i >= 0 && looked < 5000 && out.size() < limit; i--, looked++) {
+            LogEntry e = history.get(i);
+            try {
+                if (e.service() == null || !sites.contains(e.service().url()) || e.response() == null) continue;
+                String body = e.response().bodyText();
+                if (body == null || body.indexOf("<input") < 0 && body.indexOf("<INPUT") < 0) continue;
+                java.util.regex.Matcher m = HIDDEN_INPUT.matcher(body);
+                while (m.find() && out.size() < limit) {
+                    java.util.regex.Matcher n = NAME_ATTR.matcher(m.group());
+                    if (!n.find()) continue;
+                    String name = n.group(1) != null ? n.group(1) : n.group(2) != null ? n.group(2) : n.group(3);
+                    if (name == null || name.isBlank() || out.contains(name)) continue;
+                    String low = name.toLowerCase(java.util.Locale.ROOT);
+                    boolean usual = false;
+                    for (String u : USUAL_TOKENS) if (low.contains(u)) { usual = true; break; }
+                    if (!usual) out.add(name);
+                }
+            } catch (RuntimeException ignored) { }
+        }
+        return out;
+    }
+
     public static final class Check {
         public HttpService service;
         public HttpMessage request;

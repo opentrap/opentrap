@@ -527,6 +527,15 @@ public final class ApplicationLoginPanel extends JPanel {
                 + (skipLogout.isSelected() ? " Links named log out or sign out are left alone." : ""));
     }
 
+    private final List<String> formTokens = new ArrayList<>();
+
+    /** Names typed with commas, spaces or new lines between them. */
+    private static List<String> tokenList(String typed) {
+        List<String> out = new ArrayList<>();
+        for (String t : typed.split("[,\\s]+")) if (!t.isBlank() && !out.contains(t.strip())) out.add(t.strip());
+        return out;
+    }
+
     /** The window where each part of keeping the scan logged in is switched on or off. */
     private void showOptions() {
         JCheckBox watch = Ui.check("Watch the session while the scan runs", monitor);
@@ -539,6 +548,25 @@ public final class ApplicationLoginPanel extends JPanel {
         JTextField in = Ui.field(inProof, 30), out = Ui.field(outProof, 30);
         JButton suggest = Ui.button("Suggest", "send the session check with and without the session, and offer text found only in one");
         JCheckBox logout = Ui.check("Leave log out links alone (addresses with log out, sign out, log off or sign off in them)", skipLogout.isSelected());
+        JTextField tokens = Ui.field(String.join(", ", formTokens), 30);
+        JButton tokenSuggest = Ui.button("Suggest", "list the hidden fields of forms seen at the target");
+        tokenSuggest.addActionListener(e -> {
+            List<String> found = ScanAuth.hiddenFields(ctx.store().all(), sites(), 12);
+            if (found.isEmpty()) {
+                JOptionPane.showMessageDialog(tokenSuggest, "No form with a hidden field of an unusual name has been seen at the target.\n"
+                        + "Browse to the form first, then press Suggest again.", "Form tokens", JOptionPane.INFORMATION_MESSAGE);
+                return;
+            }
+            JList<String> pick = new JList<>(found.toArray(new String[0]));
+            pick.setFont(Ui.PLAIN);
+            JPanel box = new JPanel(new BorderLayout(0, 6));
+            box.add(Ui.note("Hidden fields of forms seen at the target. Pick the ones that change every time the form is opened."), BorderLayout.NORTH);
+            box.add(Ui.scroll(pick), BorderLayout.CENTER);
+            if (JOptionPane.showConfirmDialog(tokenSuggest, box, "Form tokens", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return;
+            List<String> now = tokenList(tokens.getText());
+            for (String v : pick.getSelectedValuesList()) if (!now.contains(v)) now.add(v);
+            tokens.setText(String.join(", ", now));
+        });
         Runnable enable = () -> {
             for (Component c : new Component[] {pause, carryOn, each, again, in, out, suggest}) c.setEnabled(watch.isSelected());
         };
@@ -551,7 +579,15 @@ public final class ApplicationLoginPanel extends JPanel {
                 Ui.note("Proof is optional. With none, a logged-out answer is one that looks like what the session check gives without the session."),
                 Ui.form("A logged-in answer contains:", in, "A logged-out answer contains:", out), Ui.row(suggest));
         indent.setBorder(Ui.pad(0, 18, 0, 0));
-        JPanel p = Ui.vbox(watch, indent, Box.createVerticalStrut(10), logout);
+        JPanel tokenRow = new JPanel(new BorderLayout(6, 0));
+        tokenRow.setOpaque(false);
+        tokenRow.add(tokens, BorderLayout.CENTER);
+        tokenRow.add(tokenSuggest, BorderLayout.EAST);
+        JPanel p = Ui.vbox(watch, indent, Box.createVerticalStrut(10), logout, Box.createVerticalStrut(10),
+                Ui.bold("Form tokens"),
+                Ui.note("A form that carries a fresh token every time it is opened is only tested if the scanner knows the token field's name. "
+                        + "The usual names are known already. Add any other here, separated by commas."),
+                tokenRow);
         if (JOptionPane.showConfirmDialog(this, p, "Session options", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return;
         monitor = watch.isSelected();
         pauseOnLoss = pause.isSelected();
@@ -560,6 +596,8 @@ public final class ApplicationLoginPanel extends JPanel {
         inProof = in.getText().strip();
         outProof = out.getText().strip();
         skipLogout.setSelected(logout.isSelected());
+        formTokens.clear();
+        formTokens.addAll(tokenList(tokens.getText()));
         showOptionsLabel();
         checkChanged();
     }
@@ -732,6 +770,7 @@ public final class ApplicationLoginPanel extends JPanel {
         a.monitor = monitor; a.pauseOnLoss = pauseOnLoss; a.checkEach = checkEach; a.relogin = relogin;
         a.inProof = inProof; a.outProof = outProof;
         a.avoid.addAll(avoid);
+        a.formTokens.addAll(formTokens);
         if (useBrowser.isSelected() && !ticked().isEmpty()) {
             a.mode = ScanAuth.Mode.BROWSER;
             a.headers.addAll(ticked());

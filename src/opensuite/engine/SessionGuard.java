@@ -88,6 +88,25 @@ public final class SessionGuard {
         return out;
     }
 
+    private final List<String> tokensAdded = new ArrayList<>();
+
+    /**
+     * Give the engine the names of this application's own form tokens, so it
+     * fetches a fresh one before each test of such a form. Taken away again
+     * when the scan ends; a name the engine already had is left as it was.
+     */
+    public void applyFormTokens() {
+        if (auth.formTokens.isEmpty()) return;
+        List<String> has;
+        try { has = api.formTokenNames(); } catch (Exception e) { has = List.of(); }
+        for (String name : auth.formTokens) {
+            if (name == null || name.isBlank() || has.contains(name.strip())) continue;
+            try { api.addFormToken(name.strip()); tokensAdded.add(name.strip()); } catch (Exception ignored) { }
+        }
+        if (!tokensAdded.isEmpty()) task.log("Form tokens refreshed before each test: " + String.join(", ", tokensAdded)
+                + ". Forms that carry them are tested one request at a time, which is slower");
+    }
+
     /**
      * Say in the task's log which pages this scan leaves alone, and warn when
      * a logged-in scan has nothing to stop it ending its own session: no page
@@ -256,6 +275,8 @@ public final class SessionGuard {
     public void end() {
         ended = true;
         ScanGate.release(api, task.number);
+        for (String name : tokensAdded) { try { api.removeFormToken(name); } catch (Exception ignored) { } }
+        tokensAdded.clear();
         if (pausedHere || holding) task.setNote("");
         Thread t = watcher;
         if (t != null) t.interrupt();

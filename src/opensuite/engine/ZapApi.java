@@ -360,6 +360,22 @@ public final class ZapApi {
         }
     }
 
+    /** The names of form fields the engine takes for anti-forgery tokens and refreshes before each test. */
+    public List<String> formTokenNames() throws Exception {
+        List<String> out = new java.util.ArrayList<>();
+        JsonValue v = call("acsrf", "view", "optionTokensNames", p()).get("optionTokensNames");
+        if (v != null && v.isArray()) for (JsonValue n : v.asArray()) out.add(n.asString());
+        return out;
+    }
+
+    public void addFormToken(String name) throws Exception {
+        call("acsrf", "action", "addOptionToken", p("String", name));
+    }
+
+    public void removeFormToken(String name) throws Exception {
+        call("acsrf", "action", "removeOptionToken", p("String", name));
+    }
+
     /** Set one of the engine's global variables, which its add-ons can read. */
     public void setGlobalVar(String key, String value) throws Exception {
         call("script", "action", "setGlobalVar", p("varKey", key, "varValue", value));

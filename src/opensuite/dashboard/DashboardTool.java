@@ -2736,6 +2736,7 @@ public class DashboardTool implements ToolModule {
                 }
                 opensuite.engine.ZapScanner zs = new opensuite.engine.ZapScanner(ctx, ze);
                 guard.logLeftAlone();
+                guard.applyFormTokens();
                 zs.setAvoid(guard.logoutPatterns());
                 zs.crawlAndAudit(fseeds, thenAudit, cfg, task);
             } catch (Exception ex) {

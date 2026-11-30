@@ -287,5 +287,19 @@ public final class ScanAuthTest {
             Expect.isFalse("https://app.test:8443/page?next=/logout".matches(out), "only in the path");
             Expect.isFalse("https://app.test:8443/blog/outline".matches(out), "not a log out");
         });
+
+        Harness.test("hidden fields the engine would not take for a token are offered, the usual ones are not", () -> {
+            HttpService svc = HttpService.parse("http://app.test");
+            LogEntry e = entry("proxy", svc, "GET /form HTTP/1.1\r\nHost: app.test\r\n\r\n");
+            String html = "<form><input type=\"hidden\" name=\"xsrf_nonce\" value=\"a1\"><input type='hidden' name='csrf_token' value='b2'>"
+                    + "<INPUT name=view_state TYPE=hidden value=c3><input type=\"text\" name=\"comment\"></form>";
+            e.setResponse(new HttpMessage(Bytes.bytes("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: " + html.length() + "\r\n\r\n" + html)));
+            List<String> found = ScanAuth.hiddenFields(List.of(e), Set.of("http://app.test"), 10);
+            Expect.isTrue(found.contains("xsrf_nonce"), "an unusual name is offered");
+            Expect.isTrue(found.contains("view_state"), "a name written without quotes is read");
+            Expect.isTrue(!found.contains("csrf_token"), "a usual name is not offered");
+            Expect.isTrue(!found.contains("comment"), "a field that is not hidden is not offered");
+            Expect.equal(ScanAuth.hiddenFields(List.of(e), Set.of("http://other.test"), 10).size(), 0, "another site's forms are not read");
+        });
     }
 }
