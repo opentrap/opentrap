@@ -96,5 +96,7 @@ JAVA_BIN="java"
 
 JAR="$(ls "$DEST"/zap-*.jar 2>/dev/null | head -1)"
 [ -n "$JAR" ] || { echo "No zap jar after unpack" >&2; exit 1; }
+# Open Suite's own add-on: the gate that holds scanner requests while a session is restored.
+"$DIR/tools/build-gate.sh" "$DEST"
 echo "ZAP engine ready: $JAR"
 echo "Add-ons: $(ls "$DEST"/plugin/*.zap 2>/dev/null | wc -l)"

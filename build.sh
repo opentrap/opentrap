@@ -13,6 +13,8 @@ fi
 # AppImage packaging (its runtime and staging directories live under build/)
 # is packed into the jar.
 rm -rf build && mkdir -p build dist
+# The engine's gate add-on is built from engine-addon/ whenever an engine is here to build it against.
+if ls engine/zap-*.jar >/dev/null 2>&1; then tools/build-gate.sh engine; fi
 echo "Compiling..."
 mapfile -t SRCS < <(find src -name '*.java')
 javac -d build -cp "lib/*:build" "${SRCS[@]}"

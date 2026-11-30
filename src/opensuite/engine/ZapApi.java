@@ -360,6 +360,15 @@ public final class ZapApi {
         }
     }
 
+    /** Set one of the engine's global variables, which its add-ons can read. */
+    public void setGlobalVar(String key, String value) throws Exception {
+        call("script", "action", "setGlobalVar", p("varKey", key, "varValue", value));
+    }
+
+    public void clearGlobalVar(String key) throws Exception {
+        call("script", "action", "clearGlobalVar", p("varKey", key));
+    }
+
     /** Add or take away an argument the engine starts its browsers with. */
     public void setBrowserArgument(String argument, boolean on) throws Exception {
         Map<String, String> q = p("browser", "chrome", "argument", argument);

@@ -114,11 +114,15 @@ public final class ZapScanner {
                     while (aid != null && !aid.isBlank()) {
                         if (task.cancelled()) { stopQuietly(() -> api.ascanStop(aid)); break; }
                         if (task.state() == ScanTask.State.PAUSED) {
-                            if (!paused) { stopQuietly(() -> api.ascanPause(aid)); paused = true; }
+                            if (!paused) {
+                                ScanGate.hold(api, task.number, List.of(item.service().url()));   // a pause sends nothing more
+                                stopQuietly(() -> api.ascanPause(aid));
+                                paused = true;
+                            }
                             Thread.sleep(500);
                             continue;
                         }
-                        if (paused) { stopQuietly(() -> api.ascanResume(aid)); paused = false; }
+                        if (paused) { stopQuietly(() -> api.ascanResume(aid)); ScanGate.release(api, task.number); paused = false; }
                         int st = api.ascanStatus(aid);
                         task.setItemsDone(Math.min(100, (done * 100 + Math.max(0, st)) / items.size()));
                         pullAlerts(at, task, seen);
@@ -240,11 +244,15 @@ public final class ZapScanner {
                 if (crawlTask.cancelled()) { stopQuietly(() -> api.spiderStop(sid)); break; }
                 // Honour a paused task by pausing the engine's spider too.
                 if (crawlTask.state() == ScanTask.State.PAUSED) {
-                    if (!zapPaused) { stopQuietly(() -> api.spiderPause(sid)); zapPaused = true; }
+                    if (!zapPaused) {
+                        ScanGate.hold(api, crawlTask.number, List.of(seed.service().url()));   // a pause sends nothing more
+                        stopQuietly(() -> api.spiderPause(sid));
+                        zapPaused = true;
+                    }
                     Thread.sleep(500);
                     continue;
                 }
-                if (zapPaused) { stopQuietly(() -> api.spiderResume(sid)); zapPaused = false; }
+                if (zapPaused) { stopQuietly(() -> api.spiderResume(sid)); ScanGate.release(api, crawlTask.number); zapPaused = false; }
                 int st = api.spiderStatus(sid);
                 drain("crawl", true, crawlTask);
                 int loc = totalLocations(seeds);
@@ -334,11 +342,15 @@ public final class ZapScanner {
                 while (true) {
                     if (auditTask.cancelled()) { stopQuietly(() -> api.ascanStop(aid)); break; }
                     if (auditTask.state() == ScanTask.State.PAUSED) {
-                        if (!auditPaused) { stopQuietly(() -> api.ascanPause(aid)); auditPaused = true; }
+                        if (!auditPaused) {
+                            ScanGate.hold(api, auditTask.number, List.of(seed.service().url()));   // a pause sends nothing more
+                            stopQuietly(() -> api.ascanPause(aid));
+                            auditPaused = true;
+                        }
                         Thread.sleep(500);
                         continue;
                     }
-                    if (auditPaused) { stopQuietly(() -> api.ascanResume(aid)); auditPaused = false; }
+                    if (auditPaused) { stopQuietly(() -> api.ascanResume(aid)); ScanGate.release(api, auditTask.number); auditPaused = false; }
                     int st = api.ascanStatus(aid);
                     // Overall progress blends finished seeds with the current one.
                     auditTask.setItemsTotal(100);

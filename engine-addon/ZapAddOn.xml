@@ -1,0 +1,13 @@
+<zapaddon>
+    <name>Open Suite gate</name>
+    <version>@VERSION@</version>
+    <status>release</status>
+    <description>Holds scanner requests while a scan's session is being restored or the scan is paused.</description>
+    <author>Open Suite</author>
+    <url>https://github.com/scottsturrock/open-suite</url>
+    <changes></changes>
+    <extensions>
+        <extension>opensuite.gate.ExtensionGate</extension>
+    </extensions>
+    <not-before-version>2.17.0</not-before-version>
+</zapaddon>

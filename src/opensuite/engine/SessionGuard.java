@@ -30,7 +30,7 @@ import java.util.Set;
  */
 public final class SessionGuard {
 
-    private static final int EVERY_MS = 3000, RECHECK_MS = 1500, WAITING_MS = 3000;
+    private static final int EVERY_MS = 1000, RECHECK_MS = 500, WAITING_MS = 3000;
 
     private final SuiteContext ctx;
     private final ZapApi api;
@@ -246,6 +246,7 @@ public final class SessionGuard {
     /** Take the headers off the engine and stop watching. */
     public void end() {
         ended = true;
+        ScanGate.release(api, task.number);
         if (pausedHere || holding) task.setNote("");
         Thread t = watcher;
         if (t != null) t.interrupt();
@@ -295,7 +296,9 @@ public final class SessionGuard {
     private void watch() {
         while (!ended && !task.cancelled() && task.state() != ScanTask.State.FINISHED) {
             try {
-                Thread.sleep(pausedHere ? WAITING_MS : failures > 0 || holding ? RECHECK_MS : EVERY_MS);
+                // A scan paused by hand is sending nothing, so its session is looked at less often.
+                boolean idle = pausedHere || (task.state() == ScanTask.State.PAUSED && !holding);
+                Thread.sleep(idle ? WAITING_MS : failures > 0 || holding ? RECHECK_MS : EVERY_MS);
             } catch (InterruptedException e) {
                 return;
             }
@@ -399,6 +402,8 @@ public final class SessionGuard {
     private void hold() {
         if (holding || !auth.pauseOnLoss || task.state() != ScanTask.State.RUNNING) return;
         holding = true;
+        // The engine's own pause lets tests under way go on sending; the gate stops them at once.
+        ScanGate.hold(api, task.number, sites);
         task.setNote("Checking the session");
         task.setState(ScanTask.State.PAUSED);
         ctx.taskChanged(task);
@@ -408,6 +413,7 @@ public final class SessionGuard {
         if (!holding) return;
         holding = false;
         task.setNote("");
+        ScanGate.release(api, task.number);
         if (task.state() == ScanTask.State.PAUSED) task.setState(ScanTask.State.RUNNING);
         ctx.taskChanged(task);
     }
@@ -416,6 +422,7 @@ public final class SessionGuard {
     private void lost(String why) {
         holding = false;   // the hold becomes the wait, or is let go just below
         if (!auth.pauseOnLoss) {
+            ScanGate.release(api, task.number);
             lostAt = System.currentTimeMillis();
             String what = why + ". The scan is carrying on, as asked, and what it sends now goes out logged out"
                     + (auth.mode == ScanAuth.Mode.BROWSER && auth.follow ? "; log in again in the browser and it takes up the new session." : ".");
