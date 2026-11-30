@@ -446,17 +446,25 @@ public class DashboardTool implements ToolModule {
         allTabs.add(new Object[] { "Logger", buildTaskLoggerTab() });
         allTabs.add(new Object[] { "Audit log", buildAuditLogTab() });
         allTabs.add(new Object[] { "Live crawl view", crawlGraph });
-        // While the tab is open on a scan that is running, it shows the page the scan's own browser has open.
+        // The page the scan's own browser has open: shown live while the tab is open on that scan,
+        // and looked at now and then otherwise, so its last page is there to show afterwards.
         new opensuite.engine.CrawlWatch(this::zapEngine).start(
-                () -> {
-                    ScanTask t = selected;
-                    return crawlGraph.isShowing() && t != null && t.state() == ScanTask.State.RUNNING
-                            && t.type() != ScanTask.Type.LIVE_PASSIVE;
-                },
-                f -> SwingUtilities.invokeLater(() -> {
-                    if (f == null) crawlGraph.setPage(null, null, null, 0);
-                    else crawlGraph.setPage(f.image(), f.url(), f.title(), f.pages());
-                }));
+                () -> watchedScan() != null,
+                () -> { ScanTask w = watchedScan(); return w != null && w == selected && crawlGraph.isShowing(); },
+                f -> {
+                    if (f == null) {
+                        SwingUtilities.invokeLater(() -> { crawlGraph.liveEnded(); showLastPage(selected); });
+                        return;
+                    }
+                    ScanTask w = watchedScan();
+                    if (w == null) return;
+                    lastPages.put(w, new LastPage(f.jpeg(), f.cssWidth(), f.url(), f.title(), System.currentTimeMillis()));
+                    if (w != selected || !crawlGraph.isShowing()) return;
+                    java.awt.image.BufferedImage fitted = crawlGraph.prepare(f.image(), f.cssWidth());
+                    SwingUtilities.invokeLater(() -> {
+                        if (selected == w) crawlGraph.setPage(w, f.image(), fitted, f.cssWidth(), f.url(), f.title(), f.pages());
+                    });
+                });
         applyTabs(0);
         taskTabsHost.setOpaque(false);
         taskTabsHost.add(taskTabs, BorderLayout.CENTER);
@@ -467,6 +475,34 @@ public class DashboardTool implements ToolModule {
         rightBody.add(buildCrawlCard(), "crawl");
         right.add(rightBody, BorderLayout.CENTER);
         return right;
+    }
+
+    /** The last page a scan's browser was seen on: the picture as the browser sent it, and what the page was. */
+    private record LastPage(byte[] jpeg, int cssWidth, String url, String title, long at) {}
+    private final Map<ScanTask, LastPage> lastPages = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+    /** The scans that crawl, whatever they are doing now: a scan keeps its Live crawl view once the crawl is over. */
+    private final java.util.Set<ScanTask> crawlScans =
+            java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(new IdentityHashMap<>()));
+
+    /** The running scan whose browser is to be looked at: the selected one if it is such a scan, else the first that is. */
+    private ScanTask watchedScan() {
+        ScanTask t = selected;
+        if (t != null && t.state() == ScanTask.State.RUNNING && crawlScans.contains(t)) return t;
+        if (ctx == null) return null;
+        for (ScanTask x : ctx.tasks()) if (x.state() == ScanTask.State.RUNNING && crawlScans.contains(x)) return x;
+        return null;
+    }
+
+    /** Show the last page this scan's browser had open, with what the scan is doing now; or the map of locations when none was kept. */
+    private void showLastPage(ScanTask t) {
+        if (t == null) return;
+        LastPage lp = lastPages.get(t);
+        String state = t.state() == ScanTask.State.PAUSED ? "Paused" : t.state() == ScanTask.State.FINISHED ? "Finished" : "Not crawling";
+        if (lp == null) { crawlGraph.showLast(t, null, null, 0, null, null, state, 0); return; }
+        crawlGraph.showLast(t, lp, () -> {
+            try { return javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(lp.jpeg())); }
+            catch (java.io.IOException e) { return null; }
+        }, lp.cssWidth(), lp.url(), lp.title(), state, lp.at());
     }
 
     /** Every tab a task can have, in order: title, component. */
@@ -1555,6 +1591,8 @@ public class DashboardTool implements ToolModule {
         if (t == liveAudit && passiveScanner != null) passiveScanner.setEnabled(false);
         if (t == liveCrawl) opensuite.target.PassiveCrawl.setEnabled(false);
         rerun.remove(t);
+        crawlScans.remove(t);
+        lastPages.remove(t);
         // The task's config and its already-saved marker go with it; leaving
         // them held every task (deleted included) for the whole session.
         taskConfigs.remove(t);
@@ -2407,7 +2445,8 @@ public class DashboardTool implements ToolModule {
         rightHeader.setText(t.number + ". " + t.title());
         if (playPauseBtn != null) playPauseBtn.setKind(t.state() == ScanTask.State.RUNNING ? "pause" : "play");
         boolean crawlKind = t.type() == ScanTask.Type.LIVE_ACTIVE;
-        applyTabs(t == liveCrawl ? 0 : crawlKind ? 2 : 1);
+        // A scan that crawls keeps the Live crawl view when it goes on to audit and when it is done.
+        applyTabs(t == liveCrawl ? 0 : crawlKind || crawlScans.contains(t) ? 2 : 1);
         // The left summary card: what the passive crawl added, or the audit's findings.
         boolean addedFace = t == liveCrawl;
         leftCardsLayout.show(leftCards, addedFace ? "added" : "issues");
@@ -2433,6 +2472,7 @@ public class DashboardTool implements ToolModule {
         } else {
             crawlGraph.clear();
         }
+        showLastPage(t);
 
         // A scan shows the same row of tabs while it crawls as while it audits,
         // the Live crawl view among them.
@@ -2708,6 +2748,7 @@ public class DashboardTool implements ToolModule {
         final boolean againIsolated = isolated; final String againKind = kind;
         // Scanning again starts from the login as it was set up, not as the first run left it.
         final opensuite.engine.ScanAuth againAuth = auth == null ? null : auth.copy();
+        crawlScans.add(task);
         rerun.put(task, () -> startSpiderFor(againUrls, againAudit, againCfg, againThreads, againIsolated, againKind,
                 againAuth == null ? null : againAuth.copy()));
         task.log("Starting scan engine (first run can take ~30s)...");

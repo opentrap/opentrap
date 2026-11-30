@@ -69,5 +69,17 @@ public final class CrawlWatchTest {
             Expect.equal(CrawlWatch.pagesIn("{\"error\":\"x\"}").size(), 0, "an object");
         });
 
+
+        Harness.test("the view stays with one browser long enough to be read", () -> {
+            java.util.Map<String, Long> moved = new java.util.HashMap<>();
+            moved.put("a", 1000L);
+            moved.put("b", 3000L);
+            Expect.equal(CrawlWatch.choose(null, 0, 3000, moved), "b", "with nothing shown, the page that moved last");
+            Expect.equal(CrawlWatch.choose("a", 2000, 3000, moved), "a", "the page on show is kept for a while");
+            Expect.equal(CrawlWatch.choose("a", 2000, 2000 + CrawlWatch.DWELL_MS, moved), "b", "then the view may move on");
+            moved.remove("a");
+            Expect.equal(CrawlWatch.choose("a", 2000, 2100, moved), "b", "a page that has closed is left at once");
+            Expect.equal(CrawlWatch.choose("a", 2000, 2100, new java.util.HashMap<>()), null, "no pages, nothing to show");
+        });
     }
 }

@@ -23,9 +23,16 @@ public final class CrawlGraph extends JPanel {
     private final CardLayout cards = new CardLayout();
     private final Graph graph = new Graph();
     private final JLabel caption = Ui.label("");
-    private final JLabel pageCaption = Ui.label("");
     private final PageView page = new PageView();
+    private final JLabel pageTitle = Ui.bold(" ");
+    private final StateChip chip = new StateChip();
+    private final JTextField address = new JTextField();
+    private final JLabel aside = Ui.label(" ");
     private boolean pageShown;
+    private Object liveKey;          // the task whose browser is being shown live
+    private long liveAt;             // when its last picture came
+    private long textAt;             // when the words above the picture last changed
+    private Object lastToken;        // the kept page on show, when not live
     private String fallback = "empty";
 
     public CrawlGraph() {
@@ -52,49 +59,186 @@ public final class CrawlGraph extends JPanel {
         live.add(graph, BorderLayout.CENTER);
         add(live, "live");
 
+        // The page view: two lines that never change height or place, then the picture.
+        // The first line is the page's title, the second its state, its address and a short note.
         JPanel shown = new JPanel(new BorderLayout());
         shown.setOpaque(false);
-        pageCaption.setForeground(Theme.MUTED);
-        pageCaption.setBorder(Ui.pad(6, 8, 4, 8));
-        shown.add(pageCaption, BorderLayout.NORTH);
+        pageTitle.setMinimumSize(new Dimension(0, pageTitle.getPreferredSize().height));
+        address.setEditable(false);
+        address.setFont(Ui.PLAIN);
+        address.setForeground(Theme.TEXT);
+        address.setBackground(Theme.CONTENT);
+        address.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(Theme.BORDER), Ui.pad(3, 8, 3, 8)));
+        aside.setForeground(Theme.MUTED);
+        aside.setHorizontalAlignment(SwingConstants.RIGHT);
+        FontMetrics fm = aside.getFontMetrics(aside.getFont());
+        aside.setPreferredSize(new Dimension(Math.max(fm.stringWidth("Last seen 00:00:00"), fm.stringWidth("00 browsers open")) + 4,
+                aside.getPreferredSize().height));
+        JPanel line = new JPanel(new BorderLayout(10, 0));
+        line.setOpaque(false);
+        line.add(chip, BorderLayout.WEST);
+        line.add(address, BorderLayout.CENTER);
+        line.add(aside, BorderLayout.EAST);
+        JPanel head = new JPanel(new BorderLayout(0, 6));
+        head.setOpaque(false);
+        head.setBorder(Ui.pad(10, 12, 8, 12));
+        head.add(pageTitle, BorderLayout.NORTH);
+        head.add(line, BorderLayout.CENTER);
+        shown.add(head, BorderLayout.NORTH);
         shown.add(page, BorderLayout.CENTER);
         add(shown, "page");
         cards.show(this, "empty");
     }
 
     /**
-     * Show the page the scan's browser has open, as that browser drew it, or
-     * go back to the map of locations when no browser has a page open.
+     * How long a page stays on show before the view moves to the next one. A
+     * crawl opens pages faster than they can be read, so the view shows fewer
+     * of them, each for long enough; the picture and the words above it always
+     * belong to the same page. While the browser stays on one page, the
+     * picture keeps up with it.
      */
-    public void setPage(java.awt.image.BufferedImage image, String url, String title, int pages) {
-        if (image == null) {
-            if (pageShown) { pageShown = false; page.set(null); cards.show(this, fallback); }
-            return;
-        }
-        page.set(image);
-        String what = title == null || title.isBlank() ? url : title + "  \u00b7  " + url;
-        pageCaption.setText(what + (pages > 1 ? "   (the newest of " + pages + " pages open in the scan's browsers)" : ""));
+    static final long HOLD_MS = 1500;
+    private String shownUrl;
+
+    /**
+     * Show the page a scan's browser has open now, as that browser drew it.
+     * {@code fitted} is the picture already brought to the size on show, when
+     * the caller did that off the window's thread; it may be null.
+     */
+    public void setPage(Object key, java.awt.image.BufferedImage image, java.awt.image.BufferedImage fitted, int cssWidth,
+                        String url, String title, int pages) {
+        long now = System.currentTimeMillis();
+        boolean fresh = !pageShown || liveKey != key || lastToken != null;
+        liveKey = key;
+        liveAt = now;
+        if (!fresh && !held(shownUrl, url, textAt, now)) return;   // the page on show has not had its time yet
+        lastToken = null;
+        if (fresh || !java.util.Objects.equals(url, shownUrl)) { shownUrl = url; textAt = now; }
+        page.set(image, fitted, cssWidth);
+        words(title, url, StateChip.LIVE, "Live", pages == 1 ? "1 browser open" : pages + " browsers open");
         if (!pageShown) { pageShown = true; cards.show(this, "page"); }
     }
 
-    /** The picture of a page, drawn as large as fits without changing its shape. */
-    private static final class PageView extends JComponent {
-        private java.awt.image.BufferedImage image;
-        void set(java.awt.image.BufferedImage img) { image = img; repaint(); }
+    /** Whether a picture of {@code next} may be shown now: it is the page on show, or that page has had its time. */
+    static boolean held(String shown, String next, long shownAt, long now) {
+        return java.util.Objects.equals(shown, next) || now - shownAt >= HOLD_MS;
+    }
+
+    /** The browser being shown has gone: whatever is shown next is no longer live. */
+    public void liveEnded() { liveAt = 0; }
+
+    /**
+     * Show the last page a scan's browser had open, for a scan that is not
+     * crawling now: paused, finished, or busy with something that needs no
+     * browser. {@code token} names that page, so showing it again costs
+     * nothing. With no page kept, the map of locations is shown.
+     */
+    public void showLast(Object key, Object token, java.util.function.Supplier<java.awt.image.BufferedImage> image, int cssWidth,
+                         String url, String title, String state, long seenAt) {
+        // A live picture came a moment ago: this is only the dashboard refreshing, not the crawl ending.
+        if (key == liveKey && System.currentTimeMillis() - liveAt < 1500) return;
+        liveKey = null;
+        if (token == null) {
+            lastToken = null;
+            if (pageShown) { pageShown = false; page.set(null, null, 0); }
+            cards.show(this, fallback);
+            return;
+        }
+        if (token != lastToken) {
+            java.awt.image.BufferedImage img = image.get();
+            if (img == null) { showLast(key, null, null, 0, null, null, state, 0); return; }
+            lastToken = token;
+            page.set(img, null, cssWidth);
+        }
+        words(title, url, "Paused".equals(state) ? StateChip.PAUSED : StateChip.IDLE, state,
+                "Last seen " + java.time.LocalTime.ofInstant(java.time.Instant.ofEpochMilli(seenAt), java.time.ZoneId.systemDefault())
+                        .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss")));
+        if (!pageShown) { pageShown = true; cards.show(this, "page"); }
+    }
+
+    private void words(String title, String url, int kind, String state, String note) {
+        String t = title == null || title.isBlank() ? "(page without a title)" : title.strip();
+        if (!t.equals(pageTitle.getText())) pageTitle.setText(t);
+        String u = url == null ? "" : url;
+        if (!u.equals(address.getText())) { address.setText(u); address.setCaretPosition(0); }
+        chip.set(kind, state);
+        if (!note.equals(aside.getText())) aside.setText(note);
+    }
+
+    /** The picture at the size it would be shown at now. Safe to call from any thread. */
+    public java.awt.image.BufferedImage prepare(java.awt.image.BufferedImage image, int cssWidth) {
+        int w = page.roomW, h = page.roomH;
+        if (image == null || w <= 0 || h <= 0) return null;
+        Dimension d = PageImage.fitSize(image.getWidth(), image.getHeight(), cssWidth, w, h, page.uiScale);
+        return d.width <= 0 ? null : PageImage.scaled(image, d.width, d.height);
+    }
+
+    /** The state of the view in a word, with a dot in its colour. Always the same width, so nothing beside it moves. */
+    private static final class StateChip extends JComponent {
+        static final int LIVE = 0, PAUSED = 1, IDLE = 2;
+        private static final String[] WORDS = {"Live", "Paused", "Finished", "Not crawling"};
+        private int kind = IDLE;
+        private String word = "";
+        void set(int k, String w) { if (k != kind || !w.equals(word)) { kind = k; word = w; repaint(); } }
+        @Override public Dimension getPreferredSize() {
+            FontMetrics fm = getFontMetrics(Ui.PLAIN);
+            int w = 0;
+            for (String s : WORDS) w = Math.max(w, fm.stringWidth(s));
+            return new Dimension(w + Ui.em(34), fm.getHeight() + Ui.em(8));
+        }
         @Override protected void paintComponent(Graphics g) {
-            if (image == null) return;
             Graphics2D g2 = (Graphics2D) g.create();
-            g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-            g2.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
-            int pad = 8, w = getWidth() - 2 * pad, h = getHeight() - 2 * pad;
-            if (w <= 0 || h <= 0) { g2.dispose(); return; }
-            // Never larger than the browser drew it: a page blown up to fill the tab looks zoomed in.
-            double k = Math.min(1.0, Math.min((double) w / image.getWidth(), (double) h / image.getHeight()));
-            int dw = (int) Math.round(image.getWidth() * k), dh = (int) Math.round(image.getHeight() * k);
-            int x = pad + (w - dw) / 2, y = pad;
-            g2.drawImage(image, x, y, dw, dh, null);
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            g2.setFont(Ui.PLAIN);
+            FontMetrics fm = g2.getFontMetrics();
+            int w = getWidth() - 1, h = getHeight() - 1;
+            g2.setColor(Theme.SURFACE);
+            g2.fillRoundRect(0, 0, w, h, h, h);
+            double d = Ui.em(8);
+            g2.setColor(kind == LIVE ? Theme.OK : kind == PAUSED ? new Color(0xD9, 0x8E, 0x04) : Theme.MUTED);
+            g2.fill(new Ellipse2D.Double(Ui.em(10), (getHeight() - d) / 2.0, d, d));
+            g2.setColor(Theme.TEXT);
+            g2.drawString(word, Ui.em(10) + (int) Math.round(d) + Ui.em(6), (getHeight() - fm.getHeight()) / 2 + fm.getAscent());
+            g2.dispose();
+        }
+    }
+
+    /**
+     * The picture of a page, as large as fits without changing its shape and
+     * never larger than the page is. It is drawn dot for dot on the screen, so
+     * nothing softens it on the way.
+     */
+    private static final class PageView extends JComponent {
+        private static final int PAD = 12;
+        private java.awt.image.BufferedImage image, fitted;
+        private int cssWidth;
+        volatile int roomW, roomH;          // the room for the picture, in screen dots
+        volatile double uiScale = 1;
+
+        void set(java.awt.image.BufferedImage img, java.awt.image.BufferedImage ready, int css) {
+            image = img; fitted = ready; cssWidth = css;
+            repaint();
+        }
+
+        @Override protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            java.awt.geom.AffineTransform at = g2.getTransform();
+            double sx = at.getScaleX() <= 0 ? 1 : at.getScaleX();
+            uiScale = sx;
+            roomW = (int) Math.floor((getWidth() - 2 * PAD) * sx);
+            roomH = (int) Math.floor((getHeight() - 2 * PAD) * sx);
+            if (image == null || roomW <= 0 || roomH <= 0) { g2.dispose(); return; }
+            Dimension d = PageImage.fitSize(image.getWidth(), image.getHeight(), cssWidth, roomW, roomH, sx);
+            if (fitted == null || fitted.getWidth() != d.width || fitted.getHeight() != d.height)
+                fitted = PageImage.scaled(image, d.width, d.height);
+            // Screen dots from here on: the picture is already the size it is shown at.
+            int x = (int) Math.round(at.getTranslateX() + PAD * sx) + (roomW - d.width) / 2;
+            int y = (int) Math.round(at.getTranslateY() + PAD * sx);
+            g2.setTransform(new java.awt.geom.AffineTransform());
+            g2.drawImage(fitted, x, y, null);
             g2.setColor(Theme.BORDER);
-            g2.drawRect(x, y, dw - 1, dh - 1);
+            g2.drawRect(x - 1, y - 1, d.width + 1, d.height + 1);
             g2.dispose();
         }
     }

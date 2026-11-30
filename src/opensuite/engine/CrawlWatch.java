@@ -39,20 +39,41 @@ public final class CrawlWatch {
     /** The browser argument that lets a page be looked at. The port is picked by the system, on this machine only. */
     public static final String PORT_ARG = "--remote-debugging-port=0";
 
-    /** One look: the page a browser has open, with how many browsers are at work. */
-    public record Frame(BufferedImage image, String url, String title, int pages) {}
+    /**
+     * One look: the page a browser has open, with how many browsers are at work.
+     * {@code cssWidth} is the page's width as the page itself measures it, which
+     * is less than the picture's when the browser draws at more than one dot to
+     * the point; {@code jpeg} is the picture as the browser sent it, small
+     * enough to keep.
+     */
+    public record Frame(BufferedImage image, String url, String title, int pages, int cssWidth, byte[] jpeg) {}
+
+    /**
+     * The browsers draw two dots to the point, as a high-density screen does, so
+     * the picture has detail to spare and stays sharp at whatever size the tab
+     * shows it. The page is laid out exactly as before.
+     */
+    public static final String SCALE_ARG = "--force-device-scale-factor=2";
+
+    /** How long the view stays with one browser before it may move to another, so it can be read. */
+    static final long DWELL_MS = 2500;
 
     /** The size the engine's browsers open at. Their default is 800 by 600, which most pages treat as a small screen. */
     public static final String WINDOW_ARG = "--window-size=1366,768";
 
     private static final Pattern DATA_DIR = Pattern.compile("--user-data-dir=(\\S+)");
     private static final long EVERY_MS = 600;
+    /** With nobody watching, a look is taken only this often, to have the last page to show afterwards. */
+    private static final int UNWATCHED_EVERY = 5;
 
     private final java.util.function.Supplier<ZapEngine> engine;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(1)).build();
     private final Map<String, Cdp> open = new HashMap<>();          // by a page's socket address
     private final Map<String, String> lastUrl = new HashMap<>();    // by a page's id
     private final Map<String, Long> movedAt = new HashMap<>();      // by a page's id
+    private final Map<String, Integer> cssWidths = new HashMap<>(); // by a page's socket address
+    private String shownId;
+    private long shownSince;
     private volatile boolean stopped;
 
     public CrawlWatch(java.util.function.Supplier<ZapEngine> engine) { this.engine = engine; }
@@ -62,26 +83,33 @@ public final class CrawlWatch {
         try { api.setBrowserArgument(PORT_ARG, true); } catch (Exception ignore) { /* the view stays empty */ }
         // A window the size of an ordinary desktop one, so a page is laid out and shown as it usually looks.
         try { api.setBrowserArgument(WINDOW_ARG, true); } catch (Exception ignore) { /* the browser keeps its small default */ }
+        try { api.setBrowserArgument(SCALE_ARG, true); } catch (Exception ignore) { /* the picture is then only as fine as the page */ }
     }
 
     /**
-     * Keep looking, while it is wanted, and hand each look to the sink: a
-     * frame, or null when no browser has a page open.
+     * Keep looking while a scan is running, and hand each look to the sink: a
+     * frame, or null when no browser has a page open. While the view is being
+     * watched a look is taken every tick; otherwise only now and then, so the
+     * last page is there to show when the view is opened later.
      */
-    public void start(BooleanSupplier wanted, Consumer<Frame> sink) {
+    public void start(BooleanSupplier running, BooleanSupplier watched, Consumer<Frame> sink) {
         Thread t = new Thread(() -> {
             boolean showing = false;
+            int tick = 0;
             while (!stopped) {
                 try {
-                    if (wanted.getAsBoolean()) {
-                        Frame f = look();
-                        if (f != null || showing) sink.accept(f);
-                        showing = f != null;
+                    if (running.getAsBoolean()) {
+                        if (watched.getAsBoolean() || tick % UNWATCHED_EVERY == 0) {
+                            Frame f = look();
+                            if (f != null || showing) sink.accept(f);
+                            showing = f != null;
+                        }
                     } else if (showing || !open.isEmpty()) {
                         closeAll();
                         if (showing) sink.accept(null);
                         showing = false;
                     }
+                    tick++;
                     Thread.sleep(EVERY_MS);
                 } catch (InterruptedException e) {
                     return;
@@ -92,6 +120,21 @@ public final class CrawlWatch {
         }, "crawl-watch");
         t.setDaemon(true);
         t.start();
+    }
+
+    /**
+     * Which page to show. The one that moved last is where the crawl is, but a
+     * view that jumped to it at once would flick between browsers too fast to
+     * read; so the page being shown is kept for a while, as long as it is
+     * still open.
+     */
+    static String choose(String shown, long shownSince, long now, Map<String, Long> movedAt) {
+        String newest = null;
+        long at = Long.MIN_VALUE;
+        for (Map.Entry<String, Long> e : movedAt.entrySet())
+            if (e.getValue() > at || (e.getValue() == at && e.getKey().equals(shown))) { at = e.getValue(); newest = e.getKey(); }
+        if (shown != null && movedAt.containsKey(shown) && now - shownSince < DWELL_MS) return shown;
+        return newest;
     }
 
     public void stop() { stopped = true; closeAll(); }
@@ -167,26 +210,48 @@ public final class CrawlWatch {
         // Let go of pages that have closed.
         Set<String> live = new HashSet<>();
         for (Page p : pages) live.add(p.socket());
-        for (String s : new ArrayList<>(open.keySet())) if (!live.contains(s)) { quiet(open.remove(s)); }
-        if (pages.isEmpty()) { lastUrl.clear(); movedAt.clear(); return null; }
+        for (String s : new ArrayList<>(open.keySet())) if (!live.contains(s)) { quiet(open.remove(s)); cssWidths.remove(s); }
+        Set<String> ids = new HashSet<>();
+        for (Page p : pages) ids.add(p.id());
+        lastUrl.keySet().retainAll(ids);
+        movedAt.keySet().retainAll(ids);
+        if (pages.isEmpty()) { shownId = null; return null; }
 
-        // Show the page that moved last: with several browsers at work, that is where the crawl is.
+        // Note which pages have moved, and settle on the one to show.
         long now = System.currentTimeMillis();
-        Page pick = null;
-        long newest = Long.MIN_VALUE;
+        Map<String, Long> moved = new HashMap<>();
+        Map<String, Page> byId = new HashMap<>();
         for (Page p : pages) {
             if (!p.url().equals(lastUrl.put(p.id(), p.url()))) movedAt.put(p.id(), now);
-            long at = movedAt.getOrDefault(p.id(), 0L);
-            if (at > newest) { newest = at; pick = p; }
+            moved.put(p.id(), movedAt.getOrDefault(p.id(), 0L));
+            byId.put(p.id(), p);
         }
+        String id = choose(shownId, shownSince, now, moved);
+        if (!java.util.Objects.equals(id, shownId)) { shownId = id; shownSince = now; }
+        Page pick = byId.get(id);
+        if (pick == null) return null;
         try {
             Cdp cdp = open.get(pick.socket());
             if (cdp == null) { cdp = Cdp.connect(pick.socket()); open.put(pick.socket(), cdp); }
-            String data = cdp.send("Page.captureScreenshot", "{\"format\":\"jpeg\",\"quality\":72}").get("data").asString();
-            BufferedImage img = javax.imageio.ImageIO.read(new ByteArrayInputStream(java.util.Base64.getDecoder().decode(data)));
-            return img == null ? null : new Frame(img, pick.url(), pick.title() == null ? "" : pick.title(), pages.size());
+            String data = cdp.send("Page.captureScreenshot", "{\"format\":\"jpeg\",\"quality\":82}").get("data").asString();
+            byte[] jpeg = java.util.Base64.getDecoder().decode(data);
+            BufferedImage img = javax.imageio.ImageIO.read(new ByteArrayInputStream(jpeg));
+            if (img == null) return null;
+            Integer css = cssWidths.get(pick.socket());
+            if (css == null) {
+                css = img.getWidth();
+                try {
+                    // The page's own width, asked of the browser and not of the page's scripts.
+                    JsonValue v = cdp.send("Page.getLayoutMetrics", "{}").get("cssLayoutViewport");
+                    int w = v == null ? 0 : v.get("clientWidth").asInt();
+                    if (w > 0) css = w;
+                } catch (RuntimeException ignore) { /* taken as one dot to the point */ }
+                cssWidths.put(pick.socket(), css);
+            }
+            return new Frame(img, pick.url(), pick.title() == null ? "" : pick.title(), pages.size(), css, jpeg);
         } catch (RuntimeException | java.io.IOException e) {
             quiet(open.remove(pick.socket()));
+            cssWidths.remove(pick.socket());
             return null;
         }
     }
@@ -196,6 +261,8 @@ public final class CrawlWatch {
         open.clear();
         lastUrl.clear();
         movedAt.clear();
+        cssWidths.clear();
+        shownId = null;
     }
 
     private static void quiet(Cdp c) {
