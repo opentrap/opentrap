@@ -1474,6 +1474,9 @@ public class DashboardTool implements ToolModule {
         if (logHasUpdates) { logHasUpdates = false; scanLogModel.refreshRows(); }
     }
 
+    /** The numbers of the tasks the list has shown, to tell a new one when it arrives. */
+    private final java.util.Set<Integer> listed = new java.util.HashSet<>();
+
     private void rebuildTasks() {
         List<ScanTask> tasks = ctx == null ? List.of() : ctx.tasks();
         String q = searchField == null ? "" : searchField.getText().trim().toLowerCase();
@@ -1484,7 +1487,16 @@ public class DashboardTool implements ToolModule {
         // Keep the previous selection alive if it still exists.
         boolean selectionStillPresent = false;
 
-        for (ScanTask t : tasks) {
+        // A task started since the list was last built is shown at once: it is selected, and it is at the top.
+        ScanTask fresh = null;
+        for (ScanTask t : tasks) if (!listed.contains(t.number) && !listed.isEmpty()) fresh = t;
+        for (ScanTask t : tasks) listed.add(t.number);
+        if (fresh != null) selected = fresh;
+
+        // Newest first, so a task just started is on top without scrolling.
+        List<ScanTask> newestFirst = new ArrayList<>(tasks);
+        java.util.Collections.reverse(newestFirst);
+        for (ScanTask t : newestFirst) {
             if (!passesFilter(t)) continue;
             if (!q.isEmpty()) {
                 String hay = (t.number + " " + t.title() + " " + t.configuration()
@@ -1500,7 +1512,7 @@ public class DashboardTool implements ToolModule {
         }
 
         if (!selectionStillPresent) {
-            selected = tasks.isEmpty() ? null : tasks.get(0);
+            selected = newestFirst.isEmpty() ? null : newestFirst.get(0);
         }
         for (Map.Entry<ScanTask, TaskCard> e : cards.entrySet()) {
             e.getValue().setSelectedLook(e.getKey() == selected);

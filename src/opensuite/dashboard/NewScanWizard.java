@@ -64,6 +64,8 @@ public class NewScanWizard extends JDialog {
         content.add(buildScanDetails(ctx), "Scan details");
         content.add(stepPanel("Scan configuration",
                 "Select the type of scan configuration you want to run. You can adjust it as needed.", webConfig), "Scan configuration");
+        webConfig.requireChoice();
+        apiConfig.requireChoice();
         login = new ApplicationLoginPanel(ctx, this::targetUrls);
         content.add(stepPanel("Application login", "Choose how the scan stays logged in.", login), "Application login");
         content.add(stepPanel("Resource pool", "Specify the resources the scan may use.", resourcePool), "Resource pool");
@@ -221,19 +223,18 @@ public class NewScanWizard extends JDialog {
         card.add(head, BorderLayout.NORTH);
         card.add(Ui.note(desc), BorderLayout.CENTER);
         card.setPreferredSize(new Dimension(230, 110));
-        card.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        java.awt.event.MouseAdapter pick = new java.awt.event.MouseAdapter() {
-            @Override public void mouseClicked(java.awt.event.MouseEvent e) { radio.setSelected(true); onTypeChosen(); }
-        };
-        addClickToTree(card, pick);
-        radio.addActionListener(e -> onTypeChosen());
+        Ui.wholeCardSelects(card, radio);
+        radio.addActionListener(e -> { onTypeChosen(); typeCards.forEach(Runnable::run); });
+        // The chosen card is outlined, so the choice reads from the card and not only from its dot.
+        Runnable look = () -> card.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(radio.isSelected() ? Ui.ACCENT : Ui.GRID, radio.isSelected() ? 2 : 1),
+                radio.isSelected() ? Ui.pad(13, 13, 13, 13) : Ui.pad(14, 14, 14, 14)));
+        typeCards.add(look);
+        radio.addItemListener(e -> typeCards.forEach(Runnable::run));
         return card;
     }
 
-    private static void addClickToTree(Component c, java.awt.event.MouseListener l) {
-        c.addMouseListener(l);
-        if (c instanceof Container cont) for (Component child : cont.getComponents()) addClickToTree(child, l);
-    }
+    private final java.util.List<Runnable> typeCards = new java.util.ArrayList<>();
 
     /** A scan type was chosen: show its steps and enable Scan. */
     private void onTypeChosen() {
@@ -468,6 +469,11 @@ public class NewScanWizard extends JDialog {
                 return;
             }
         } else {
+            if (!webConfig.chosen()) {
+                selectStepNamed("Scan configuration");
+                JOptionPane.showMessageDialog(this, "Select a scan configuration.", "New scan", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
             if (targetUrl().isEmpty()) {
                 selectStep(1);
                 JOptionPane.showMessageDialog(this, "Enter at least one URL to scan.", "New scan", JOptionPane.WARNING_MESSAGE);
@@ -478,6 +484,11 @@ public class NewScanWizard extends JDialog {
                 JOptionPane.showMessageDialog(this, "Could not parse that URL. Use the form https://host/path.", "New scan", JOptionPane.WARNING_MESSAGE);
                 return;
             }
+        }
+        if (typeApiOnly.isSelected() && !apiConfig.chosen()) {
+            selectStepNamed("Scan configuration");
+            JOptionPane.showMessageDialog(this, "Select a scan configuration.", "New scan", JOptionPane.WARNING_MESSAGE);
+            return;
         }
         started = true;
         dispose();

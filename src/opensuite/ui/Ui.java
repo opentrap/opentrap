@@ -774,6 +774,32 @@ public final class Ui {
     }
 
     /**
+     * Make the whole of a card select its option, not only the small dot of
+     * the radio button or check box inside it. The option is taken on the
+     * press: a click is lost when the pointer moves at all between press and
+     * release, which on a large card it usually does.
+     */
+    public static void wholeCardSelects(JComponent card, AbstractButton option) {
+        card.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        java.awt.event.MouseAdapter pick = new java.awt.event.MouseAdapter() {
+            @Override public void mousePressed(java.awt.event.MouseEvent e) {
+                if (!SwingUtilities.isLeftMouseButton(e) || !option.isEnabled()) return;
+                option.requestFocusInWindow();
+                // A radio button is chosen; a check box is switched. Both tell their listeners, as a press on the dot does.
+                if (option instanceof JRadioButton) { if (!option.isSelected()) option.doClick(0); }
+                else option.doClick(0);
+            }
+        };
+        listenAcross(card, option, pick);
+    }
+
+    private static void listenAcross(Component c, AbstractButton option, java.awt.event.MouseListener l) {
+        if (c == option) return;   // the button answers for itself
+        c.addMouseListener(l);
+        if (c instanceof Container cont) for (Component child : cont.getComponents()) listenAcross(child, option, l);
+    }
+
+    /**
      * Set initial column widths and let the columns stretch in proportion to
      * fill the table's pane, so no table sits in a strip of empty space. A
      * table that needs a different mode sets it after calling this.

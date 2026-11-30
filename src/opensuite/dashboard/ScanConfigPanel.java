@@ -380,11 +380,27 @@ public final class ScanConfigPanel extends JPanel {
     private void onPreset() {
         Preset p = (Preset) preset.getSelectedItem();
         boolean isCustom = p == null || "Custom".equals(p.name());
-        custom.setVisible(isCustom || mode == Mode.PASSIVE_CRAWL);
+        custom.setVisible((isCustom && !(p == null && mustChoose)) || mode == Mode.PASSIVE_CRAWL);
         if (!isCustom && p != null) apply(ScanConfig.preset(p.name()));
         revalidate();
         repaint();
     }
+
+    private boolean mustChoose;
+
+    /**
+     * Start with no configuration selected: the list says to select one, and
+     * {@link #chosen()} is false until the user has. A scan is not started on
+     * a configuration nobody picked.
+     */
+    public void requireChoice() {
+        mustChoose = true;
+        preset.setSelectedIndex(-1);
+        onPreset();
+    }
+
+    /** Whether a configuration is selected. Always true where one is selected to begin with. */
+    public boolean chosen() { return preset.getSelectedItem() != null; }
 
     public String presetName() {
         Preset p = (Preset) preset.getSelectedItem();
@@ -503,12 +519,12 @@ public final class ScanConfigPanel extends JPanel {
             add(text, BorderLayout.CENTER);
         }
         @Override public Component getListCellRendererComponent(JList<? extends Preset> list, Preset v, int i, boolean sel, boolean focus) {
-            title.setText(v == null ? "" : v.name());
-            desc.setText(v == null ? "" : v.description());
-            icon.setIcon(Glyphs.bolt(16, sel ? Color.WHITE : Ui.ACCENT));
-            setBackground(sel ? Ui.SELECTION : Theme.BG);
+            title.setText(v == null ? "Select a scan configuration" : v.name());
+            desc.setText(v == null ? "Choose a preset, or Custom to adjust every setting." : v.description());
+            icon.setIcon(v == null ? null : Glyphs.bolt(16, sel ? Color.WHITE : Ui.ACCENT));
+            setBackground(sel && v != null ? Ui.SELECTION : Theme.BG);
             setOpaque(true);
-            title.setForeground(Theme.TEXT);
+            title.setForeground(v == null ? Theme.MUTED : Theme.TEXT);
             desc.setForeground(Theme.MUTED);
             return this;
         }
