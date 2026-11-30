@@ -57,6 +57,7 @@ public class Main {
         // a failure in a worker thread is labelled and traced rather than a
         // bare stack dump. With --debug it also lands in the log file.
         Debug.installUncaughtHandler();
+        Debug.keepErrorsOnDisk();
 
         for (String a : args) {
             if ("--debug".equals(a)) { Debug.enable(); break; }

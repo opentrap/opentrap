@@ -29,6 +29,27 @@ public final class Collaborator {
     public static final String TOKEN_KEY  = "oast.token";
     public static final String DEFAULT_SERVER = "https://oast.pro";
 
+    /**
+     * The public servers, tried in this order when no server of the tester's
+     * own is set. They are run by the same project and any one of them may be
+     * down or slow at a given moment, so a session is not lost to that.
+     */
+    static final List<String> PUBLIC_SERVERS = List.of(DEFAULT_SERVER, "https://oast.live", "https://oast.fun",
+            "https://oast.site", "https://oast.me");
+
+    /** The servers to try: the tester's own and no other, or the public ones in turn. */
+    static List<String> serversToTry(String configured) {
+        String s = configured == null ? "" : configured.trim();
+        while (s.endsWith("/")) s = s.substring(0, s.length() - 1);
+        if (s.isEmpty() || PUBLIC_SERVERS.contains(s.toLowerCase(java.util.Locale.ROOT))) {
+            List<String> out = new java.util.ArrayList<>(PUBLIC_SERVERS);
+            // The one that is set goes first.
+            if (!s.isEmpty() && out.remove(s.toLowerCase(java.util.Locale.ROOT))) out.add(0, s.toLowerCase(java.util.Locale.ROOT));
+            return out;
+        }
+        return List.of(s);
+    }
+
     private static final long POLL_INTERVAL_MS = 5000;
 
     private final Settings settings;
@@ -69,21 +90,32 @@ public final class Collaborator {
             setStatus("switched off in Settings > Project > Collaborator");
             return "Collaborator is switched off (Settings > Project > Collaborator).";
         }
-        try {
-            Interactsh c = new Interactsh(serverUrl(), token());
-            if (settings != null) c.pollAt(settings.get("oast.polling", ""), settings.getBool("oast.pollHttp", false));
-            c.register();
-            client = c;
-            running = true;
-            setStatus("registered with " + c.serverHost());
-            poller = new Thread(this::pollLoop, "oast-poller");
-            poller.setDaemon(true);
-            poller.start();
-            return null;
-        } catch (Exception e) {
-            setStatus("registration failed: " + e.getMessage());
-            return e.getMessage();
+        List<String> servers = serversToTry(serverUrl());
+        String why = null;
+        for (String server : servers) {
+            try {
+                Interactsh c = new Interactsh(server, token());
+                setStatus("registering with " + c.serverHost() + "...");
+                if (settings != null) c.pollAt(settings.get("oast.polling", ""), settings.getBool("oast.pollHttp", false));
+                c.register();
+                client = c;
+                running = true;
+                setStatus("registered with " + c.serverHost());
+                poller = new Thread(this::pollLoop, "oast-poller");
+                poller.setDaemon(true);
+                poller.start();
+                return null;
+            } catch (Exception e) {
+                String said = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+                why = why == null ? said : why;
+            }
         }
+        String tried = String.join(", ", servers.stream().map(s -> s.replaceFirst("(?i)^https?://", "")).toList());
+        setStatus("registration failed: " + why);
+        return servers.size() == 1
+                ? "Could not register with " + tried + ": " + why + "."
+                : "None of the public Collaborator servers answered (" + tried + "): " + why + ".\n"
+                + "Check the internet connection, or set a server of your own on the Collaborator tab's options.";
     }
 
     public synchronized void stop() {

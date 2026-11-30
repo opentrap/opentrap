@@ -155,18 +155,12 @@ public class CollaboratorTool implements ToolModule {
         final JCheckBox includeLocation = Ui.check("Include Collaborator server location", true);
         includeLocation.setToolTipText("copy the full hostname rather than only the unique prefix");
 
+        final Runnable[] mint = new Runnable[1];
         copy.addActionListener(e -> {
-            if (!collab.isRunning()) {
-                String err = collab.start();
-                if (err != null) {
-                    JOptionPane.showMessageDialog(ctx.frame(),
-                            "Could not register with " + collab.serverUrl() + ":\n" + err,
-                            "Collaborator", JOptionPane.WARNING_MESSAGE);
-                    refreshStatus();
-                    return;
-                }
-                auto.setSelected(true);
-            }
+            if (collab.isRunning()) { mint[0].run(); return; }
+            register(new JComponent[] {copy, auto, pollNow}, () -> { auto.setSelected(true); mint[0].run(); }, () -> { });
+        });
+        mint[0] = () -> {
             int n;
             try { n = Integer.parseInt(count.getText().trim()); }
             catch (NumberFormatException nfe) { n = 1; }
@@ -195,7 +189,7 @@ public class CollaboratorTool implements ToolModule {
                     ? "copied collaborator payload " + minted.get(0)
                     : "copied " + minted.size() + " collaborator payloads");
             refreshStatus();
-        });
+        };
         pollNow.addActionListener(e -> {
             if (collab.isRunning()) collab.pollNow();
             else JOptionPane.showMessageDialog(ctx.frame(),
@@ -204,13 +198,8 @@ public class CollaboratorTool implements ToolModule {
         });
         auto.addActionListener(e -> {
             if (auto.isSelected()) {
-                String err = collab.start();
-                if (err != null) {
-                    auto.setSelected(false);
-                    JOptionPane.showMessageDialog(ctx.frame(),
-                            "Could not register with " + collab.serverUrl() + ":\n" + err,
-                            "Collaborator", JOptionPane.WARNING_MESSAGE);
-                }
+                register(new JComponent[] {copy, auto, pollNow}, () -> { }, () -> auto.setSelected(false));
+                return;
             } else {
                 collab.stop();
             }
@@ -403,6 +392,32 @@ public class CollaboratorTool implements ToolModule {
         return s == null || s.isBlank() ? "(no raw " + what + " recorded for this interaction)" : s;
     }
 
+    /**
+     * Register with the Collaborator server away from the window's own thread,
+     * since a server that does not answer takes seconds to give up on and the
+     * window must not stand still meanwhile. The controls given are greyed
+     * until it is settled; then one of the two follow-ups runs.
+     */
+    private void register(JComponent[] busy, Runnable then, Runnable failed) {
+        for (JComponent c : busy) c.setEnabled(false);
+        if (statusLabel != null) {
+            statusLabel.setText("registering with the Collaborator server...");
+            statusLabel.setForeground(opensuite.ui.Theme.MUTED);
+        }
+        Thread t = new Thread(() -> {
+            String err = collab.start();
+            SwingUtilities.invokeLater(() -> {
+                for (JComponent c : busy) c.setEnabled(true);
+                refreshStatus();
+                if (err == null) { then.run(); return; }
+                failed.run();
+                JOptionPane.showMessageDialog(ctx.frame(), err, "Collaborator", JOptionPane.WARNING_MESSAGE);
+            });
+        }, "collaborator-register");
+        t.setDaemon(true);
+        t.start();
+    }
+
     private void refreshStatus() {
         if (statusLabel == null) return;
         statusLabel.setText(collab.status());
@@ -430,12 +445,7 @@ public class CollaboratorTool implements ToolModule {
         apply.addActionListener(e -> {
             ctx.settings().set(Collaborator.SERVER_KEY, server.getText().trim());
             ctx.settings().set(Collaborator.TOKEN_KEY, tokenField.getText().trim());
-            String err = collab.start();
-            if (err != null) {
-                JOptionPane.showMessageDialog(ctx.frame(), err, "collaborator",
-                        JOptionPane.WARNING_MESSAGE);
-            }
-            refreshStatus();
+            register(new JComponent[] {apply}, () -> { }, () -> { });
         });
         JTextArea serverNote = Ui.note(
             "Use the public default for convenience, or a self-hosted interactsh server when an "

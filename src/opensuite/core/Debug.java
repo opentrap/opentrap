@@ -84,10 +84,15 @@ public final class Debug {
         if (file != null) {
             file.println(line);
             if (ex != null) ex.printStackTrace(file);
-        } else {
+        } else if (keepErrors) {
             keep(line, ex);
         }
     }
+
+    private static volatile boolean keepErrors;
+
+    /** Have errors kept on disk when no debug log is open. The program asks for this as it starts; its tests do not. */
+    public static void keepErrorsOnDisk() { keepErrors = true; }
 
     private static final long ERRORS_MAX = 512 * 1024;
 

@@ -53,7 +53,10 @@ public final class Interactsh {
     private final KeyPair keyPair;
     private final SecureRandom rng = new SecureRandom();
     private final HttpClient http = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(15)).build();
+            .connectTimeout(Duration.ofSeconds(CONNECT_SECONDS)).build();
+
+    /** How long a server is given to answer the first time. One that is down should not hold everything up. */
+    static final int CONNECT_SECONDS = 8;
 
     private volatile boolean registered;
 
@@ -108,7 +111,7 @@ public final class Interactsh {
                 + "\"correlation-id\":\"" + correlationId + "\""
                 + "}";
         HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(serverUrl + "/register"))
-                .timeout(Duration.ofSeconds(15))
+                .timeout(Duration.ofSeconds(CONNECT_SECONDS))
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body));
         if (!token.isEmpty()) b.header("Authorization", token);
