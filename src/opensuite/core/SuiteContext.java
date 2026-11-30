@@ -202,8 +202,21 @@ public class SuiteContext {
 
     // ---- routing between tools ----
 
-    /** Register a destination for "send to <name>". */
-    public void registerSink(String toolName, MessageSink sink) { sinks.put(toolName, sink); }
+    /**
+     * Register a destination for "send to <name>". One registered by an
+     * extension is not kept raw: a stand-in is kept that offers each message
+     * to the extension's own thread.
+     */
+    public void registerSink(String toolName, MessageSink sink) {
+        ExtensionRunner r = ExtensionCaller.calling();
+        if (r == null) {
+            sinks.put(toolName, sink);
+            return;
+        }
+        MessageSink standIn = r.sink(sink);
+        r.onUnload(() -> { synchronized (sinks) { sinks.remove(toolName, standIn); } });
+        sinks.put(toolName, standIn);
+    }
 
     /** Take the destination for "send to <name>" away: it leaves the Send to menus at once, and sends to it do nothing. */
     public void unregisterSink(String toolName) { sinks.remove(toolName); }
@@ -235,9 +248,11 @@ public class SuiteContext {
 
     private final List<java.util.function.Consumer<String>> sendListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
     /** Be told the tool name whenever something is sent to a tool, so the shell can badge its tab. */
-    public void addSendListener(java.util.function.Consumer<String> l) { sendListeners.add(l); }
+    public void addSendListener(java.util.function.Consumer<String> l) {
+        sendListeners.add(ExtensionCaller.admit(sendListeners, (Class<java.util.function.Consumer<String>>) (Class<?>) java.util.function.Consumer.class, l));
+    }
     /** Stop being told what is sent; a tool that leaves takes its listener with it. */
-    public void removeSendListener(java.util.function.Consumer<String> l) { sendListeners.remove(l); }
+    public void removeSendListener(java.util.function.Consumer<String> l) { ExtensionCaller.withdraw(sendListeners, l); }
 
     // ---- scan launcher ----
     // Starting a scan lives in the dashboard; a right-click in the site map or
@@ -300,9 +315,9 @@ public class SuiteContext {
         for (SiteMapListener l : siteMapListeners) l.siteMapReloaded(all);
     }
 
-    public void addSiteMapListener(SiteMapListener l) { siteMapListeners.add(l); }
+    public void addSiteMapListener(SiteMapListener l) { siteMapListeners.add(ExtensionCaller.admit(siteMapListeners, SiteMapListener.class, l)); }
     /** Stop being told of site map changes; a tool that leaves takes its listener with it. */
-    public void removeSiteMapListener(SiteMapListener l) { siteMapListeners.remove(l); }
+    public void removeSiteMapListener(SiteMapListener l) { ExtensionCaller.withdraw(siteMapListeners, l); }
 
     // ---- issues ----
 
@@ -380,9 +395,9 @@ public class SuiteContext {
         for (IssueListener l : issueListeners) l.issuesReloaded();
     }
 
-    public void addIssueListener(IssueListener l) { issueListeners.add(l); }
+    public void addIssueListener(IssueListener l) { issueListeners.add(ExtensionCaller.admit(issueListeners, IssueListener.class, l)); }
     /** Stop being told of issues; a tool that leaves takes its listener with it. */
-    public void removeIssueListener(IssueListener l) { issueListeners.remove(l); }
+    public void removeIssueListener(IssueListener l) { ExtensionCaller.withdraw(issueListeners, l); }
 
     // ---- scan tasks ----
 
@@ -428,9 +443,9 @@ public class SuiteContext {
         for (TaskListener l : taskListeners) l.taskChanged(t);
     }
 
-    public void addTaskListener(TaskListener l) { taskListeners.add(l); }
+    public void addTaskListener(TaskListener l) { taskListeners.add(ExtensionCaller.admit(taskListeners, TaskListener.class, l)); }
     /** Stop being told of scan tasks; a tool that leaves takes its listener with it. */
-    public void removeTaskListener(TaskListener l) { taskListeners.remove(l); }
+    public void removeTaskListener(TaskListener l) { ExtensionCaller.withdraw(taskListeners, l); }
 
     // ---- alerts ----
 
@@ -450,14 +465,14 @@ public class SuiteContext {
 
     public synchronized List<Alert> alerts() { return new ArrayList<>(alerts); }
     public synchronized void clearAlerts()   { alerts.clear(); }
-    public void addAlertListener(AlertListener l) { alertListeners.add(l); }
+    public void addAlertListener(AlertListener l) { alertListeners.add(ExtensionCaller.admit(alertListeners, AlertListener.class, l)); }
     /** Stop being told of events; a tool that leaves takes its listener with it. */
-    public void removeAlertListener(AlertListener l) { alertListeners.remove(l); }
+    public void removeAlertListener(AlertListener l) { ExtensionCaller.withdraw(alertListeners, l); }
 
     // ---- scope ----
 
     public void scopeChanged() { touch(); for (ScopeListener l : scopeListeners) l.scopeChanged(); }
-    public void addScopeListener(ScopeListener l) { scopeListeners.add(l); }
+    public void addScopeListener(ScopeListener l) { scopeListeners.add(ExtensionCaller.admit(scopeListeners, ScopeListener.class, l)); }
     /** Stop being told of scope changes; a tool that leaves takes its listener with it. */
-    public void removeScopeListener(ScopeListener l) { scopeListeners.remove(l); }
+    public void removeScopeListener(ScopeListener l) { ExtensionCaller.withdraw(scopeListeners, l); }
 }

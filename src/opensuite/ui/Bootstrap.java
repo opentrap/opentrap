@@ -9,6 +9,9 @@ public final class Bootstrap {
     private Bootstrap() {}
 
     public static void registerTools(SuiteContext ctx, SuiteFrame frame, Path home) throws Exception {
+        // Extensions loaded at run time come and go after the window is built; their loader is made here so it lives as long as the shell.
+        opensuite.extensions.ExtensionLoader extensions = new opensuite.extensions.ExtensionLoader(ctx, frame);
+
         // Top-level tabs, one per tool. WebSockets lives
         // under Proxy; session handling is a window from the menu; CSRF PoC and
         // content discovery are right-click engagement tools (registered below).
@@ -24,7 +27,7 @@ public final class Bootstrap {
         frame.register(new opensuite.comparer.ComparerTool());
         frame.register(new opensuite.logger.LoggerTool());
         frame.register(new opensuite.organizer.OrganizerTool());
-        frame.register(new opensuite.extensions.ExtensionsTool());
+        frame.register(new opensuite.extensions.ExtensionsTool(extensions));
         frame.register(new opensuite.discover.DiscoverTool());
 
         registerEngagementActions(ctx);
