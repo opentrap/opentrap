@@ -2227,6 +2227,14 @@ public class DashboardTool implements ToolModule {
                 st.setIcon(working ? NewScanWizard.scanMarkIcon(null, 1.2f) : statusIcon(task.state()));
                 st.setIconTextGap(5);
                 if (finished && task.note().isEmpty()) st.setForeground(FINISHED_GREEN);
+                // Sites that failed are said in red beside the rest, while the scan runs and when it is over.
+                String[] among = task.sites().summaryParts();
+                boolean plain = task.note().isEmpty() && task.waiting().isEmpty() && (finished || task.state() == ScanTask.State.RUNNING);
+                if (plain && !among[1].isEmpty()) {
+                    String lead = finished ? statusText(true, crawl) : among[0];
+                    st.setText("<html>" + escapeHtml(lead) + (lead.isEmpty() ? "" : ", ")
+                            + "<font color='#C0392B'>" + escapeHtml(among[1]) + "</font></html>");
+                }
                 st.setToolTipText(task.note().isEmpty() ? null : task.note());
                 stateRow.add(st);
             }

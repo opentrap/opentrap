@@ -366,37 +366,65 @@ public final class ZapScanner {
         for (Seed seed : seeds) {
             if (crawlTask.cancelled()) break;
             String site = seed.service().url();
-            if (several) { crawlTask.log("Crawling " + seed.url()); ctx.taskChanged(crawlTask); }
-            String sid;
-            try {
+            Crawl c = new Crawl(seed);
+            crawls.add(c);
+            sites.set(site, opensuite.core.SiteProgress.Status.CRAWLING, "");
+            if (!several) {
+                // A scan of one site that cannot start has nothing else to do: the failure is the scan's.
                 api.accessUrl(seed.url());
                 // 0 = no per-node child limit: crawl every in-scope link within the
                 // depth budget, instead of stopping after 20 links per page.
-                sid = api.spiderScan(seed.url(), 0, SCOPE_CONTEXT);
-            } catch (Exception e) {
-                if (!several) throw e;   // a scan of one site that cannot start has nothing else to do
-                crawlTask.log("The engine did not crawl " + seed.url() + ": " + e.getMessage());
-                sites.set(site, opensuite.core.SiteProgress.Status.FAILED, String.valueOf(e.getMessage()));
-                ctx.taskChanged(crawlTask);
+                c.sid = api.spiderScan(seed.url(), 0, SCOPE_CONTEXT);
+                c.began = c.lastNew = System.currentTimeMillis();
+                if (c.sid == null || c.sid.isBlank()) { c.sid = null; c.error = "The engine did not start the crawl"; }
                 continue;
             }
-            if (sid == null || sid.isBlank()) {
-                crawlTask.log("The engine returned no crawl ID for " + seed.url());
-                sites.set(site, opensuite.core.SiteProgress.Status.FAILED, "The engine did not start the crawl");
-                continue;
-            }
-            crawls.add(new Crawl(seed, sid));
-            sites.set(site, opensuite.core.SiteProgress.Status.CRAWLING, "");
+            crawlTask.log("Crawling " + seed.url());
+            // Each site is started on a thread of its own: the first fetch of one that is slow
+            // or does not answer takes its time, and the others are not kept waiting for it.
+            Thread starter = new Thread(() -> {
+                try {
+                    api.accessUrl(seed.url());
+                    if (crawlTask.cancelled()) { c.error = "Stopped"; return; }
+                    String sid = api.spiderScan(seed.url(), 0, SCOPE_CONTEXT);
+                    if (sid == null || sid.isBlank()) { c.error = "The engine did not start the crawl"; return; }
+                    c.began = c.lastNew = System.currentTimeMillis();
+                    c.sid = sid;
+                } catch (Exception e) {
+                    c.error = String.valueOf(e.getMessage());
+                }
+            }, "crawl-start");
+            starter.setDaemon(true);
+            starter.start();
         }
+        ctx.taskChanged(crawlTask);
         // One crawl can be held by itself. Several are held by their sites.
-        ScanGate.running(crawlTask.number, crawls.size() == 1 ? "S" + crawls.get(0).sid : null);
+        ScanGate.running(crawlTask.number, crawls.size() == 1 && crawls.get(0).sid != null ? "S" + crawls.get(0).sid : null);
         long crawlLimit = cfg.crawlDurationMin() > 0 ? cfg.crawlDurationMin() * 60_000L : Long.MAX_VALUE;
         boolean zapPaused = false;
         int lastLoc = -1;
         while (true) {
+            // A crawl still being started is neither running nor over. One that could not be started has failed.
             java.util.List<Crawl> active = new ArrayList<>();
-            for (Crawl c : crawls) if (!c.over) active.add(c);
-            if (active.isEmpty()) break;
+            boolean starting = false;
+            for (Crawl c : crawls) {
+                if (c.over) continue;
+                if (c.sid != null) { active.add(c); continue; }
+                if (c.error == null) { starting = true; continue; }
+                c.over = true;
+                String site = c.seed.service().url();
+                if (!crawlTask.cancelled()) {
+                    crawlTask.log("The engine did not crawl " + c.seed.url() + ": " + c.error);
+                    sites.set(site, opensuite.core.SiteProgress.Status.FAILED, c.error);
+                }
+            }
+            if (active.isEmpty() && !starting) break;
+            if (active.isEmpty()) {
+                if (crawlTask.cancelled()) break;
+                ctx.taskChanged(crawlTask);
+                Thread.sleep(500);
+                continue;
+            }
             // Stop the moment the task is deleted, so nothing keeps crawling.
             if (crawlTask.cancelled()) { for (Crawl c : active) { final String id = c.sid; stopQuietly(() -> api.spiderStop(id)); } break; }
             // Honour a paused task by pausing the engine's crawls too.
@@ -450,7 +478,8 @@ public final class ZapScanner {
                         sites.set(site, opensuite.core.SiteProgress.Status.FAILED, "No page could be fetched from the site");
                     } else {
                         ready.add(c.seed);
-                        if (several) sites.set(site, opensuite.core.SiteProgress.Status.WAITING, "Crawled. Waiting its turn for the browser crawl and audit");
+                        if (several) sites.set(site, opensuite.core.SiteProgress.Status.QUEUED,
+                                cfg.ajaxSpider() ? "Crawled. Queued for its browser crawl, which the engine runs one site at a time" : "Crawled. Queued for its audit");
                     }
                 }
             }
@@ -591,7 +620,11 @@ public final class ZapScanner {
         void passed() { done++; }
 
         /** Queue a site's audit. It starts at the next poll if fewer than the most allowed are running. */
-        void add(Seed seed) { waiting.add(seed); }
+        void add(Seed seed) {
+            waiting.add(seed);
+            if (running.size() >= AUDITS_AT_ONCE)
+                sites.set(seed.service().url(), opensuite.core.SiteProgress.Status.QUEUED, "Crawled. Queued for its audit: " + AUDITS_AT_ONCE + " sites are audited at once");
+        }
 
         private void setUp() {
             if (setUp) return;
@@ -753,12 +786,13 @@ public final class ZapScanner {
     /** One site's crawl as the engine runs it. */
     private static final class Crawl {
         final Seed seed;
-        final String sid;
-        final long began = System.currentTimeMillis();
-        long lastNew = began;
+        volatile String sid;        // the engine's number for it, once it has started
+        volatile String error;      // why it could not be started, if it could not
+        volatile long began = System.currentTimeMillis();
+        volatile long lastNew = began;
         int lastLoc = -1;
         boolean over;
-        Crawl(Seed seed, String sid) { this.seed = seed; this.sid = sid; }
+        Crawl(Seed seed) { this.seed = seed; }
     }
 
     /** Whether the user asked for this site to be left out; if so it is marked and said, once. */

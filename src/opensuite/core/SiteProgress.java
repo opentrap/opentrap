@@ -15,7 +15,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 public final class SiteProgress {
 
     public enum Status {
-        WAITING("Waiting"), CRAWLING("Crawling"), CRAWLED("Crawled"), AUDITING("Auditing"),
+        WAITING("Waiting"), CRAWLING("Crawling"), QUEUED("Queued"), CRAWLED("Crawled"), AUDITING("Auditing"),
         FINISHED("Finished"), FAILED("Failed"), SKIPPED("Skipped"), STOPPED("Stopped");
         private final String label;
         Status(String label) { this.label = label; }
@@ -95,7 +95,7 @@ public final class SiteProgress {
         if (s == null || s.status.over()) return false;
         s.skip = true;
         // One that is only waiting has nothing to stop: it is skipped here and now.
-        if (s.status == Status.WAITING) { s.status = Status.SKIPPED; s.note = "Skipped, as asked"; }
+        if (s.status == Status.WAITING || s.status == Status.QUEUED || s.status == Status.CRAWLED) { s.status = Status.SKIPPED; s.note = "Skipped, as asked"; }
         version++;
         return true;
     }
@@ -113,30 +113,52 @@ public final class SiteProgress {
 
     /**
      * Where the scan as a whole stands, in a few words, for the task's card.
-     * The count is of sites that are over, so it only ever goes up; what is
-     * being done now is named before it: "Crawling 5 sites", then "Auditing 3
-     * sites, 2 of 5 done", then "All 5 sites done". Empty for a
-     * scan of one site, which the card already describes.
+     * Every number in it is a count of the sites in that state, the same
+     * states the list of sites shows, so the two can never disagree; and a
+     * site that failed is said to have failed, never to be done. "Crawling 5
+     * of 5 sites", then "Auditing 2 and crawling 1 of 5 sites, 1 finished, 1
+     * failed", then "4 sites finished, 1 failed". Empty for a scan of one
+     * site, which the card already describes.
      */
     public String summary() {
-        if (!several()) return "";
-        int n = sites.size(), over = 0, auditing = 0, crawling = 0;
-        Site oneAudit = null, oneCrawl = null;
-        for (Site s : sites) {
-            if (s.status.over()) over++;
-            else if (s.status == Status.AUDITING) { auditing++; oneAudit = s; }
-            else if (s.status == Status.CRAWLING) { crawling++; oneCrawl = s; }
+        String[] parts = summaryParts();
+        return parts[1].isEmpty() ? parts[0] : parts[0].isEmpty() ? parts[1] : parts[0] + ", " + parts[1];
+    }
+
+    /**
+     * The summary in two halves: what is being done and what finished, then
+     * what went wrong (sites failed), which a card may show in another colour.
+     * Both empty for a scan of one site.
+     */
+    public String[] summaryParts() {
+        if (!several()) return new String[] {"", ""};
+        int n = sites.size(), auditing = 0, crawling = 0, finished = 0, failed = 0, skipped = 0, stopped = 0;
+        for (Site s : sites) switch (s.status) {
+            case AUDITING -> auditing++;
+            case CRAWLING -> crawling++;
+            case FINISHED -> finished++;
+            case FAILED -> failed++;
+            case SKIPPED -> skipped++;
+            case STOPPED -> stopped++;
+            default -> { }
         }
-        if (over == n) return "All " + n + " sites done";
-        String done = over + " of " + n + " done";
-        String now = auditing == 1 ? "Auditing " + oneAudit.host()
-                : auditing > 1 ? "Auditing " + auditing + " sites"
-                : crawling == 1 ? "Crawling " + oneCrawl.host()
-                : crawling > 1 ? "Crawling " + crawling + " sites"
-                : "";
-        // Nothing is over yet and every site is still being crawled: the plain statement.
-        if (over == 0 && auditing == 0) return "Crawling " + n + " sites";
-        return now.isEmpty() ? "Sites: " + done : now + ", " + done;
+        int over = finished + failed + skipped + stopped;
+        StringBuilder b = new StringBuilder();
+        if (over == n) {
+            if (finished > 0) b.append(finished).append(finished == 1 ? " site finished" : " sites finished");
+        } else {
+            if (auditing > 0 && crawling > 0) b.append("Auditing ").append(auditing).append(" and crawling ").append(crawling);
+            else if (auditing > 0) b.append("Auditing ").append(auditing);
+            else if (crawling > 0) b.append("Crawling ").append(crawling);
+            else b.append("Preparing ").append(n - over);
+            b.append(" of ").append(n).append(" sites");
+            if (finished > 0) b.append(", ").append(finished).append(" finished");
+        }
+        if (skipped > 0) b.append(b.length() == 0 ? "" : ", ").append(skipped).append(" skipped");
+        if (stopped > 0) b.append(b.length() == 0 ? "" : ", ").append(stopped).append(" stopped");
+        String wrong = failed == 0 ? "" : over == n && b.length() == 0
+                ? failed + (failed == 1 ? " site failed" : " sites failed") : failed + " failed";
+        return new String[] {b.toString(), wrong};
     }
 
     /**
