@@ -67,9 +67,17 @@ public class SlowExtension implements ToolModule {
 
     @Override public Serializable saveState() {
         if (is("save-sleep")) sleep();
+        if (is("save-foreign")) return new Own("a project file may not hold this");
         return "issues=" + issues + ";sites=" + sites + ";later=" + later + ";settings=" + settings
                 + ";sends=" + sends + ";thread=" + Thread.currentThread().getName();
     }
 
     @Override public void restoreState(Serializable state) { if (is("restore-sleep")) sleep(); }
+
+    /** A class of the extension's own, which a project file may not hold. */
+    public static final class Own implements Serializable {
+        private static final long serialVersionUID = 1L;
+        final String what;
+        Own(String what) { this.what = what; }
+    }
 }

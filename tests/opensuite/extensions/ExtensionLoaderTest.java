@@ -9,6 +9,7 @@ import opensuite.core.SuiteContext;
 import opensuite.core.ToolModule;
 import opensuite.testkit.Expect;
 import opensuite.testkit.Harness;
+import opensuite.ui.StateIO;
 import opensuite.ui.ToolHost;
 import slowly.SlowExtension;
 
@@ -105,6 +106,10 @@ public final class ExtensionLoaderTest {
         Harness.test("a saveState that hangs is left out within its limit", () -> caseHungSave());
         Harness.test("a restoreState that hangs disables the extension", () -> caseHungRestore());
         Harness.test("a sink that hangs does not block the sender", () -> caseHungSink());
+        Harness.test("an extension's saved state goes through a project file, and waits for it if it is not loaded", () -> caseStateThroughProjectFile());
+        Harness.test("a saved state a project file may not hold is refused when saved, and the project still opens", () -> caseStateRefused());
+        Harness.test("a state a project saved before the extension loaded is given to it as it loads", () -> caseHeldStateAtLoad());
+        Harness.test("a held state that does not restore in time has the extension disabled as it loads", () -> caseHeldStateHung());
     }
 
     // ---- the cases ----
@@ -436,6 +441,95 @@ public final class ExtensionLoaderTest {
         }
     }
 
+    // ---- saved state ----
+
+    private void caseStateThroughProjectFile() {
+        Rig first = new Rig(SHORT), second = new Rig(SHORT);
+        try {
+            LoadedExtension a = first.add(jar(first, "hello", HelloExtension.class));
+            first.ctx.sendTo("hello", SVC, message(REQUEST), null, null);
+            await("the send being counted", () -> first.state(a).startsWith("sends=1;"));
+            Path file = projectFile(first);
+            StateIO.save(first.ctx, file.toFile());
+
+            // Opened in a session where the extension is not loaded yet: its state waits for it.
+            StateIO.restore(second.ctx, file.toFile());
+            Expect.isTrue(second.ctx.tools().isEmpty(), "no tool is registered yet");
+            LoadedExtension b = second.add(jar(second, "hello", HelloExtension.class));
+            await("the waiting state being given to it", () -> second.state(b).contains("restored=sends=1;"));
+            Expect.isTrue(second.state(b).startsWith("sends=0;"), "it starts afresh, with the saved state handed to its restoreState");
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        } finally {
+            first.close();
+            second.close();
+        }
+    }
+
+    private void caseStateRefused() {
+        Rig rig = new Rig(SHORT);
+        System.setProperty(SlowExtension.MODE, "save-foreign");
+        try {
+            LoadedExtension x = rig.add(jar(rig, "slowly", SlowExtension.class, SlowExtension.Own.class));
+            Expect.isNull(x.module.saveState(), "a state of the extension's own class is not saved");
+            Expect.isTrue(x.errors.toString().contains("slowly.SlowExtension$Own"), "its Errors name the class: " + x.errors);
+            Expect.equal(alerts(rig, "left out of the project file"), 1L, "one Alert");
+            Expect.isNull(x.module.saveState(), "and it is left out the next time too");
+            Expect.equal(alerts(rig, "left out of the project file"), 1L, "but the event log is not filled with it");
+            // The project is saved without it, and opens.
+            Path file = projectFile(rig);
+            StateIO.save(rig.ctx, file.toFile());
+            Rig other = new Rig(SHORT);
+            try {
+                StateIO.restore(other.ctx, file.toFile());
+                Expect.isNull(other.ctx.takeHeldToolState("slowly"), "nothing of that state is in the file");
+            } finally { other.close(); }
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        } finally {
+            System.clearProperty(SlowExtension.MODE);
+            rig.close();
+        }
+    }
+
+    private void caseHeldStateAtLoad() {
+        Rig rig = new Rig(SHORT);
+        try {
+            rig.ctx.holdToolState("hello", "kept for it");
+            LoadedExtension x = rig.add(jar(rig, "hello", HelloExtension.class));
+            Expect.equal(x.status, "Loaded", "status");
+            Expect.isTrue(rig.state(x).contains("restored=kept for it"), "it was given the state as it loaded: " + rig.state(x));
+            Expect.isNull(rig.ctx.takeHeldToolState("hello"), "taken once");
+        } finally { rig.close(); }
+    }
+
+    private void caseHeldStateHung() {
+        Rig rig = new Rig(SHORT);
+        System.setProperty(SlowExtension.MODE, "restore-sleep");
+        try {
+            rig.ctx.holdToolState("slowly", "saved before it was loaded");
+            LoadedExtension x = rig.add(jar(rig, "slowly", SlowExtension.class));
+            Expect.isTrue(x.status.startsWith("Disabled: restoring its saved state did not finish in "), "status: " + x.status);
+            Expect.isTrue(rig.host.added.isEmpty(), "nothing was given to the shell");
+            Expect.isNull(rig.ctx.takeHeldToolState("slowly"), "the state was taken, and not put back");
+        } finally {
+            System.clearProperty(SlowExtension.MODE);
+            rig.close();
+        }
+    }
+
+    /** An empty project file path for {@code rig}; the store creates the file. */
+    private static Path projectFile(Rig rig) throws IOException {
+        Path file = Files.createTempFile("opensuite-ext-state", ".osuite");
+        rig.files.add(file.toFile());
+        Files.delete(file);
+        return file;
+    }
+
+    private static long alerts(Rig rig, String words) {
+        return rig.ctx.alerts().stream().filter(a -> a.message.contains(words)).count();
+    }
+
     // ---- helpers ----
 
     /** A jar holding the given classes and nothing else; it is checked to carry nothing of the suite's. */
@@ -447,7 +541,7 @@ public final class ExtensionLoaderTest {
             try (JarOutputStream out = new JarOutputStream(Files.newOutputStream(file))) {
                 for (Class<?> c : classes) {
                     String entry = c.getName().replace('.', '/') + ".class";
-                    try (InputStream in = c.getResourceAsStream(c.getSimpleName() + ".class")) {
+                    try (InputStream in = c.getClassLoader().getResourceAsStream(entry)) {
                         Expect.notNull(in, "the compiled class " + entry);
                         out.putNextEntry(new JarEntry(entry));
                         in.transferTo(out);

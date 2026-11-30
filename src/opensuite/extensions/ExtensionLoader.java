@@ -41,9 +41,10 @@ import javax.swing.SwingUtilities;
  * when it loads and which is shut down when it is removed. Loading finds the
  * entry point by reading the class files, never by loading them; calls
  * {@code name}, {@code init}, {@code sink}, {@code tabs}, {@code menus} and
- * {@code alwaysTabbed} in turn, each within a time limit; and only then puts
- * it on screen on the event thread. A load that fails at any step takes the
- * extension down again and leaves its row to say what happened.
+ * {@code alwaysTabbed} in turn, each within a time limit; restores any state a
+ * project has waiting for it; and only then puts it on screen on the event
+ * thread. A load that fails at any step takes the extension down again and
+ * leaves its row to say what happened.
  *
  * <p>Every event the suite raises for an extension is offered to its thread
  * from a queue of 256 and returns at once, so an extension cannot hold a suite
@@ -256,9 +257,17 @@ public final class ExtensionLoader {
         ExtensionThread.Attempt<Boolean> tabbed = thread.call("alwaysTabbed()", target::alwaysTabbed, timeouts.load().toMillis());
         if (!tabbed.ok()) { giveUp(x, tabbed, "alwaysTabbed()"); return; }
 
+        // A state the project saved for it before it was loaded.
+        java.io.Serializable held = ctx.takeHeldToolState(x.name);
+        if (held != null) {
+            ExtensionThread.Attempt<Void> back = thread.call("restoreState()", () -> { target.restoreState(held); return null; }, timeouts.restore().toMillis());
+            if (back.timedOut()) { disable(x, "restoring its saved state did not finish in " + duration(timeouts.restore())); return; }
+            // One that threw is on the row; the extension comes up without its saved state.
+        }
+
         if (UNLOADING.equals(x.status)) { disable(x, "it was taken down while it was loading"); return; }
 
-        GuardedModule module = new GuardedModule(this, x, target, built.value(), menus.value(),
+        GuardedModule module = new GuardedModule(this, ctx, x, target, built.value(), menus.value(),
                 tabbed.value() != null && tabbed.value());
         x.module = module;
         x.impact = measureImpact(x.file);

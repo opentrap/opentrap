@@ -1,5 +1,6 @@
 package opensuite.extensions;
 
+import opensuite.core.ProjectObjectFilter;
 import opensuite.core.SuiteContext;
 import opensuite.core.ToolModule;
 
@@ -14,15 +15,18 @@ import javax.swing.JMenu;
 final class GuardedModule implements ToolModule {
 
     private final ExtensionLoader loader;
+    private final SuiteContext ctx;
     private final LoadedExtension ext;
     private final ToolModule target;
     private final Tab[] tabs;
     private final JMenu[] menus;
     private final boolean alwaysTabbed;
+    private boolean refusalReported;
 
-    GuardedModule(ExtensionLoader loader, LoadedExtension ext, ToolModule target,
+    GuardedModule(ExtensionLoader loader, SuiteContext ctx, LoadedExtension ext, ToolModule target,
                   Tab[] tabs, JMenu[] menus, boolean alwaysTabbed) {
         this.loader = loader;
+        this.ctx = ctx;
         this.ext = ext;
         this.target = target;
         this.tabs = tabs;
@@ -47,13 +51,31 @@ final class GuardedModule implements ToolModule {
         if (thread != null) thread.call("shutdown()", () -> { target.shutdown(); return null; }, loader.timeouts().shutdown().toMillis());
     }
 
-    /** The extension's state, asked for on its thread within the save limit; null when it is not ready in time or throws, either of which is on its row. */
+    /**
+     * The extension's state, as a copy the project file may hold. It is checked
+     * when it is saved, against the list the file is read back through: one
+     * class off that list keeps a whole project from opening, so a state the
+     * file could not hold is left out instead, with a note on the row and one
+     * Alert. So is one that is not ready in time or throws.
+     */
     @Override public java.io.Serializable saveState() {
         ExtensionThread thread = ext.thread;
         if (thread == null) return null;
         ExtensionThread.Attempt<java.io.Serializable> made =
                 thread.call("saveState()", target::saveState, loader.timeouts().save().toMillis());
-        return made.ok() ? made.value() : null;
+        if (!made.ok()) return null;
+        try {
+            return ProjectObjectFilter.copyForSnapshot(made.value());
+        } catch (java.io.IOException | ClassNotFoundException | RuntimeException e) {
+            String why = e instanceof java.io.InvalidClassException refused
+                    ? "it holds " + refused.classname + ", which a project file may not hold" : String.valueOf(e);
+            ext.error("its saved state was left out of the project: " + why, e);
+            if (!refusalReported) {
+                refusalReported = true;
+                ctx.alert("extensions", "Extension " + ext.name + ": its saved state was left out of the project file, because " + why + ".");
+            }
+            return null;
+        }
     }
 
     /** Restore a state the project file held. One that is not done in time has the extension disabled, and its row says why. */

@@ -2,8 +2,11 @@ package opensuite.core;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InvalidClassException;
 import java.io.ObjectInputFilter;
 import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
+import java.io.ObjectStreamClass;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -181,6 +184,84 @@ public final class ProjectObjectFilter {
 
     /** Whether a session-state snapshot may hold this class; for the check that the list keeps up with the code. */
     static boolean snapshotAllows(String className) { return SNAPSHOT_ALLOWED.contains(className); }
+
+    /** The most one tool's saved state may take up in a project file. The whole snapshot is bounded by {@link #SNAPSHOT_MAX_BYTES}, so one tool cannot spend every tool's share. */
+    static final long TOOL_STATE_MAX_BYTES = 16L * 1024 * 1024;
+
+    /**
+     * A copy of one tool's saved state that the snapshot filter admits, made of
+     * suite types only; null for null. Throws {@link InvalidClassException}
+     * when the state holds a class that is not on the list or overruns the
+     * bounds, another {@link IOException} when it will not serialise or is
+     * over {@link #TOOL_STATE_MAX_BYTES}, and {@link ClassNotFoundException}
+     * when a class the list admits is not on the suite's class path.
+     *
+     * <p>A tool loaded at run time has its state checked here when it is
+     * saved. The snapshot is read back through the same list when the project
+     * opens, and one class off the list keeps the whole project from opening,
+     * so a state the file could not hold is refused before it is written. The
+     * copy is what goes in the file, so what was checked is what is written.
+     */
+    public static java.io.Serializable copyForSnapshot(java.io.Serializable state) throws IOException, ClassNotFoundException {
+        if (state == null) return null;
+        // Written at the depth the snapshot puts it: one entry of the map of tool states.
+        java.util.Map<String, java.io.Serializable> held = new java.util.LinkedHashMap<>();
+        held.put("", state);
+        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+        try (ObjectOutputStream out = new CheckedOutput(new Bounded(bytes, TOOL_STATE_MAX_BYTES))) {
+            out.writeObject(held);
+        } catch (Refused refused) {
+            throw new InvalidClassException(refused.className, "a tool's saved state may not hold this class");
+        }
+        try (ObjectInputStream in = forSnapshot(new java.io.ByteArrayInputStream(bytes.toByteArray()))) {
+            Object back = ((java.util.Map<?, ?>) in.readObject()).get("");
+            return back == null ? null : (java.io.Serializable) back;
+        }
+    }
+
+    /** Refuses a class the list does not admit as it is written, so the refusal names the class. */
+    private static final class CheckedOutput extends ObjectOutputStream {
+        CheckedOutput(java.io.OutputStream out) throws IOException { super(out); }
+        @Override protected void writeClassDescriptor(ObjectStreamClass desc) throws IOException {
+            // An array is named by its element: "[Ljava.lang.String;" or "[B".
+            String element = desc.getName().replaceFirst("^\\[+", "");
+            if (element.startsWith("L") && element.endsWith(";")) element = element.substring(1, element.length() - 1);
+            if (element.length() > 1 && !snapshotAllows(element)) throw new Refused(desc.getName());
+            super.writeClassDescriptor(desc);
+        }
+    }
+
+    /**
+     * A class the list does not admit. Not an IOException on purpose:
+     * ObjectOutputStream answers one of those by writing the exception itself
+     * into the stream, through the same hook, and that second refusal would
+     * replace the first.
+     */
+    private static final class Refused extends RuntimeException {
+        final String className;
+        Refused(String className) { super(className); this.className = className; }
+    }
+
+    /** An output stream that will not take more than its limit. */
+    private static final class Bounded extends java.io.OutputStream {
+        private final java.io.ByteArrayOutputStream to;
+        private final long limit;
+        private long count;
+        Bounded(java.io.ByteArrayOutputStream to, long limit) { this.to = to; this.limit = limit; }
+        @Override public void write(int b) throws IOException {
+            if (count + 1 > limit) throw tooBig();
+            count++;
+            to.write(b);
+        }
+        @Override public void write(byte[] b, int off, int len) throws IOException {
+            if (count + len > limit) throw tooBig();
+            count += len;
+            to.write(b, off, len);
+        }
+        private java.io.IOException tooBig() {
+            return new java.io.IOException("a tool's saved state is larger than " + (limit / (1024 * 1024)) + " MB");
+        }
+    }
 
     /** Read a session-state snapshot through to its end and throw if anything in it is refused. */
     public static void checkSnapshot(byte[] block, int objects) throws IOException, ClassNotFoundException {
