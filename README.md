@@ -144,6 +144,19 @@ far the crawl reaches and how hard the audit probes, never in what gets checked.
 For full control there is a Custom configuration with its own settings screen,
 exposing crawl depth, attack strength, the input points tested and more.
 
+Most of an application sits behind its login, so a scan can stay logged in. Use
+the session your browser already has, or give the scan a login of its own. To
+know when the session has ended, add a session check: pick a request, highlight
+text in its real response that is only there while logged in, and verify it. The
+scan then treats the session as valid for as long as that text comes back, pauses
+the moment it does not, logs in again and carries on. Logout links are left
+alone, and every one of these safeguards can be switched off.
+
+A scan is never a black box. The live crawl view shows the page the scan's
+browser has open and a running history of its requests. The audit items table
+lists every address being audited with how many of the scan's rules have been
+run on it, its findings and its requests, and a paused scan sends nothing at all.
+
 ## Highlights
 
 - **Proxy-first by design** - intercept, replay and edit live traffic, with the whole toolset one click away.
@@ -152,6 +165,8 @@ exposing crawl depth, attack strength, the input points tested and more.
 - **One self-contained file** - every release is a single Linux AppImage with its own runtime and the scan engine built in; download it and run it.
 - **Open and hackable** - AGPL v3.0: read it, change it, extend it, with no gate on its core capabilities.
 - **Guided from the start** - open or create a project at launch, then drive crawl-and-audit scans through a step-by-step wizard.
+- **Scans that stay logged in** - scan with your browser's session or a login of the scan's own, and mark text in a real response as the proof of being logged in; when it stops coming back the scan pauses, logs in again and resumes.
+- **A scan you can watch** - see the page the crawl has open, the requests it is sending, and for each address under audit how many rules have been run on it.
 - **Scan configurations that fit the job** - pick a tier from Lightweight to Deep, build a Custom scan with full control over crawl depth, attack strength and the inputs tested, and save it to the configuration library for next time.
 - **Projects that open in seconds** - a saved project with tens of thousands of requests loads in a few seconds without freezing the window.
 - **Projects that stay small** - the crawl, your own traffic and every finding are kept in full; the audit's thousands of probe requests are kept as headers only, so a scan-heavy project is a fraction of the size. Save a copy with in-scope items only to shrink it further, and see where the bytes go under Project > Project size.
@@ -167,7 +182,7 @@ exposing crawl depth, attack strength, the input points tested and more.
 | **Dashboard** | Live tasks, issues and event log; start a scan from the guided wizard, choosing a configuration from Lightweight to Deep or a Custom one |
 | **Target** | Site map tree with a padlock per host, a full filter, and the suite-wide scope (URL prefixes, or regex rules) that governs every tool and binds the scan engine |
 | **Proxy** | Intercept, filtered HTTP history, WebSocket capture, HTTP and WebSocket match and replace, per-host certificate authority |
-| **Scanner** | Crawl and audit a target, or audit a single request from any history. Scans stay logged in with your browser's session or a login of their own, sent on the scanner's requests only. Configure the engine's active and passive rules (enable, disable, threshold) |
+| **Scanner** | Crawl and audit a target, or audit a single request from any history. Scans stay logged in with your browser's session or a login of their own, sent on the scanner's requests only, and watch the session with checks you verify against the application. A live view shows the crawl as it runs, and the audit items table shows the rules run on each address. Configure the engine's active and passive rules (enable, disable, threshold) |
 | **Logger** | A complete record of every request Open Suite and the engine make |
 | **Intruder** | Four attack types with payload sets and processing |
 | **Repeater** | Edit and reissue a request, one numbered tab at a time |

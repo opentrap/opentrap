@@ -171,6 +171,20 @@ startup, so both launchers (`AppRun` written by `package-appimage.sh`, and
 `run.sh`) set it when `XDG_CURRENT_DESKTOP` names one of those and the caller
 has not set it already. The in-app scale relaunch inherits the environment.
 
+**The engine carries one add-on of our own.** `engine-addon/` is a small OWASP ZAP
+add-on, built by `tools/build-gate.sh` into the engine's add-on folder whenever
+`build.sh` finds an engine to compile it against. It does what the engine's API
+cannot: it holds a scan's requests while the scan is paused or its session is being
+restored, puts the scan's session on the requests it lets through, lists the alerts
+raised since a given one, and reports which rule an audit has started on which
+address (the Audit items table is drawn from that). Its version is
+`OPENSUITE_GATE_VERSION` in `tools/versions` and is part of the add-on's file name.
+Raise it whenever the add-on's source changes: an engine unpacked by an earlier
+release is replaced only when the set of add-on files differs. The application
+asks the engine for the version (`ZapApi.gateVersion`) and does without a feature
+the add-on in front of it does not have. The parts of the add-on with no engine in
+them (`GateRules`, `RuleSteps`) are compiled into the test suite by `test.sh`.
+
 **The build identifier is the jar manifest version.** `release.sh` stamps
 `Implementation-Version` with the UTC build timestamp; `opensuite.ui.Main.VERSION`
 reads it back (a dev build reports `dev`). It appears in the title bar and About
@@ -191,6 +205,8 @@ box, and it is the release tag.
 ## Where things are
 
 - `src/opensuite/` - application source (Java)
+- `engine-addon/` - Open Suite's own add-on for the scan engine
+- `tests/` - the test suite, run by `./test.sh`
 - `icon/opensuite.svg`, `src/opensuite/ui/icons/` - the logo (README, launcher, app window)
 - `docs/` - the GitHub Pages site (`index.md`) and README screenshots (`images/`)
 - `tools/versions` - pinned versions of the JDK, ZAP engine, testing browser and vendored libraries

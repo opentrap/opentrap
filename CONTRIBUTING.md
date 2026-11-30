@@ -90,7 +90,9 @@ Open Suite is a shell that hosts independent tools around one shared context.
 - **Traffic flows one way.** The proxy captures an exchange into `ctx.store()`;
   the store notifies listeners; the site map, logger and dashboard update from it.
 - **Scanning is delegated to the engine** (`opensuite.engine`), which crawls and
-  audits and returns findings mapped into `ctx`'s issue list.
+  audits and returns findings mapped into `ctx`'s issue list. A small add-on of
+  our own (`engine-addon/`) runs inside the engine for what its API does not
+  offer, such as holding a paused scan's requests.
 - **`Ui` holds the shared Swing helpers and look and feel**, so every tool matches.
 
 To understand any tool, read its `*Tool.java`: that one file is the whole of it.

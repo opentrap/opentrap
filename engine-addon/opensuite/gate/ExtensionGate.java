@@ -66,7 +66,7 @@ public class ExtensionGate extends ExtensionAdaptor implements HttpSenderListene
 
     @Override public boolean canUnload() { return true; }
     @Override public String getAuthor() { return "Open Suite"; }
-    @Override public String getDescription() { return "Holds scanner requests while a scan's session is being restored or the scan is paused, and applies the scan's session."; }
+    @Override public String getDescription() { return "Holds scanner requests while a scan's session is being restored or the scan is paused, applies the scan's session, and reports which rules an audit has run on which addresses."; }
     @Override public String getUIName() { return "Open Suite gate"; }
 
     /** Before the header rules (order 0), so a typed header of the same name still has the last word, as it had. */

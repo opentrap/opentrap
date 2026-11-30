@@ -2,7 +2,7 @@
     <name>Open Suite gate</name>
     <version>@VERSION@</version>
     <status>release</status>
-    <description>Holds scanner requests while a scan's session is being restored or the scan is paused.</description>
+    <description>Holds scanner requests while a scan's session is being restored or the scan is paused, applies the scan's session, and reports which rules an audit has run on which addresses.</description>
     <author>Open Suite</author>
     <url>https://github.com/scottsturrock/open-suite</url>
     <changes></changes>
