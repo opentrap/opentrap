@@ -1658,7 +1658,7 @@ public class DashboardTool implements ToolModule {
     private JComponent buildAuditItemsTab() {
         auditItemsTable = new JTable(auditItemsModel);
         Ui.styleTable(auditItemsTable);
-        Ui.distributeWidths(auditItemsTable, 40, 120, 300, 95, 90, 60, 75, 60, 90, 170, 170, 80);
+        Ui.distributeWidths(auditItemsTable, 40, 110, 280, 125, 100, 60, 80, 60, 95, 160, 160, 80);
         lightHeader(auditItemsTable);
         auditItemsTable.getColumnModel().getColumn(AuditItemsModel.RULES).setCellRenderer(new RulesRunRenderer());
         auditBaseRequest = newEditor(MessageEditor.REQUEST);
