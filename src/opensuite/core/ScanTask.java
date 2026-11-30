@@ -62,14 +62,14 @@ public class ScanTask {
                            int high, int medium, int low, int info,
                            int requests, int itemsTotal, int itemsDone,
                            int discoveredLocations, int auditItemsTotal,
-                           long startedAt, byte[] lastShot, List<String> log, long[] logAt)
+                           long startedAt, byte[] lastShot, List<String> log, long[] logAt, String rules)
             implements java.io.Serializable {}
 
     public Snapshot snapshot() {
         return new Snapshot(number, type, title, configuration, scope,
                 high.get(), medium.get(), low.get(), info.get(),
                 requests, itemsTotal, itemsDone, discoveredLocations, auditItemsTotal,
-                startedAt, lastShot, logLines(), logTimes());
+                startedAt, lastShot, logLines(), logTimes(), rules.save());
     }
 
     private synchronized long[] logTimes() {
@@ -99,6 +99,7 @@ public class ScanTask {
                 t.logAt.add(timed ? at[i] : s.startedAt());
             }
         }
+        t.rules.load(s.rules());   // absent from a project saved before audits kept this
         setCounter(s.number());
         return t;
     }
@@ -236,6 +237,11 @@ public class ScanTask {
     private volatile String waiting = "";
 
     /** Why a running scan is sending nothing just now, in a few words; empty when it is not held up. */
+    private final RuleProgress rules = new RuleProgress();
+
+    /** Which rules the audit has started on which addresses; empty for a task that is not an audit. */
+    public RuleProgress rules() { return rules; }
+
     public String waiting() { return waiting; }
     public void setWaiting(String w) { waiting = w == null ? "" : w; }
 

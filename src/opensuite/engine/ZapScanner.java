@@ -230,6 +230,8 @@ public final class ZapScanner {
                         continue;
                     }
                     boolean paused = false;
+                    RuleFeed rules = new RuleFeed(api, aid, task.rules());
+                    rules.pull();   // at once: the add-on listens to the scan from its first request or from this
                     ScanGate.running(task.number, aid == null || aid.isBlank() ? null : "A" + aid);
                     while (aid != null && !aid.isBlank()) {
                         if (task.cancelled()) { stopQuietly(() -> api.ascanStop(aid)); break; }
@@ -245,12 +247,14 @@ public final class ZapScanner {
                         if (paused) { stopQuietly(() -> api.ascanResume(aid)); ScanGate.release(api, task.number); paused = false; }
                         int st = api.ascanStatus(aid);
                         task.setItemsDone(Math.min(100, (done * 100 + Math.max(0, st)) / items.size()));
+                        rules.pull();
                         pullAlerts(at, task, seen);
                         drain("audit", false, task);
                         ctx.taskChanged(task);
                         if (st >= 100) break;
                         Thread.sleep(1000);
                     }
+                    rules.pull();
                 } else {
                     // Give the passive rules a moment to read the answer.
                     for (int i = 0; i < 6 && !task.cancelled(); i++) {
@@ -486,6 +490,8 @@ public final class ZapScanner {
                     doneSeeds++;
                     continue;
                 }
+                RuleFeed rules = new RuleFeed(api, aid, auditTask.rules());
+                rules.pull();   // at once: the add-on listens to the scan from its first request or from this
                 ScanGate.running(auditTask.number, "A" + aid);
                 boolean auditPaused = false;
                 while (true) {
@@ -504,6 +510,7 @@ public final class ZapScanner {
                     // Overall progress blends finished seeds with the current one.
                     auditTask.setItemsTotal(100);
                     auditTask.setItemsDone(Math.min(100, (doneSeeds * 100 + Math.max(0, st)) / seeds.size()));
+                    rules.pull();
                     pullAlerts(seed.service().url(), auditTask, seen);
                     drain("audit", false, auditTask);
                     long nowMs = System.currentTimeMillis();
@@ -524,6 +531,7 @@ public final class ZapScanner {
                     Thread.sleep(2000);
                 }
                 ScanGate.running(auditTask.number, null);
+                rules.pull();
                 pullAlerts(seed.service().url(), auditTask, seen, true);
                 drain("audit", false, auditTask);
                 doneSeeds++;

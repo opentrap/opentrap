@@ -403,7 +403,8 @@ public final class ZapApi {
      * not there. Version 2 applies a scan's session itself, sparing a header
      * or cookie that a check has changed, and holds one scan without holding
      * the others of the same site. Version 3 names the alerts raised since a
-     * given one, so they need not all be listed again each time.
+     * given one, so they need not all be listed again each time. Version 4
+     * tells which rules an audit has started on which addresses.
      */
     public int gateVersion() {
         int v = gateVersion;
@@ -562,6 +563,24 @@ public final class ZapApi {
         List<Integer> out = new java.util.ArrayList<>();
         if (ids != null) for (String id : ids.split(",")) if (!id.isBlank()) out.add(Integer.parseInt(id.trim()));
         return new NewAlerts(out, Integer.parseInt(last.trim()), Integer.parseInt(top.trim()));
+    }
+
+    /** One answer of the add-on about an audit's rules: see {@link RuleFeed#take}. */
+    public record RuleSteps(String rules, String steps, String names, String addresses, int next, boolean more) {}
+
+    /**
+     * Ask Open Suite's add-on how the rules of an audit stand and which it has
+     * started on which addresses since step {@code after}; the caller says how
+     * many rule names and addresses it already holds. Needs version
+     * {@link RuleFeed#NEEDS_GATE} of the add-on.
+     */
+    public RuleSteps ruleSteps(String scanId, int after, int names, int addresses) throws Exception {
+        JsonValue v = call("opensuitegate", "view", "ruleSteps", p("scanId", scanId, "after", String.valueOf(after),
+                "names", String.valueOf(names), "addresses", String.valueOf(addresses)));
+        String next = str(v, "next");
+        if (next == null) throw new java.io.IOException("the engine did not report its rules");
+        return new RuleSteps(str(v, "rules"), str(v, "steps"), str(v, "names"), str(v, "addresses"),
+                Integer.parseInt(next.trim()), "1".equals(str(v, "more")));
     }
 
     /** One alert by its number, or null where there is none. */

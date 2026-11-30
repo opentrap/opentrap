@@ -1654,20 +1654,14 @@ public class DashboardTool implements ToolModule {
 
     // ---------------------------------------------------- audit items / logger
 
-    /** Audit items: one row per distinct host + URL the audit has worked on, with its phases. */
+    /** Audit items: one row for each address the audit has worked on, with the rules run on it. */
     private JComponent buildAuditItemsTab() {
         auditItemsTable = new JTable(auditItemsModel);
         Ui.styleTable(auditItemsTable);
-        Ui.distributeWidths(auditItemsTable, 40, 150, 260, 90, 90, 110, 110, 60, 70, 60, 90, 120, 120, 120, 120);
+        Ui.distributeWidths(auditItemsTable, 40, 120, 300, 95, 90, 60, 75, 60, 90, 170, 170, 80);
         lightHeader(auditItemsTable);
-        for (int c : new int[]{4, 5, 6}) auditItemsTable.getColumnModel().getColumn(c).setCellRenderer(new PhaseRenderer());
+        auditItemsTable.getColumnModel().getColumn(AuditItemsModel.RULES).setCellRenderer(new RulesRunRenderer());
         auditBaseRequest = newEditor(MessageEditor.REQUEST);
-        auditItemsTable.getSelectionModel().addListSelectionListener(e -> {
-            int r = auditItemsTable.getSelectedRow();
-            if (r < 0) return;
-            AuditItem it = auditItemsModel.at(auditItemsTable.convertRowIndexToModel(r));
-            if (it != null && it.first != null) auditBaseRequest.setMessage(it.first.service(), it.first.request());
-        });
         JTextField search = Ui.field("");
         search.putClientProperty("JTextField.placeholderText", "Search");
         javax.swing.table.TableRowSorter<AuditItemsModel> sorter = new javax.swing.table.TableRowSorter<>(auditItemsModel);
@@ -1697,9 +1691,9 @@ public class DashboardTool implements ToolModule {
         points.setBorder(Ui.pad(0, 6, 0, 0));
         JPanel chip = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
         chip.setOpaque(false);
-        chip.add(Ui.bold("Insertion points"));
+        chip.add(Ui.bold("Parameters"));
         points.add(chip, BorderLayout.NORTH);
-        javax.swing.table.DefaultTableModel pm = new javax.swing.table.DefaultTableModel(new Object[]{"Insertion point", "Type", "Checks"}, 0) {
+        javax.swing.table.DefaultTableModel pm = new javax.swing.table.DefaultTableModel(new Object[]{"Parameter", "Type"}, 0) {
             @Override public boolean isCellEditable(int r, int c) { return false; }
         };
         JTable pt = new JTable(pm);
@@ -1710,16 +1704,25 @@ public class DashboardTool implements ToolModule {
         JLabel infoHead = Ui.bold("Information");
         infoHead.setBorder(Ui.pad(4, 0, 2, 0));
         info.add(infoHead, BorderLayout.NORTH);
-        info.add(Ui.note("Select an audit item to see its base request and the insertion points the audit used."), BorderLayout.CENTER);
+        info.add(Ui.note("Select an audit item to see the first request the audit sent to it and the parameters of that request."), BorderLayout.CENTER);
         points.add(info, BorderLayout.SOUTH);
-        auditItemsTable.getSelectionModel().addListSelectionListener(e -> {
+        // Drawn again only when another item is selected, or when the selected item gets its first request:
+        // a table that is filling moves its selection about without the choice changing.
+        Object[] showing = {null, null};
+        Runnable showItem = () -> {
             int r = auditItemsTable.getSelectedRow();
+            AuditItem it = r < 0 ? null : auditItemsModel.at(auditItemsTable.convertRowIndexToModel(r));
+            if (it == null) return;
+            if (it == showing[0] && it.first == showing[1]) return;
+            showing[0] = it;
+            showing[1] = it.first;
             pm.setRowCount(0);
-            if (r < 0) return;
-            AuditItem it = auditItemsModel.at(auditItemsTable.convertRowIndexToModel(r));
-            if (it == null || it.first == null) return;
-            for (var prm : it.first.request().parameters()) pm.addRow(new Object[]{prm.name(), prm.type(), it.requests});
-        });
+            if (it.first == null) { auditBaseRequest.setMessage(null, new HttpMessage(new byte[0])); return; }
+            auditBaseRequest.setMessage(it.first.service(), it.first.request());
+            for (var prm : it.first.request().parameters()) pm.addRow(new Object[]{prm.name(), prm.type()});
+        };
+        auditItemsTable.getSelectionModel().addListSelectionListener(e -> { if (!e.getValueIsAdjusting()) showItem.run(); });
+        auditItemsModel.addTableModelListener(e -> { if (e.getType() == javax.swing.event.TableModelEvent.UPDATE) showItem.run(); });
         JSplitPane lower = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, auditBaseRequest, points);
         lower.setDividerSize(1);
         Ui.balance(lower, 0.6);
@@ -1733,80 +1736,177 @@ public class DashboardTool implements ToolModule {
         return p;
     }
 
-    /** One audit item: a host + URL and what the audit did with it. */
+    /** One audit item: an address and what the audit did with it. */
     private static final class AuditItem {
         final String host, url;
         LogEntry first;
-        int requests, errors, issues;
+        int requests, errors;
+        int row = -1;              // where it is in the table now, or -1
         java.util.Date start, end;
         AuditItem(String host, String url) { this.host = host; this.url = url; }
     }
 
+    /**
+     * The audit items of the selected task. For an audit that reported its
+     * rule starts ({@link opensuite.core.RuleProgress}) the rows are the
+     * addresses the engine started a rule on, in the order it first did, and
+     * each row says how many of the rules that apply to it have been run and
+     * how many of the task's findings are at it. For any other task, one
+     * restored from an older project for instance, the rows are the addresses
+     * audit requests were sent to and those two columns are empty: nothing
+     * is shown that is not known.
+     *
+     * <p>Requests, errors and times come from the audit requests sent to the
+     * address itself.
+     */
     private final class AuditItemsModel extends AbstractTableModel {
-        private final String[] cols = {"#", "Host", "URL", "Status", "Passive phases", "Active phases", "JavaScript phases",
-                "Issues", "Requests", "Errors", "Insertion points", "Scanned insertion points", "Start time", "End time", "Comment"};
-        private final List<AuditItem> rows = new ArrayList<>();
+        private static final int STATUS = 3, RULES = 4, ISSUES = 5;
+        private final String[] cols = {"#", "Host", "URL", "Status", "Rules run",
+                "Issues", "Requests", "Errors", "Parameters", "Start time", "End time", "Comment"};
+        private final List<AuditItem> all = new ArrayList<>();       // every address audit traffic was seen for, in order
         private final java.util.Map<String, AuditItem> byKey = new java.util.HashMap<>();
+        private List<AuditItem> rows = all;
         private final java.text.DateFormat fmt = new java.text.SimpleDateFormat("HH:mm:ss dd MMM yyyy");
+        private ScanTask shown;
+        private boolean byRules;
+        private int listed, drawn = -1, issuesDrawn = -1;
+        private ScanTask.State stateDrawn;
+        private java.util.Map<String, Integer> issues = java.util.Map.of();
+
         AuditItem at(int r) { return r >= 0 && r < rows.size() ? rows.get(r) : null; }
-        void clear() { rows.clear(); byKey.clear(); fireTableDataChanged(); }
+        opensuite.core.RuleProgress progress() { return byRules && shown != null ? shown.rules() : null; }
+
+        private AuditItem item(String key) {
+            AuditItem it = byKey.get(key);
+            if (it == null) {
+                String site = opensuite.core.RuleProgress.site(key);
+                String host = site.substring(site.indexOf("://") + 3);
+                if (host.lastIndexOf(':') > host.lastIndexOf(']')) host = host.substring(0, host.lastIndexOf(':'));
+                it = new AuditItem(host, key);
+                byKey.put(key, it);
+                all.add(it);
+            }
+            return it;
+        }
+
         void add(LogEntry e) {
             if (!"audit".equals(e.tool())) return;
-            String url = e.service().url() + e.request().path().replaceAll("\\?.*$", "");
-            AuditItem it = byKey.get(url);
-            if (it == null) {
-                it = new AuditItem(e.service().host(), url);
-                it.first = e; it.start = e.time();
-                byKey.put(url, it); rows.add(it);
-                fireTableRowsInserted(rows.size() - 1, rows.size() - 1);
-            }
+            int before = all.size();
+            AuditItem it = item(opensuite.core.RuleProgress.key(e.service().url() + e.request().path()));
+            if (it.first == null) { it.first = e; it.start = e.time(); }
             it.requests++;
             if (!e.error().isEmpty()) it.errors++;
             it.end = e.time();
-            fireTableRowsUpdated(rows.indexOf(it), rows.indexOf(it));
+            if (!byRules && all.size() > before) {
+                it.row = rows.size() - 1;
+                fireTableRowsInserted(it.row, it.row);
+            } else if (it.row >= 0 && it.row < rows.size() && rows.get(it.row) == it) {
+                fireTableRowsUpdated(it.row, it.row);
+            }
         }
+
+        /** Bring the table in line with the selected task: its rows, and whatever has changed in them. */
+        void sync(ScanTask t, List<Issue> allIssues, int issuesStamp) {
+            opensuite.core.RuleProgress p = t == null ? null : t.rules();
+            boolean now = p != null && p.known();
+            if (t != shown || now != byRules) {
+                for (AuditItem it : rows) it.row = -1;
+                shown = t;
+                byRules = now;
+                listed = 0;
+                drawn = issuesDrawn = -1;
+                rows = now ? new ArrayList<>() : all;
+                if (!now) for (int i = 0; i < all.size(); i++) all.get(i).row = i;
+                fireTableDataChanged();
+            }
+            if (byRules) {
+                List<String> more = p.addresses(listed);
+                if (!more.isEmpty()) {
+                    int from = rows.size();
+                    for (String a : more) { AuditItem it = item(a); it.row = rows.size(); rows.add(it); }
+                    listed += more.size();
+                    fireTableRowsInserted(from, rows.size() - 1);
+                }
+            }
+            boolean changed = false;
+            if (issuesDrawn != issuesStamp) {
+                issuesDrawn = issuesStamp;
+                java.util.Map<String, Integer> counts = new java.util.HashMap<>();
+                if (byRules) {
+                    String source = "Scan " + t.number;
+                    for (Issue is : allIssues) {
+                        if (is.service() == null || !is.foundBy(source)) continue;
+                        counts.merge(opensuite.core.RuleProgress.key(is.service().url() + (is.path() == null ? "/" : is.path())), 1, Integer::sum);
+                    }
+                }
+                if (!counts.equals(issues)) { issues = counts; changed = true; }
+            }
+            int version = p == null ? 0 : p.version();
+            ScanTask.State state = t == null ? null : t.state();
+            if (version != drawn || state != stateDrawn) { drawn = version; stateDrawn = state; changed = true; }
+            if (changed && !rows.isEmpty()) fireTableRowsUpdated(0, rows.size() - 1);
+        }
+
+        /** Where an address stands: every rule run on it, or what the scan is doing while some are not. */
+        private String status(AuditItem it) {
+            opensuite.core.RuleProgress p = progress();
+            if (p == null) return "";
+            opensuite.core.RuleProgress.Count c = p.count(it.url);
+            if (c != null && c.done()) return "Finished";
+            return shown.state() == ScanTask.State.RUNNING ? "Scanning" : shown.state() == ScanTask.State.PAUSED ? "Paused" : "Stopped";
+        }
+
         @Override public int getRowCount() { return rows.size(); }
         @Override public int getColumnCount() { return cols.length; }
         @Override public String getColumnName(int c) { return cols[c]; }
+        @Override public Class<?> getColumnClass(int c) { return c == RULES ? opensuite.core.RuleProgress.Count.class : Object.class; }
         @Override public Object getValueAt(int r, int c) {
             AuditItem it = rows.get(r);
-            boolean running = selected != null && selected.state() == ScanTask.State.RUNNING;
             return switch (c) {
                 case 0 -> r + 1;
                 case 1 -> it.host;
                 case 2 -> it.url;
-                case 3 -> running ? "Scanning" : "Finished";
-                case 4 -> running ? "1 2" : "1 2 ";
-                case 5 -> running ? "1 2 3 4 5" : "1 2 3 4 5 ";
-                case 6 -> running ? "1 2 3" : "1 2 3 ";
-                case 7 -> it.issues;
-                case 8 -> it.requests;
-                case 9 -> it.errors;
-                case 10 -> it.first == null ? 0 : it.first.request().parameters().size();
-                case 11 -> it.first == null ? 0 : it.first.request().parameters().size();
-                case 12 -> it.start == null ? "" : fmt.format(it.start);
-                case 13 -> it.end == null ? "" : fmt.format(it.end);
+                case STATUS -> status(it);
+                case RULES -> progress() == null ? null : progress().count(it.url);
+                case ISSUES -> progress() == null ? "" : issues.getOrDefault(it.url, 0);
+                case 6 -> it.requests;
+                case 7 -> it.errors;
+                case 8 -> it.first == null ? "" : it.first.request().parameters().size();
+                case 9 -> it.start == null ? "" : fmt.format(it.start);
+                case 10 -> it.end == null ? "" : fmt.format(it.end);
                 default -> "";
             };
         }
     }
 
-    /** Numbered phase badges: blue for done, grey for pending (the trailing space marks "all done"). */
-    private static final class PhaseRenderer extends javax.swing.table.DefaultTableCellRenderer {
+    /** Rules run on an address, "12 of 47", with the rules still to run listed when the pointer rests on it. */
+    private final class RulesRunRenderer extends javax.swing.table.DefaultTableCellRenderer {
         @Override public Component getTableCellRendererComponent(JTable t, Object v, boolean sel, boolean f, int r, int c) {
-            super.getTableCellRendererComponent(t, "", sel, f, r, c);
-            String s = v == null ? "" : v.toString();
-            boolean done = s.endsWith(" ");
-            String[] nums = s.strip().split(" ");
-            StringBuilder html = new StringBuilder("<html>");
-            for (int i = 0; i < nums.length; i++) {
-                boolean on = done || i < nums.length - 1;
-                html.append("<span style='background:").append(on ? "#5C9ACF" : "#CCCCCC")
-                    .append(";color:white;padding:1px 5px;margin-right:3px;border-radius:3px'>").append(nums[i]).append("</span> ");
-            }
-            setText(html + "</html>");
+            super.getTableCellRendererComponent(t, v == null ? "" : v.toString(), sel, f, r, c);
+            setToolTipText(null);
+            AuditItem it = auditItemsModel.at(t.convertRowIndexToModel(r));
+            opensuite.core.RuleProgress p = auditItemsModel.progress();
+            if (it == null || p == null || !(v instanceof opensuite.core.RuleProgress.Count n)) return this;
+            List<String> waiting = p.waiting(it.url), skipped = p.skipped(it.url);
+            String tip = waiting.isEmpty()
+                    ? (n.total() == 0 ? "No rule of this scan applies to a single address"
+                            : "All " + n.total() + " rules have been run on this address")
+                    : "Not run on this address yet:<br>" + listed(waiting);
+            if (!skipped.isEmpty()) tip += "<br><br>Skipped by the engine, and not counted:<br>" + listed(skipped);
+            setToolTipText("<html>" + tip + "</html>");
             return this;
         }
+    }
+
+    /** Up to a dozen names, one to a line, and how many more there are. */
+    private static String listed(List<String> names) {
+        int shown = Math.min(names.size(), 12);
+        return escapeHtml(String.join("\n", names.subList(0, shown))).replace("\n", "<br>")
+                + (names.size() > shown ? "<br>and " + (names.size() - shown) + " more" : "");
+    }
+
+    private static String escapeHtml(String s) {
+        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 
     /** Logger: the task's own traffic, the same table and viewer as the crawl window. */
@@ -2484,6 +2584,7 @@ public class DashboardTool implements ToolModule {
         // the Live crawl view among them.
         rightCards.show(rightBody, "scan");
         applyIssueTables();
+        auditItemsModel.sync(t, allIssues, issuesStamp);
 
         // A scan started from New scan names its own kind before the configuration,
         // e.g. "Crawl and audit - Balanced", and keeps that kind through both halves.
@@ -2512,6 +2613,14 @@ public class DashboardTool implements ToolModule {
         progTotalItems.setText(Integer.toString(passive ? liveItems : ruleTotal));
         progItemsActive.setText(Integer.toString(passive ? 0 : active));
         progItemsDone.setText(Integer.toString(passive ? liveItems : completed));
+        // An audit that reported its rule starts has real figures: the addresses it is auditing, and how many
+        // of them have had every rule run. Those not done are in progress only while the scan is running.
+        if (!passive && t.rules().known()) {
+            int[] items = t.rules().totals();
+            progTotalItems.setText(Integer.toString(items[0]));
+            progItemsDone.setText(Integer.toString(items[1]));
+            progItemsActive.setText(Integer.toString(running ? items[0] - items[1] : 0));
+        }
         progRequests.setText(Integer.toString(t.requests()));
         boolean crawlTask = t == liveCrawl;
         capTotalItems.setText(crawlTask ? "Site map items added:" : "Total audit items:");

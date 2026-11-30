@@ -38,6 +38,10 @@ import java.util.regex.Matcher;
  * counts as changed when it is neither the session's value now nor one the
  * session had earlier in the scan.
  *
+ * <p><b>The rules.</b> A new audit is given a listener ({@link RuleWatch})
+ * as its first request passes here, so Open Suite can be told which rules
+ * have been started on which addresses.
+ *
  * <p>The hold comes first, so a request that waited goes out with the session
  * as it is when it is let go: after a new login, the new one. Logins, manual
  * requests and proxied browsing are never touched.
@@ -72,6 +76,8 @@ public class ExtensionGate extends ExtensionAdaptor implements HttpSenderListene
     public void onHttpRequestSend(HttpMessage msg, int initiator, HttpSender sender) {
         if (initiator != HttpSender.ACTIVE_SCANNER_INITIATOR && initiator != HttpSender.SPIDER_INITIATOR
                 && initiator != HttpSender.AJAX_SPIDER_INITIATOR) return;
+        // An audit probes the site before its first rule runs: its first request is in time to start listening to it.
+        if (initiator == HttpSender.ACTIVE_SCANNER_INITIATOR) RuleWatch.watchNew();
         String site, url;
         try {
             org.apache.commons.httpclient.URI u = msg.getRequestHeader().getURI();

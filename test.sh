@@ -28,7 +28,7 @@ echo "Compiling tests..."
 rm -rf build-tests && mkdir -p build-tests
 mapfile -t TEST_SRCS < <(find tests -name '*.java')
 # The engine add-on's own rules have no engine in them, so they are tested here against what Open Suite writes for them.
-TEST_SRCS+=("engine-addon/opensuite/gate/GateRules.java")
+TEST_SRCS+=("engine-addon/opensuite/gate/GateRules.java" "engine-addon/opensuite/gate/RuleSteps.java")
 javac -nowarn -d build-tests -cp "lib/*:build" "${TEST_SRCS[@]}"
 
 echo "Running tests..."
