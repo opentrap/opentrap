@@ -116,7 +116,7 @@ public final class ApplicationLoginPanel extends JPanel {
     private final JTable checkTable = new JTable(checkModel);
     private final JLabel checkNote = Ui.label(" ");
     private final JCheckBox skipLogout = Ui.check("Leave log out links alone", true);
-    private final JCheckBox skipLoops = Ui.check("Leave alone addresses that are not pages: repeating ones (/a/b/a/b/a/b) and lines of stack traces (/app/file.js:68:18)", true);
+    private final JCheckBox skipLoops = Ui.check("Stop the crawl going round in circles: skip made-up addresses that are not real pages", true);
 
     // What the Options window sets. Each part of keeping a scan logged in can be switched off by itself.
     private boolean monitor = true, pauseOnLoss = true, checkEach = true, relogin = true;
@@ -456,6 +456,7 @@ public final class ApplicationLoginPanel extends JPanel {
         JLabel avoidNote = Ui.label("Add or select the log out pages, and anything else that ends your session, so the scan does not lose it.");
         avoidNote.setForeground(Theme.MUTED);
         skipLoops.setOpaque(false);
+        skipLoops.setToolTipText("<html>Some sites answer any address with a page, so a crawl can keep inventing new ones for ever.<br>With this on, two kinds are skipped: addresses that repeat a folder over and over (/a/b/a/b/a/b),<br>and text from a site's crash report that only looks like a link (/app/file.js:68:18).<br>Real pages are not affected. Untick it only if a scan is missing pages it should find.</html>");
         JPanel p = Ui.vbox(avoidRow, avoidNote, skipLoops, Box.createVerticalStrut(6), checkRow, checkNote, optionsRow, Box.createVerticalStrut(6),
                 Ui.bold("Extra headers on the scanner's requests"), Box.createVerticalStrut(3), extraRow);
         p.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, Ui.GRID), Ui.pad(8, 0, 0, 0)));
