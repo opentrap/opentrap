@@ -477,7 +477,7 @@ public final class ScanAuth {
         if (!without.ok())
             return new Proof(false, false, "Not verified: no response without the session (" + without.error() + ").", with, without);
         if (without.shown().contains(c.text))
-            return new Proof(false, true, "Not usable: " + t + " is also in the response without the session, so it cannot show that the session has ended.",
+            return new Proof(false, true, "Not usable: " + t + " is also in the response without the session, so it cannot detect a logout.",
                     with, without);
         return new Proof(true, false, "Verified: " + t + " is in " + TIMES + " of " + TIMES + " responses with the session and absent without it.",
                 with, without);
