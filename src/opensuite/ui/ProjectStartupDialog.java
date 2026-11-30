@@ -33,7 +33,9 @@ public final class ProjectStartupDialog extends JDialog {
     private boolean proceeded;
 
     public ProjectStartupDialog(Frame owner, String title) {
-        super(owner, title, true);
+        super(owner, title, ModalityType.APPLICATION_MODAL);
+        // Shown alone at startup it has no owner: then it is an ordinary window with its own taskbar entry.
+        if (owner == null) setType(Type.NORMAL);
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         setIconImages(AppIcon.images());
 

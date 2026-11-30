@@ -152,12 +152,14 @@ public class Main {
             if (w >= screen.width - 8 && h >= screen.height - 8) {
                 frame.setExtendedState(Frame.MAXIMIZED_BOTH);
             }
-            Debug.log("showing main window (" + w + "x" + h + ")");
-            frame.setVisible(true);
-            opensuite.core.FreezeWatch.start();
-            frame.toFront();
-            frame.requestFocus();
-            Debug.log("main window is visible");
+            Runnable showMain = () -> {
+                Debug.log("showing main window (" + w + "x" + h + ")");
+                frame.setVisible(true);
+                opensuite.core.FreezeWatch.start();
+                frame.toFront();
+                frame.requestFocus();
+                Debug.log("main window is visible");
+            };
 
             // A project path on the command line (as a .osuite file association
             // passes when one is double-clicked) opens or creates that project
@@ -165,13 +167,16 @@ public class Main {
             java.io.File argProject = projectArg(launchArgs);
             if (argProject != null) {
                 Debug.log("opening project from the command line: " + argProject);
+                showMain.run();
                 openProjectFromArg(ctx, frame, argProject);
                 return;
             }
 
-            // Otherwise choose the project in a dialog owned by the visible window.
+            // Otherwise the project is chosen first, in a window of its own, and the main
+            // window opens only once it has been: one window at a time, and nothing that
+            // can sit locked behind a window the desktop failed to show.
             Debug.log("showing startup project dialog");
-            ProjectStartupDialog startup = new ProjectStartupDialog(frame, TITLE);
+            ProjectStartupDialog startup = new ProjectStartupDialog(null, TITLE);
             startup.applyDefaults(ctx.settings().getBool("startup.pauseTasks", true), ctx.settings().getBool(StateIO.ALWAYS_TRUST, true));
             startup.setVisible(true);
             Debug.log("startup dialog closed: proceeded=" + startup.proceeded()
@@ -180,6 +185,7 @@ public class Main {
                 System.exit(0);
                 return;
             }
+            showMain.run();
             ctx.alert("suite", "Open Suite " + VERSION + " started");
 
             // Resolve the chosen project now that the window and its tools
