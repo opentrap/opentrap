@@ -571,7 +571,7 @@ public class DashboardTool implements ToolModule {
         new opensuite.proxy.HistoryContextMenu(ctx, scanLogTable, scanLogModel::at, null).install();
         scanReq  = newEditor(MessageEditor.REQUEST);
         scanResp = newEditor(MessageEditor.RESPONSE);
-        scanLogTable.getSelectionModel().addListSelectionListener(e -> showScanSelected());
+        opensuite.ui.RowSelection.watch(scanLogTable, scanLogModel::at, this::showScanSelected);
         JScrollPane logScroll = new JScrollPane(scanLogTable);
         logScroll.setBorder(BorderFactory.createLineBorder(Ui.GRID));
         JSplitPane detail = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, scanReq, scanResp);

@@ -130,9 +130,7 @@ public class ResultsWindow extends JFrame {
         // Newest first, so the latest result is on the top row while an attack runs.
         table.getRowSorter().setSortKeys(List.of(new javax.swing.RowSorter.SortKey(0, javax.swing.SortOrder.DESCENDING)));
         table.getTableHeader().setToolTipText("Click a column header to sort by that column");
-        table.getSelectionModel().addListSelectionListener(e -> {
-            if (!e.getValueIsAdjusting()) showSelected();
-        });
+        opensuite.ui.RowSelection.watch(table, r -> r >= 0 && r < rows.size() ? rows.get(r) : null, this::showSelected);
         int[] widths = new int[cols.size()];
         int[] measured = { 159, 397, 191, 180, 162, 162, 127, 127, 159, 200, 398 };
         System.arraycopy(measured, 0, widths, 0, FIXED);

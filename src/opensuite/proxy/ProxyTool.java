@@ -585,7 +585,7 @@ public class ProxyTool implements ToolModule {
             Ui.balance(split, Ui.fontGrowth() > 0 ? 0.3146 : 0.3125);
             add(split, BorderLayout.CENTER);
 
-            table.getSelectionModel().addListSelectionListener(e -> showSelected());
+            opensuite.ui.RowSelection.watch(table, model::at, this::showSelected);
             new HistoryContextMenu(ctx, table, model).install();
 
             server.setObserver(new ProxyServer.Observer() {

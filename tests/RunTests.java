@@ -101,6 +101,7 @@ public final class RunTests {
         new opensuite.core.PlatformAuthTest().run();
         new opensuite.core.LaunchTest().run();
         new opensuite.core.DropOutOfScopeTest().run();
+        new opensuite.ui.RowSelectionTest().run();
 
         System.exit(Harness.report());
     }

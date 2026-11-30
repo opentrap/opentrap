@@ -85,7 +85,7 @@ public class WebSocketsPanel extends JPanel implements WsInterceptor {
         Ui.styleTable(table);
         Ui.newestFirst(table, 0);
         Ui.distributeWidths(table, 50, 60, 70, 70, 70, 360);
-        table.getSelectionModel().addListSelectionListener(e -> showSelected());
+        opensuite.ui.RowSelection.watch(table, model::at, this::showSelected);
 
         viewer = new JTextArea();
         viewer.setFont(Ui.MONO);
