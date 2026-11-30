@@ -13,18 +13,23 @@ final class PageImage {
 
     private PageImage() {}
 
+    /** A page is shown up to this much larger than it is, to fill the tab; more would look blown up. */
+    static final double MAX_ENLARGE = 1.25;
+
     /**
-     * The size to show a page at, in screen dots: as large as fits the room,
-     * but never larger than the page really is ({@code cssWidth} points across
-     * on a screen of {@code uiScale} dots to the point), and never with more
-     * dots than the picture has.
+     * The size to show a page at, in screen dots. It fills the width there is,
+     * since a page reads best the full width of the view, and keeps its
+     * shape, so a tall one runs on below and is scrolled to. It is never much
+     * larger than the page really is ({@code cssWidth} points across, on a
+     * screen of {@code uiScale} dots to the point), and never has more dots
+     * than the picture does.
      */
-    static Dimension fitSize(int imgW, int imgH, int cssWidth, int roomW, int roomH, double uiScale) {
-        if (imgW <= 0 || imgH <= 0 || roomW <= 0 || roomH <= 0) return new Dimension(0, 0);
-        double naturalW = Math.min(imgW, Math.max(1, cssWidth > 0 ? cssWidth : imgW) * Math.max(1.0, uiScale));
-        double naturalH = naturalW * imgH / imgW;
-        double k = Math.min(1.0, Math.min(roomW / naturalW, roomH / naturalH));
-        return new Dimension(Math.max(1, (int) Math.round(naturalW * k)), Math.max(1, (int) Math.round(naturalH * k)));
+    static Dimension fitSize(int imgW, int imgH, int cssWidth, int roomW, double uiScale) {
+        if (imgW <= 0 || imgH <= 0 || roomW <= 0) return new Dimension(0, 0);
+        double natural = Math.max(1, cssWidth > 0 ? cssWidth : imgW) * Math.max(1.0, uiScale);
+        double most = cssWidth > 0 ? Math.min(imgW, natural * MAX_ENLARGE) : Math.min(imgW, natural);
+        int w = (int) Math.max(1, Math.min(roomW, Math.round(most)));
+        return new Dimension(w, Math.max(1, (int) Math.round((double) w * imgH / imgW)));
     }
 
     @SuppressWarnings("unchecked")

@@ -28,6 +28,7 @@ public final class CrawlGraph extends JPanel {
     private final StateChip chip = new StateChip();
     private final JTextField address = new JTextField();
     private final JLabel aside = Ui.label(" ");
+    private final JPanel head = new JPanel();
     private boolean pageShown;
     private Object liveKey;          // the task whose browser is being shown live
     private long liveAt;             // when its last picture came
@@ -74,18 +75,35 @@ public final class CrawlGraph extends JPanel {
         FontMetrics fm = aside.getFontMetrics(aside.getFont());
         aside.setPreferredSize(new Dimension(Math.max(fm.stringWidth("Last seen 00:00:00"), fm.stringWidth("00 browsers open")) + 4,
                 aside.getPreferredSize().height));
-        JPanel line = new JPanel(new BorderLayout(10, 0));
-        line.setOpaque(false);
-        line.add(chip, BorderLayout.WEST);
-        line.add(address, BorderLayout.CENTER);
-        line.add(aside, BorderLayout.EAST);
-        JPanel head = new JPanel(new BorderLayout(0, 6));
+        // The title on the left with the state and its note on the right, then the address
+        // the full width, then the picture: all three share the same left and right edges.
+        JPanel state = new JPanel(new BorderLayout(10, 0));
+        state.setOpaque(false);
+        state.add(aside, BorderLayout.CENTER);
+        state.add(chip, BorderLayout.EAST);
+        JPanel top = new JPanel(new BorderLayout(12, 0));
+        top.setOpaque(false);
+        top.add(pageTitle, BorderLayout.CENTER);
+        top.add(state, BorderLayout.EAST);
+        head.setLayout(new BorderLayout(0, 6));
         head.setOpaque(false);
-        head.setBorder(Ui.pad(10, 12, 8, 12));
-        head.add(pageTitle, BorderLayout.NORTH);
-        head.add(line, BorderLayout.CENTER);
+        head.setBorder(Ui.pad(10, PageView.PAD, 8, PageView.PAD));
+        head.add(top, BorderLayout.NORTH);
+        head.add(address, BorderLayout.CENTER);
         shown.add(head, BorderLayout.NORTH);
-        shown.add(page, BorderLayout.CENTER);
+        // A page taller than the tab runs on below and is scrolled to.
+        JScrollPane scroller = new JScrollPane(page, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED, ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        scroller.setBorder(BorderFactory.createEmptyBorder());
+        scroller.setOpaque(false);
+        scroller.getViewport().setOpaque(false);
+        scroller.getVerticalScrollBar().setUnitIncrement(Ui.em(28));
+        page.onWidth = w -> {
+            // The header is kept exactly as wide as the picture under it.
+            int right = Math.max(PageView.PAD, shown.getWidth() - PageView.PAD - w);
+            java.awt.Insets now = head.getInsets();
+            if (now.right != right) { head.setBorder(Ui.pad(10, PageView.PAD, 8, right)); head.revalidate(); }
+        };
+        shown.add(scroller, BorderLayout.CENTER);
         add(shown, "page");
         cards.show(this, "empty");
     }
@@ -167,9 +185,9 @@ public final class CrawlGraph extends JPanel {
 
     /** The picture at the size it would be shown at now. Safe to call from any thread. */
     public java.awt.image.BufferedImage prepare(java.awt.image.BufferedImage image, int cssWidth) {
-        int w = page.roomW, h = page.roomH;
-        if (image == null || w <= 0 || h <= 0) return null;
-        Dimension d = PageImage.fitSize(image.getWidth(), image.getHeight(), cssWidth, w, h, page.uiScale);
+        int w = page.roomW;
+        if (image == null || w <= 0) return null;
+        Dimension d = PageImage.fitSize(image.getWidth(), image.getHeight(), cssWidth, w, page.uiScale);
         return d.width <= 0 ? null : PageImage.scaled(image, d.width, d.height);
     }
 
@@ -179,12 +197,10 @@ public final class CrawlGraph extends JPanel {
         private static final String[] WORDS = {"Live", "Paused", "Finished", "Not crawling"};
         private int kind = IDLE;
         private String word = "";
-        void set(int k, String w) { if (k != kind || !w.equals(word)) { kind = k; word = w; repaint(); } }
+        void set(int k, String w) { if (k != kind || !w.equals(word)) { kind = k; word = w; revalidate(); repaint(); } }
         @Override public Dimension getPreferredSize() {
             FontMetrics fm = getFontMetrics(Ui.PLAIN);
-            int w = 0;
-            for (String s : WORDS) w = Math.max(w, fm.stringWidth(s));
-            return new Dimension(w + Ui.em(34), fm.getHeight() + Ui.em(8));
+            return new Dimension(fm.stringWidth(word) + Ui.em(34), fm.getHeight() + Ui.em(8));
         }
         @Override protected void paintComponent(Graphics g) {
             Graphics2D g2 = (Graphics2D) g.create();
@@ -205,40 +221,70 @@ public final class CrawlGraph extends JPanel {
     }
 
     /**
-     * The picture of a page, as large as fits without changing its shape and
-     * never larger than the page is. It is drawn dot for dot on the screen, so
-     * nothing softens it on the way.
+     * The picture of a page: the full width of the view, its left edge under
+     * the header's, keeping its shape. It is drawn dot for dot on the screen,
+     * so nothing softens it on the way.
      */
-    private static final class PageView extends JComponent {
-        private static final int PAD = 12;
+    private static final class PageView extends JComponent implements Scrollable {
+        static final int PAD = 12;
         private java.awt.image.BufferedImage image, fitted;
         private int cssWidth;
-        volatile int roomW, roomH;          // the room for the picture, in screen dots
+        private int toldWidth = -1;
+        volatile int roomW;                 // the width there is for the picture, in screen dots
         volatile double uiScale = 1;
+        java.util.function.IntConsumer onWidth = w -> { };
 
         void set(java.awt.image.BufferedImage img, java.awt.image.BufferedImage ready, int css) {
             image = img; fitted = ready; cssWidth = css;
+            revalidate();
             repaint();
         }
 
+        /** The size the picture is shown at, in screen dots, for the width the view has now. */
+        private Dimension shownSize() {
+            java.awt.GraphicsConfiguration gc = getGraphicsConfiguration();
+            double sx = gc == null ? 1 : Math.max(1, gc.getDefaultTransform().getScaleX());
+            uiScale = sx;
+            Container view = getParent();
+            Container pane = view == null ? null : view.getParent();
+            int across = pane != null ? pane.getWidth() : getWidth();
+            // Room is always left for the scroll bar, shown or not, so the picture does not change size when it comes and goes.
+            int bar = pane instanceof JScrollPane sp ? sp.getVerticalScrollBar().getPreferredSize().width : 0;
+            roomW = (int) Math.floor((across - PAD - Math.max(PAD, bar)) * sx);
+            if (image == null || roomW <= 0) return new Dimension(0, 0);
+            return PageImage.fitSize(image.getWidth(), image.getHeight(), cssWidth, roomW, sx);
+        }
+
+        @Override public Dimension getPreferredSize() {
+            Dimension d = shownSize();
+            int w = (int) Math.ceil(d.width / uiScale);
+            if (image != null && w != toldWidth) { toldWidth = w; SwingUtilities.invokeLater(() -> onWidth.accept(w)); }
+            return new Dimension(w + 2 * PAD, (int) Math.ceil(d.height / uiScale) + 2 * PAD);
+        }
+
+        @Override public Dimension getPreferredScrollableViewportSize() { return getPreferredSize(); }
+        @Override public int getScrollableUnitIncrement(Rectangle r, int orientation, int direction) { return Ui.em(28); }
+        @Override public int getScrollableBlockIncrement(Rectangle r, int orientation, int direction) { return Math.max(Ui.em(28), r.height - Ui.em(28)); }
+        @Override public boolean getScrollableTracksViewportWidth() { return true; }
+        @Override public boolean getScrollableTracksViewportHeight() { return false; }
+
         @Override protected void paintComponent(Graphics g) {
             Graphics2D g2 = (Graphics2D) g.create();
-            java.awt.geom.AffineTransform at = g2.getTransform();
-            double sx = at.getScaleX() <= 0 ? 1 : at.getScaleX();
-            uiScale = sx;
-            roomW = (int) Math.floor((getWidth() - 2 * PAD) * sx);
-            roomH = (int) Math.floor((getHeight() - 2 * PAD) * sx);
-            if (image == null || roomW <= 0 || roomH <= 0) { g2.dispose(); return; }
-            Dimension d = PageImage.fitSize(image.getWidth(), image.getHeight(), cssWidth, roomW, roomH, sx);
+            Dimension d = shownSize();
+            if (image == null || d.width <= 0) { g2.dispose(); return; }
             if (fitted == null || fitted.getWidth() != d.width || fitted.getHeight() != d.height)
                 fitted = PageImage.scaled(image, d.width, d.height);
             // Screen dots from here on: the picture is already the size it is shown at.
-            int x = (int) Math.round(at.getTranslateX() + PAD * sx) + (roomW - d.width) / 2;
-            int y = (int) Math.round(at.getTranslateY() + PAD * sx);
+            java.awt.geom.AffineTransform at = g2.getTransform();
+            double sx = at.getScaleX() <= 0 ? 1 : at.getScaleX();
+            int x = (int) Math.round(at.getTranslateX() + PAD * sx);
+            int y = (int) Math.round(at.getTranslateY() + 2 * sx);
+            java.awt.Shape clip = g2.getClip();
             g2.setTransform(new java.awt.geom.AffineTransform());
+            if (clip != null) g2.setClip(at.createTransformedShape(clip));
             g2.drawImage(fitted, x, y, null);
             g2.setColor(Theme.BORDER);
-            g2.drawRect(x - 1, y - 1, d.width + 1, d.height + 1);
+            g2.drawRect(x, y, d.width - 1, d.height - 1);
             g2.dispose();
         }
     }

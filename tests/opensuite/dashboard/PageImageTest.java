@@ -12,20 +12,20 @@ public final class PageImageTest {
     public void run() {
         Harness.suite("page image");
 
-        Harness.test("a page is shown as large as fits, and never larger than it is", () -> {
+        Harness.test("a page fills the width there is, and is never blown up", () -> {
             // A page 1366 points across, sent with two dots to the point.
-            Dimension roomy = PageImage.fitSize(2732, 1536, 1366, 1800, 1000, 1.0);
-            Expect.equal(roomy.width, 1366, "with room to spare it is shown at its own size");
-            Expect.equal(roomy.height, 768, "and keeps its shape");
-            Dimension tight = PageImage.fitSize(2732, 1536, 1366, 1000, 900, 1.0);
+            Dimension fill = PageImage.fitSize(2732, 1536, 1366, 1492, 1.0);
+            Expect.equal(fill.width, 1492, "it fills the width, a little larger than it is");
+            Expect.equal(fill.height, 839, "and keeps its shape, running on below if it must");
+            Dimension tight = PageImage.fitSize(2732, 1536, 1366, 1000, 1.0);
             Expect.equal(tight.width, 1000, "in less room it is shrunk to fit across");
             Expect.equal(tight.height, 562, "and keeps its shape");
-            Dimension low = PageImage.fitSize(2732, 1536, 1366, 1800, 384, 1.0);
-            Expect.equal(low.height, 384, "or to fit down");
-            Dimension dense = PageImage.fitSize(2732, 1536, 1366, 4000, 3000, 2.0);
-            Expect.equal(dense.width, 2732, "on a screen of two dots to the point it uses every dot it has");
-            Dimension plain = PageImage.fitSize(800, 600, 0, 4000, 3000, 1.0);
-            Expect.equal(plain.width, 800, "a picture of unknown scale is never blown up");
+            Dimension wide = PageImage.fitSize(2732, 1536, 1366, 2600, 1.0);
+            Expect.equal(wide.width, 1708, "in a very wide view it stops at a quarter larger than it is");
+            Dimension dense = PageImage.fitSize(2732, 1536, 1366, 4000, 2.0);
+            Expect.equal(dense.width, 2732, "on a screen of two dots to the point it uses every dot it has, and no more");
+            Dimension plain = PageImage.fitSize(800, 600, 0, 4000, 1.0);
+            Expect.equal(plain.width, 800, "a picture of unknown scale is never enlarged");
         });
 
         Harness.test("shrinking averages the dots under each one shown", () -> {
