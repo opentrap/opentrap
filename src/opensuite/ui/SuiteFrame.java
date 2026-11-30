@@ -48,6 +48,7 @@ public class SuiteFrame extends JFrame {
     private final JLabel statusLabel = new JLabel(" ");
     private final JLabel memoryLabel = new JLabel();
     private final MemoryMeter memoryMeter = new MemoryMeter();
+    private final JLabel memoryInfo = new JLabel(ToolIcons.info());
     private final JButton eventLogLabel = new JButton("Event log");
     private final JButton issuesLabel = new JButton("All issues");
     private AlertsPanel alertsPanel;
@@ -178,8 +179,7 @@ public class SuiteFrame extends JFrame {
         // memory in use, then the help glyph and the live meter.
         JPanel east = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         east.setOpaque(false);
-        JLabel info = new JLabel(ToolIcons.info());
-        info.setToolTipText("Memory in use by Open Suite");
+        JLabel info = memoryInfo;
         east.add(statusLabel);
         east.add(Box.createHorizontalStrut(16));
         east.add(info);
@@ -233,12 +233,33 @@ public class SuiteFrame extends JFrame {
         b.addActionListener(e -> action.run());
     }
 
+    /**
+     * The memory readout: everything Open Suite is using, out of the machine's
+     * memory, with the parts on hover. Where the system cannot say what the
+     * programs Open Suite started are using, it is the application's own
+     * memory out of its limit, and the hover says so.
+     */
     private void updateMemory() {
-        Runtime r = Runtime.getRuntime();
-        long used = r.totalMemory() - r.freeMemory();
-        long max = r.maxMemory();
-        memoryLabel.setText("Memory: " + memory(used) + " of " + memory(max));
-        memoryMeter.setFraction(max <= 0 ? 0 : (double) used / max);
+        opensuite.core.MemoryUse.Reading m = opensuite.core.MemoryUse.latest();
+        String tip;
+        if (m.whole() && m.machine() > 0) {
+            memoryLabel.setText("Memory: " + memory(m.total()) + " of " + memory(m.machine()));
+            memoryMeter.setFraction((double) m.total() / m.machine());
+            tip = "<html>Memory in use by Open Suite and everything it runs: " + memory(m.total())
+                    + "<br>Open Suite: " + memory(m.app())
+                    + "<br>Scan engine: " + memory(m.engine())
+                    + "<br>Browsers and other programs it started: " + memory(m.others())
+                    + (m.data() > 0 ? "<br>Scan data held in memory: " + memory(m.data()) : "")
+                    + "<br><br>This computer: " + memory(m.machine()) + ", " + memory(m.available()) + " available</html>";
+        } else {
+            long max = Runtime.getRuntime().maxMemory();
+            memoryLabel.setText("Memory: " + memory(m.total()) + " of " + memory(max));
+            memoryMeter.setFraction(max <= 0 ? 0 : (double) m.total() / max);
+            tip = "Memory in use by Open Suite itself. The scan engine and browsers it starts are not counted on this system.";
+        }
+        memoryLabel.setToolTipText(tip);
+        memoryMeter.setToolTipText(tip);
+        memoryInfo.setToolTipText(tip);
     }
 
     /** A byte count as the reference writes it: "149.8MB" below a gigabyte, "15.61GB" above. */

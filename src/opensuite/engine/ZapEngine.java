@@ -80,6 +80,12 @@ public final class ZapEngine {
     private Path home;              // the engine's scratch directory, ours to clean up
     private boolean hookInstalled;  // one shutdown hook per engine, not per start
 
+    /** The engine's process while it is running, or -1. Started through a shell, so the engine is that shell's child. */
+    private long pid() {
+        Process p = proc;
+        return p == null || !p.isAlive() ? -1 : p.pid();
+    }
+
     /**
      * How far into the engine's message history the suite has read, shared by
      * every scan driven on this engine, so a second scan carries on from where
@@ -102,7 +108,13 @@ public final class ZapEngine {
      * not installed.
      */
     public static synchronized ZapEngine shared() {
-        if (!sharedResolved) { sharedResolved = true; shared = locate(); }
+        if (!sharedResolved) {
+            sharedResolved = true;
+            shared = locate();
+            // The memory readout counts the engine and its working folder with the application.
+            ZapEngine e = shared;
+            if (e != null) opensuite.core.MemoryUse.engine(e::pid, () -> e.home);
+        }
         return shared;
     }
 
