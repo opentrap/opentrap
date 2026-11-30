@@ -442,7 +442,7 @@ public final class ProjectFileTest {
                     }
                     SuiteContext opened = new SuiteContext();
                     Expect.equal(StateIO.restore(opened, badV7), 1, "the good record opens beside a refused one");
-                    Expect.isTrue(opened.alerts().stream().anyMatch(a -> a.message.contains("left out")),
+                    Expect.isTrue(opened.alerts().stream().anyMatch(a -> a.message.contains("excluded")),
                             "the refused record is reported");
                     opened.wsStore().closeStore();
                     opened.store().closeStore();
