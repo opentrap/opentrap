@@ -67,5 +67,21 @@ public final class ProjectTrustTest {
             Expect.equal(kept.get("project.name"), "p", "project settings kept");
             Expect.isTrue(StateIO.projectSettings(null).isEmpty(), "nothing in, nothing out");
         });
+
+        Harness.test("extension settings stay with the computer, whatever else a project file carries", () -> {
+            java.util.Map<String, String> all = new java.util.LinkedHashMap<>();
+            all.put(opensuite.extensions.ExtensionLoader.JAVA_LIBS, "/home/someone/jars");
+            all.put("ext.jython", "/home/someone/jython-standalone.jar");
+            all.put("ext.reloadOnStartup", "true");
+            all.put("project.name", "p");
+            all.put("http.timeout", "30");
+            java.util.Map<String, String> kept = StateIO.projectSettings(all);
+            Expect.isFalse(kept.containsKey(opensuite.extensions.ExtensionLoader.JAVA_LIBS),
+                    "the library folder is not written into a project file");
+            Expect.isTrue(kept.keySet().stream().noneMatch(k -> k.startsWith("ext.")),
+                    "nor any other extension setting: " + kept.keySet());
+            Expect.equal(kept.get("project.name"), "p", "the project's own settings still travel");
+            Expect.equal(kept.get("http.timeout"), "30", "and the suite's");
+        });
     }
 }

@@ -450,19 +450,33 @@ public final class StateIO {
      */
     static final String[] OVERRIDABLE = { "auth.", "upstream.", "socks.", "tls.client.", "oast." };
 
-    /** The settings a project file carries: everything, less the overridable blocks whose switch is off. */
+    /**
+     * Settings that name files on this computer, and so never travel in a
+     * project file: where extensions are loaded from and what they are run
+     * with. A project file that could set these could have the next start run
+     * a jar of its choosing.
+     */
+    static final String[] NEVER_IN_A_PROJECT = { "ext." };
+
+    /** The settings a project file carries: everything, less the overridable blocks whose switch is off and the settings that stay with the computer. */
     static java.util.Map<String, String> projectSettings(java.util.Map<String, String> all) {
         java.util.Map<String, String> out = new java.util.LinkedHashMap<>();
         if (all == null) return out;
         for (java.util.Map.Entry<String, String> e : all.entrySet()) {
             String k = e.getKey();
-            boolean dropped = false;
-            if (k != null) for (String prefix : OVERRIDABLE) {
+            boolean dropped = staysHere(k);
+            if (!dropped && k != null) for (String prefix : OVERRIDABLE) {
                 if (k.startsWith(prefix) && !"true".equals(all.get(prefix + "overrideProject"))) { dropped = true; break; }
             }
             if (!dropped) out.put(k, e.getValue());
         }
         return out;
+    }
+
+    private static boolean staysHere(String key) {
+        if (key == null) return false;
+        for (String prefix : NEVER_IN_A_PROJECT) if (key.startsWith(prefix)) return true;
+        return false;
     }
 
     private static final class ProjectOptionsKeys {

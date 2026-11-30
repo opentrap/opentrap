@@ -210,7 +210,7 @@ public final class ExtensionLoader {
         catch (IOException e) { fail(x, "Failed: " + e, "The jar could not be read: " + e); return; }
         if (entry.name() == null) { fail(x, "No entry point", entry.problem()); return; }
 
-        ExtensionClassLoader loader = new ExtensionClassLoader(new URL[]{ x.file.toURI().toURL() });
+        ExtensionClassLoader loader = new ExtensionClassLoader(classPath(x));
         x.loader = loader;
         x.entryClass = entry.name().replace('/', '.');
         ExtensionThread thread = new ExtensionThread(x, ctx);
@@ -402,14 +402,16 @@ public final class ExtensionLoader {
     private void markUnresponsive(LoadedExtension x, long ranMillis) {
         ExtensionThread thread = x.thread;
         if (thread == null) return;
+        // Events are paused first, and the flag that says so is raised last:
+        // whoever sees the flag sees everything else done.
         thread.pause();
-        x.unresponsive = true;
         String why = "a call has been running for " + duration(Duration.ofMillis(ranMillis));
         if (x.module != null) x.status = "Unresponsive";
         x.note = "It is unresponsive: " + why + ", so new events to it are paused until it is removed or resumed.";
         x.errors.line(x.note);
         Debug.error("extension '" + x.name + "' is unresponsive: " + why, null);
         ctx.alert("extensions", "Extension " + x.name + " is unresponsive: " + why + ". New events to it are paused.");
+        x.unresponsive = true;
         changed();
     }
 
@@ -489,9 +491,29 @@ public final class ExtensionLoader {
         return null;
     }
 
+    /** Settings > Extensions > Java environment: a folder of library jars every extension has on its class path. */
+    public static final String JAVA_LIBS = "ext.javaLibs";
+
+    /** The extension's own jar, then every jar of the library folder, by name. */
+    private URL[] classPath(LoadedExtension x) throws IOException {
+        List<URL> urls = new ArrayList<>();
+        urls.add(x.file.toURI().toURL());
+        String folder = ctx.settings().get(JAVA_LIBS, "");
+        if (!folder.isBlank()) {
+            File[] jars = new File(folder).listFiles((dir, name) -> name.endsWith(".jar"));
+            if (jars == null) {
+                x.errors.line("The library folder " + folder + " is not a folder, so no library jars were added to the class path.");
+            } else {
+                java.util.Arrays.sort(jars, java.util.Comparator.comparing(File::getName));
+                for (File jar : jars) urls.add(jar.toURI().toURL());
+                if (jars.length > 0) x.say(jars.length + " library jars on its class path from " + folder + ".");
+            }
+        }
+        return urls.toArray(new URL[0]);
+    }
+
     /** Why the tabs cannot be shown, or null when they can. */
-    private static String tabsProblem(ToolModule.Tab[] tabs) {
-        if (tabs == null) return "tabs() returned nothing";
+    private static String tabsProblem(ToolModule.Tab[] tabs) {        if (tabs == null) return "tabs() returned nothing";
         if (tabs.length == 0) return "it declares no tabs";
         for (int i = 0; i < tabs.length; i++) {
             ToolModule.Tab t = tabs[i];

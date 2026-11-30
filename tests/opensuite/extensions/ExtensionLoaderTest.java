@@ -1,6 +1,8 @@
 package opensuite.extensions;
 
 import hello.HelloExtension;
+import libsupport.Greeting;
+import needslib.NeedsLibExtension;
 import opensuite.core.HttpMessage;
 import opensuite.core.HttpService;
 import opensuite.core.Issue;
@@ -110,6 +112,7 @@ public final class ExtensionLoaderTest {
         Harness.test("a saved state a project file may not hold is refused when saved, and the project still opens", () -> caseStateRefused());
         Harness.test("a state a project saved before the extension loaded is given to it as it loads", () -> caseHeldStateAtLoad());
         Harness.test("a held state that does not restore in time has the extension disabled as it loads", () -> caseHeldStateHung());
+        Harness.test("the library folder puts its jars on the extension's own class path", () -> caseLibraryFolder());
     }
 
     // ---- the cases ----
@@ -524,6 +527,49 @@ public final class ExtensionLoaderTest {
         rig.files.add(file.toFile());
         Files.delete(file);
         return file;
+    }
+
+    // ---- the library folder ----
+
+    private void caseLibraryFolder() {
+        Rig rig = new Rig(SHORT);
+        Path libs = null;
+        try {
+            // The suite under test has libsupport on its own class path, so without the folder the extension falls back to that copy.
+            LoadedExtension without = rig.add(jar(rig, "needslib", NeedsLibExtension.class));
+            Expect.equal(without.status, "Loaded", "status without a library folder");
+            Expect.equal(without.name, "needslib-with-suite-library", "it used the suite's copy of the library");
+
+            // The folder: one jar holding the library.
+            libs = Files.createTempDirectory("opensuite-ext-libs");
+            File library = jar(rig, "libsupport", libsupport.Greeting.class);
+            Path inFolder = libs.resolve("libsupport.jar");
+            Files.move(library.toPath(), inFolder);
+            rig.ctx.settings().set(ExtensionLoader.JAVA_LIBS, libs.toString());
+            LoadedExtension with = rig.add(jar(rig, "needslib-with-folder", NeedsLibExtension.class));
+            Expect.equal(with.status, "Loaded", "status with the folder");
+            Expect.equal(with.name, "needslib-with-own-library", "it used the copy from the library folder, not the suite's");
+            Expect.isTrue(with.output.toString().contains("1 library jars on its class path from " + libs), "its Output says so: " + with.output);
+            Expect.isTrue(rig.host.added.get(rig.host.added.size() - 1).tabs()[0].title().equals("hello from libsupport"), "and built its tab with it");
+
+            // A folder that is not there is said so, and the extension still loads (with the suite's copy, so the first one makes room for its name).
+            rig.loader.remove(without);
+            await("the first extension leaving", () -> rig.loader.items().size() == 1);
+            rig.ctx.settings().set(ExtensionLoader.JAVA_LIBS, libs.resolve("nowhere").toString());
+            LoadedExtension nowhere = rig.add(jar(rig, "needslib-no-folder", NeedsLibExtension.class));
+            Expect.equal(nowhere.status, "Loaded", "status with a missing folder");
+            Expect.isTrue(nowhere.errors.toString().contains("is not a folder"), "its Errors say the folder is not there: " + nowhere.errors);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        } finally {
+            rig.ctx.settings().remove(ExtensionLoader.JAVA_LIBS);
+            rig.close();
+            if (libs != null) {
+                File inFolder = libs.resolve("libsupport.jar").toFile();
+                inFolder.delete();
+                libs.toFile().delete();
+            }
+        }
     }
 
     private static long alerts(Rig rig, String words) {
