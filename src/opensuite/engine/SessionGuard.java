@@ -166,7 +166,7 @@ public final class SessionGuard {
         boolean on = auth.mode != ScanAuth.Mode.NONE && auth.skipLogout;
         try {
             api.setLogoutAvoidance(on);
-            if (on) task.log("The crawl passes over links and buttons that log out");
+            if (on) task.log("Logout links and buttons are excluded from the crawl");
         } catch (Exception ignored) { /* an engine without the option: the address patterns still hold */ }
     }
 
@@ -186,7 +186,7 @@ public final class SessionGuard {
             try { api.addFormToken(name.strip()); tokensAdded.add(name.strip()); } catch (Exception ignored) { }
         }
         if (!tokensAdded.isEmpty()) task.log("Form tokens refreshed before each test: " + String.join(", ", tokensAdded)
-                + ". Forms that carry them are tested one request at a time, which is slower");
+                + ". Forms that contain them are tested one request at a time, which is slower");
     }
 
     /**
@@ -197,12 +197,12 @@ public final class SessionGuard {
     public void logLeftAlone() {
         if (auth.sessionMissing) {
             // Said as a failure, so it stands out in the log: the scan was meant to be logged in and is not.
-            task.log("The scan could not use the browser's session: no session for this target has been seen in your browsing. "
-                    + "It runs logged out. To scan logged in, log in to the application in the Open Suite browser and start the scan again.");
-            task.setSession("Not logged in: no session for this target was seen in the browser");
+            task.log("The scan could not use the browser's session: no session for this target was observed in proxy traffic. "
+                    + "The scan runs unauthenticated. For an authenticated scan, log in to the application in the Open Suite browser and start the scan again.");
+            task.setSession("Not logged in: no browser session was found for this target");
         }
         for (String page : auth.avoid) task.log("Out of scope for this scan: " + page);
-        if (!auth.avoid.isEmpty()) task.log("Those pages are left alone over http and https, on any port of their host");
+        if (!auth.avoid.isEmpty()) task.log("These pages are excluded over HTTP and HTTPS, on any port of their host");
         if (auth.skipLoops) task.log("Crawl loop detection is enabled. A URL that repeats a folder name three times (/a/b/a/b/a/b) is requested "
                 + "once and compared with the same URL without the repeats: identical responses confirm a loop, and further URLs of that "
                 + "form are skipped. Stack trace references (/app/file.js:68:18) are skipped.");
@@ -221,8 +221,8 @@ public final class SessionGuard {
                 } catch (RuntimeException ignored) { }
             }
         }
-        if (!known) task.log("No page is out of scope for this scan and no log out link has been seen at the target. "
-                + "If the scan requests a page that ends the session, it will log itself out: select such pages under Application login.");
+        if (!known) task.log("No pages are out of scope for this scan and no logout link has been observed at the target. "
+                + "A request to a page that ends the session will log the scan out: exclude such pages under Application login.");
     }
 
     /** The pattern that guesses a site's log-out links by their names. */
@@ -292,7 +292,7 @@ public final class SessionGuard {
             if (loginUrl.isEmpty()) {
                 LoginFlow.Template found = LoginFlow.fromHistory(ctx.store().all(), sites, auth.username, auth.password);
                 if (found == null && !services.isEmpty()) found = LoginFlow.detect(services.get(0), "/");
-                if (found == null) throw new Exception("no login page was found at the target. Give the address of the login "
+                if (found == null) throw new Exception("no login page was found at the target. Enter the URL of the login "
                         + "page under Application login, or use the browser's session instead");
                 loginUrl = found.pageUrl();
             }
@@ -303,24 +303,24 @@ public final class SessionGuard {
             live = new ArrayList<>(r.headers());
             offered.addAll(r.checks());
             task.log(r.confirmed() ? "Logged in as " + auth.username
-                    : "Logged in as " + auth.username + ", though no page was found that shows the login worked");
+                    : "Logged in as " + auth.username + ", but no page was found that confirms the login");
         } else if (auth.mode == ScanAuth.Mode.BROWSER) {
             live = new ArrayList<>(auth.headers);
-            if (live.isEmpty()) throw new Exception("the browser's session was chosen but no header of it is ticked");
+            if (live.isEmpty()) throw new Exception("the browser's session was chosen but no session header is selected");
         }
         lastSeen = opensuite.core.LogEntry.peekCounter();
         if (auth.mode != ScanAuth.Mode.NONE && auth.monitor) settleChecks(offered);
         apply();
-        task.log("Scanning with " + auth.describe() + "; only the scanner's requests carry it");
-        task.setSession("Logged in when the scan began");
+        task.log("Scanning with " + auth.describe() + "; applied to scanner requests only");
+        task.setSession("Logged in at scan start");
         if (auth.mode != ScanAuth.Mode.NONE) {
             if (!auth.monitor) {
-                task.log("The session is not being watched, as asked: the scan will not notice if it ends");
-                task.setSession("Not watched, as asked");
+                task.log("Session monitoring is disabled, as configured: the scan will not detect a session loss");
+                task.setSession("Not monitored, as configured");
             } else if (checks.isEmpty()) {
                 task.setSession("Cannot be checked: no session check was found");
-                task.log("No session check could be found, so the scan cannot tell if the session ends. "
-                        + "Choose one under Application login to be told.");
+                task.log("No session check was found, so the scan cannot detect a session loss. "
+                        + "Add one under Application login to monitor the session.");
             } else {
                 for (ScanAuth.Check c : checks) task.log("Session check: " + c.request.method() + " " + c.service.url()
                         + c.request.requestTarget() + (c.measured.isEmpty() ? "" : " (" + c.measured + ")"));
@@ -361,8 +361,8 @@ public final class SessionGuard {
         }
         if (!checks.isEmpty())
             for (ScanAuth.Header h : ScanAuth.unwatched(checks, live))
-                task.log("Not watched: " + h.name() + (h.site().isEmpty() ? "" : " on " + h.site())
-                        + ". No session check depends on it, so its ending alone will not be noticed");
+                task.log("Not monitored: " + h.name() + (h.site().isEmpty() ? "" : " on " + h.site())
+                        + ". No session check depends on it, so its expiry alone will not be detected");
     }
 
     /** All the checks together: out when any is, in when all are, and unknown otherwise. */
@@ -415,7 +415,7 @@ public final class SessionGuard {
         try {
             known = api.scanHeaderRules();
         } catch (Exception e) {
-            throw new Exception("the scan engine did not answer when asked for its header rules (" + e.getMessage() + ")");
+            throw new Exception("the scan engine did not return its header rules (" + e.getMessage() + ")");
         }
         for (String r : known) if (r != null && r.startsWith(rulePrefix)) api.removeScanHeader(r);
         try { api.clearGlobalVar(sessionVar()); } catch (Exception ignored) { /* none was left */ }
@@ -533,7 +533,7 @@ public final class SessionGuard {
                     if (checks.isEmpty() || !pausedHere || verdict(merged).loggedIn()) {
                         live = merged;
                         apply();
-                        if (!pausedHere) task.log("The browser has a newer session; the scanner is using it now");
+                        if (!pausedHere) task.log("Updated session detected in the browser; the scanner now uses it");
                     }
                 }
             }
@@ -553,15 +553,15 @@ public final class SessionGuard {
                 pausedHere = false;
                 task.setNote("");
                 task.setState(ScanTask.State.RUNNING);
-                task.log("The session is working again: scan resumed");
-                ctx.alert("scanner", "Scan " + task.number + " has a working session again and has resumed");
+                task.log("Session restored: scan resumed");
+                ctx.alert("scanner", "Scan " + task.number + " has a valid session again and has resumed");
                 ctx.taskChanged(task);
             } else if (pausedHere) {
                 pausedHere = false;
             }
             if (lostAt != 0) {
-                task.log("The session is working again. What the scanner sent in the "
-                        + Math.max(1, (System.currentTimeMillis() - lostAt) / 1000) + " seconds before now went out logged out");
+                task.log("Session restored. Requests sent by the scanner in the previous "
+                        + Math.max(1, (System.currentTimeMillis() - lostAt) / 1000) + " seconds were unauthenticated");
                 lostAt = 0;
                 ctx.taskChanged(task);
             }
@@ -573,7 +573,7 @@ public final class SessionGuard {
             failures = 0;
             if (!saidUnknown && !pausedHere) {
                 saidUnknown = true;
-                task.log("The session check " + v.detail() + ". That is not taken as the session ending; checking again");
+                task.log("The session check " + v.detail() + ". This is not treated as a session loss; checking again");
             }
             return;
         }
@@ -635,13 +635,13 @@ public final class SessionGuard {
 
     /** The session is gone and the scan cannot get another by itself. */
     private void lost(String why) {
-        task.setSession("Ended at " + clock() + (auth.pauseOnLoss ? ", waiting for a new login" : ", the scan is carrying on logged out"));
+        task.setSession("Ended at " + clock() + (auth.pauseOnLoss ? ", waiting for a new login" : ", the scan continues unauthenticated"));
         holding = false;   // the hold becomes the wait, or is let go just below
         if (!auth.pauseOnLoss) {
             ScanGate.release(api, task.number);
             lostAt = System.currentTimeMillis();
-            String what = why + ". The scan is carrying on, as asked, and what it sends now goes out logged out"
-                    + (auth.mode == ScanAuth.Mode.BROWSER && auth.follow ? "; log in again in the browser and it takes up the new session." : ".");
+            String what = why + ". The scan continues, as configured, and its requests are now unauthenticated"
+                    + (auth.mode == ScanAuth.Mode.BROWSER && auth.follow ? "; log in again in the browser and the scan will use the new session." : ".");
             task.log(what);
             ctx.alert("scanner", "Scan " + task.number + ": " + what);
             ctx.taskChanged(task);
@@ -651,8 +651,8 @@ public final class SessionGuard {
         task.setNote("Waiting for login");
         task.setState(ScanTask.State.PAUSED);
         String what = auth.mode == ScanAuth.Mode.CREDENTIALS
-                ? why + (auth.relogin ? " and logging in again did not work" : "") + ". Paused: resume the scan once the login works."
-                : why + ". Paused: log in again in the browser and the scan resumes by itself.";
+                ? why + (auth.relogin ? " and the repeated login was unsuccessful" : "") + ". Paused: resume the scan once the login works."
+                : why + ". Paused: log in again in the browser and the scan resumes automatically.";
         task.log(what);
         ctx.alert("scanner", "Scan " + task.number + ": " + what);
         ctx.taskChanged(task);

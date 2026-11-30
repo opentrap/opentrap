@@ -155,27 +155,27 @@ public final class InterfacePages {
                 "Recognize automatically based on message headers", "Use the platform default (UTF-8)", "Display as raw bytes", "Use a specific character set:");
         JComboBox<String> charset = SettingsPage.combo(s, "editor.charset.name", java.nio.charset.Charset.availableCharsets().keySet().toArray(new String[0]), "UTF-8");
         p.block("Character sets", SettingsPage.Kind.USER,
-                "Which character set is used to display message bodies.",
+                "The character set used to display message bodies.",
                 () -> { s.set("editor.charset", "auto"); s.set("editor.charset.name", "UTF-8"); },
                 cs[0], cs[1], cs[2], Ui.row(cs[3], charset));
         p.block("HTML rendering", SettingsPage.Kind.USER,
-                "Whether the Render view may fetch the images, styles and scripts a page refers to.",
+                "Controls whether the Render view may fetch images, stylesheets and scripts referenced by a page.",
                 () -> s.setBool("render.allowHttp", false),
                 SettingsPage.check(s, "render.allowHttp", false, "Make additional HTTP requests if required to render the page"));
         p.block("HTTP message search", SettingsPage.Kind.USER,
-                "Defaults for the search box at the bottom of every message editor.",
+                "Default options for the search bar at the bottom of each message editor.",
                 () -> SettingsPage.clearPrefix(s, "editor.search."),
                 Ui.row(SettingsPage.check(s, "editor.search.caseSensitive", false, "Case sensitive"),
                        SettingsPage.check(s, "editor.search.regex", false, "Regex"),
                        SettingsPage.check(s, "editor.search.autoScroll", false, "Auto-scroll to match when text changes")));
         p.block("Hide request headers", SettingsPage.Kind.USER,
-                "Headers the Pretty view folds away by default, so the interesting part of a request is visible at once.",
+                "Headers that the Pretty view collapses by default, so that the relevant part of a request is immediately visible.",
                 () -> { s.setBool("editor.hideRequestHeaders", false); s.set("editor.hideRequestHeaders.list", ""); },
                 SettingsPage.check(s, "editor.hideRequestHeaders", false, "Hide the following headers by default:"),
                 new ListBox(s, "editor.hideRequestHeaders.list", List.of("accept", "accept-encoding", "accept-language", "if-modified-since", "if-none-match",
                         "priority", "sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform", "sec-fetch-dest", "sec-fetch-mode", "sec-fetch-site", "sec-fetch-user", "upgrade-insecure-requests"), "Enter a new header"));
         p.block("Hide response headers", SettingsPage.Kind.USER,
-                "Headers the Pretty view folds away by default in responses.",
+                "Headers that the Pretty view collapses by default in responses.",
                 () -> { s.setBool("editor.hideResponseHeaders", false); s.set("editor.hideResponseHeaders.list", ""); },
                 SettingsPage.check(s, "editor.hideResponseHeaders", false, "Hide the following headers by default:"),
                 new ListBox(s, "editor.hideResponseHeaders.list", List.of("accept-ranges", "alt-svc", "cache-control", "cf-ray", "connection", "content-security-policy",
@@ -237,7 +237,7 @@ public final class InterfacePages {
         themeRow.setBorder(Ui.pad(5, 0, 0, 0));
         themeRow.setPreferredSize(new Dimension(themeRow.getPreferredSize().width, 25));
         p.block("Appearance", SettingsPage.Kind.USER,
-                "Use these settings to control the appearance of the user interface. Changing the theme restarts the app so every panel comes up consistent.",
+                "Use these settings to control the appearance of the user interface. Changing the theme restarts the application so that it applies to every panel.",
                 () -> { s.remove("ui.fontSize"); },   // back to following the desktop
                 SettingsPage.line(22, opensuite.ui.Sections.caption("Font size:"), 5, fontSize), themeRow);
         if (existingDisplay != null) p.addSection(existingDisplay);
@@ -276,7 +276,7 @@ public final class InterfacePages {
         dpiRow.setBorder(BorderFactory.createCompoundBorder(Ui.pad(4, 0, 0, 0), dpiRow.getBorder()));
         factorIndented.setBorder(BorderFactory.createCompoundBorder(Ui.pad(4, 0, 0, 0), factorIndented.getBorder()));
         p.restoreMark().block("Scaling", SettingsPage.Kind.USER,
-                "Use these settings to control the appearance on high-resolution displays. Choosing a scale factor restarts the app.",
+                "Use these settings to control the appearance on high-resolution displays. Changing the scale factor restarts the application.",
                 () -> { opensuite.ui.UiScale.clearSaved(); configure.setSelected(false); systemDpi.setSelected(false); enable.run(); },
                 configure, dpiRow, factorIndented);
         p.block("Title bar appearance", SettingsPage.Kind.USER,

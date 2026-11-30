@@ -27,7 +27,7 @@ public class ConfigLibraryPanel extends OptionsPage {
         JScrollPane sp = Ui.scroll(table);
         sp.setPreferredSize(new Dimension(620, 200));
 
-        JButton refresh = Ui.button("Refresh", "re-read the saved configurations");
+        JButton refresh = Ui.button("Refresh", "Reload the saved configurations");
         JButton remove = Ui.button("Remove", "delete the selected configuration");
         refresh.addActionListener(e -> reload());
         remove.addActionListener(e -> {
@@ -47,8 +47,8 @@ public class ConfigLibraryPanel extends OptionsPage {
 
         section("Saved scan configurations",
                 Ui.note("Configurations saved from the New scan wizard with Save. Load one from "
-                        + "the wizard's Scan configuration step. They are kept under "
-                        + "~/.opensuite/scan-configs, one file each."),
+                        + "the wizard's Scan configuration step. They are stored in "
+                        + "~/.opensuite/scan-configs, one file per configuration."),
                 row);
         reload();
     }

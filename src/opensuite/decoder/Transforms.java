@@ -220,7 +220,7 @@ final class Transforms {
                 if (i + 2 >= data.length) throw new Failure("truncated %-escape at offset " + i);
                 int hi = nibble((char) (data[i + 1] & 0xff));
                 int lo = nibble((char) (data[i + 2] & 0xff));
-                if (hi < 0 || lo < 0) throw new Failure("bad %-escape at offset " + i);
+                if (hi < 0 || lo < 0) throw new Failure("invalid %-escape at offset " + i);
                 out.write((hi << 4) | lo);
                 i += 2;
             } else {
@@ -329,7 +329,7 @@ final class Transforms {
             }
         } else {
             if (t.length() % width != 0) {
-                throw new Failure("needs a multiple of " + width + " digits, got " + t.length());
+                throw new Failure("expected a multiple of " + width + " digits, got " + t.length());
             }
             for (int i = 0; i < t.length(); i += width) out.write(group(t.substring(i, i + width), base, width));
         }
@@ -337,7 +337,7 @@ final class Transforms {
     }
 
     private static int group(String group, int base, int width) throws Failure {
-        if (group.length() > width) throw new Failure("'" + group + "' is more than " + width + " digits");
+        if (group.length() > width) throw new Failure("'" + group + "' exceeds " + width + " digits");
         int v;
         try {
             v = Integer.parseInt(group, base);
@@ -380,7 +380,7 @@ final class Transforms {
             try (InflaterInputStream in = new InflaterInputStream(new ByteArrayInputStream(data), new Inflater(true))) {
                 return in.readAllBytes();
             } catch (IOException raw) {
-                throw new Failure("not valid deflate data");
+                throw new Failure("invalid deflate data");
             }
         }
     }
@@ -389,7 +389,7 @@ final class Transforms {
         try (org.brotli.dec.BrotliInputStream b = new org.brotli.dec.BrotliInputStream(new ByteArrayInputStream(data))) {
             return b.readAllBytes();
         } catch (IOException e) {
-            throw new Failure("not valid brotli data");
+            throw new Failure("invalid brotli data");
         }
     }
 

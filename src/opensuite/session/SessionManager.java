@@ -134,11 +134,11 @@ public final class SessionManager implements SessionHook {
             if (r.appliesTo(tool, svc) && r.triggered(resp)) {
                 Macro m = macro(r.macroName);
                 if (m != null) {
-                    traced(tool, svc, req, r, "Session judged invalid (status " + resp.statusCode() + "); ran macro '" + m.name + "' and sent the request again");
+                    traced(tool, svc, req, r, "Session invalid (status " + resp.statusCode() + "); ran macro '" + m.name + "' and resent the request");
                     runMacro(m);
                     return true; // re-auth, then retry once
                 }
-                traced(tool, svc, req, r, "Session judged invalid, but macro '" + r.macroName + "' does not exist");
+                traced(tool, svc, req, r, "Session invalid, but macro '" + r.macroName + "' does not exist");
             }
         }
         return false;

@@ -80,7 +80,7 @@ public class FindWindow extends JFrame {
         JLabel status = Ui.label(summary(kind, hits, scope));
         status.setBorder(Ui.pad(4, 2, 0, 2));
 
-        JButton export = Ui.button("Export", "copy every result to the clipboard");
+        JButton export = Ui.button("Export", "Copy every result to the clipboard");
         export.addActionListener(e -> Toolkit.getDefaultToolkit().getSystemClipboard().setContents(
                 new java.awt.datatransfer.StringSelection(exportText(hits)), null));
         JPanel south = new JPanel(new BorderLayout());

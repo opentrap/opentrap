@@ -67,10 +67,10 @@ public class NewScanWizard extends JDialog {
         webConfig.requireChoice();
         apiConfig.requireChoice();
         login = new ApplicationLoginPanel(ctx, this::targetUrls);
-        content.add(stepPanel("Application login", "Choose how the scan stays logged in.", login), "Application login");
+        content.add(stepPanel("Application login", "Configure how the scan logs in and maintains its session.", login), "Application login");
         content.add(stepPanel("Resource pool", "Specify the resources the scan may use.", resourcePool), "Resource pool");
         content.add(stepPanel("API definition", "Upload the definition of the API to scan.", apiDefinition), "API definition");
-        content.add(stepPanel("API details", "The endpoints the scan will exercise.", apiDetails), "API details");
+        content.add(stepPanel("API details", "Endpoints included in the scan.", apiDetails), "API details");
         content.add(stepPanel("Scan configuration ",
                 "Select the audit configuration for the API scan.", apiConfig), "API configuration");
         apiDefinition.onChange(() -> apiDetails.show(apiDefinition.endpoints(), apiDefinition.source(), apiDefinition.baseUrl()));
@@ -208,7 +208,7 @@ public class NewScanWizard extends JDialog {
         JPanel wrap = new JPanel(new BorderLayout());
         wrap.setOpaque(false);
         wrap.add(cardsRow, BorderLayout.NORTH);
-        return stepPanel("Scan type", "Select the type of scan you'd like to run.", wrap);
+        return stepPanel("Scan type", "Select the type of scan to run.", wrap);
     }
 
     private JComponent typeCard(JRadioButton radio, String title, String desc) {
@@ -364,7 +364,7 @@ public class NewScanWizard extends JDialog {
             scopeToggle.setText((now ? "⌄ " : "› ") + "Detailed scope configuration");
         });
 
-        isolated.setToolTipText("the scan's findings are kept with the task rather than merged into the site map and issue log");
+        isolated.setToolTipText("The scan's findings are kept with the task rather than merged into the site map and issue log");
 
         // The page is as wide as the window gives it: notes wrap rather than push it sideways.
         JPanel body = new FitWidth();
@@ -421,8 +421,8 @@ public class NewScanWizard extends JDialog {
 
     private JComponent buildButtons() {
         JButton help = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.help(), "About the New scan wizard", () ->
-                JOptionPane.showMessageDialog(this, "Choose a scan type, then work through the steps on the left.\n"
-                        + "Scan starts the task on the dashboard.", "New scan", JOptionPane.INFORMATION_MESSAGE));
+                JOptionPane.showMessageDialog(this, "Select a scan type, then complete the steps on the left.\n"
+                        + "The Scan button starts the task on the dashboard.", "New scan", JOptionPane.INFORMATION_MESSAGE));
         JButton cancel = Ui.button("Cancel");
         prevButton = Ui.button("← Previous");
         nextButton = Ui.button("Next →");
@@ -464,7 +464,7 @@ public class NewScanWizard extends JDialog {
             }
             if (targetUrls().isEmpty()) {
                 selectStepNamed("API definition");
-                JOptionPane.showMessageDialog(this, "The definition has no base URL. Enter the definition's URL so the server can be found.",
+                JOptionPane.showMessageDialog(this, "The definition has no base URL. Enter the definition's URL so that the server can be identified.",
                         "New scan", JOptionPane.WARNING_MESSAGE);
                 return;
             }

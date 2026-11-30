@@ -137,8 +137,8 @@ public final class ScanConfigPanel extends JPanel {
         setOpaque(false);
 
         // Header row: Save / Load on the right, preset combo beneath the note.
-        JButton save = Ui.button("Save", "save this configuration to the library");
-        JButton load = Ui.button("Load", "load a configuration from the library");
+        JButton save = Ui.button("Save", "Save this configuration to the library");
+        JButton load = Ui.button("Load", "Load a configuration from the library");
         save.addActionListener(e -> save());
         load.addActionListener(e -> load());
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
@@ -242,7 +242,7 @@ public final class ScanConfigPanel extends JPanel {
     private JComponent crawlOptimizationPage() {
         OptionsPage p = new OptionsPage();
         p.section("Crawl optimization",
-                Ui.note("How the crawler explores the site: how hard it tries to find every path, and how fast it moves."),
+                Ui.note("Controls how thoroughly and how quickly the crawler explores the site."),
                 OptionsPage.labelRow("Crawl strategy:", crawlStrategy),
                 OptionsPage.labelRow("Crawl speed:", crawlSpeed),
                 submitForms, crawlDynamic);
@@ -268,7 +268,7 @@ public final class ScanConfigPanel extends JPanel {
     private JComponent loginFunctionsPage() {
         OptionsPage p = new OptionsPage();
         p.section("Login functions",
-                Ui.note("What the crawler does when it meets a login or registration form."),
+                Ui.note("Controls how the crawler handles login and registration forms."),
                 selfRegister, triggerFailures, useRecorded);
         return p;
     }
@@ -276,7 +276,7 @@ public final class ScanConfigPanel extends JPanel {
     private JComponent crawlErrorsPage() {
         OptionsPage p = new OptionsPage();
         p.section("Handling application errors during crawl",
-                Ui.note("When the application stops answering properly, pause rather than flood it."),
+                Ui.note("Pause the crawl when the application stops responding normally, to avoid overloading it."),
                 row(Ui.label("If"), crawlTimeouts, Ui.label("consecutive requests time out, pause the crawl")),
                 row(Ui.label("If"), crawlErrors, Ui.label("consecutive requests fail, pause the crawl")),
                 row(Ui.label("Pause the crawl if"), crawlErrorPct, Ui.label("% of requests fail")),
@@ -322,7 +322,7 @@ public final class ScanConfigPanel extends JPanel {
     private JComponent javascriptPage() {
         OptionsPage p = new OptionsPage();
         p.section("JavaScript analysis",
-                Ui.note("How the audit analyses the site's JavaScript to find DOM-based issues and hidden resources."),
+                Ui.note("Controls how the audit analyses the site's JavaScript for DOM-based issues and hidden resources."),
                 jsDynamic, jsStatic, jsMissing, jsOutOfScope,
                 OptionsPage.fieldRow("Maximum dynamic analysis time per item:", asField(jsDynamicSecs), "s"),
                 OptionsPage.fieldRow("Maximum static analysis time per item:", asField(jsStaticSecs), "s"));
@@ -332,7 +332,7 @@ public final class ScanConfigPanel extends JPanel {
     private JComponent insertionPointsPage() {
         OptionsPage p = new OptionsPage();
         p.section("Set insertion point types",
-                Ui.note("Where the audit places its payloads."),
+                Ui.note("Locations where the audit inserts payloads."),
                 ipQuery, ipBody, ipCookie, ipName, ipHeaders, ipEntireBody,
                 OptionsPage.indent(row(rpcMultipart, rpcXml, rpcJson, rpcGwt, rpcOdata), 24),
                 ipFilename, ipFolders);
@@ -344,7 +344,7 @@ public final class ScanConfigPanel extends JPanel {
         p.section("Insertion point limits",
                 OptionsPage.fieldRow("Maximum insertion points per base request:", asField(maxPoints), ""));
         p.section("Payload relocation rules",
-                Ui.note("Also try each payload in these other locations."),
+                Ui.note("Also test each payload in these alternative locations."),
                 row(relocate[0], relocate[1], relocate[2]), row(relocate[3], relocate[4], relocate[5]));
         return p;
     }
@@ -488,7 +488,7 @@ public final class ScanConfigPanel extends JPanel {
     private void load() {
         List<String> names = ScanConfigStore.names();
         if (names.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "No saved configurations yet. Set one up and click Save to add it to the library.",
+            JOptionPane.showMessageDialog(this, "No saved configurations. Configure a scan and click Save to add it to the library.",
                     "Load configuration", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
@@ -705,11 +705,11 @@ public final class ScanConfigPanel extends JPanel {
             col.setOpaque(false);
             JLabel icon = new JLabel(Glyphs.bolt(48, Ui.ACCENT));
             JLabel h = Ui.heading("Extend the scanner with custom scan checks");
-            JTextArea t = Ui.note("Write a check once and the scanner runs it against every audit item. Custom checks live in the Script library under Extensions.");
+            JTextArea t = Ui.note("A custom check runs against every audit item. Custom checks are stored in the Script library under Extensions.");
             Ui.sizeNote(t, 420);
             JButton learn = Ui.button("Learn more");
             learn.addActionListener(e -> opensuite.ui.Unbuilt.openProject(this));
-            JButton go = Ui.primaryButton("Go to custom scan checks", "open Extensions > Custom scan checks");
+            JButton go = Ui.primaryButton("Go to custom scan checks", "Open Extensions > Custom scan checks");
             go.addActionListener(e -> {
                 java.awt.Window w = SwingUtilities.getWindowAncestor(this);
                 for (java.awt.Frame f : java.awt.Frame.getFrames()) if (f instanceof opensuite.ui.SuiteFrame sf) { sf.selectTool("extensions"); break; }
@@ -727,7 +727,7 @@ public final class ScanConfigPanel extends JPanel {
             p.setOpaque(false);
             p.setBorder(Ui.pad(8, 4, 4, 4));
             JCheckBox enabled = Ui.check("Enabled", true);
-            p.add(Ui.row(enabled, Ui.note("Run the checks that loaded extensions contribute.")), BorderLayout.NORTH);
+            p.add(Ui.row(enabled, Ui.note("Run checks provided by loaded extensions.")), BorderLayout.NORTH);
             javax.swing.table.DefaultTableModel m = new javax.swing.table.DefaultTableModel(new Object[]{"Check", "Extension", "Type", "Check runs"}, 0) {
                 @Override public boolean isCellEditable(int r, int c) { return false; }
             };

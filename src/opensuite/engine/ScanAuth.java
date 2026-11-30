@@ -407,7 +407,7 @@ public final class ScanAuth {
         opt.followRedirects = false;
         opt.updateContentLength = true;
         HttpClient.Result r = new HttpClient().send(c.service, dressed(c, headers, withSession), opt);
-        if (!r.ok()) return new Verdict(State.UNKNOWN, 0, 0, "", "gave no answer: " + r.error);
+        if (!r.ok()) return new Verdict(State.UNKNOWN, 0, 0, "", "returned no response: " + r.error);
         String location = r.response.header("Location");
         return judge(c, r.response.statusCode(), r.response.body().length, location == null ? "" : location,
                 r.response.bodyText());
@@ -422,9 +422,9 @@ public final class ScanAuth {
      * lost session.
      */
     static Verdict judge(Check c, int status, int len, String location, String body) {
-        String why = "answered " + status;
+        String why = "returned " + status;
         if (status >= 500 || status == 429 || status == 408)
-            return new Verdict(State.UNKNOWN, status, len, location, why + ", which is the target failing");
+            return new Verdict(State.UNKNOWN, status, len, location, why + ", which indicates a target-side failure");
         if (!c.outText.isEmpty() && ((body != null && body.contains(c.outText)) || location.contains(c.outText)))
             return new Verdict(State.OUT, status, len, location, why + " containing \"" + c.outText + "\"");
         if (!c.text.isEmpty()) {
@@ -436,10 +436,10 @@ public final class ScanAuth {
                 && (!sameStatusBothWays || near(len, c.outLength))
                 && (c.outLocation.isEmpty() || c.outLocation.equals(location)))
             return new Verdict(State.OUT, status, len, location, why
-                    + (location.isEmpty() ? "" : " and sent to " + location) + ", as it does without a session");
+                    + (location.isEmpty() ? "" : " with a redirect to " + location) + ", the same as without a session");
         if (status == c.status && (c.length < 0 || near(len, c.length)))
             return new Verdict(State.IN, status, len, location, why);
-        return new Verdict(State.UNKNOWN, status, len, location, why + ", which is like neither a logged-in nor a logged-out answer");
+        return new Verdict(State.UNKNOWN, status, len, location, why + ", which matches neither the logged-in nor the logged-out response");
     }
 
     /** Lengths within a fifth of each other (or 200 bytes) are the same page. */
@@ -458,7 +458,7 @@ public final class ScanAuth {
         Check bare = new Check(c.service, c.request, c.status);
         Verdict with = send(bare, headers, true);
         if (with.status() == 0) return "Failed: it " + with.detail();
-        if (with.status() != c.status) return "Failed: with the session it answered " + with.status() + ", not " + c.status;
+        if (with.status() != c.status) return "Failed: with the session it returned " + with.status() + ", not " + c.status;
         HttpClient.Options opt = new HttpClient.Options();
         opt.followRedirects = false;
         opt.updateContentLength = true;
@@ -466,30 +466,30 @@ public final class ScanAuth {
         HttpClient.Result in = c.text.isEmpty() && c.outText.isEmpty() ? null : new HttpClient().send(c.service, dressed(c, headers, true), opt);
         if (in != null && in.ok()) {
             String body = in.response.bodyText();
-            if (!c.text.isEmpty() && !body.contains(c.text)) return "Failed: with the session the answer does not contain \"" + c.text + "\"";
-            if (!c.outText.isEmpty() && body.contains(c.outText)) return "Failed: with the session the answer contains \"" + c.outText + "\" too";
+            if (!c.text.isEmpty() && !body.contains(c.text)) return "Failed: with the session the response does not contain \"" + c.text + "\"";
+            if (!c.outText.isEmpty() && body.contains(c.outText)) return "Failed: with the session the response contains \"" + c.outText + "\" too";
         }
         if (!out.ok()) {
             c.outStatus = -1; c.outLength = -1; c.outLocation = ""; c.length = -1;
-            return "Failed: without the session it gave no answer, so the two cannot be compared";
+            return "Failed: without the session it returned no response, so the two cannot be compared";
         }
         int outStatus = out.response.statusCode(), outLen = out.response.body().length;
         String outLocation = out.response.header("Location");
         String outBody = out.response.bodyText();
-        if (!c.text.isEmpty() && outBody.contains(c.text)) return "Failed: \"" + c.text + "\" is there without the session too";
+        if (!c.text.isEmpty() && outBody.contains(c.text)) return "Failed: \"" + c.text + "\" is also present without the session";
         c.outStatus = outStatus; c.outLength = outLen; c.outLocation = outLocation == null ? "" : outLocation;
         if (outStatus != with.status()) {
             c.length = -1;
-            return "Good: this application answered " + with.status() + " with the session and " + outStatus + " without it";
+            return "Good: this application returned " + with.status() + " with the session and " + outStatus + " without it";
         }
-        if (!c.text.isEmpty()) return "Good: \"" + c.text + "\" is there only with the session";
-        if (!c.outText.isEmpty() && outBody.contains(c.outText)) return "Good: \"" + c.outText + "\" is there only without the session";
+        if (!c.text.isEmpty()) return "Good: \"" + c.text + "\" is present only with the session";
+        if (!c.outText.isEmpty() && outBody.contains(c.outText)) return "Good: \"" + c.outText + "\" is present only without the session";
         if (!near(with.length(), outLen)) {
             c.length = with.length();
-            return "Good: this application answered with " + with.length() + " bytes with the session and " + outLen + " without it";
+            return "Good: this application returned " + with.length() + " bytes with the session and " + outLen + " without it";
         }
         c.outStatus = -1; c.outLength = -1; c.outLocation = "";
-        return "Failed: this application answered the same with and without the session, so it cannot tell when the session ends";
+        return "Failed: this application responds identically with and without the session, so the check cannot detect session loss";
     }
 
     /**

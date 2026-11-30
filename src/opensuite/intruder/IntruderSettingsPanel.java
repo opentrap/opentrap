@@ -80,7 +80,7 @@ public class IntruderSettingsPanel extends SettingsPage {
                 "Use the built-in payload lists", "Load payload lists from a custom directory");
         JPanel dir = pathRow(s, LISTS_DIR, "", true, "Select directory ...");
         block("Predefined payload lists", Kind.USER,
-                "Use these settings to choose where Intruder's predefined payload lists come from. A custom directory offers each text file in it as a list, one payload to a line.",
+                "Use these settings to select the source of Intruder's predefined payload lists. Each text file in a custom directory is offered as a list, one payload per line.",
                 () -> { s.remove(LISTS); s.remove(LISTS_DIR); reselect(lists, 0); },
                 lists[0], lists[1], OptionsPage.indent(dir, 22));
     }

@@ -51,8 +51,8 @@ public final class ApiDefinitionPanel extends JPanel {
         add(col, Ui.note("Upload an API definition (OpenAPI or SOAP WSDL) from a URL or file."));
         add(col, Box.createVerticalStrut(14));
         add(col, Ui.bold("Upload from URL"));
-        JButton addAuth = Ui.button("Add Auth", "credentials used to fetch the definition");
-        JButton upload = Ui.primaryButton("Upload", "fetch and parse the definition");
+        JButton addAuth = Ui.button("Add Auth", "Credentials used to fetch the definition");
+        JButton upload = Ui.primaryButton("Upload", "Fetch and parse the definition");
         addAuth.addActionListener(e -> {
             Auth a = AddAuthDialog.show(this, auth);
             if (a != null) { auth = a; addAuth.setText(a.type().equals("None") ? "Add Auth" : "Auth: " + a.type()); }
@@ -84,7 +84,7 @@ public final class ApiDefinitionPanel extends JPanel {
         });
         add(col, drop);
         add(col, Box.createVerticalStrut(8));
-        JButton pick = Ui.button("Upload file", "choose a definition file");
+        JButton pick = Ui.button("Upload file", "Choose a definition file");
         pick.addActionListener(e -> {
             JFileChooser fc = new JFileChooser();
             if (fc.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) loadFile(fc.getSelectedFile());

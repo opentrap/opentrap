@@ -45,11 +45,11 @@ final class InterceptRulesPanel extends JPanel {
         Ui.styleTable(table);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         Ui.exactWidths(table, 60, 60, 96, 119, 179);
-        JButton add = Ui.button("Add", "add a rule to the chain");
-        JButton edit = Ui.button("Edit", "edit the selected rule");
-        JButton remove = Ui.button("Remove", "delete the selected rule");
-        JButton up = Ui.button("Up", "evaluate the selected rule earlier");
-        JButton down = Ui.button("Down", "evaluate the selected rule later");
+        JButton add = Ui.button("Add", "Add a rule to the chain");
+        JButton edit = Ui.button("Edit", "Edit the selected rule");
+        JButton remove = Ui.button("Remove", "Delete the selected rule");
+        JButton up = Ui.button("Up", "Evaluate the selected rule earlier");
+        JButton down = Ui.button("Down", "Evaluate the selected rule later");
         add.addActionListener(e -> {
             ProxyRule r = InterceptRuleDialog.show(this, null, response, rules.isEmpty());
             if (r != null) { rules.add(r); model.fireTableDataChanged(); }

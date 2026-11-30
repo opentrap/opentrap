@@ -64,7 +64,7 @@ public class ComparerTool implements ToolModule {
         title.setBorder(Ui.pad(0, 0, 2, 0));
         headRow.add(title, BorderLayout.WEST);
         headRow.add(opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.help(BIG ? 22 : 21, opensuite.ui.Theme.TEXT), "About Comparer", () ->
-                JOptionPane.showMessageDialog(root, "Pick one item in each list, then compare them by words or by bytes.", "Comparer", JOptionPane.INFORMATION_MESSAGE)), BorderLayout.EAST);
+                JOptionPane.showMessageDialog(root, "Select one item in each list, then compare by words or bytes.", "Comparer", JOptionPane.INFORMATION_MESSAGE)), BorderLayout.EAST);
         headRow.setPreferredSize(new Dimension(10, BIG ? 22 : 21));
         headRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 21));
         if (((BorderLayout) headRow.getLayout()).getLayoutComponent(BorderLayout.EAST) instanceof JComponent hb) hb.setBorder(null);
@@ -183,10 +183,10 @@ public class ComparerTool implements ToolModule {
 
     /** The right-hand column: item actions at the top, the compare choice at the bottom. */
     private JComponent buttons() {
-        JButton paste = Ui.button("Paste", "add the clipboard contents as an item");
-        JButton load = Ui.button("Load", "add the contents of a file as an item");
-        JButton remove = Ui.button("Remove", "remove the selected items");
-        JButton clear = Ui.button("Clear", "remove every item");
+        JButton paste = Ui.button("Paste", "Add the clipboard contents as an item");
+        JButton load = Ui.button("Load", "Add the contents of a file as an item");
+        JButton remove = Ui.button("Remove", "Remove the selected items");
+        JButton clear = Ui.button("Clear", "Remove every item");
         paste.addActionListener(e -> paste());
         load.addActionListener(e -> load());
         remove.addActionListener(e -> remove());

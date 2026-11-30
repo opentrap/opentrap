@@ -85,7 +85,7 @@ public class SuiteFrame extends JFrame {
                 JTextField user = Ui.field("", 20), domain = Ui.field("", 20);
                 JPasswordField password = Ui.passwordField("");
                 password.setFont(Ui.PLAIN);
-                JPanel form = Ui.vbox(Ui.label(host + " asks for credentials (" + schemes + ")."), Box.createVerticalStrut(8),
+                JPanel form = Ui.vbox(Ui.label(host + " requires credentials (" + schemes + ")."), Box.createVerticalStrut(8),
                         Ui.form("Username:", user, "Password:", password, "Domain (NTLM only):", domain));
                 form.setBorder(Ui.pad(10, 10, 10, 10));
                 if (JOptionPane.showConfirmDialog(this, form, "Platform authentication", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION
@@ -441,8 +441,8 @@ public class SuiteFrame extends JFrame {
         java.io.File current = ctx.projectFile();
         if (current == null) {
             JOptionPane.showMessageDialog(this,
-                    "This session is not saved as a project yet. Use Open Suite > save state "
-                    + "to give it a file, then rename it.", "Rename project", JOptionPane.INFORMATION_MESSAGE);
+                    "This session has not been saved as a project. Use Open Suite > save state "
+                    + "to save it to a file, then rename it.", "Rename project", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
         String name = JOptionPane.showInputDialog(this, "New project name:", RecentProjects.baseName(current));
@@ -489,7 +489,7 @@ public class SuiteFrame extends JFrame {
         JPanel body = new JPanel();
         body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
         body.setBorder(Ui.pad(4, 4, 4, 4));
-        JLabel lead = Ui.label("Choose what the copy keeps.");
+        JLabel lead = Ui.label("Select the contents of the copy.");
         lead.setAlignmentX(Component.LEFT_ALIGNMENT);
         body.add(lead);
         body.add(Box.createVerticalStrut(10));
@@ -608,7 +608,7 @@ public class SuiteFrame extends JFrame {
     /** A flat, icon-only button for the top-right tool strip. */
     private JButton iconButton(Icon icon, String tip, Runnable action) {
         JButton b = new JButton(icon);
-        b.setToolTipText(tip);
+        b.setToolTipText(Ui.tip(tip));
         b.setFocusable(false);
         b.setContentAreaFilled(false);
         b.setBorder(BorderFactory.createEmptyBorder(2, 5, 2, 4));
@@ -737,7 +737,7 @@ public class SuiteFrame extends JFrame {
     private void confirmExit() {
         int r = ctx.settings().getBool("suite.noConfirmClose", false) ? JOptionPane.YES_OPTION
                 : JOptionPane.showConfirmDialog(this,
-                "This will close all opensuite windows - are you sure you want to exit?",
+                "This will close all Open Suite windows. Are you sure you want to exit?",
                 "confirm", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE, null);
         if (r == JOptionPane.YES_OPTION) {
             // A session bound to a project file is written to it on the way out,
@@ -750,7 +750,7 @@ public class SuiteFrame extends JFrame {
                 } catch (Exception e) {
                     int again = JOptionPane.showConfirmDialog(this,
                             "Could not save the project to " + project.getName() + ":\n" + e.getMessage()
-                            + "\n\nExit anyway and lose the unsaved work?",
+                            + "\n\nExit anyway and discard unsaved work?",
                             "Save project", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
                     if (again != JOptionPane.YES_OPTION) { setStatus(" "); return; }
                 }

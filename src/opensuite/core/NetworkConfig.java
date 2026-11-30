@@ -539,7 +539,7 @@ public final class NetworkConfig {
             return new String[] { alias, commonName(x.getSubjectX500Principal().getName()), commonName(x.getIssuerX500Principal().getName()),
                     intermediate, x.getPublicKey().getAlgorithm() };
         }
-        throw new java.security.KeyStoreException("The file holds no private key with a certificate.");
+        throw new java.security.KeyStoreException("The file contains no private key with a certificate.");
     }
 
     /** Whether the array holds the name; for the tests. */

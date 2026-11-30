@@ -40,7 +40,7 @@ public final class StoredScope {
             saved = text;
             if (text.isEmpty()) settings.remove(key); else settings.set(key, text);
         } catch (java.io.IOException e) {
-            Debug.error("could not save the scope kept under " + key, e);
+            Debug.error("could not save the scope stored under " + key, e);
         }
     }
 
@@ -65,7 +65,7 @@ public final class StoredScope {
             scope.include().addAll(read.include());
             scope.exclude().addAll(read.exclude());
         } catch (Exception e) {
-            Debug.error("could not read the scope kept under " + key, e);
+            Debug.error("could not read the scope stored under " + key, e);
         }
     }
 }

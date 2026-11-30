@@ -462,7 +462,7 @@ public final class Glyphs {
 
     public static JButton button(Icon icon, String tip, Runnable action) {
         JButton b = new JButton(scaled(icon));
-        b.setToolTipText(tip);
+        b.setToolTipText(Ui.tip(tip));
         b.setFocusable(false);
         b.setContentAreaFilled(false);
         b.setBorder(BorderFactory.createEmptyBorder(3, 5, 3, 5));

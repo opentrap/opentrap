@@ -45,7 +45,7 @@ public class CompareSiteMapsWindow extends JFrame {
     private final MessageEditor respView;
     private final JLabel status = Ui.label("ready");
     private final JProgressBar progress = new JProgressBar();
-    private final JButton run = Ui.primaryButton("Compare", "re-request each URL with and without its cookies");
+    private final JButton run = Ui.primaryButton("Compare", "Re-request each URL with and without its cookies");
     private volatile boolean running;
 
     public CompareSiteMapsWindow(SuiteContext ctx, HttpService svc, HttpMessage req) {
@@ -66,7 +66,7 @@ public class CompareSiteMapsWindow extends JFrame {
         table.setDefaultRenderer(Object.class, new ConcernRenderer());
 
         run.addActionListener(e -> { if (!running) start(); });
-        JButton export = Ui.button("Export", "copy the comparison to the clipboard");
+        JButton export = Ui.button("Export", "Copy the comparison to the clipboard");
         export.addActionListener(e -> Toolkit.getDefaultToolkit().getSystemClipboard().setContents(
                 new java.awt.datatransfer.StringSelection(exportText()), null));
 

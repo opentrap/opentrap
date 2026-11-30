@@ -33,7 +33,7 @@ final class ExpressionList {
         sp.setPreferredSize(new Dimension(200, 150));
 
         JButton paste = Ui.button("Paste");
-        JButton load = Ui.button("Load...", "Load expressions from a file, one to a line");
+        JButton load = Ui.button("Load...", "Load expressions from a file, one per line");
         JButton remove = Ui.button("Remove");
         JButton clear = Ui.button("Clear");
         JButton add = Ui.button("Add");

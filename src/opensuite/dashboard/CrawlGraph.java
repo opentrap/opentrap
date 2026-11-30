@@ -50,8 +50,8 @@ public final class CrawlGraph extends JPanel {
         ButtonGroup pick = new ButtonGroup();
         pick.add(browserFace);
         pick.add(activityFace);
-        browserFace.setToolTipText("the page the scan's own browser has open, or had open last");
-        activityFace.setToolTipText("what the scan is doing: its stage, its session, what it has found and its latest requests");
+        browserFace.setToolTipText("The page currently or most recently open in the scan's browser");
+        activityFace.setToolTipText("Scan activity: stage, session, discovered items and latest requests");
         browserFace.addActionListener(e -> { chosen = Boolean.FALSE; arrange(); });
         activityFace.addActionListener(e -> { chosen = Boolean.TRUE; arrange(); });
         faces.setOpaque(false);
@@ -233,7 +233,7 @@ public final class CrawlGraph extends JPanel {
     }
 
     private void words(String title, String url, int kind, String state, String note) {
-        String t = title == null || title.isBlank() ? "(page without a title)" : title.strip();
+        String t = title == null || title.isBlank() ? "(untitled page)" : title.strip();
         if (!t.equals(pageTitle.getText())) pageTitle.setText(t);
         String u = url == null ? "" : url;
         if (!u.equals(address.getText())) { address.setText(u); address.setCaretPosition(0); }

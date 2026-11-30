@@ -282,11 +282,11 @@ public class LogEntry implements Serializable {
      */
     public String bodyNote() {
         if (bodyDropped) {
-            return "Response body not kept in the project (" + fullResponseLength
-                    + " bytes with headers). The findings that point at this request hold the full response.";
+            return "Response body not stored in the project (" + fullResponseLength
+                    + " bytes with headers). Findings that reference this request retain the full response.";
         }
         if (bodyTruncated) {
-            return "Response body cut to the project's cap; the full response was "
+            return "Response body truncated to the project's size limit; the full response was "
                     + fullResponseLength + " bytes with headers.";
         }
         return null;

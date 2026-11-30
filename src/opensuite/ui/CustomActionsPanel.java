@@ -31,12 +31,12 @@ public final class CustomActionsPanel extends JPanel {
         h.setFont(new Font("Dialog", Font.BOLD, 16));
         JTextArea t = Ui.note("Try our sample scripts to see how they work. You can also load scripts from your library or create your own.");
         Ui.sizeNote(t, 240);
-        JButton samples = Ui.primaryButton("Add samples", "add a few sample custom actions to the library");
+        JButton samples = Ui.primaryButton("Add samples", "Add sample custom actions to the library");
         samples.addActionListener(e -> { addSamples(); reload(); });
-        JButton load = Ui.button("Load", "pick a script from the library");
+        JButton load = Ui.button("Load", "Select a script from the library");
         load.setIcon(Glyphs.arrow(14, Theme.ICON, 1));
         load.addActionListener(e -> load());
-        JButton neu = Ui.button("New", "write a new custom action");
+        JButton neu = Ui.button("New", "Create a custom action");
         neu.setIcon(Glyphs.plus(14, Theme.ICON));
         neu.addActionListener(e -> goToLibrary());
         JLabel learn = new JLabel("<html><u>Learn more</u></html>");

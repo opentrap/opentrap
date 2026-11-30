@@ -25,7 +25,7 @@ public final class BrowserSetup {
             fetchThenOpen(parent, ctx, server);
         } else {
             JOptionPane.showMessageDialog(parent, EmbeddedBrowser.NO_BROWSER.equals(err)
-                    ? "No Chromium-based browser was found, and Open Suite's own is built for 64-bit Linux only." : err,
+                    ? "No Chromium-based browser was found, and the bundled browser supports 64-bit Linux only." : err,
                     "Open browser", JOptionPane.WARNING_MESSAGE);
         }
     }
@@ -33,7 +33,7 @@ public final class BrowserSetup {
     private static void fetchThenOpen(Component parent, SuiteContext ctx, ProxyServer server) {
         Window owner = parent instanceof Window w ? w : SwingUtilities.getWindowAncestor(parent);
         int go = JOptionPane.showOptionDialog(owner,
-                "Open Suite's browser is not on this computer yet.\nDownload it now? It is about 250 MB and is only fetched once.",
+                "Open Suite's browser is not installed.\nDownload it now? The download is about 250 MB and is required only once.",
                 "Open browser", JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null,
                 new Object[]{ "Download", "Cancel" }, "Download");
         if (go != 0) return;

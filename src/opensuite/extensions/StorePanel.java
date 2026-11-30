@@ -137,7 +137,7 @@ public final class StorePanel extends JPanel {
         title.add(name, BorderLayout.WEST);
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         actions.setOpaque(false);
-        JButton rate = Glyphs.button(Glyphs.star(14, Theme.MUTED, false), "rate this extension", null);
+        JButton rate = Glyphs.button(Glyphs.star(14, Theme.MUTED, false), "Rate this extension", null);
         rate.setText("Submit rating");
         rate.setFont(Ui.PLAIN);
         rate.setForeground(Theme.MUTED);
@@ -145,7 +145,7 @@ public final class StorePanel extends JPanel {
                 "Ratings are collected on the add-on's marketplace page.", "Submit rating", JOptionPane.INFORMATION_MESSAGE));
         boolean isInstalled = installed.contains(x.id());
         JButton install = Ui.primaryButton(isInstalled ? "Installed" : "Install",
-                isInstalled ? "the engine carries this add-on" : "open the add-on's page; installing from inside the suite is not built yet");
+                isInstalled ? "This add-on is included with the engine" : "Open the add-on's page; installation from within the suite is not yet supported");
         install.setEnabled(!isInstalled);
         install.addActionListener(e -> install(x, install));
         actions.add(rate);

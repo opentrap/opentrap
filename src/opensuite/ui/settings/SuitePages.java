@@ -35,7 +35,7 @@ public final class SuitePages {
                 java.net.URI u = java.net.URI.create(v.strip());
                 if (u.getHost() == null || !"http".equalsIgnoreCase(u.getScheme())) throw new IllegalArgumentException();
             } catch (IllegalArgumentException ex) {
-                JOptionPane.showMessageDialog(change, "Give the service URL as http://address:port, for example " + def, "Service URL", JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(change, "Enter the service URL as http://address:port, for example " + def, "Service URL", JOptionPane.ERROR_MESSAGE);
                 return;
             }
             s.set("rest.url", v.strip());
@@ -54,7 +54,7 @@ public final class SuitePages {
             shown.setColumns(30);
             JButton copy = Ui.button("Copy to clipboard");
             copy.addActionListener(e -> Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new java.awt.datatransfer.StringSelection(key), null));
-            JPanel box = Ui.vbox(Ui.label("This is the only time the key is shown. Copy it now; it goes in the path of each request:"),
+            JPanel box = Ui.vbox(Ui.label("The key is displayed only once. Copy it now. It is included in the path of each request:"),
                     Ui.row(shown, copy), Ui.label(s.get("rest.url", def) + "/" + key + "/v0.1/"));
             box.setBorder(Ui.pad(10, 10, 10, 10));
             JOptionPane.showMessageDialog(keys, box, "New API key", JOptionPane.PLAIN_MESSAGE);
@@ -122,7 +122,7 @@ public final class SuitePages {
         // Open Suite has nowhere to send feedback to and never sends any: the box is there, and stays off.
         JCheckBox submit = Ui.check("Automatically submit feedback about Open Suite's performance", false);
         submit.setEnabled(false);
-        submit.setToolTipText("Open Suite has no feedback service: nothing is sent. Use the local log below instead.");
+        submit.setToolTipText("Open Suite has no feedback service and sends no data. Use the local log below instead.");
         p.block("Performance feedback", SettingsPage.Kind.USER,
                 "You can help improve Open Suite by submitting feedback about its performance. Your feedback contains technical information about Open Suite's internal functioning.",
                 () -> s.setBool("perf.logLocal", false),
@@ -145,9 +145,9 @@ public final class SuitePages {
         for (JRadioButton b : r) b.addItemListener(e -> show.run());
         show.run();
         p.restoreMark().block("Maximum memory usage", SettingsPage.Kind.USER,
-                "Set how much system memory Open Suite can use. A change applies the next time it starts. This session is allowed " + maxMb + " MB.",
+                "Set the maximum system memory available to Open Suite. Changes apply at the next start. The limit for this session is " + maxMb + " MB.",
                 () -> { r[0].setSelected(true); s.set("perf.memory.mode", "half"); custom.setText(String.valueOf(half)); },
-                opensuite.ui.Sections.text("More memory lets large projects and long audits run faster, at the expense of the rest of the machine.", 1 + Ui.fontGrowth()),
+                opensuite.ui.Sections.text("A higher limit improves performance for large projects and long audits, at the expense of other processes on the system.", 1 + Ui.fontGrowth()),
                 opensuite.ui.Sections.gap(6 + Ui.fontGrowth()),
                 opensuite.ui.Sections.text("Adjust this limit to balance performance with your system's needs:\n"
                         + "    \u2022  Decrease it if Open Suite's memory use is impacting your system performance.\n"

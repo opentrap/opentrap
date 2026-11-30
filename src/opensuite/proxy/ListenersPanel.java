@@ -30,9 +30,9 @@ public class ListenersPanel extends JPanel {
         Ui.exactWidths(table, 60, 96, 60, 120, 119, 179, 84);
         table.getColumnModel().getColumn(2).setCellRenderer(new Ui.TickRenderer());
 
-        JButton add = Ui.button("Add", "add a proxy listener");
-        JButton edit = Ui.button("Edit", "edit the selected listener");
-        JButton remove = Ui.button("Remove", "remove the selected listener");
+        JButton add = Ui.button("Add", "Add a proxy listener");
+        JButton edit = Ui.button("Edit", "Edit the selected listener");
+        JButton remove = Ui.button("Remove", "Remove the selected listener");
         add.addActionListener(e -> addListener());
         edit.addActionListener(e -> editSelected());
         remove.addActionListener(e -> removeSelected());
@@ -45,9 +45,9 @@ public class ListenersPanel extends JPanel {
         Ui.sizedAlike(87, add, edit, remove);
 
         JButton importExport = Ui.button("Import / export CA certificate",
-                "save this installation's CA certificate, or adopt one");
+                "Export this installation's CA certificate, or import a CA store");
         JButton regenerate = Ui.button("Regenerate CA certificate",
-                "replace the CA certificate; every client that trusted the old one must trust the new one");
+                "Replace the CA certificate; clients that trusted the previous certificate must trust the new one");
         importExport.addActionListener(e -> CertificateActions.importExport(this, ctx, server));
         regenerate.addActionListener(e -> CertificateActions.regenerate(this, ctx, server));
         Ui.sized(importExport, 208);
@@ -75,7 +75,7 @@ public class ListenersPanel extends JPanel {
         if (l == null) return;
         for (ProxyListener existing : server.listeners()) {
             if (existing.port == l.port) {
-                JOptionPane.showMessageDialog(this, "There is already a listener on port " + l.port + ".",
+                JOptionPane.showMessageDialog(this, "A listener already exists on port " + l.port + ".",
                         "Proxy listeners", JOptionPane.INFORMATION_MESSAGE);
                 return;
             }

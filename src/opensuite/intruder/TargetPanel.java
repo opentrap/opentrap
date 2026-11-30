@@ -20,9 +20,9 @@ public class TargetPanel extends JPanel {
     public TargetPanel() {
         super(new BorderLayout(10, 0));
         setOpaque(false);
-        url.setToolTipText("the server the attack is sent to, as a URL");
+        url.setToolTipText("URL of the target server for the attack");
         url.putClientProperty("JTextField.placeholderText", "https://host");
-        updateHost.setToolTipText("rewrite the request's Host header so it matches the target URL");
+        updateHost.setToolTipText("Update the request's Host header to match the target URL");
         // As in the reference: a plain label, the field across the row, the tick at its end.
         add(Ui.label("Target"), BorderLayout.WEST);
         add(url, BorderLayout.CENTER);

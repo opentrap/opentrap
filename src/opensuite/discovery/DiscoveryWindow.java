@@ -36,9 +36,9 @@ public class DiscoveryWindow extends JFrame {
         if (svc != null) target.setText(svc.url());
 
         words.setFont(Ui.MONO);
-        JButton load = Ui.button("load wordlist...", "replace the wordlist from a file");
+        JButton load = Ui.button("load wordlist...", "Replace the wordlist from a file");
         load.addActionListener(e -> loadWordlist());
-        start = Ui.primaryButton("start", "begin content discovery");
+        start = Ui.primaryButton("start", "Begin content discovery");
         stop = Ui.button("stop");
         stop.setEnabled(false);
         start.addActionListener(e -> start());
@@ -90,7 +90,7 @@ public class DiscoveryWindow extends JFrame {
         JFileChooser fc = new JFileChooser();
         if (fc.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
         try { words.setText(java.nio.file.Files.readString(fc.getSelectedFile().toPath())); }
-        catch (Exception ex) { JOptionPane.showMessageDialog(this, "could not read file: " + ex.getMessage()); }
+        catch (Exception ex) { JOptionPane.showMessageDialog(this, "Could not read file: " + ex.getMessage()); }
     }
 
     private void start() {

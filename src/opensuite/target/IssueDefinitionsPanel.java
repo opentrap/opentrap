@@ -29,7 +29,7 @@ public class IssueDefinitionsPanel extends JPanel {
     private final Model model = new Model();
     private final JTextPane detail = new JTextPane();
     private final Supplier<List<Issue>> raised;
-    private final JButton open = Ui.button("Open in browser", "open the scan engine's page for the selected definition");
+    private final JButton open = Ui.button("Open in browser", "Open the scan engine's page for the selected definition");
     private JTable table;
     private boolean loaded;
 
@@ -199,8 +199,8 @@ public class IssueDefinitionsPanel extends JPanel {
         b.append("<p style='font-size:11px;margin:" + TITLE_GAP + "px 0 0 0'><b>").append(esc(d.name)).append("</b></p>");
         b.append("<p style='margin:" + FIRST_GAP + "px 0 0 0'><b>").append("Description</b></p>").append(t)
          .append(d.type.equals("active")
-                 ? "An active scan rule: the engine sends crafted requests to each insertion point and raises this issue when the response shows the flaw."
-                 : "A passive scan rule: the engine raises this issue from traffic that has already passed through the proxy, without sending anything of its own.")
+                 ? "An active scan rule: the engine sends crafted requests to each insertion point and raises this issue when the response indicates the vulnerability."
+                 : "A passive scan rule: the engine raises this issue from traffic that has already passed through the proxy, without sending any additional requests.")
          .append("</p>");
         b.append(h).append("References</b></p>").append(l).append("<li><a href='").append(RULE_PAGE).append(number(d.id)).append("/'>The scan engine's page for this rule</a></li></ul>");
         if (number(d.cwe) > 0 || number(d.wasc) > 0) {

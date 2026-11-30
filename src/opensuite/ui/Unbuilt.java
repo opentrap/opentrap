@@ -85,13 +85,13 @@ public final class Unbuilt {
     public static String markdown() {
         StringBuilder b = new StringBuilder();
         b.append("# Roadmap\n\n");
-        b.append("Open Suite is built in the open. Every feature below is laid out in the interface ")
-         .append("but not finished behind it yet. Pick one and open a pull request on ")
-         .append("[the main project](").append(PROJECT_URL).append(") to build it. Accepted work is ")
-         .append("merged with full credit. To discuss a feature or ask for it to be prioritised, ")
+        b.append("Open Suite is developed in the open. Each feature below is present in the interface ")
+         .append("but not yet implemented. To implement one, open a pull request on ")
+         .append("[the main project](").append(PROJECT_URL).append("). Accepted work is ")
+         .append("merged with full credit. To discuss a feature or request prioritisation, ")
          .append("[open an issue](").append(PROJECT_URL).append("/issues).\n\n");
         b.append("Reference codes are stable: quote one in an issue or pull request title. ")
-         .append("Large features are split so that each entry can be finished on its own.\n\n");
+         .append("Large features are split so that each entry can be completed independently.\n\n");
         b.append("This file is generated from the registry in `src/opensuite/ui/Unbuilt.java`, ")
          .append("which also drives the Roadmap tab under Discover; do not edit it by hand.\n");
         String group = null;
@@ -197,9 +197,9 @@ public final class Unbuilt {
         JTextArea note = new JTextArea(
             "This feature is on the Open Suite roadmap and has not been implemented "
           + "yet. Open Suite is free and open source, built by its community. "
-          + "Contributions are welcome: build it and open a pull request on the "
-          + "main project, and we'll review and merge it with full credit as an "
-          + "Open Suite contributor. To discuss it or ask for it to be prioritised, "
+          + "Contributions are welcome: implement it and open a pull request on the "
+          + "main project, where it will be reviewed and merged with full credit as an "
+          + "Open Suite contributor. To discuss it or request prioritisation, "
           + "open an issue on the project.", 5, 56);
         note.setFont(Ui.PLAIN);
         note.setEditable(false);
@@ -291,7 +291,7 @@ public final class Unbuilt {
         Toolkit.getDefaultToolkit().getSystemClipboard()
                 .setContents(new StringSelection(PROJECT_URL), null);
         JOptionPane.showMessageDialog(near,
-                "Could not open a browser here.\nProject URL copied to the clipboard:\n" + PROJECT_URL,
+                "Could not open a browser.\nThe project URL has been copied to the clipboard:\n" + PROJECT_URL,
                 "Open project", JOptionPane.INFORMATION_MESSAGE);
     }
 }

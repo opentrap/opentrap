@@ -105,10 +105,10 @@ public class MatchReplacePanel extends JPanel {
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 
         JButton add = Ui.button("Add", "add a rule");
-        JButton edit = Ui.button("Edit", "change the selected rule");
-        JButton remove = Ui.button("Remove", "remove the selected rule");
-        JButton up = Ui.button("Up", "move the selected rule earlier");
-        JButton down = Ui.button("Down", "move the selected rule later");
+        JButton edit = Ui.button("Edit", "Change the selected rule");
+        JButton remove = Ui.button("Remove", "Remove the selected rule");
+        JButton up = Ui.button("Up", "Move the selected rule earlier");
+        JButton down = Ui.button("Down", "Move the selected rule later");
 
         Supplier<Integer> sel = table::getSelectedRow;
         add.addActionListener(e -> {
@@ -163,8 +163,8 @@ public class MatchReplacePanel extends JPanel {
         JCheckBox regex = Ui.check("Regex match", from == null || !from.literal);
         if (from != null) for (int i = 0; i < types.length; i++) if (types[i].equals(from.type)) type.setSelectedIndex(i);
         for (JTextField f : new JTextField[] { name, match, replace, comment }) f.setColumns(30);
-        match.setToolTipText(ws ? "the text to look for in a message" : "the text to look for; leave blank to add a new header");
-        replace.setToolTipText(ws ? "what to put in its place" : "what to put in its place; leave blank to remove a matched header");
+        match.setToolTipText(ws ? "Text to match in a message" : "Text to match; leave blank to add a new header");
+        replace.setToolTipText(ws ? "Replacement text" : "Replacement text; leave blank to remove a matched header");
 
         JPanel form = ws
                 ? Ui.form("Direction:", type, "Match:", match, "Replace:", replace, "Comment:", comment, "", regex)

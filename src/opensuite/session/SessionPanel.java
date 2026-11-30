@@ -131,12 +131,12 @@ public class SessionPanel extends SettingsPage {
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         Ui.exactWidths(table, 60, 239, 239);
 
-        JButton add = Ui.button("Add", "create a session handling rule");
-        JButton edit = Ui.button("Edit", "edit the selected rule");
-        JButton remove = Ui.button("Remove", "remove the selected rule");
-        JButton duplicate = Ui.button("Duplicate", "add a copy of the selected rule");
-        JButton up = Ui.button("Up", "apply the selected rule earlier");
-        JButton down = Ui.button("Down", "apply the selected rule later");
+        JButton add = Ui.button("Add", "Create a session handling rule");
+        JButton edit = Ui.button("Edit", "Edit the selected rule");
+        JButton remove = Ui.button("Remove", "Remove the selected rule");
+        JButton duplicate = Ui.button("Duplicate", "Add a copy of the selected rule");
+        JButton up = Ui.button("Up", "Apply the selected rule earlier");
+        JButton down = Ui.button("Down", "Apply the selected rule later");
         add.addActionListener(e -> { SessionRule r = new SessionRule(); if (editRule(r)) { sm.rules().add(r); ruleModel.fireTableDataChanged(); } });
         Runnable editSelected = () -> {
             int i = table.getSelectedRow();
@@ -188,11 +188,11 @@ public class SessionPanel extends SettingsPage {
 
         JPanel form = Ui.form(
                 "Rule description", name,
-                "Host (blank = all, *.example.com ok)", host,
+                "Host (blank = all, *.example.com allowed)", host,
                 "Tools", tools,
                 "Cookies", jar,
                 "Macro to run", macro,
-                "Run it when", trig,
+                "Run macro when", trig,
                 "Status codes, or response text", trigVal);
 
         int ok = JOptionPane.showConfirmDialog(window(), form, "Session handling rule editor",
@@ -258,7 +258,7 @@ public class SessionPanel extends SettingsPage {
         clear.addActionListener(e -> sm.clearTrace());
         JPanel bar = new JPanel(new BorderLayout());
         bar.setBorder(Ui.pad(8, 10, 8, 10));
-        bar.add(Ui.note("Each request a session handling rule acts on is listed here while this window is open."), BorderLayout.CENTER);
+        bar.add(Ui.note("Lists each request processed by a session handling rule while this window is open."), BorderLayout.CENTER);
         bar.add(clear, BorderLayout.EAST);
 
         JFrame f = new JFrame("Sessions tracer");
@@ -296,9 +296,9 @@ public class SessionPanel extends SettingsPage {
         table.setTableHeader(null);
 
         JButton add = Ui.button("Add", "create a macro");
-        JButton edit = Ui.button("Edit", "edit the selected macro");
-        JButton remove = Ui.button("Remove", "remove the selected macro");
-        JButton duplicate = Ui.button("Duplicate", "add a copy of the selected macro");
+        JButton edit = Ui.button("Edit", "Edit the selected macro");
+        JButton remove = Ui.button("Remove", "Remove the selected macro");
+        JButton duplicate = Ui.button("Duplicate", "Add a copy of the selected macro");
         JButton up = Ui.button("Up");
         JButton down = Ui.button("Down");
         add.addActionListener(e -> {
@@ -363,7 +363,7 @@ public class SessionPanel extends SettingsPage {
             int i = itemTable.getSelectedRow();
             if (i >= 0 && i < m.items.size()) { m.items.remove(i); itemModel.fireTableDataChanged(); }
         });
-        JButton run = Ui.primaryButton("Test macro", "replay this macro and capture cookies");
+        JButton run = Ui.primaryButton("Test macro", "Replay this macro and capture cookies");
         runStatus = Ui.label("");
         run.addActionListener(e -> runSelectedMacro());
 
@@ -372,7 +372,7 @@ public class SessionPanel extends SettingsPage {
         itemBar.add(run); itemBar.add(runStatus);
 
         JPanel itemsPanel = new JPanel(new BorderLayout());
-        itemsPanel.add(Ui.bold(" Macro items (add requests with \u201csend to session macro\u201d; they join the last macro in the list)"), BorderLayout.NORTH);
+        itemsPanel.add(Ui.bold(" Macro items (add requests with \u201csend to session macro\u201d; they are appended to the last macro in the list)"), BorderLayout.NORTH);
         JSplitPane itemSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT, Ui.scroll(itemTable), itemPreview);
         itemSplit.setDividerSize(1);
         Ui.balance(itemSplit, 0.4);
@@ -434,7 +434,7 @@ public class SessionPanel extends SettingsPage {
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 4));
         buttons.add(add); buttons.add(del);
         JPanel bar = withNote(buttons,
-                "Values pulled from the macro's responses, for re-use (double-click to edit).");
+                "Values extracted from the macro's responses for reuse (double-click to edit).");
         JPanel panel = new JPanel(new BorderLayout());
         panel.add(Ui.bold(" Extractions"), BorderLayout.NORTH);
         panel.add(Ui.scroll(table), BorderLayout.CENTER);
@@ -532,7 +532,7 @@ public class SessionPanel extends SettingsPage {
         Ui.styleTable(table);
         Ui.distributeWidths(table, 160, 120, 220, 90, 60);
 
-        JButton add = Ui.button("Add", "add a cookie to the jar");
+        JButton add = Ui.button("Add", "Add a cookie to the jar");
         JButton del = Ui.button("Remove");
         JButton clear = Ui.button("Empty cookie jar");
         JButton refresh = Ui.button("Refresh");
@@ -551,7 +551,7 @@ public class SessionPanel extends SettingsPage {
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
         buttons.add(add); buttons.add(del); buttons.add(clear); buttons.add(refresh);
         JPanel bar = withNote(buttons,
-                "Cookies seen by any tool land here and are offered back to matching requests.");
+                "Stores cookies observed by any tool and supplies them to matching requests.");
 
         JPanel root = new JPanel(new BorderLayout());
         root.add(bar, BorderLayout.NORTH);

@@ -28,10 +28,10 @@ public class CsrfWindow extends JFrame {
         reqEditor.setMessage(svc, req == null ? new HttpMessage(new byte[0]) : req.copy());
         output.setFont(Ui.MONO);
 
-        JButton gen = Ui.primaryButton("generate", "build the CSRF proof of concept");
+        JButton gen = Ui.primaryButton("generate", "Build the CSRF proof of concept");
         JButton save = Ui.button("save...");
         JButton copy = Ui.button("copy");
-        JButton open = Ui.button("open in browser", "write to a temp file and open it");
+        JButton open = Ui.button("open in browser", "Write to a temporary file and open it");
         gen.addActionListener(e -> generate());
         save.addActionListener(e -> save());
         copy.addActionListener(e -> copy());
@@ -104,7 +104,7 @@ public class CsrfWindow extends JFrame {
                 ctx.alert("CSRF PoC", "saved to " + f.getAbsolutePath() + " (open it manually)");
             }
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "could not open: " + ex.getMessage());
+            JOptionPane.showMessageDialog(this, "Could not open: " + ex.getMessage());
         }
     }
 }

@@ -75,9 +75,9 @@ final class AttackFilterDialog extends JDialog {
         place(root, annotation, x, top, 200, tall);
 
         JButton help = Ui.helpButton(capture ? "Capture filter" : "View filter", capture
-                ? "The capture filter decides which results are kept in the table at all while it is switched on. "
-                  + "A result it leaves out is not stored and cannot be brought back."
-                : "The view filter hides rows of the table without discarding them. Clear it to see every result again.");
+                ? "While enabled, the capture filter determines which results are stored in the table. "
+                  + "Excluded results are not stored and cannot be recovered."
+                : "The view filter hides table rows without discarding them. Clear the filter to show all results again.");
         help.setIcon(Glyphs.help(22, Theme.TEXT));
         help.setBorder(null);
         root.add(help);

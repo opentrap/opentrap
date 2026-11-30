@@ -46,7 +46,7 @@ public final class BrowserInstaller {
 
     /** Download, verify and unpack the browser and its driver into {@code browserDir}. */
     public static void install(File browserDir, Progress progress, BooleanSupplier cancelled) throws IOException {
-        if (!supported()) throw new IOException("The bundled browser is built for 64-bit Linux only.");
+        if (!supported()) throw new IOException("The bundled browser supports 64-bit Linux only.");
         Files.createDirectories(browserDir.toPath());
         Path tmp = Files.createTempDirectory(browserDir.toPath(), ".fetch");
         try {
@@ -77,7 +77,7 @@ public final class BrowserInstaller {
             HttpClient http = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL)
                     .connectTimeout(java.time.Duration.ofSeconds(20)).build();
             HttpResponse<InputStream> r = http.send(HttpRequest.newBuilder(URI.create(url)).GET().build(), HttpResponse.BodyHandlers.ofInputStream());
-            if (r.statusCode() != 200) throw new IOException("The download server answered " + r.statusCode() + ".");
+            if (r.statusCode() != 200) throw new IOException("The download server returned HTTP " + r.statusCode() + ".");
             long total = r.headers().firstValueAsLong("content-length").orElse(-1);
             try (InputStream in = r.body(); OutputStream out = Files.newOutputStream(to)) {
                 byte[] buf = new byte[1 << 16];
@@ -101,7 +101,7 @@ public final class BrowserInstaller {
             byte[] buf = new byte[1 << 16];
             for (int n; (n = in.read(buf)) > 0; ) md.update(buf, 0, n);
             String got = HexFormat.of().formatHex(md.digest());
-            if (!got.equalsIgnoreCase(sha256)) throw new IOException("The download did not match its checksum and was discarded.");
+            if (!got.equalsIgnoreCase(sha256)) throw new IOException("The download failed checksum verification and was discarded.");
         } catch (java.security.NoSuchAlgorithmException e) {
             throw new IOException(e);
         }
@@ -119,7 +119,7 @@ public final class BrowserInstaller {
             for (ZipEntry e; (e = in.getNextEntry()) != null; ) {
                 if (cancelled.getAsBoolean()) throw new IOException("Cancelled.");
                 Path to = root.resolve(e.getName()).normalize();
-                if (!to.startsWith(root)) throw new IOException("The archive holds a path outside its folder: " + e.getName());
+                if (!to.startsWith(root)) throw new IOException("The archive contains a path outside the extraction directory: " + e.getName());
                 if (e.isDirectory()) { Files.createDirectories(to); continue; }
                 Files.createDirectories(to.getParent());
                 Files.copy(in, to, StandardCopyOption.REPLACE_EXISTING);

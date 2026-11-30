@@ -343,8 +343,8 @@ public class OrganizerTool implements ToolModule {
             public void changedUpdate(javax.swing.event.DocumentEvent e) { go(); }
         });
         JButton help = Ui.helpButton("Organizer",
-                "Items sent to the Organizer are kept with the project. Give each one a status "
-                + "and notes, and file it into a collection.");
+                "Items sent to the Organizer are stored with the project. Assign each item a status "
+                + "and notes, and move it to a collection.");
         JButton kebab = Glyphs.menuButton("Table layout and custom columns", () -> TableLayoutMenu.build(table));
         return Ui.filterBar(filterButton, find, help, kebab);
     }

@@ -41,7 +41,7 @@ public class RepeaterTool implements ToolModule {
 
     private void renameTab(int i) {
         if (i < 0) return;
-        String name = JOptionPane.showInputDialog(ctx.frame(), "enter the new tab name", tabs.getTitleAt(i));
+        String name = JOptionPane.showInputDialog(ctx.frame(), "Enter the new tab name", tabs.getTitleAt(i));
         if (name != null && !name.isBlank()) opensuite.ui.TabStrip.rename(tabs, i, name.trim());
     }
 
@@ -270,7 +270,7 @@ public class RepeaterTool implements ToolModule {
         private final JComboBox<HttpMode> modeCombo = Ui.combo(HttpMode.values());
         private final JLabel status = Ui.label("ready");
         private final JLabel lengthLabel = Ui.label("");
-        private final JButton go = Ui.primaryButton("Send", "send the request");
+        private final JButton go = Ui.primaryButton("Send", "Send the request");
         private final JButton cancel = Ui.button("Cancel");
         private final opensuite.ui.SplitButton prev = new opensuite.ui.SplitButton(false, "Previous request and response in this tab");
         private final opensuite.ui.SplitButton next = new opensuite.ui.SplitButton(true, "Next request and response in this tab");
@@ -398,7 +398,7 @@ public class RepeaterTool implements ToolModule {
                 String typed = JOptionPane.showInputDialog(ctx.frame(), "Streaming response timeout in seconds (0 for never)", current);
                 if (typed == null) return;
                 try { overrides.put(RepeaterSettingsPanel.STREAM_TIMEOUT, String.valueOf(Math.max(0, Integer.parseInt(typed.trim())))); }
-                catch (NumberFormatException ex) { status.setText("Not a number of seconds: " + typed.trim()); }
+                catch (NumberFormatException ex) { status.setText("Invalid number of seconds: " + typed.trim()); }
             });
             tg.add(custom); timeout.add(custom);
             JMenu version = new JMenu("HTTP version");
@@ -511,8 +511,8 @@ public class RepeaterTool implements ToolModule {
             targetLabel = Ui.bold("");
             refreshTarget();
             JButton help = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.help(), "About Repeater", () -> JOptionPane.showMessageDialog(this,
-                    "Edit the request on the left and press Send; the response arrives on the right.\n"
-                  + "The arrows step through this tab's history; the pencil changes the target.", "Repeater", JOptionPane.INFORMATION_MESSAGE));
+                    "Edit the request in the left pane and click Send. The response is shown in the right pane.\n"
+                  + "Use the arrows to navigate this tab's history and the pencil to edit the target.", "Repeater", JOptionPane.INFORMATION_MESSAGE));
             JButton pencil = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.trimmed(opensuite.ui.Glyphs.pencil(25, Theme.TEXT)), "Configure target details", this::configureTarget);
             pencil.setBorder(null);
             help.setIcon(opensuite.ui.Glyphs.help(21 + Ui.fontGrowth() / 2, Theme.TEXT));
@@ -521,7 +521,7 @@ public class RepeaterTool implements ToolModule {
             // clicking it chooses another.
             versionChip.setFont(Ui.PLAIN);
             versionChip.setForeground(Theme.TEXT);
-            versionChip.setToolTipText("The HTTP version this tab sends with; click to change");
+            versionChip.setToolTipText("HTTP version used by this tab; click to change");
             versionChip.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             versionChip.addMouseListener(new java.awt.event.MouseAdapter() {
                 @Override public void mousePressed(java.awt.event.MouseEvent e) {
@@ -612,7 +612,7 @@ public class RepeaterTool implements ToolModule {
                 svc = new HttpService(hostField.getText().trim(),
                         Integer.parseInt(portField.getText().trim()), sslBox.isSelected());
             } catch (NumberFormatException ex) {
-                status.setText("Bad port number");
+                status.setText("Invalid port number");
                 return;
             }
             HttpMode chosen = (HttpMode) modeCombo.getSelectedItem();

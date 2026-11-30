@@ -51,12 +51,12 @@ public final class ApisPanel extends JPanel {
         head.add(titleCol, BorderLayout.WEST);
         JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         right.setOpaque(false);
-        JButton starter = Ui.primaryButton("Download starter project", "open the project page with the module contract and a skeleton");
+        JButton starter = Ui.primaryButton("Download starter project", "Open the project page with the module contract and a skeleton");
         starter.addActionListener(e -> opensuite.ui.Unbuilt.openProject(this));
         right.add(starter);
         right.add(Glyphs.button(Glyphs.help(), "About the extension APIs", () -> JOptionPane.showMessageDialog(this,
                 "Implement opensuite.core.ToolModule in a jar and load it from Extensions > Installed.\n"
-              + "The tree lists every type an extension talks to; select one to read its contract.",
+              + "The tree lists every type available to an extension; select a type to view its contract.",
                 "Extender APIs", JOptionPane.INFORMATION_MESSAGE)));
         head.add(right, BorderLayout.EAST);
         add(head, BorderLayout.NORTH);
@@ -98,7 +98,7 @@ public final class ApisPanel extends JPanel {
         JPanel icons = new JPanel(new FlowLayout(FlowLayout.LEFT, 2, 0));
         icons.setOpaque(false);
         icons.add(Glyphs.button(opensuite.ui.Glyphs.help(14, Theme.MUTED), "Types an extension can use", null));
-        icons.add(Glyphs.button(Glyphs.copy(14, Theme.MUTED), "Copy the shown reference to the clipboard", () ->
+        icons.add(Glyphs.button(Glyphs.copy(14, Theme.MUTED), "Copy the displayed reference to the clipboard", () ->
                 Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(view.getText()), null)));
         bar.add(icons, BorderLayout.WEST);
         bar.add(search, BorderLayout.CENTER);

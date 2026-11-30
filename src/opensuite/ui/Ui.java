@@ -188,6 +188,14 @@ public final class Ui {
         return text.substring(0, i) + Character.toUpperCase(text.charAt(i)) + text.substring(i + 1);
     }
 
+    /**
+     * A tooltip as it is shown: starting with a capital, like every other
+     * piece of text. One written as HTML is left as it is.
+     */
+    public static String tip(String text) {
+        return text == null || text.startsWith("<") ? text : sentence(text);
+    }
+
     public static JLabel heading(String text) {
         JLabel l = new JLabel(sentence(text));
         l.setFont(HEADING);
@@ -269,7 +277,7 @@ public final class Ui {
 
     public static JButton button(String text, String tooltip) {
         JButton b = button(text);
-        b.setToolTipText(tooltip);
+        b.setToolTipText(tip(tooltip));
         return b;
     }
 
@@ -639,7 +647,7 @@ public final class Ui {
             if (v instanceof String s) c.setHeaderValue(sentence(s));
         }
         t.getTableHeader().setReorderingAllowed(false);
-        t.getTableHeader().setToolTipText("click column to sort ascending (SHIFT-click = descending)");
+        t.getTableHeader().setToolTipText("Click a column to sort ascending (Shift-click for descending)");
         t.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
         t.setGridColor(GRID);
         t.setShowVerticalLines(false);

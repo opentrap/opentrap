@@ -615,8 +615,8 @@ public class TargetTool implements ToolModule {
         if (pathToIssue != null) {
             pathToIssue.setText(i.request() == null
                     ? "No path available\n\nThis is a passively detected issue. No modified requests were "
-                      + "made to find it, so there is no chain of requests to show."
-                    : "The issue was found against this request:\n\n" + i.request().startLine()
+                      + "sent to detect it, so there is no request chain to display."
+                    : "The issue was detected in this request:\n\n" + i.request().startLine()
                       + "\n\nHost: " + (i.service() == null ? i.host() : i.service().url())
                       + (i.param() == null ? "" : "\nParameter: " + i.param()));
             pathToIssue.setCaretPosition(0);
@@ -703,8 +703,8 @@ public class TargetTool implements ToolModule {
                     itemsFilter, true, TargetTool.this::applyItemsFilter).setVisible(true);
         });
         JButton help = Ui.helpButton("Site map",
-                "The site map records every host, folder and request the suite has seen.\n"
-                + "The filter above decides which of them the tree and the contents table show.");
+                "The site map records every host, folder and request observed by the suite.\n"
+                + "The filter above determines which items are shown in the tree and the contents table.");
         help.setIcon(opensuite.ui.Glyphs.help(21, Theme.TEXT));
         help.setBorder(null);
         help.setVerticalAlignment(SwingConstants.TOP);

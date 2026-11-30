@@ -61,7 +61,7 @@ public class WebSocketsPanel extends JPanel implements WsInterceptor {
         inner.addTab("Intercept", buildIntercept());
 
         // Until a frame has been seen the page says so, as the reference does.
-        JButton open = Ui.primaryButton("Open browser", "launch a browser routed through the proxy");
+        JButton open = Ui.primaryButton("Open browser", "Launch a browser routed through the proxy");
         open.addActionListener(e -> {
             for (Frame f : Frame.getFrames()) if (f instanceof SuiteFrame sf) { sf.launchBrowserPublic(); break; }
         });
@@ -96,7 +96,7 @@ public class WebSocketsPanel extends JPanel implements WsInterceptor {
 
         connCombo = Ui.combo(new WebSocketConnection[0]);
         sendField = Ui.field("");
-        JButton send = Ui.primaryButton("send frame", "inject a text frame into the selected live connection");
+        JButton send = Ui.primaryButton("send frame", "Inject a text frame into the selected live connection");
         send.addActionListener(e -> replay());
         refreshConnections();
 
@@ -156,8 +156,8 @@ public class WebSocketsPanel extends JPanel implements WsInterceptor {
         editArea = new JTextArea();
         editArea.setFont(Ui.MONO);
         editArea.setEditable(false);
-        forward = Ui.primaryButton("forward", "send this frame, with any edits");
-        drop = Ui.button("drop", "discard this frame");
+        forward = Ui.primaryButton("forward", "Forward this frame, including any edits");
+        drop = Ui.button("drop", "Discard this frame");
         forward.setEnabled(false);
         drop.setEnabled(false);
         forward.addActionListener(e -> resolveForward());

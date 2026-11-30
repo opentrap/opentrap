@@ -73,7 +73,7 @@ final class ListenerDialog {
         JTextField certFile = Ui.field(l.certFile == null ? "" : l.certFile);
         JPasswordField certPass = Ui.passwordField(l.certPassword == null ? "" : l.certPassword);
         certPass.setFont(Ui.PLAIN);
-        JButton pick = Ui.button("Select file ...", "choose a PKCS#12 file");
+        JButton pick = Ui.button("Select file ...", "Choose a PKCS#12 file");
         pick.addActionListener(e -> {
             JFileChooser fc = new JFileChooser();
             if (fc.showOpenDialog(pick) == JFileChooser.APPROVE_OPTION) {

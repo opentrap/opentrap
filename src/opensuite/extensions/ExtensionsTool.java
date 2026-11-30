@@ -28,7 +28,7 @@ public class ExtensionsTool implements ToolModule {
     @Override public Tab[] tabs() {
         JComponent settings = ctx == null ? new JPanel()
                 : SettingsDialog.launcher(ctx, "Extensions", "Extensions settings",
-                        "Startup and load behaviour for extensions, and the Java, Python and Ruby runtimes they use, live under Settings > Extensions.");
+                        "Startup and load behaviour for extensions, and the Java, Python and Ruby runtimes they use, are configured under Settings > Extensions.");
         return new Tab[]{
                 new Tab("Installed", new InstalledPanel()),
                 new Tab("Store", new StorePanel()),
@@ -39,7 +39,7 @@ public class ExtensionsTool implements ToolModule {
                         "Extend the scanner with your own checks. A custom scan check is a script that inspects a request "
                       + "and its response and reports issues; the scanner runs every enabled check against each audit item.",
                         "Extend the scanner with custom scan checks",
-                        "Write a check once and the scanner runs it everywhere. To get started, create a new check or import one.")),
+                        "Write a check once and the scanner applies it to every audit item. To get started, create a new check or import one.")),
                 new Tab("Script library", new ScriptLibraryPanel(
                         null,
                         "Script library",

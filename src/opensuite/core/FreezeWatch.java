@@ -49,7 +49,7 @@ public final class FreezeWatch {
                     write(report(Thread.getAllStackTraces(), now - lastBeat));
                 } else if (!stuck && told && now - lastBeat < STUCK_MS) {
                     told = false;
-                    Debug.error("the window answered again after " + (now - since) / 1000 + " seconds", null);
+                    Debug.error("the window became responsive again after " + (now - since) / 1000 + " seconds", null);
                 }
             }
         }, "freeze-watch");
@@ -70,7 +70,7 @@ public final class FreezeWatch {
     /** Where every thread is, the window's own thread first. */
     static String report(Map<Thread, StackTraceElement[]> threads, long stuckForMs) {
         StringBuilder sb = new StringBuilder();
-        sb.append("The window stopped answering for ").append(stuckForMs / 1000).append(" seconds or more.\n");
+        sb.append("The window was unresponsive for ").append(stuckForMs / 1000).append(" seconds or more.\n");
         sb.append("Open Suite ").append(version()).append(", Java ").append(System.getProperty("java.version")).append("\n\n");
         Map<String, Map.Entry<Thread, StackTraceElement[]>> byName = new TreeMap<>();
         for (Map.Entry<Thread, StackTraceElement[]> e : threads.entrySet())
@@ -94,9 +94,9 @@ public final class FreezeWatch {
             Files.createDirectories(dir);
             Path f = dir.resolve("freeze-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")) + ".txt");
             Files.write(f, report.getBytes(StandardCharsets.UTF_8));
-            System.err.println("[freeze] the window stopped answering; where it is stuck was written to " + f);
+            System.err.println("[freeze] the window became unresponsive; a thread dump was written to " + f);
         } catch (Exception e) {
-            System.err.println("[freeze] the window stopped answering, and the report could not be written: " + e);
+            System.err.println("[freeze] the window became unresponsive, and the report could not be written: " + e);
         }
     }
 

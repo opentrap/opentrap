@@ -20,7 +20,7 @@ public final class SplitButton extends JComponent {
 
     public SplitButton(boolean forward, String tip) {
         this.forward = forward;
-        setToolTipText(tip);
+        setToolTipText(Ui.tip(tip));
         setPreferredSize(new Dimension(W, H));
         addMouseListener(new MouseAdapter() {
             @Override public void mousePressed(MouseEvent e) {

@@ -81,7 +81,7 @@ public class SequencerTool implements ToolModule {
             new Tab("Live capture", liveTab),
             new Tab("Manual load", manualTab),
             new Tab("Sequencer settings", opensuite.ui.SettingsDialog.launcher(ctx, "Sequencer", "Sequencer settings",
-                    "Which randomness tests run on a captured token set is chosen under "
+                    "The randomness tests applied to captured tokens are configured under "
                     + "Settings > Sequencer.")),
         };
     }
@@ -202,7 +202,7 @@ public class SequencerTool implements ToolModule {
                 Ui.note("Use these settings to control the types of analysis performed by Sequencer."),
                 optCount, optTransitions,
                 opensuite.ui.Sections.gap(5),
-                opensuite.ui.Sections.text("The options below control the types of analysis that is performed at the bit level."),
+                opensuite.ui.Sections.text("The options below control the types of analysis that are performed at the bit level."),
                 opensuite.ui.Sections.gap(5),
                 bitTests);
         return page;
@@ -336,10 +336,10 @@ public class SequencerTool implements ToolModule {
     // ================================================================
 
     private JComponent buildManualLoad() {
-        JButton analyse = Ui.primaryButton("Analyze now", "run the statistical analysis on the loaded tokens");
-        JButton paste = Ui.button("Paste", "add tokens from the clipboard, one per line");
-        JButton load  = Ui.button("Load ...", "add tokens from a file, one per line");
-        JButton clear = Ui.button("Clear", "remove every loaded token");
+        JButton analyse = Ui.primaryButton("Analyze now", "Run the statistical analysis on the loaded tokens");
+        JButton paste = Ui.button("Paste", "Add tokens from the clipboard, one per line");
+        JButton load  = Ui.button("Load ...", "Add tokens from a file, one per line");
+        JButton clear = Ui.button("Clear", "Remove every loaded token");
 
         // The three counts: names in one column, values in the next.
         manualLoaded   = Ui.label("0");
@@ -413,7 +413,7 @@ public class SequencerTool implements ToolModule {
                 if (!line.isEmpty()) loaded.add(line);
             }
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(panelAnchor(), "could not read file: " + ex.getMessage(),
+            JOptionPane.showMessageDialog(panelAnchor(), "Could not read file: " + ex.getMessage(),
                 "error", JOptionPane.ERROR_MESSAGE);
             return;
         }
@@ -445,7 +445,7 @@ public class SequencerTool implements ToolModule {
     private void analyseManual() {
         if (manualTokens.size() < 100) {
             JOptionPane.showMessageDialog(panelAnchor(),
-                "you must load at least 100 tokens", "error", JOptionPane.ERROR_MESSAGE);
+                "At least 100 tokens must be loaded", "error", JOptionPane.ERROR_MESSAGE);
             return;
         }
         analysisCounter++;
@@ -476,13 +476,13 @@ public class SequencerTool implements ToolModule {
         requestTable.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) selectReceived(requestTable.getSelectedRow());
         });
-        requestTable.setToolTipText("find a request within the application which returns a token "
+        requestTable.setToolTipText("Find a request within the application which returns a token "
             + "whose randomness you want to analyse, and send it here");
         JScrollPane reqScroll = Ui.scroll(requestTable);
         // The reference holds this list to a fixed, narrow width with the start
         // arrow beside it, rather than stretching it across the whole tab.
-        JButton remove = Ui.button("Remove", "remove the selected request");
-        JButton clearReq = Ui.button("Clear", "remove every request");
+        JButton remove = Ui.button("Remove", "Remove the selected request");
+        JButton clearReq = Ui.button("Clear", "Remove every request");
         remove.addActionListener(e -> {
             int r = requestTable.getSelectedRow();
             if (r >= 0) requestModel.remove(requestTable.convertRowIndexToModel(r));
@@ -492,7 +492,7 @@ public class SequencerTool implements ToolModule {
         JComponent reqRow = opensuite.ui.Sections.besideTable(Ui.buttonColumn(remove, clearReq),
                 opensuite.ui.Sections.withArrow(reqScroll, 420, 150));
 
-        startCaptureButton = Ui.primaryButton("Start live capture", "start sampling tokens from the selected request");
+        startCaptureButton = Ui.primaryButton("Start live capture", "Start sampling tokens from the selected request");
         startCaptureButton.setFont(Ui.BOLD);
         startCaptureButton.setEnabled(false);
         startCaptureButton.addActionListener(e -> toggleCapture());
@@ -530,11 +530,11 @@ public class SequencerTool implements ToolModule {
         formCombo.setEnabled(false);
         startDelim = Ui.field("");
         endDelim   = Ui.field("");
-        startDelim.setToolTipText("the token starts after this expression");
-        endDelim.setToolTipText("the token ends at this delimiter");
+        startDelim.setToolTipText("The token starts after this expression");
+        endDelim.setToolTipText("The token ends at this delimiter");
         JTextField customSummary = Ui.field("");
         customSummary.setEditable(false);
-        JButton configure = Ui.button("Configure", "set the expressions the token sits between");
+        JButton configure = Ui.button("Configure", "Define the expressions that delimit the token");
         configure.addActionListener(e -> {
             JPanel f = Ui.form("Starts after:", startDelim, "Ends at:", endDelim);
             f.setBorder(Ui.pad(10, 10, 10, 10));

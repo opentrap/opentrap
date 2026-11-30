@@ -56,7 +56,7 @@ public class IntruderTool implements ToolModule {
         private JPanel payloadsIntro() {
             JButton close = Ui.button("Close");
             close.addActionListener(e -> { introClosed = true; showPayloadPane(); });
-            JButton more = Ui.primaryButton("Learn more", "open the project documentation");
+            JButton more = Ui.primaryButton("Learn more", "Open the project documentation");
             more.addActionListener(e -> opensuite.ui.EmptyState.openDocs());
             JLabel never = new JLabel("Don't show this again");
             never.setFont(Ui.PLAIN);
@@ -218,7 +218,7 @@ public class IntruderTool implements ToolModule {
 
     private void renameTab(int i) {
         if (i < 0) return;
-        String name = JOptionPane.showInputDialog(ctx.frame(), "enter the new tab name", tabs.getTitleAt(i));
+        String name = JOptionPane.showInputDialog(ctx.frame(), "Enter the new tab name", tabs.getTitleAt(i));
         if (name != null && !name.isBlank()) opensuite.ui.TabStrip.rename(tabs, i, name.trim());
     }
 
@@ -403,7 +403,7 @@ public class IntruderTool implements ToolModule {
         if (fc.showOpenDialog(ctx.frame()) != JFileChooser.APPROVE_OPTION) return;
         try {
             java.util.Map<String, String> m = configFrom(java.nio.file.Files.readString(fc.getSelectedFile().toPath()));
-            if (m.isEmpty()) { JOptionPane.showMessageDialog(ctx.frame(), "That file holds no attack configuration.", "Load attack config", JOptionPane.WARNING_MESSAGE); return; }
+            if (m.isEmpty()) { JOptionPane.showMessageDialog(ctx.frame(), "The file does not contain an attack configuration.", "Load attack config", JOptionPane.WARNING_MESSAGE); return; }
             t.applyConfig(m);
         } catch (java.io.IOException e) {
             JOptionPane.showMessageDialog(ctx.frame(), "Could not read: " + e.getMessage(), "Load attack config", JOptionPane.ERROR_MESSAGE);
@@ -442,8 +442,8 @@ public class IntruderTool implements ToolModule {
         String dir = s.get(IntruderSettingsPanel.LISTS_DIR, "");
         boolean custom = "custom".equals(s.get(IntruderSettingsPanel.LISTS, "builtin")) && !dir.isBlank();
         int pick = JOptionPane.showOptionDialog(ctx.frame(),
-                "Predefined payload lists come from " + (custom ? dir : "the built-in lists") + ".\n"
-              + "A custom directory offers each text file in it as a list, one payload to a line.",
+                "Predefined payload lists are loaded from " + (custom ? dir : "the built-in lists") + ".\n"
+              + "Each text file in a custom directory is offered as a list, one payload per line.",
                 "Configure predefined payload lists", JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, options, options[2]);
         if (pick == 0) { s.set(IntruderSettingsPanel.LISTS, "builtin"); return; }
         if (pick != 1) return;

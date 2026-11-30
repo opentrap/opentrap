@@ -216,7 +216,7 @@ public final class ZapScanner {
                     try {
                         aid = api.ascanScanOne(url, req.method(), req.bodyText());
                     } catch (Exception e) {
-                        task.log("The engine would not audit it: " + e.getMessage());
+                        task.log("The engine did not audit the request: " + e.getMessage());
                         done++;
                         continue;
                     }
@@ -296,7 +296,7 @@ public final class ZapScanner {
         for (String re : avoid) { api.excludeFromContext(SCOPE_CONTEXT, re); exc++; }
         api.setContextInScope(SCOPE_CONTEXT, true);
         task.log("Scope applied to the engine: " + inc + " include rule(s), " + exc + " exclude rule(s)"
-                + (avoid.isEmpty() ? "" : ", among them the pages this scan leaves alone"));
+                + (avoid.isEmpty() ? "" : ", including the pages excluded from this scan"));
         return id;
     }
 
@@ -344,12 +344,12 @@ public final class ZapScanner {
             try {
                 sid = api.spiderScan(seed.url(), 0, SCOPE_CONTEXT);
             } catch (Exception e) {
-                crawlTask.log("The engine would not crawl " + seed.url() + ": " + e.getMessage());
+                crawlTask.log("The engine did not crawl " + seed.url() + ": " + e.getMessage());
                 ctx.taskChanged(crawlTask);
                 continue;
             }
             if (sid == null || sid.isBlank()) {
-                crawlTask.log("The engine gave no crawl id for " + seed.url());
+                crawlTask.log("The engine returned no crawl ID for " + seed.url());
                 continue;
             }
             ScanGate.running(crawlTask.number, "S" + sid);
@@ -536,9 +536,9 @@ public final class ZapScanner {
     }
 
     /** Count issues this task has reported, across every target. */
-    static final String NO_BROWSER = "Pages built by JavaScript were not crawled: this system does not let the"
-            + " browser use its sandbox. To crawl them, turn on \"Allow Open Suite's browser to run without a"
-            + " sandbox\" at Settings > Tools > Browser.";
+    static final String NO_BROWSER = "JavaScript-rendered pages were not crawled: the browser sandbox is not available on"
+            + " this system. To crawl them, enable \"Allow Open Suite's browser to run without a"
+            + " sandbox\" under Settings > Tools > Browser.";
     private boolean warnedNoBrowser;
 
     /** A browser crawl with no time limit ends when it has found nothing new for this long. */
@@ -841,11 +841,11 @@ public final class ZapScanner {
         waitingOn = now;
         if (now != 0) {
             task.setWaiting("Waiting for scan " + now);
-            task.log("Waiting: scan " + now + " of the same site is paused or checking its session, and that holds every scan request "
-                    + "to the site. This scan carries on when scan " + now + " is resumed or removed.");
+            task.log("Waiting: scan " + now + " on the same site is paused or checking its session, which blocks all scan requests "
+                    + "to the site. This scan continues when scan " + now + " is resumed or removed.");
         } else {
             task.setWaiting("");
-            task.log("Scan requests to the site are let through again: carrying on");
+            task.log("Scan requests to the site are no longer blocked: resuming");
         }
         ctx.taskChanged(task);
     }

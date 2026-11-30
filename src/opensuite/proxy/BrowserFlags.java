@@ -163,6 +163,6 @@ public final class BrowserFlags {
         return relaxSecurity
                 ? "browser security relaxed: cross-origin reads, mixed content and "
                   + "private network requests are allowed so the proxy can observe them"
-                : "browser security left at the defaults";
+                : "browser security at default settings";
     }
 }

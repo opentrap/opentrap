@@ -30,11 +30,11 @@ public class UpstreamProxyPanel extends JPanel {
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         Ui.exactWidths(table, 60, 149, 150, 60, 60, 61);
 
-        JButton add = Ui.button("Add", "add an upstream proxy rule");
+        JButton add = Ui.button("Add", "Add an upstream proxy rule");
         JButton edit = Ui.button("Edit");
         JButton del = Ui.button("Remove");
-        JButton up = Ui.button("Up", "try the selected rule earlier");
-        JButton down = Ui.button("Down", "try the selected rule later");
+        JButton up = Ui.button("Up", "Try the selected rule earlier");
+        JButton down = Ui.button("Down", "Try the selected rule later");
         add.addActionListener(e -> { UpstreamProxy p = new UpstreamProxy(); if (editRule(p)) { mgr.rules().add(p); persist(); } });
         edit.addActionListener(e -> { int i = table.getSelectedRow(); if (i >= 0 && editRule(mgr.rules().get(i))) persist(); });
         del.addActionListener(e -> { int i = table.getSelectedRow(); if (i >= 0) { mgr.rules().remove(i); persist(); } });
@@ -90,7 +90,7 @@ public class UpstreamProxyPanel extends JPanel {
                 "proxy port", port,
                 "username (HTTP only)", user,
                 "password", pass,
-                "destination host (blank = all, *.example.com ok)", pattern,
+                "destination host (blank = all, *.example.com allowed)", pattern,
                 "", enabled);
         int ok = JOptionPane.showConfirmDialog(ctx.frame(), form, "upstream proxy",
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);

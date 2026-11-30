@@ -62,7 +62,7 @@ public final class LoadExtensionDialog {
         body.add(left(toUi));
 
         JButton cancel = Ui.button("Cancel");
-        JButton next = Ui.primaryButton("Next", "load the extension");
+        JButton next = Ui.primaryButton("Next", "Load the extension");
         cancel.addActionListener(e -> d.dispose());
         next.addActionListener(e -> {
             if (file.getText().isBlank()) {

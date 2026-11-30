@@ -203,7 +203,7 @@ public class ScopeEditor extends JPanel {
                             .getData(java.awt.datatransfer.DataFlavor.stringFlavor));
                 } catch (Exception ex) { text = ""; }
                 if (!addUrl(text)) {
-                    JOptionPane.showMessageDialog(this, "The clipboard does not hold a URL.",
+                    JOptionPane.showMessageDialog(this, "The clipboard does not contain a URL.",
                             "Paste URL", JOptionPane.INFORMATION_MESSAGE);
                 }
             });
@@ -253,7 +253,7 @@ public class ScopeEditor extends JPanel {
                     Scope.Rule r = rules.get(i);
                     if (!r.isPrefix()) {
                         JOptionPane.showMessageDialog(this,
-                                "This rule matches by regex. Tick \"Use advanced scope control\" to edit it.",
+                                "This rule matches by regex. Select \"Use advanced scope control\" to edit it.",
                                 "Edit rule", JOptionPane.INFORMATION_MESSAGE);
                         return;
                     }

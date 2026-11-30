@@ -756,7 +756,7 @@ public class MessageEditor extends JPanel {
     private static JButton stepButton(int dir, String tip, Runnable action) {
         boolean usual = Ui.fontGrowth() > 0;
         JButton b = new JButton(Glyphs.arrow(usual ? 18 : 15, Theme.TEXT, dir));
-        b.setToolTipText(tip);
+        b.setToolTipText(Ui.tip(tip));
         b.setFocusable(false);
         b.setBorder(BorderFactory.createEmptyBorder());
         b.setPreferredSize(new Dimension(usual ? 25 : 23, usual ? 25 : 23));
@@ -792,7 +792,7 @@ public class MessageEditor extends JPanel {
         counts.add(matchLabel);
         JPanel p = searchBar(searchField,
                 () -> JOptionPane.showMessageDialog(this,
-                        "Pretty, Raw and Hex show the same message; edit in any of them.\nSearch finds text in the shown view; the arrows step through matches.",
+                        "Pretty, Raw and Hex are views of the same message; edits can be made in any of them.\nSearch applies to the current view. Use the arrows to step through matches.",
                         "Message editor", JOptionPane.INFORMATION_MESSAGE),
                 this::showSearchOptions,
                 () -> highlightMatches(-1), () -> highlightMatches(1), counts);
@@ -1301,7 +1301,7 @@ public class MessageEditor extends JPanel {
             if (ct.contains("json") || looksJson(body)) json.colour(doc, base, body);
             else if (ct.contains("xml") || ct.contains("html") || body.trim().startsWith("<")) colourMarkup(doc, base, body);
         } catch (StackOverflowError e) {
-            Debug.error("syntax colouring gave up; body shown uncoloured: " + e, null);
+            Debug.error("syntax colouring aborted; body shown uncoloured: " + e, null);
         }
     }
 
@@ -1600,8 +1600,8 @@ public class MessageEditor extends JPanel {
             holder.setOpaque(false);
             holder.add(sp, "stack");
             JPanel none = EmptyState.of(boxed(EmptyState.art(0.7), 97, 100), 32, "Inspector",
-                    "The Inspector lists the parts of the message in view, such as its parameters, cookies and "
-                  + "headers, and lets you read and change them without touching the raw text.",
+                    "The Inspector lists the components of the current message, such as parameters, cookies and "
+                  + "headers, and lets you view and edit them without modifying the raw text.",
                     250, Theme.BG, EmptyState.learnMore());
             // Centred a little above the middle of the pane, as the reference places it.
             none.setBorder(Ui.pad(0, 0, 12, 0));

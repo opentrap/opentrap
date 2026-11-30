@@ -86,16 +86,16 @@ public class ScannerTool implements ToolModule {
         JPanel top = new JPanel(new BorderLayout(8, 0));
         top.setOpaque(false);
         top.setBorder(Ui.pad(8, 10, 8, 10));
-        JPanel left = Ui.row(Ui.label("Filter:"), filterField, Ui.button("Clear", "Show every rule again"));
+        JPanel left = Ui.row(Ui.label("Filter:"), filterField, Ui.button("Clear", "Clear the filter and show all rules"));
         ((JButton) left.getComponent(2)).addActionListener(e -> { filterField.setText(""); applyFilter(); });
         top.add(left, BorderLayout.WEST);
         top.add(summary, BorderLayout.EAST);
 
-        JButton enableAll  = Ui.button("Enable all", "Switch on every rule in the current filter");
-        JButton disableAll = Ui.button("Disable all", "Switch off every rule in the current filter");
+        JButton enableAll  = Ui.button("Enable all", "Enable all rules matching the current filter");
+        JButton disableAll = Ui.button("Disable all", "Disable all rules matching the current filter");
         JButton setLow     = Ui.button("Threshold low", "Report on weaker evidence, more false positives");
         JButton setMed     = Ui.button("Threshold medium", "The balanced setting");
-        JButton setHigh    = Ui.button("Threshold high", "Report only on strong evidence, more misses");
+        JButton setHigh    = Ui.button("Threshold high", "Report only on strong evidence, more false negatives");
         JButton setDef     = Ui.button("Threshold default", "Use each rule's own default");
         JButton refresh    = Ui.button("Refresh", "Reload the rules from the engine");
 
@@ -121,8 +121,8 @@ public class ScannerTool implements ToolModule {
         buttons.add(refresh);
 
         JTextArea note = Ui.note(
-            "These are the passive rules on the scan engine (OWASP ZAP). Switch one off when it "
-            + "is not relevant, or move its alert threshold: low reports on weaker evidence and "
+            "Passive rules of the scan engine (OWASP ZAP). Disable a rule when it "
+            + "is not relevant, or adjust its alert threshold: low reports on weaker evidence and "
             + "finds more at the cost of false positives, high reports only on strong evidence. "
             + "Changes apply to the engine that runs your scans.");
         note.setBorder(Ui.pad(0, 10, 4, 10));
@@ -158,7 +158,7 @@ public class ScannerTool implements ToolModule {
         loadStarted = true;
         ZapEngine ze = ZapEngine.shared();
         if (ze == null || !ze.available()) {
-            status.setText("Scan engine (ZAP) not installed. Run ./fetch-zap.sh to add it.");
+            status.setText("Scan engine (ZAP) not installed. Run ./fetch-zap.sh to install it.");
             return;
         }
         status.setText("Starting scan engine and loading rules...");

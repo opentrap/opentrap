@@ -89,15 +89,15 @@ public final class ScriptLibraryPanel extends JPanel {
         hr.add(Glyphs.button(Glyphs.github(18, Theme.ICON), "Ready-to-use scripts on GitHub", () -> opensuite.ui.Unbuilt.openProject(this)));
         hr.add(Glyphs.button(Glyphs.help(), "About scripts", () -> JOptionPane.showMessageDialog(this,
                 "Scripts are small Java methods that tools run at a defined point.\n"
-              + "Each function has a fixed signature; the editor shows it.\n"
-              + "Files live under " + root() + ".", "Script library", JOptionPane.INFORMATION_MESSAGE)));
+              + "Each function has a fixed signature, which is shown in the editor.\n"
+              + "Files are stored under " + root() + ".", "Script library", JOptionPane.INFORMATION_MESSAGE)));
         head.add(hr, BorderLayout.EAST);
         add(head, BorderLayout.NORTH);
 
         // Left column: toolbar, filter bar, table.
         JButton neu = Ui.primaryButton("New", "create a script");
         neu.setIcon(Glyphs.plusRing(14, Color.WHITE));
-        JButton importB = Ui.button("Import", "import a script file");
+        JButton importB = Ui.button("Import", "Import a script file");
         edit = Glyphs.button(Glyphs.pencil(), "Edit", this::editSelected);
         duplicate = Glyphs.button(Glyphs.copy(), "Duplicate", this::duplicateSelected);
         export = Glyphs.button(Glyphs.export(), "Export", this::exportSelected);
@@ -220,7 +220,7 @@ public final class ScriptLibraryPanel extends JPanel {
         sig.setFont(Ui.MONO);
         sig.setForeground(Theme.MUTED);
         functionBox.addActionListener(e -> sig.setText(Function.of(String.valueOf(functionBox.getSelectedItem())).signature));
-        JButton save = Ui.primaryButton("Save", "save the script to the library");
+        JButton save = Ui.primaryButton("Save", "Save the script to the library");
         JButton cancel = Ui.button("Cancel");
         save.addActionListener(e -> save());
         cancel.addActionListener(e -> { onSelect(); });
@@ -280,7 +280,7 @@ public final class ScriptLibraryPanel extends JPanel {
 
     private void save() {
         String name = nameField.getText().strip();
-        if (name.isEmpty()) { JOptionPane.showMessageDialog(this, "Give the script a name.", "Save", JOptionPane.WARNING_MESSAGE); return; }
+        if (name.isEmpty()) { JOptionPane.showMessageDialog(this, "Enter a name for the script.", "Save", JOptionPane.WARNING_MESSAGE); return; }
         Function f = Function.of(String.valueOf(functionBox.getSelectedItem()));
         Path file = root().resolve(f.dir()).resolve(safe(name) + ".java");
         try {

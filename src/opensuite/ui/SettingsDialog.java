@@ -681,8 +681,8 @@ public final class SettingsDialog {
             }
         }
         JOptionPane.showMessageDialog(ctx.frame(), n == 0
-                ? "Open a page first; only pages you have viewed in this window can be restored from here."
-                : "Restored the defaults of " + n + " page(s).", "Restore defaults", JOptionPane.INFORMATION_MESSAGE);
+                ? "Open a page first. Only pages viewed in this window can be restored here."
+                : "Restored defaults for " + n + " page(s).", "Restore defaults", JOptionPane.INFORMATION_MESSAGE);
     }
 
     private static void save(Window d, SuiteContext ctx, String kind) {

@@ -43,7 +43,7 @@ public final class ProjectPages {
         for (JRadioButton b : r) b.addItemListener(e -> show.run());
         show.run();
         p.block("Out-of-scope request handling", SettingsPage.Kind.PROJECT,
-                "Use these settings to stop the tools making any requests to out-of-scope hosts, by dropping them at the proxy.",
+                "Use these settings to prevent the tools from sending any requests to out-of-scope hosts, by dropping them at the proxy.",
                 () -> { s.setBool("scope.dropOutOfScope", false); s.set("scope.outOfScope.mode", "suite"); r[0].setSelected(true); },
                 drop, opensuite.ui.Sections.gap(4),
                 OptionsPage.indent(Ui.vbox(r[0], Box.createVerticalStrut(3), r[1]), 12),
@@ -96,8 +96,8 @@ public final class ProjectPages {
         int labelColumn = Ui.column(142, Ui.PLAIN, "Polling location (optional):");
         for (JLabel l : labels) l.setPreferredSize(new Dimension(labelColumn, Ui.tall(18)));
         JPanel block = p.block("Collaborator server", SettingsPage.Kind.BOTH,
-                "The Collaborator server is an external service that Open Suite can use to help discover many kinds of vulnerabilities, by catching "
-              + "the out-of-band interactions (DNS, HTTP, SMTP) a target makes to hostnames the scanner planted. You can use the default "
+                "The Collaborator server is an external service that Open Suite can use to help discover many kinds of vulnerabilities, by capturing "
+              + "the out-of-band interactions (DNS, HTTP, SMTP) that a target makes with hostnames injected by the scanner. You can use the default "
               + "public server, or deploy your own instance and use that.",
                 () -> { useDefault.setSelected(true); server.setText(""); polling.setText(""); token.setText(""); s.setBool("oast.pollHttp", false); },
                 SettingsPage.overrideRow(s, "oast.overrideProject"),
@@ -127,7 +127,7 @@ public final class ProjectPages {
                 "Use this setting to control whether tasks automatically start when they are created.",
                 () -> { s.set("tasks.autostart", "start"); r[0].setSelected(true); }, r[0], pause);
         p.block("Schedule tasks", SettingsPage.Kind.PROJECT,
-                "Use these settings to specify defined times at which tasks are performed. A time is HH:mm, or yyyy-MM-dd HH:mm for one day only. A task is Pause tasks, Resume tasks, or a URL to scan.",
+                "Use these settings to specify defined times at which tasks are performed. Specify a time as HH:mm, or yyyy-MM-dd HH:mm for a single date. Specify a task as Pause tasks, Resume tasks, or a URL to scan.",
                 null, new KeyedTable(s, "tasks.schedule", new String[]{"Time", "Repeat", "Task"}, 150, "Add", "Edit", "Remove")
                         .size(450, 150).widths(Ui.unwide(75), Ui.unwide(75), 450 - 2 * Ui.unwide(75) - 2)   /* Time and Repeat stay 75 wide */.choices("Repeat", opensuite.core.TaskSchedule.ONCE, opensuite.core.TaskSchedule.DAILY));
         return p;

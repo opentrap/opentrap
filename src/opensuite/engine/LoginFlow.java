@@ -48,7 +48,7 @@ public final class LoginFlow {
         }
 
         public String describe() {
-            return pageUrl() + (fromHistory ? " (the login seen in the proxy history)" : " (the login form found at the target)");
+            return pageUrl() + (fromHistory ? " (login observed in the proxy history)" : " (login form detected at the target)");
         }
     }
 

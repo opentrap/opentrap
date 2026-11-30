@@ -40,7 +40,7 @@ class RuntimeFileGenerator extends AbstractGenerator {
             countLabel.setText(lines + " lines");
         } catch (Exception e) {
             lines = -1;
-            countLabel.setText("could not read file");
+            countLabel.setText("Could not read file");
         }
     }
 

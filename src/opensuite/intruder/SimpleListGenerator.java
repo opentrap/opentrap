@@ -29,11 +29,11 @@ class SimpleListGenerator extends AbstractGenerator {
         sp.setPreferredSize(new Dimension(200, 150));
 
         JButton add    = Ui.button("Add");
-        JButton load   = Ui.button("Load...", "load payloads from a file");
+        JButton load   = Ui.button("Load...", "Load payloads from a file");
         JButton paste  = Ui.button("Paste");
         JButton delete = Ui.button("Remove");
         JButton clear  = Ui.button("Clear");
-        JButton dedupe = Ui.button("Deduplicate", "remove repeated items, keeping the first of each");
+        JButton dedupe = Ui.button("Deduplicate", "Remove duplicate items, keeping the first occurrence of each");
 
         entry.putClientProperty("JTextField.placeholderText", "Enter a new item");
         entry.putClientProperty(Ui.ITALIC_PLACEHOLDER, Boolean.TRUE);
@@ -182,7 +182,7 @@ class SimpleListGenerator extends AbstractGenerator {
             while ((line = r.readLine()) != null) model.addRow(new Object[]{line});
             changed();
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(panel, "could not read file: " + ex.getMessage());
+            JOptionPane.showMessageDialog(panel, "Could not read file: " + ex.getMessage());
         }
     }
 

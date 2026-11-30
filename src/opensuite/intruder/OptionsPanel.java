@@ -88,8 +88,8 @@ public class OptionsPanel extends OptionsPage {
         // back as a new attack has it.
         restore = () -> saveToProject.setSelected(false);
         JPanel save = section("Save attack",
-                Ui.note("Use this setting to save the attack with the project when it finishes. A saved attack is kept in a folder "
-                        + "beside the project file and can be opened again from Intruder > Open saved attack."),
+                Ui.note("Use this setting to save the attack with the project when it finishes. A saved attack is stored in a folder "
+                        + "alongside the project file and can be reopened from Intruder > Open saved attack."),
                 saveToProject);
         // The reference's first heading shares its line with a button and so
         // stands 3px lower with 5px more beneath; the same room is left here
@@ -353,11 +353,11 @@ public class OptionsPanel extends OptionsPage {
                 "end at delimiter:", end,
                 "or extract by regex:", regex);
         JPanel body = Ui.vbox(
-                Ui.note("Give the text that comes just before the value and the delimiter "
-                        + "that ends it, or a regex whose first group is the value. With no "
-                        + "end delimiter the value runs to the end of the line."),
+                Ui.note("Specify the expression that precedes the value and the delimiter "
+                        + "that terminates it, or a regex whose first capture group is the value. Without an "
+                        + "end delimiter, the value extends to the end of the line."),
                 form, cs, noHeaders);
-        int ok = JOptionPane.showConfirmDialog(this, body, "define extract grep item",
+        int ok = JOptionPane.showConfirmDialog(this, body, "Define extract grep item",
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
         if (ok != JOptionPane.OK_OPTION) return;
         if (start.getText().isEmpty() && regex.getText().isEmpty()) return;

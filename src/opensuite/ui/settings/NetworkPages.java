@@ -27,7 +27,7 @@ public final class NetworkPages {
                 opensuite.ui.Sections.gap(5),
                 SettingsPage.check(s, "auth.prompt", false, "Prompt for credentials on platform authentication failure"));
         p.block("Timeouts", SettingsPage.Kind.PROJECT,
-                "Use these settings to specify the timeouts to be used for various network tasks. Values are in seconds. If an option is set to zero or left blank, then that function will never time out, however long it takes.",
+                "Use these settings to specify the timeouts to be used for various network tasks. Values are in seconds. If an option is set to zero or left blank, then that function will never time out.",
                 () -> { s.setInt("timeout.connect", 120); s.setInt("timeout.read", 120); s.setInt("timeout.openEnded", 10); s.setInt("timeout.dns", 300); s.setInt("timeout.dnsFailed", 60); },
                 OptionsPage.fieldRow("Connect:", SettingsPage.number(s, "timeout.connect", 120, 6), ""),
                 OptionsPage.fieldRow("Normal:", SettingsPage.number(s, "timeout.read", 120, 6), ""),
@@ -115,7 +115,7 @@ public final class NetworkPages {
             JFileChooser fc = new JFileChooser();
             if (fc.showOpenDialog(list) != JFileChooser.APPROVE_OPTION) return;
             try { addAll.accept(java.nio.file.Files.readString(fc.getSelectedFile().toPath())); }
-            catch (Exception ex) { JOptionPane.showMessageDialog(list, "That file could not be read: " + ex.getMessage(), "Load", JOptionPane.ERROR_MESSAGE); }
+            catch (Exception ex) { JOptionPane.showMessageDialog(list, "The file could not be read: " + ex.getMessage(), "Load", JOptionPane.ERROR_MESSAGE); }
         });
         remove.addActionListener(e -> {
             int[] sel = list.getSelectedIndices();
@@ -224,7 +224,7 @@ public final class NetworkPages {
                         java.security.cert.CertificateFactory.getInstance("X.509").generateCertificate(in);
                 return new String[] { opensuite.core.NetworkConfig.commonName(x.getSubjectX500Principal().getName()), f.getAbsolutePath() };
             } catch (Exception ex) {
-                JOptionPane.showMessageDialog(caCerts, "That file is not a certificate: " + ex.getMessage(), "Custom CA certificates", JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(caCerts, "The file is not a certificate: " + ex.getMessage(), "Custom CA certificates", JOptionPane.ERROR_MESSAGE);
                 return null;
             }
         });
@@ -232,7 +232,7 @@ public final class NetworkPages {
                 "Additional certificate authorities to trust when verifying upstream TLS.",
                 null, caCerts);
         p.block("Java TLS settings", SettingsPage.Kind.USER,
-                "Low-level settings of the Java runtime's TLS stack. Both need a restart to take effect.",
+                "Low-level settings for the Java runtime TLS stack. Both require a restart to take effect.",
                 () -> { s.setBool("tls.java.unblockAlgorithms", true); s.setBool("tls.java.disableSni", false); },
                 SettingsPage.check(s, "tls.java.unblockAlgorithms", true, "Enable algorithms blocked by Java security policy (requires restart)"),
                 SettingsPage.check(s, "tls.java.disableSni", false, "Disable Java SNI extension (requires restart)"));
@@ -297,7 +297,7 @@ public final class NetworkPages {
             fc.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("PKCS#12 (*.p12, *.pfx)", "p12", "pfx"));
             if (fc.showOpenDialog(pick) == JFileChooser.APPROVE_OPTION) file.setText(fc.getSelectedFile().getAbsolutePath());
         });
-        JPanel form = Ui.vbox(Ui.label("Destination host (leave blank for any host; * matches any run of characters):"), host,
+        JPanel form = Ui.vbox(Ui.label("Destination host (leave blank for any host; * matches any sequence of characters):"), host,
                 Box.createVerticalStrut(8), Ui.label("Certificate file (PKCS#12):"), Ui.row(file, pick),
                 Box.createVerticalStrut(8), Ui.label("Password:"), password);
         form.setBorder(Ui.pad(10, 10, 10, 10));
@@ -372,17 +372,17 @@ public final class NetworkPages {
                 SettingsPage.check(s, "http.streaming.stripChunked", true, "Strip chunked encoding metadata in streaming responses"),
                 SettingsPage.check(s, "http.streaming.eventStream", true, "<html>Treat responses with the <code>text/event-stream</code> MIME type as streaming</html>"));
         p.block("Status 100 response handling", SettingsPage.Kind.PROJECT,
-                "How interim 100 Continue responses are treated.",
+                "Controls how interim 100 Continue responses are handled.",
                 () -> { s.setBool("http.100.understand", true); s.setBool("http.100.remove", false); },
                 SettingsPage.check(s, "http.100.understand", true, "Understand 100 Continue responses"),
                 SettingsPage.check(s, "http.100.remove", false, "Remove 100 Continue headers"));
         p.block("HTTP/1", SettingsPage.Kind.PROJECT, "Connection reuse for HTTP/1.",
                 () -> s.setBool("http.keepAlive", false),
                 SettingsPage.check(s, "http.keepAlive", false, "Use keep-alive for HTTP/1 if the server supports it"));
-        p.block("HTTP/2", SettingsPage.Kind.PROJECT, "Whether the tools speak HTTP/2 to servers that offer it over TLS.",
+        p.block("HTTP/2", SettingsPage.Kind.PROJECT, "Controls whether the tools use HTTP/2 with servers that offer it over TLS.",
                 () -> s.setBool("http.http2", true),
                 SettingsPage.check(s, "http.http2", true, "Default to HTTP/2 if the server supports it"));
-        p.block("Response handling", SettingsPage.Kind.PROJECT, "What the tools do with response bodies and rendered pages.",
+        p.block("Response handling", SettingsPage.Kind.PROJECT, "Controls how the tools handle response bodies and rendered pages.",
                 () -> { s.setBool("http.unpackGzip", true); s.setBool("render.allowHttp", false); },
                 SettingsPage.check(s, "http.unpackGzip", true, "Unpack gzip / deflate in responses"),
                 SettingsPage.check(s, "render.allowHttp", false, "Allow the renderer to make HTTP requests (for images, etc.)"));

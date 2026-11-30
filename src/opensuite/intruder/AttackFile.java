@@ -108,7 +108,7 @@ public final class AttackFile {
 
     private static int count(DataInputStream in, int max, String what) throws IOException {
         int n = in.readInt();
-        if (n < 0 || n > max) throw new IOException("damaged attack file: bad number of " + what);
+        if (n < 0 || n > max) throw new IOException("corrupt attack file: invalid number of " + what);
         return n;
     }
 
@@ -144,7 +144,7 @@ public final class AttackFile {
             case 'L' -> in.readLong();
             case 'B' -> in.readBoolean();
             case 'S' -> text(in);
-            default -> throw new IOException("damaged attack file: unknown value type");
+            default -> throw new IOException("corrupt attack file: unknown value type");
         };
     }
 
@@ -168,7 +168,7 @@ public final class AttackFile {
     private static byte[] blob(DataInputStream in, int max) throws IOException {
         int n = in.readInt();
         if (n == -1) return null;
-        if (n < 0 || n > max) throw new IOException("damaged attack file: bad length");
+        if (n < 0 || n > max) throw new IOException("corrupt attack file: invalid length");
         byte[] b = new byte[n];
         in.readFully(b);
         return b;

@@ -65,10 +65,10 @@ public class LoggerTool implements ToolModule {
         capture.setText("Capture filter: Logger memory limit set to " + capMb + "MB | Capturing requests up to 1MB; capturing responses up to 1MB");
         capture.addActionListener(e -> opensuite.ui.SettingsDialog.open(ctx.frame(), ctx, "Suite > Performance"));
         JCheckBox logging = Ui.switchBox("Logging on", true);
-        logging.setToolTipText("stop or resume recording new traffic here");
+        logging.setToolTipText("Pause or resume logging of new traffic");
         logging.addActionListener(e -> loggingOn = logging.isSelected());
         JButton help = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.help(), "About the Logger", () -> JOptionPane.showMessageDialog(ctx.frame(),
-                "Every request any tool makes, as it happens. The capture filter limits what is kept; the view filter what is shown.",
+                "All requests made by any tool, in real time. The capture filter limits what is stored; the view filter limits what is shown.",
                 "Logger", JOptionPane.INFORMATION_MESSAGE));
         // Measured from the reference: the bars are 22px tall, the first 10px under the tab strip.
         logging.setBorder(Ui.pad(0, 2, 0, 6));
@@ -82,7 +82,7 @@ public class LoggerTool implements ToolModule {
         view.setText(viewFilterLabel.getText());
         viewFilterLabel.addPropertyChangeListener("text", e -> view.setText(viewFilterLabel.getText()));
         JTextField search = Ui.searchField(22);
-        search.setToolTipText("show only entries containing this text");
+        search.setToolTipText("Show only entries containing this text");
         search.getDocument().addDocumentListener(new SimpleDoc(() -> { filter = search.getText(); model.reapply(); }));
         JButton kebab = opensuite.ui.Glyphs.menuButton("More", () -> {
             JPopupMenu m = opensuite.ui.TableLayoutMenu.build(table);

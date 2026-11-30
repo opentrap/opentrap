@@ -59,9 +59,9 @@ public class ActiveScanPanel extends JPanel {
         buttons.add(refresh); buttons.add(status);
 
         JTextArea note = Ui.note(
-            "These are the active (attacking) rules on the scan engine (OWASP ZAP). Enable the "
-            + "checks you want an audit to run, and set each rule's attack strength (how hard it "
-            + "probes) and alert threshold. The policy applies to the scans you launch from the "
+            "Active (attack) rules of the scan engine (OWASP ZAP). Enable the "
+            + "checks an audit should run, and set each rule's attack strength (how intensively it "
+            + "probes) and alert threshold. The policy applies to scans launched from the "
             + "dashboard.");
         note.setBorder(Ui.pad(8, 10, 4, 10));
 
@@ -83,7 +83,7 @@ public class ActiveScanPanel extends JPanel {
         loadStarted = true;
         ZapEngine ze = ZapEngine.shared();
         if (ze == null || !ze.available()) {
-            status.setText("Scan engine (ZAP) not installed. Run ./fetch-zap.sh to add it.");
+            status.setText("Scan engine (ZAP) not installed. Run ./fetch-zap.sh to install it.");
             return;
         }
         status.setText("Starting scan engine and loading active rules...");

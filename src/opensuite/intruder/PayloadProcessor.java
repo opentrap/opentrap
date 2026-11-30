@@ -102,11 +102,11 @@ public class PayloadProcessor extends JPanel {
         JScrollPane sp = Ui.scroll(table);
         sp.setPreferredSize(new Dimension(200, 150));
 
-        JButton add    = Ui.button("Add", "add a processing rule");
-        JButton edit   = Ui.button("Edit", "edit the selected rule");
-        JButton remove = Ui.button("Remove", "delete the selected rule");
-        JButton up     = Ui.button("Up", "run the selected rule earlier");
-        JButton down   = Ui.button("Down", "run the selected rule later");
+        JButton add    = Ui.button("Add", "Add a processing rule");
+        JButton edit   = Ui.button("Edit", "Edit the selected rule");
+        JButton remove = Ui.button("Remove", "Delete the selected rule");
+        JButton up     = Ui.button("Up", "Run the selected rule earlier");
+        JButton down   = Ui.button("Down", "Run the selected rule later");
         add.addActionListener(e -> {
             Rule r = RuleDialog.show(this, null);
             if (r != null) { rules.add(r); model.fireTableDataChanged(); }

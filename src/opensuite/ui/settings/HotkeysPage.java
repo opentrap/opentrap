@@ -111,7 +111,7 @@ public final class HotkeysPage extends SettingsPage {
                 if (pressed == null) { problem.setText("A hotkey must use the Control key."); return; }
                 f.setText(pressed);
                 Hotkeys.Action other = Hotkeys.bound(s, pressed);
-                problem.setText(other != null && other != a ? "Already used by \"" + other.name() + "\", which will lose it." : " ");
+                problem.setText(other != null && other != a ? "Already assigned to \"" + other.name() + "\", which will be unassigned." : " ");
             }
         });
         JButton reset = Ui.button("Reset to default");

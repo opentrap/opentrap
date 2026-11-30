@@ -143,7 +143,7 @@ public final class LiveTaskDialog extends JDialog {
         body.add(Box.createVerticalStrut(14));
         left(body, Ui.bold("Deduplication"));
         left(body, dedupe);
-        return stepPanel("Scan details", "Choose what the live task watches and where.", Ui.scroll(body));
+        return stepPanel("Scan details", "Select the tools and URL scope the live task monitors.", Ui.scroll(body));
     }
 
     private void syncType() {
@@ -219,19 +219,19 @@ public final class LiveTaskDialog extends JDialog {
 
     private JComponent buildButtons(ScanTask editing) {
         JButton help = Glyphs.button(Glyphs.help(), "About live tasks", () -> JOptionPane.showMessageDialog(this,
-                "A live task watches traffic from the chosen tools as it happens.\nA live audit runs checks on it; "
-              + "a live passive crawl adds what it sees to the site map.", "Live task", JOptionPane.INFORMATION_MESSAGE));
+                "A live task monitors traffic from the selected tools in real time.\nA live audit runs checks on that traffic; "
+              + "a live passive crawl adds discovered items to the site map.", "Live task", JOptionPane.INFORMATION_MESSAGE));
         JButton cancel = Ui.button("Cancel");
         prevButton = Ui.button("← Previous");
         nextButton = Ui.button("Next →");
-        JButton save = Ui.primaryButton("Save", editing == null ? "create the live task" : "save the changes");
+        JButton save = Ui.primaryButton("Save", editing == null ? "Create the live task" : "Save the changes");
         cancel.addActionListener(e -> { saved = false; dispose(); });
         prevButton.addActionListener(e -> selectStep(step - 1));
         nextButton.addActionListener(e -> selectStep(step + 1));
         save.addActionListener(e -> {
             if (!toolProxy.isSelected() && !toolRepeater.isSelected() && !toolIntruder.isSelected()) {
                 selectStep(0);
-                JOptionPane.showMessageDialog(this, "Choose at least one tool to watch.", getTitle(), JOptionPane.WARNING_MESSAGE);
+                JOptionPane.showMessageDialog(this, "Select at least one tool to monitor.", getTitle(), JOptionPane.WARNING_MESSAGE);
                 return;
             }
             if (scopeCustom.isSelected() && customScope.isEmpty()) {

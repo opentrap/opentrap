@@ -47,7 +47,7 @@ public class PositionsPanel extends JPanel {
     private final JLabel posLabel = Ui.label("0 payload positions");
     private final JLabel lenLabel = Ui.label("Length: 0");
     private final JTextField editorSearch = Ui.field("");
-    private final JButton start = Ui.primaryButton("Start attack", "launch the attack with the current configuration");
+    private final JButton start = Ui.primaryButton("Start attack", "Launch the attack with the current configuration");
     /** Holds the target row supplied by the tool, under the attack type. */
     private final JPanel targetSlot = new JPanel(new BorderLayout());
 
@@ -67,7 +67,7 @@ public class PositionsPanel extends JPanel {
         area.setFont(Ui.MONO);
         area.setLineWrap(false);
         area.setMargin(new Insets(2, 5, 2, 4));
-        area.setToolTipText("use the § marker to define the beginning and end of each payload "
+        area.setToolTipText("Use the § marker to define the beginning and end of each payload "
                 + "position; the inserted payload will replace the text between the markers");
         area.getDocument().addDocumentListener(new DocumentListener() {
             public void insertUpdate(DocumentEvent e)  { counts(); }
@@ -79,7 +79,7 @@ public class PositionsPanel extends JPanel {
         // type stretched across the row and the orange Start attack at its right
         // end; the target row; then the Positions row with its marker buttons
         // directly above the request editor.
-        attackCombo.setToolTipText("the attack type determines the way in which payloads are "
+        attackCombo.setToolTipText("The attack type determines the way in which payloads are "
                 + "assigned to payload positions");
         attackCombo.addActionListener(e -> fire());
         start.setIcon(circledPlay());
@@ -98,9 +98,9 @@ public class PositionsPanel extends JPanel {
         attackRow.add(attackCombo, BorderLayout.CENTER);
         attackRow.add(start, BorderLayout.EAST);
 
-        JButton addMark   = Ui.button("Add §", "insert a payload marker");
-        JButton clearMark = Ui.button("Clear §", "clear all payload markers");
-        JButton autoMark  = Ui.button("Auto §", "automatically set a payload at each URL, "
+        JButton addMark   = Ui.button("Add §", "Insert a payload marker");
+        JButton clearMark = Ui.button("Clear §", "Clear all payload markers");
+        JButton autoMark  = Ui.button("Auto §", "Automatically set a payload at each URL, "
                 + "cookie and body parameter");
         markButtons = new JButton[]{ addMark, clearMark, autoMark };
         addMark.addActionListener(e -> addMarker());

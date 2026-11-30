@@ -87,8 +87,8 @@ public final class Collaborator {
     public synchronized String start() {
         stop();
         if (settings != null && "none".equals(settings.get("oast.mode", "default"))) {
-            setStatus("switched off in Settings > Project > Collaborator");
-            return "Collaborator is switched off (Settings > Project > Collaborator).";
+            setStatus("disabled in Settings > Project > Collaborator");
+            return "Collaborator is disabled (Settings > Project > Collaborator).";
         }
         List<String> servers = serversToTry(serverUrl());
         String why = null;
@@ -114,8 +114,8 @@ public final class Collaborator {
         setStatus("registration failed: " + why);
         return servers.size() == 1
                 ? "Could not register with " + tried + ": " + why + "."
-                : "None of the public Collaborator servers answered (" + tried + "): " + why + ".\n"
-                + "Check the internet connection, or set a server of your own on the Collaborator tab's options.";
+                : "None of the public Collaborator servers responded (" + tried + "): " + why + ".\n"
+                + "Check the internet connection, or configure a self-hosted server in the Collaborator tab's options.";
     }
 
     public synchronized void stop() {

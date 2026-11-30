@@ -212,7 +212,7 @@ public final class RestApi {
                 Matcher one = Pattern.compile("\"((?:[^\"\\\\]|\\\\.)*)\"").matcher(list.group(1));
                 while (one.find()) urls.add(one.group(1).replace("\\/", "/"));
             }
-            if (urls.isEmpty()) return error("400 Bad Request", "Give the URLs to scan: {\"urls\": [\"http://example.test/\"]}");
+            if (urls.isEmpty()) return error("400 Bad Request", "Specify the URLs to scan: {\"urls\": [\"http://example.test/\"]}");
             for (String u : urls) {
                 String l = u.toLowerCase(Locale.ROOT);
                 if (!(l.startsWith("http://") || l.startsWith("https://"))) return error("400 Bad Request", "Not an http or https URL: " + u);
@@ -229,7 +229,7 @@ public final class RestApi {
             if (!get) return error("405 Method Not Allowed", "Use GET.");
             Started st;
             try { st = scans.get(Integer.parseInt(parts.get(1))); } catch (NumberFormatException e) { st = null; }
-            if (st == null) return error("404 Not Found", "No scan has that task id.");
+            if (st == null) return error("404 Not Found", "No scan matches that task ID.");
             int requests = 0, total = 0, done = 0;
             boolean any = false, running = false, paused = false;
             for (ScanTask t : ctx.tasks()) {

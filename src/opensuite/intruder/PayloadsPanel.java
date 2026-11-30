@@ -22,7 +22,7 @@ public class PayloadsPanel extends JPanel {
     private final JComboBox<String> setCombo = new JComboBox<>();
     private final JLabel payloadCount = Ui.label("0");
     private final JLabel requestCount = Ui.label("0");
-    private final JButton start = Ui.primaryButton("start attack", "launch the attack with the current configuration");
+    private final JButton start = Ui.primaryButton("start attack", "Launch the attack with the current configuration");
 
     private AttackType attackType = AttackType.SNIPER;
     private int positions = 0;
@@ -45,7 +45,7 @@ public class PayloadsPanel extends JPanel {
         cards.setOpaque(false);
 
         setCombo.setFont(Ui.PLAIN);
-        setCombo.setToolTipText("choose the payload set to configure; the attack type "
+        setCombo.setToolTipText("Choose the payload set to configure; the attack type "
                 + "determines the number of payload sets available");
         setCombo.addActionListener(e -> {
             int i = setCombo.getSelectedIndex();

@@ -232,7 +232,7 @@ public class DecoderTool implements ToolModule {
         final JComboBox<String> decode = Ui.combo(Transforms.decodeItems());
         final JComboBox<String> encode = Ui.combo(Transforms.encodeItems());
         final JComboBox<String> hash = Ui.combo(Transforms.hashItems());
-        final JButton smart = Ui.button("Smart decode", "guess the encoding and decode one layer");
+        final JButton smart = Ui.button("Smart decode", "Detect the encoding and decode one layer");
         final JLabel error = Ui.label(" ");
         final JPanel panel = new JPanel(new BorderLayout(10, 0));
 
@@ -299,8 +299,8 @@ public class DecoderTool implements ToolModule {
             hex.setBounds(50 + Math.round(3.5f * g), 0, 60 + 3 * g, RADIO_ROW);
             if (first) {
                 JButton help = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.help(21, opensuite.ui.Theme.TEXT), "About Decoder", () ->
-                        JOptionPane.showMessageDialog(panel, "Type or paste into the top pane, then choose a decoding, encoding or hash.\n"
-                                + "Each result opens a new pane beneath; the text it came from is highlighted above.", "Decoder", JOptionPane.INFORMATION_MESSAGE));
+                        JOptionPane.showMessageDialog(panel, "Enter or paste data in the top pane, then select a decode, encode or hash operation.\n"
+                                + "Each result opens in a new pane below, and the source text is highlighted in the pane above.", "Decoder", JOptionPane.INFORMATION_MESSAGE));
                 help.setBorder(null);
                 help.setBounds(123 + 8 * g, 0, RADIO_ROW, RADIO_ROW);
                 radios.add(help);

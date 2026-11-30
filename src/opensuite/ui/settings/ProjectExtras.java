@@ -21,7 +21,7 @@ final class ProjectExtras {
     /** Project > Scope: whether out-of-scope traffic is recorded at all. */
     static void history(SettingsPage p, SuiteContext ctx) {
         Settings s = ctx.settings();
-        String[] choices = {"Ask each time", "Stop logging out-of-scope traffic", "Keep logging everything"};
+        String[] choices = {"Ask each time", "Stop logging out-of-scope traffic", "Keep logging all traffic"};
         String[] keys = {"ask", "stop", "keep"};
         JComboBox<String> onScope = opensuite.ui.Ui.combo(choices);
         Runnable show = () -> {
@@ -31,8 +31,8 @@ final class ProjectExtras {
         show.run();
         onScope.addActionListener(e -> s.set(ProjectOptions.OUT_OF_SCOPE_CHOICE, keys[onScope.getSelectedIndex()]));
         p.block("Out-of-scope history logging", SettingsPage.Kind.PROJECT,
-                "With out-of-scope logging off, the proxy still passes everything through but records only in-scope traffic in the "
-              + "history, the site map and the Logger, so browser noise from other sites never lands in the project.",
+                "With out-of-scope logging disabled, the proxy still forwards all traffic but records only in-scope traffic in the "
+              + "history, the site map and the Logger, so that unrelated browser traffic to other sites is not stored in the project.",
                 () -> { s.setBool(ProjectOptions.LOG_OUT_OF_SCOPE, true); s.set(ProjectOptions.OUT_OF_SCOPE_CHOICE, "ask"); show.run(); },
                 SettingsPage.check(s, ProjectOptions.LOG_OUT_OF_SCOPE, true, "Log out-of-scope traffic"),
                 SettingsPage.line(22, Sections.caption("When an item is added to scope:"), 7, onScope));
@@ -43,13 +43,13 @@ final class ProjectExtras {
         Settings s = ctx.settings();
         JTextField cap = SettingsPage.number(s, ProjectOptions.BODY_CAP_KB, 0, 8);
         p.block("Project file contents", SettingsPage.Kind.PROJECT,
-                "An audit sends thousands of probe requests per endpoint. By default the project keeps each probe's request and response "
-              + "headers, with the response length, and leaves the response body out; every finding already carries its own full request and response.",
+                "An audit sends thousands of probe requests per endpoint. By default the project stores each probe's request and response "
+              + "headers and the response length, and excludes the response body; each finding retains its own full request and response.",
                 () -> { s.setBool(ProjectOptions.KEEP_AUDIT_BODIES, false); s.setInt(ProjectOptions.BODY_CAP_KB, 0); cap.setText("0"); },
-                SettingsPage.check(s, ProjectOptions.KEEP_AUDIT_BODIES, false, "Keep full audit responses in the project (a far larger file)"),
-                SettingsPage.line(22, Sections.caption("Largest response body kept:"), 7, cap, 5, Sections.caption("KB")),
-                Sections.text("0 keeps every body whole. With a cap, a response body larger than this is cut at the cap when the project is "
-                        + "written and the viewer says so; the full length is kept. Useful on sites that serve large downloads or media through the proxy."));
+                SettingsPage.check(s, ProjectOptions.KEEP_AUDIT_BODIES, false, "Keep full audit responses in the project (much larger file)"),
+                SettingsPage.line(22, Sections.caption("Maximum response body size:"), 7, cap, 5, Sections.caption("KB")),
+                Sections.text("0 stores every body in full. With a limit set, a larger response body is truncated to the limit when the project is "
+                        + "written, and the viewer indicates this; the full length is recorded. Useful for sites that serve large downloads or media through the proxy."));
     }
 
     /** Suite > Performance: how much audit and WebSocket traffic the session holds in memory. */
@@ -75,9 +75,9 @@ final class ProjectExtras {
         a.setPreferredSize(new Dimension(width, 18));
         w.setPreferredSize(new Dimension(width, 18));
         p.block("Traffic kept in memory", SettingsPage.Kind.PROJECT,
-                "The Logger shows every probe an audit sends while the session is open. Past these amounts the oldest probes and frames "
-              + "are dropped as new ones arrive, so a long audit cannot exhaust memory. 0 keeps everything. Findings, the crawl and "
-              + "everything done by hand are never dropped.",
+                "The Logger shows every probe sent by an audit while the session is open. Beyond these limits, the oldest probes and frames "
+              + "are discarded as new ones arrive, so that a long audit cannot exhaust memory. 0 disables the limit. Findings, crawl traffic and "
+              + "manual traffic are never discarded.",
                 () -> { mem.setText(String.valueOf(ProjectOptions.DEFAULT_AUDIT_MEMORY_MB)); ws.setText(String.valueOf(ProjectOptions.DEFAULT_WS_MEMORY_MB)); },
                 SettingsPage.line(22, a, 7, mem, 5, Sections.caption("MB")),
                 SettingsPage.line(22, w, 7, ws, 5, Sections.caption("MB")));

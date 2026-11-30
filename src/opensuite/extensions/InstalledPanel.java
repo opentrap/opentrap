@@ -55,8 +55,8 @@ public final class InstalledPanel extends JPanel {
         setOpaque(true);
         setBackground(Theme.BG);
 
-        JButton add = Ui.button("Add", "load an extension from a file");
-        JButton remove = Ui.button("Remove", "unload the selected extension");
+        JButton add = Ui.button("Add", "Load an extension from a file");
+        JButton remove = Ui.button("Remove", "Unload the selected extension");
         JButton up = Ui.button("Up");
         JButton down = Ui.button("Down");
         // Nothing to remove or move until a row is picked, as in the reference.
@@ -114,7 +114,7 @@ public final class InstalledPanel extends JPanel {
         Ui.sized(find, Ui.fontGrowth() > 0 ? 230 : 233);
         JButton help = Ui.helpButton("Extensions",
                 "An extension is a jar whose classes implement the suite's tool-module contract. "
-                + "Loading one runs its entry point and adds whatever tabs and menus it declares.");
+                + "Loading an extension runs its entry point and adds the tabs and menus it declares.");
         help.setIcon(Glyphs.help(Ui.fontGrowth() > 0 ? 22 : 21, Theme.TEXT));
         help.setBorder(Ui.fontGrowth() > 0 ? Ui.pad(0, 0, 0, 1) : null);
         JPanel headRow = new JPanel(new BorderLayout());
@@ -162,7 +162,7 @@ public final class InstalledPanel extends JPanel {
             if (r >= 0) model.setValueAt(loadedBox.isSelected(), table.convertRowIndexToModel(r), 0);
         });
         JButton loadedHelp = Ui.helpButton("Extension loaded",
-                "Clear the box to turn the extension off without removing it from the list; tick it to load it again.");
+                "Clear the checkbox to disable the extension without removing it from the list; select it to load the extension again.");
         loadedHelp.setIcon(Glyphs.help(Ui.fontGrowth() > 0 ? 22 : 21, Theme.TEXT));
         loadedHelp.setBorder(Ui.fontGrowth() > 0 ? Ui.pad(0, 0, 0, 1) : null);
         JPanel loadedRow = new JPanel(new BorderLayout());

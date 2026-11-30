@@ -36,7 +36,7 @@ public final class ApiDetailsPanel extends JPanel {
         JLabel h = Ui.heading("API details not populated");
         JTextArea t = Ui.note("To populate the API details, upload an API definition.");
         Ui.sizeNote(t, 380);
-        JButton upload = Ui.primaryButton("Upload API definition", "go to the API definition step");
+        JButton upload = Ui.primaryButton("Upload API definition", "Go to the API definition step");
         upload.addActionListener(e -> goToDefinition.run());
         for (JComponent c : new JComponent[]{icon, h, t, upload}) { c.setAlignmentX(Component.CENTER_ALIGNMENT); col.add(c); col.add(Box.createVerticalStrut(10)); }
         empty.add(col, new GridBagConstraints());

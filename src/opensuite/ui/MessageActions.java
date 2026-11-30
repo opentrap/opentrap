@@ -87,8 +87,8 @@ public final class MessageActions {
         ProxyServer server = proxyServer(ctx);
         if (runningPort(server) < 0) {
             JOptionPane.showMessageDialog(parent,
-                    "Start a proxy listener first, then open the Open Suite browser; a response\n"
-                    + "can only be shown through the proxy so the real URL and page are preserved.",
+                    "Start a proxy listener, then open the Open Suite browser. A response\n"
+                    + "can only be displayed through the proxy, which preserves the original URL and page.",
                     "Open response in browser", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
@@ -168,7 +168,7 @@ public final class MessageActions {
         if (req == null) return;
         if (!"GET".equalsIgnoreCase(req.method())) {
             JOptionPane.showMessageDialog(parent,
-                    "Only GET requests can be opened in a browser; this one is " + req.method() + ".",
+                    "Only GET requests can be opened in a browser. This request uses " + req.method() + ".",
                     "request in browser", JOptionPane.INFORMATION_MESSAGE);
             return;
         }

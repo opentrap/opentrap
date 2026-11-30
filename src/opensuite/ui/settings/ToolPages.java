@@ -70,8 +70,8 @@ public final class ToolPages {
         JButton b = Ui.button("Clear all", "delete the browser data folder's contents");
         b.addActionListener(e -> {
             java.io.File dir = new java.io.File(s.get("browser.dataFolder", System.getProperty("user.home") + "/.opensuite/browser"));
-            if (!dir.isDirectory()) { JOptionPane.showMessageDialog(b, "There is no browser data folder yet.", "Clear all", JOptionPane.INFORMATION_MESSAGE); return; }
-            if (JOptionPane.showConfirmDialog(b, "Delete everything under " + dir + "?", "Clear all", JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE) != JOptionPane.OK_OPTION) return;
+            if (!dir.isDirectory()) { JOptionPane.showMessageDialog(b, "The browser data folder does not exist.", "Clear all", JOptionPane.INFORMATION_MESSAGE); return; }
+            if (JOptionPane.showConfirmDialog(b, "Delete all contents of " + dir + "?", "Clear all", JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE) != JOptionPane.OK_OPTION) return;
             try (var walk = java.nio.file.Files.walk(dir.toPath())) {
                 walk.sorted(java.util.Comparator.reverseOrder()).filter(pth -> !pth.equals(dir.toPath())).forEach(pth -> pth.toFile().delete());
             } catch (java.io.IOException ex) { JOptionPane.showMessageDialog(b, "Could not clear: " + ex.getMessage()); }

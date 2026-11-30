@@ -143,11 +143,11 @@ public final class FilterDialog extends JDialog {
             grid.add(section(extra.get(1), two(groupBoxes.get(extra.get(1)).values().toArray(new JComponent[0]))), c);
         }
 
-        JButton showAll = Ui.button("Show all", "show every item: clear every filter");
-        JButton hideAll = Ui.button("Hide all", "hide every content type");
-        JButton revert = Ui.button("Revert changes", "put the controls back as they were when this opened");
+        JButton showAll = Ui.button("Show all", "Show all items and clear all filters");
+        JButton hideAll = Ui.button("Hide all", "Hide all content types");
+        JButton revert = Ui.button("Revert changes", "Restore the settings in effect when the dialog opened");
         JButton apply = Ui.button("Apply");
-        JButton applyClose = Ui.primaryButton("Apply & close", "apply the filter and close");
+        JButton applyClose = Ui.primaryButton("Apply & close", "Apply the filter and close");
         JButton cancel = Ui.button("Cancel");
         showAll.addActionListener(e -> { load(cleared()); setGroups(null, true); });
         hideAll.addActionListener(e -> setAllMime(false));

@@ -75,19 +75,19 @@ public class DiscoverTool implements ToolModule {
         headline.setFont(new Font("Dialog", Font.BOLD, 36));
         headline.setForeground(Color.WHITE);
         JLabel blurb = new JLabel("<html><div style='width:560px'>A free, open-source web security testing suite: proxy, crawler, scanner, "
-                + "Intruder, Repeater and the rest, built on the OWASP ZAP engine and shaped by its community.</div></html>");
+                + "Intruder, Repeater and more, built on the OWASP ZAP engine and shaped by its community.</div></html>");
         blurb.setFont(new Font("Dialog", Font.PLAIN, 16));
         blurb.setForeground(new Color(0xE6, 0xE6, 0xEA));
         JLabel small = new JLabel("Free under the AGPL. No accounts, no licence keys.");
         small.setFont(Ui.PLAIN);
         small.setForeground(new Color(0xB0, 0xB4, 0xC0));
-        JButton start = Ui.primaryButton("Get started", "jump to the four-step guide below");
+        JButton start = Ui.primaryButton("Get started", "Go to the four-step guide below");
         start.addActionListener(e -> {
             Container p = root.getParent();
             while (p != null && !(p instanceof JScrollPane)) p = p.getParent();
             if (p instanceof JScrollPane sp) sp.getVerticalScrollBar().setValue(sp.getVerticalScrollBar().getMaximum());
         });
-        JButton learn = Ui.button("Learn more", "open the project page");
+        JButton learn = Ui.button("Learn more", "Open the project page");
         learn.setIcon(Glyphs.help(14, Theme.ICON));
         learn.addActionListener(e -> Unbuilt.openProject(root));
         for (JComponent c : new JComponent[]{headline, blurb, small, Ui.row(start, learn)}) {
@@ -107,10 +107,10 @@ public class DiscoverTool implements ToolModule {
         cards.setOpaque(false);
         cards.setBorder(Ui.pad(16, 24, 16, 24));
         cards.add(resource("Documentation", "README and guides", Glyphs.book(28, Theme.ICON), Unbuilt.PROJECT_URL + "#readme"));
-        cards.add(resource("Roadmap", "what is next", Glyphs.arrow(28, Theme.ICON, 0), Unbuilt.PROJECT_URL + "/blob/main/ROADMAP.md"));
-        cards.add(resource("Issues", "report a bug, ask for a feature", Glyphs.help(28, Theme.ICON), Unbuilt.PROJECT_URL + "/issues"));
+        cards.add(resource("Roadmap", "planned features", Glyphs.arrow(28, Theme.ICON, 0), Unbuilt.PROJECT_URL + "/blob/main/ROADMAP.md"));
+        cards.add(resource("Issues", "report a bug or request a feature", Glyphs.help(28, Theme.ICON), Unbuilt.PROJECT_URL + "/issues"));
         cards.add(resource("Releases", "download the latest build", Glyphs.export(28, Theme.ICON), Unbuilt.PROJECT_URL + "/releases"));
-        cards.add(resource("Contributing", "how to send a pull request", Glyphs.github(28, Theme.ICON), Unbuilt.PROJECT_URL + "/blob/main/CONTRIBUTING.md"));
+        cards.add(resource("Contributing", "how to submit a pull request", Glyphs.github(28, Theme.ICON), Unbuilt.PROJECT_URL + "/blob/main/CONTRIBUTING.md"));
         cards.setMaximumSize(new Dimension(Integer.MAX_VALUE, 110));
         root.add(cards);
 
@@ -123,10 +123,10 @@ public class DiscoverTool implements ToolModule {
         JPanel gallery = new JPanel(new GridLayout(1, 4, 16, 0));
         gallery.setOpaque(false);
         gallery.setBorder(Ui.pad(8, 24, 24, 24));
-        gallery.add(tile("Command palette", "Press Ctrl+K and type where you want to go: any tool, sub-tab or setting.", "proxy|\n> Go to Proxy\n> Go to Proxy > HTTP history\n> Go to Proxy > Intercept"));
-        gallery.add(tile("Scripts", "Filters, custom actions and scan checks are small Java scripts in one library.", "boolean matches(HttpRequestResponse r,\n        Utilities u) {\n  return r.hasResponse();\n}"));
+        gallery.add(tile("Command palette", "Press Ctrl+K and type a destination: any tool, sub-tab or setting.", "proxy|\n> Go to Proxy\n> Go to Proxy > HTTP history\n> Go to Proxy > Intercept"));
+        gallery.add(tile("Scripts", "Filters, custom actions and scan checks are short Java scripts stored in a single library.", "boolean matches(HttpRequestResponse r,\n        Utilities u) {\n  return r.hasResponse();\n}"));
         gallery.add(tile("Intruder", "Payload positions, four attack types, resource pools and grep rules.", "POST /login HTTP/1.1\nHost: §target§\n\nuser=§admin§&pass=§x§"));
-        gallery.add(tile("Inspector", "Every message editor carries an inspector of attributes, parameters and headers.", "Request attributes      2\nRequest query params    3\nRequest headers        19"));
+        gallery.add(tile("Inspector", "Every message editor includes an inspector for attributes, parameters and headers.", "Request attributes      2\nRequest query params    3\nRequest headers        19"));
         gallery.setMaximumSize(new Dimension(Integer.MAX_VALUE, 240));
         root.add(gallery);
 
@@ -190,7 +190,7 @@ public class DiscoverTool implements ToolModule {
         JLabel h = Ui.heading("Getting started");
         h.setAlignmentX(Component.LEFT_ALIGNMENT);
         JComponent intro = Ui.note("Open Suite is a free, open-source web security "
-                + "testing suite. The usual workflow runs through these four steps.");
+                + "testing suite. A typical workflow follows these four steps.");
         intro.setAlignmentX(Component.LEFT_ALIGNMENT);
         intro.setMaximumSize(new Dimension(900, intro.getPreferredSize().height));
         head.add(h);
@@ -202,7 +202,7 @@ public class DiscoverTool implements ToolModule {
         cards.setOpaque(false);
         cards.add(card("1. Set the target scope",
                 "Choose which hosts and URLs are in scope on the Target > Scope tab, "
-              + "so the tools only touch what you intend to test."));
+              + "so that the tools act only on the targets you intend to test."));
         cards.add(card("2. Map the website",
                 "Browse the target through the proxy, or run a crawl, to build the "
               + "site map on the Target tab and discover content and features."));
@@ -211,7 +211,7 @@ public class DiscoverTool implements ToolModule {
               + "endpoints and technologies worth testing."));
         cards.add(card("4. Test for vulnerabilities",
                 "Run a scan from the Dashboard, and use Intruder, Repeater and the "
-              + "other tools to probe findings by hand."));
+              + "other tools to investigate findings manually."));
         JPanel cardsWrap = new JPanel(new BorderLayout());
         cardsWrap.setOpaque(false);
         cardsWrap.add(cards, BorderLayout.NORTH);
@@ -242,14 +242,14 @@ public class DiscoverTool implements ToolModule {
         head.setOpaque(false);
         JLabel h = Ui.heading("Roadmap");
         h.setAlignmentX(Component.LEFT_ALIGNMENT);
-        JComponent intro = Ui.note("Open Suite is built in the open. The features below are laid out "
-                + "in the interface but not finished behind it yet, each with a reference code. "
-                + "Pick one and open a pull request on the main project to build it - "
+        JComponent intro = Ui.note("Open Suite is developed in the open. The features below are present "
+                + "in the interface but not yet implemented, each with a reference code. "
+                + "To implement one, open a pull request on the main project: "
                 + "accepted work is merged with full credit. To discuss a feature or "
-                + "ask for it to be prioritised, open an issue on the project.");
+                + "request that it be prioritised, open an issue on the project.");
         intro.setAlignmentX(Component.LEFT_ALIGNMENT);
         intro.setMaximumSize(new Dimension(900, intro.getPreferredSize().height));
-        JButton gh = Ui.primaryButton("Open project on GitHub", "open the Open Suite project page");
+        JButton gh = Ui.primaryButton("Open project on GitHub", "Open the Open Suite project page");
         gh.addActionListener(e -> Unbuilt.openProject(root));
         JPanel ghRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         ghRow.setOpaque(false);
@@ -269,7 +269,7 @@ public class DiscoverTool implements ToolModule {
             String area = u.location().contains(" > ") ? u.group() : "Suite";
             model.addRow(new Object[]{area, u.feature(), u.code()});
         }
-        if (Unbuilt.all().isEmpty()) model.addRow(new Object[]{"", "Everything on the roadmap is built. Open an issue to propose what comes next.", ""});
+        if (Unbuilt.all().isEmpty()) model.addRow(new Object[]{"", "All roadmap features are implemented. Open an issue to propose new ones.", ""});
         JTable table = new JTable(model);
         Ui.styleTable(table);
         Ui.distributeWidths(table, 140, 300, 220);

@@ -131,7 +131,7 @@ public class ProxyTool implements ToolModule {
                 // rather than killing the whole suite at startup.
                 ctx.alert("proxy", "failed to initialise proxy: " + e.getMessage());
                 final String why = "The proxy could not start: " + e.getMessage()
-                        + ". Fix the cause and restart Open Suite.";
+                        + ". Resolve the problem and restart Open Suite.";
                 // Its settings page says so too, in place of an empty page.
                 SettingsDialog.register("Proxy", () -> {
                     JPanel p = new JPanel(new BorderLayout());
@@ -156,8 +156,8 @@ public class ProxyTool implements ToolModule {
             new Tab("Match and replace", new MatchReplacePanel(server)),
             new Tab("Proxy settings", SettingsDialog.launcher(ctx, "Proxy", "Proxy settings",
                     "Listeners, interception, response modification and the upstream proxy "
-                    + "are set under Settings > Proxy. The testing browser has its own "
-                    + "Settings > Browser pane."))
+                    + "are configured under Settings > Proxy. The testing browser is configured under "
+                    + "Settings > Browser."))
         };
     }
 
@@ -353,15 +353,15 @@ public class ProxyTool implements ToolModule {
             toggle.setIconTextGap(usual ? 10 : 8);
             // At the usual 13px the switch and its words stand 5px left of centre.
             if (usual) toggle.setBorder(Ui.pad(3, 16, 3, 26));
-            toggle.setToolTipText("toggle message interception");
+            toggle.setToolTipText("Toggle message interception");
             toggle.setPreferredSize(new Dimension(BUTTON_WIDTH, BUTTON_HEIGHT));
-            forward = Ui.button("Forward", "forward the displayed message");
+            forward = Ui.button("Forward", "Forward the displayed message");
             forward.setFont(Ui.BOLD);
             forward.setIcon(opensuite.ui.Glyphs.arrow(14, Theme.ICON, 0));
             forward.setIconTextGap(usual ? 12 : 8);
-            drop = Ui.button("Drop", "drop the displayed message");
+            drop = Ui.button("Drop", "Drop the displayed message");
             drop.setFont(Ui.BOLD);
-            action = Ui.button("Action", "perform additional actions");
+            action = Ui.button("Action", "Perform additional actions");
             forward.setEnabled(false); drop.setEnabled(false); action.setEnabled(false);
             status.setForeground(Theme.MUTED);
             JButton forwardMenu = opensuite.ui.Glyphs.button(usual ? opensuite.ui.Glyphs.fold(Theme.MUTED, false, 1.1f) : opensuite.ui.Glyphs.chevron(14, Theme.MUTED, 1, 1.2f), "Forward options", null);
@@ -395,7 +395,7 @@ public class ProxyTool implements ToolModule {
             left.add(Box.createHorizontalStrut(10));
             left.add(status);
             JButton openBrowser = Ui.button("Open browser",
-                    "launch a browser routed through the proxy, with the CA already trusted");
+                    "Launch a browser routed through the proxy, with the CA already trusted");
             openBrowser.setFont(Ui.BOLD);
             openBrowser.setIcon(globeIcon());
             openBrowser.setIconTextGap(8);
@@ -403,8 +403,8 @@ public class ProxyTool implements ToolModule {
             openBrowser.setPreferredSize(new Dimension(Ui.column(134, openBrowser.getFont(), "Open browser"), BUTTON_HEIGHT));
             openBrowser.addActionListener(ev -> launchBrowser.run());
             JButton help = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.help(20, Theme.TEXT), "About interception", () -> JOptionPane.showMessageDialog(this,
-                    "With interception on, each request and response from the browser is held here until you forward or drop it.\n"
-                  + "The rules under Settings > Tools > Proxy decide which messages are held.", "Intercept", JOptionPane.INFORMATION_MESSAGE));
+                    "When interception is on, each request and response from the browser is held here until it is forwarded or dropped.\n"
+                  + "The rules under Settings > Tools > Proxy determine which messages are held.", "Intercept", JOptionPane.INFORMATION_MESSAGE));
             help.setPreferredSize(new Dimension(20, BUTTON_HEIGHT));
             JButton more = opensuite.ui.Glyphs.menuButton("More", () -> {
                 JPopupMenu m = current == null ? new JPopupMenu() : editor.buildMenu();
@@ -432,7 +432,7 @@ public class ProxyTool implements ToolModule {
             // Idle cards, one for each state of the switch.
             for (boolean on : new boolean[] { false, true }) {
                 JButton idleBrowser = Ui.primaryButton("Open browser",
-                        "launch a browser routed through the proxy, with the CA already trusted");
+                        "Launch a browser routed through the proxy, with the CA already trusted");
                 idleBrowser.addActionListener(ev -> launchBrowser.run());
                 body.add(opensuite.ui.EmptyState.of(trafficLights(), 34, on ? "Intercept is on" : "Intercept is off",
                         on ? "Waiting for a message. Requests and responses passing through the proxy "
@@ -614,12 +614,12 @@ public class ProxyTool implements ToolModule {
             filterButton.setText("Filter settings: " + filter.summary());
             filterButton.addActionListener(e -> openFilter());
             JTextField urlSearch = Ui.searchField(22);
-            urlSearch.setToolTipText("quick search of the URL only");
+            urlSearch.setToolTipText("Quick search of the URL only");
             urlSearch.getDocument().addDocumentListener(new SimpleDoc(() -> {
                 filter.urlSearch = urlSearch.getText(); applyFilter();
             }));
             JCheckBox filterOn = Ui.switchBox("Filter on", true);
-            filterOn.setToolTipText("apply the filter settings to the history");
+            filterOn.setToolTipText("Apply the filter settings to the history");
             final HistoryFilter saved = filter;
             filterOn.addActionListener(e -> {
                 if (filterOn.isSelected()) { model.setFilter(saved::test); }
@@ -627,7 +627,7 @@ public class ProxyTool implements ToolModule {
                 filterButton.setText("Filter settings: " + (filterOn.isSelected() ? filter.summary() : "Showing all items"));
             });
             JButton help = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.help(), "About the history", () -> JOptionPane.showMessageDialog(this,
-                    "Every request that passed through the proxy, newest at the top.\nClick the filter bar to choose what is shown.",
+                    "All requests that have passed through the proxy, newest first.\nClick the filter bar to configure which items are shown.",
                     "HTTP history", JOptionPane.INFORMATION_MESSAGE));
             JButton kebab = opensuite.ui.Glyphs.menuButton("Table layout and custom columns", () -> opensuite.ui.TableLayoutMenu.build(table));
             if (Ui.fontGrowth() > 0) {
@@ -741,8 +741,8 @@ public class ProxyTool implements ToolModule {
                     option(s, "httpsToHttp", false, "Convert HTTPS links to HTTP", v -> server.httpsLinksToHttp = v),
                     option(s, "removeSecure", false, "Remove secure flag from cookies", v -> server.removeSecureFlag = v),
                     stripSec,
-                    Sections.text("Stripping security headers lets an injected payload actually run in the browser, so you can build and show a working "
-                            + "proof of concept. It affects only what the browser receives; the scanner always audits the server's original response."));
+                    Sections.text("Stripping security headers allows an injected payload to execute in the browser, so that you can build and demonstrate a working "
+                            + "proof of concept. Only the response delivered to the browser is affected; the scanner always audits the server's original response."));
 
             page.block("HTTP match and replace rules", SettingsPage.Kind.PROJECT,
                     "Use these settings to automatically replace parts of HTTP requests and responses passing through the Proxy.",

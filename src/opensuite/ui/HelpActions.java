@@ -61,13 +61,13 @@ public final class HelpActions {
     /** The checks behind "Health check for Open Suite's browser": is there a browser, a driver, a listener and a CA to serve. */
     public static List<Check> browserHealth(String binary, String driver, boolean listenerRunning, boolean caReady) {
         List<Check> out = new ArrayList<>();
-        out.add(new Check("Browser found", binary != null, binary != null ? binary : "No browser yet. Open browser downloads Open Suite's own the first time it is used."));
+        out.add(new Check("Browser found", binary != null, binary != null ? binary : "Browser not installed. Open browser downloads the Open Suite browser on first use."));
         boolean runnable = binary != null && Files.isExecutable(Path.of(binary));
         out.add(new Check("Browser can be started", runnable, runnable ? "The file is executable." : "The browser file is missing or not executable."));
-        out.add(new Check("Browser driver found", driver != null, driver != null ? driver : "No driver: the browser still opens, without automation."));
-        out.add(new Check("Proxy listener running", listenerRunning, listenerRunning ? "The browser has a listener to send traffic to."
+        out.add(new Check("Browser driver found", driver != null, driver != null ? driver : "Driver not found. The browser still opens, without automation."));
+        out.add(new Check("Proxy listener running", listenerRunning, listenerRunning ? "A proxy listener is available to receive browser traffic."
                 : "No listener is running. Start one in Settings > Tools > Proxy."));
-        out.add(new Check("CA certificate ready", caReady, caReady ? "HTTPS sites can be intercepted." : "The CA certificate could not be read."));
+        out.add(new Check("CA certificate ready", caReady, caReady ? "HTTPS traffic can be intercepted." : "The CA certificate could not be read."));
         return out;
     }
 
@@ -103,21 +103,21 @@ public final class HelpActions {
     public static void cleanFromComputer(Component parent, SuiteContext ctx) {
         Path home = Path.of(System.getProperty("user.home", "."), ".opensuite");
         String typed = JOptionPane.showInputDialog(parent,
-                "This removes Open Suite's own data from this computer and closes it:\n\n"
-              + "  - every user setting\n"
-              + "  - the CA certificate and its key (browsers that trust it will need the new one)\n"
+                "This removes Open Suite's data from this computer and closes the application:\n\n"
+              + "  - all user settings\n"
+              + "  - the CA certificate and its key (browsers that trust it will require the new certificate)\n"
               + "  - the configuration library and saved items in " + home + "\n\n"
-              + "Project files you saved elsewhere are not touched. This cannot be undone.\n\n"
-              + "Type CLEAN to go ahead.", "Clean Open Suite from computer", JOptionPane.WARNING_MESSAGE);
+              + "Project files saved elsewhere are not affected. This cannot be undone.\n\n"
+              + "Type CLEAN to confirm.", "Clean Open Suite from computer", JOptionPane.WARNING_MESSAGE);
         if (typed == null || !typed.trim().equals("CLEAN")) return;
         try {
             deleteTree(home);
             for (String k : ctx.settings().snapshot().keySet()) ctx.settings().remove(k);
         } catch (Exception e) {
-            JOptionPane.showMessageDialog(parent, "Could not remove everything: " + e.getMessage(), "Clean Open Suite from computer", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(parent, "Could not remove all data: " + e.getMessage(), "Clean Open Suite from computer", JOptionPane.ERROR_MESSAGE);
             return;
         }
-        JOptionPane.showMessageDialog(parent, "Open Suite's data has been removed. It will now close.", "Clean Open Suite from computer", JOptionPane.INFORMATION_MESSAGE);
+        JOptionPane.showMessageDialog(parent, "Open Suite's data has been removed. The application will now close.", "Clean Open Suite from computer", JOptionPane.INFORMATION_MESSAGE);
         System.exit(0);
     }
 }

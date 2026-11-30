@@ -25,17 +25,17 @@ public class ClickjackWindow extends JFrame {
     private final JTextArea output = new JTextArea();
 
     public ClickjackWindow(SuiteContext ctx, HttpService svc, HttpMessage req) {
-        super("clickjacking proof of concept");
+        super("Clickjacking proof of concept");
         this.ctx = ctx;
         String url = svc == null ? "" : svc.url() + (req == null || req.path() == null || req.path().isEmpty() ? "/" : req.path());
         urlField.setText(url);
         output.setFont(Ui.MONO);
         output.setEditable(false);
 
-        JButton gen = Ui.primaryButton("generate", "build the clickjacking proof of concept");
+        JButton gen = Ui.primaryButton("generate", "Build the clickjacking proof of concept");
         JButton save = Ui.button("save...");
         JButton copy = Ui.button("copy");
-        JButton open = Ui.button("open in browser", "write to a temp file and open it");
+        JButton open = Ui.button("open in browser", "Write to a temporary file and open it");
         gen.addActionListener(e -> generate());
         save.addActionListener(e -> save());
         copy.addActionListener(e -> copy());
@@ -108,7 +108,7 @@ public class ClickjackWindow extends JFrame {
                 ctx.alert("clickjacking PoC", "saved to " + f.getAbsolutePath() + " (open it manually)");
             }
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "could not open: " + ex.getMessage());
+            JOptionPane.showMessageDialog(this, "Could not open: " + ex.getMessage());
         }
     }
 }

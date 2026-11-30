@@ -29,7 +29,7 @@ class TlsPassThroughPanel extends JPanel {
         JButton add = Ui.button("Add");
         JButton edit = Ui.button("Edit");
         JButton remove = Ui.button("Remove");
-        JButton paste = Ui.button("Paste", "add one entry per line from the clipboard");
+        JButton paste = Ui.button("Paste", "Add one entry per line from the clipboard");
         add.addActionListener(e -> prompt(-1));
         edit.addActionListener(e -> prompt(table.getSelectedRow()));
         remove.addActionListener(e -> {
@@ -80,7 +80,7 @@ class TlsPassThroughPanel extends JPanel {
         if (row >= cur.size()) return;
         String v = (String) JOptionPane.showInputDialog(this,
                 "Host, with an optional port (for example *.example.com or api.example.com:8443):",
-                row < 0 ? "add TLS pass-through target" : "edit TLS pass-through target",
+                row < 0 ? "Add TLS pass-through target" : "Edit TLS pass-through target",
                 JOptionPane.PLAIN_MESSAGE, null, null, row < 0 ? "" : cur.get(row));
         if (v == null) return;
         v = TlsPassThrough.normalise(v);

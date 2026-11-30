@@ -313,18 +313,18 @@ public final class EmbeddedBrowser {
         if (exitCode == 0) return null;
         String text = said == null ? "" : said;
         if (refusesSandbox(text)) {
-            return "Open Suite's browser could not start because this system does not let it use its sandbox.\n"
-                    + "Some Linux systems restrict the feature the sandbox relies on.\n\n"
-                    + "To run the browser here, turn on \"Allow Open Suite's browser to run without a sandbox\"\n"
-                    + "at Settings > Tools > Browser, or allow unprivileged user namespaces for it on this system.\n\n"
-                    + "Without the sandbox, browsing hostile websites puts this computer at greater risk.";
+            return "Open Suite's browser could not start because the system does not permit its sandbox.\n"
+                    + "Some Linux systems restrict the feature that the sandbox requires.\n\n"
+                    + "To run the browser, enable \"Allow Open Suite's browser to run without a sandbox\"\n"
+                    + "under Settings > Tools > Browser, or allow unprivileged user namespaces for it on this system.\n\n"
+                    + "Without the sandbox, browsing hostile websites exposes the local host to greater risk.";
         }
         String first = "";
         for (String line : text.split("\n")) {
             String t = line.strip();
             if (!t.isEmpty() && !t.startsWith("#")) { first = t.length() > 300 ? t.substring(0, 300) : t; break; }
         }
-        return "Open Suite's browser stopped as it started (exit code " + exitCode + ")."
+        return "Open Suite's browser exited during startup (exit code " + exitCode + ")."
                 + (first.isEmpty() ? "" : "\n\n" + first);
     }
 

@@ -40,8 +40,8 @@ class CustomIteratorGenerator extends AbstractGenerator {
         JScrollPane sp = Ui.scroll(list);
         sp.setPreferredSize(new Dimension(320, 120));
         panel = Ui.vbox(
-                Ui.note("Each position holds a list of items, one per line. A payload is one "
-                        + "item from every position that has any, each followed by that "
+                Ui.note("Each position holds a list of items, one per line. Each payload combines one "
+                        + "item from every non-empty position, each followed by that "
                         + "position's separator."),
                 Ui.form("position:", Ui.natural(position),
                         "items for this position:", sp,

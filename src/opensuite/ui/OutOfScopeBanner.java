@@ -25,7 +25,7 @@ public final class OutOfScopeBanner extends JPanel {
         JLabel text = Ui.label("Logging of out-of-scope Proxy traffic is disabled");
         text.setIcon(ToolIcons.info());
         text.setIconTextGap(8);
-        JButton reenable = Ui.button("Re-enable", "record out-of-scope traffic again");
+        JButton reenable = Ui.button("Re-enable", "Resume logging of out-of-scope traffic");
         reenable.addActionListener(e -> ctx.settings().setBool(ProjectOptions.LOG_OUT_OF_SCOPE, true));
         JPanel middle = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 0));
         middle.setOpaque(false);

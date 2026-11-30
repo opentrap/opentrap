@@ -86,9 +86,9 @@ public class AnalysisWindow extends JFrame {
                 "Number of unique parameter names:", Ui.bold(String.valueOf(a.parameters().size())));
         JPanel p = Ui.vbox(
                 Ui.heading("Summary"),
-                Ui.note("A dynamic URL takes parameters; a static URL does not. The number of "
-                        + "parameters is a rough measure of how much effort a thorough test of "
-                        + "this part of the application needs."),
+                Ui.note("Dynamic URLs take parameters; static URLs do not. The number of "
+                        + "parameters is an approximate indicator of the effort required to test "
+                        + "this part of the application thoroughly."),
                 form);
         JPanel wrap = new JPanel(new BorderLayout());
         wrap.setBorder(Ui.pad(12, 12, 12, 12));

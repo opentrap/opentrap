@@ -48,7 +48,7 @@ public final class StateIO {
         File f = withExtension(fc.getSelectedFile());
         if (f.exists()) {
             int r = JOptionPane.showConfirmDialog(parent,
-                    "This file already exists. Are you sure?", "confirm", JOptionPane.YES_NO_OPTION);
+                    "This file already exists. Overwrite it?", "confirm", JOptionPane.YES_NO_OPTION);
             if (r != JOptionPane.YES_OPTION) return;
         }
         try {
@@ -343,7 +343,7 @@ public final class StateIO {
                 // One record holding something a project file has no business holding:
                 // nothing of it was created, so it is left out and the rest still opens.
                 refused[0]++;
-                Debug.error("left out a project record at " + offset + " that holds a class not allowed in project files", ice);
+                Debug.error("skipped a project record at " + offset + " that contains a class not allowed in project files", ice);
             } catch (Exception ex) {
                 Debug.error("skipping a corrupt project record at " + offset, ex);
             }
@@ -360,8 +360,8 @@ public final class StateIO {
             }
         }
         if (refused[0] > 0) {
-            ctx.alert("suite", refused[0] + (refused[0] == 1 ? " record" : " records") + " in this project file held data "
-                    + "that is not allowed in project files and " + (refused[0] == 1 ? "was" : "were") + " left out.");
+            ctx.alert("suite", refused[0] + (refused[0] == 1 ? " record" : " records") + " in this project file contained data "
+                    + "that is not allowed in project files and " + (refused[0] == 1 ? "was" : "were") + " excluded.");
         }
         List<LogEntry> entries = new ArrayList<>(byNumber.values());
         ctx.store().useStore(store);   // keep recording into this same file
@@ -484,7 +484,7 @@ public final class StateIO {
         } else {
             ctx.settings().restore(harmless(settings));
             ctx.alert("suite", "This project file was saved by another installation and is not trusted: its history, scope and "
-                    + "issues were opened, its settings and session handling rules were not (Settings > Suite > Startup behavior).");
+                    + "issues were loaded; its settings and session handling rules were not applied (Settings > Suite > Startup behavior).");
         }
         installId(ctx.settings());
     }

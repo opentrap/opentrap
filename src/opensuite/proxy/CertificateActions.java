@@ -53,7 +53,7 @@ final class CertificateActions {
                         "Import CA store", JOptionPane.INFORMATION_MESSAGE);
             }
         } catch (Exception e) {
-            JOptionPane.showMessageDialog(parent, "Could not complete that: " + e.getMessage(),
+            JOptionPane.showMessageDialog(parent, "Could not complete the operation: " + e.getMessage(),
                     "CA certificate", JOptionPane.WARNING_MESSAGE);
         }
     }
@@ -67,7 +67,7 @@ final class CertificateActions {
         int ok = JOptionPane.showConfirmDialog(parent,
                 "Generate a new CA certificate?\n\n"
                 + "Every browser and tool that trusts the current certificate will stop trusting "
-                + "this proxy until it is given the new one.",
+                + "this proxy until the new certificate is installed.",
                 "Regenerate CA certificate", JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
         if (ok != JOptionPane.OK_OPTION) return;
         try {
@@ -75,7 +75,7 @@ final class CertificateActions {
             ctx.alert("proxy", "deleted the CA store; a new authority is generated at the next start");
             JOptionPane.showMessageDialog(parent,
                     "The CA store has been removed. A new certificate is generated when Open Suite "
-                    + "next starts; trust it in your browser then.",
+                    + "next starts and must then be trusted in your browser.",
                     "Regenerate CA certificate", JOptionPane.INFORMATION_MESSAGE);
         } catch (Exception e) {
             JOptionPane.showMessageDialog(parent, "Could not remove the CA store: " + e.getMessage(),

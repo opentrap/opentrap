@@ -86,7 +86,7 @@ public final class EdtWatchdog {
                  .forEach(e -> sb.append(String.format("  %5d samples, worst %5dms  %s%n",
                          e.getValue()[0], e.getValue()[1], e.getKey())));
         }
-        return sb.length() == 0 ? "  (the interface never stopped answering)" : sb.toString();
+        return sb.length() == 0 ? "  (no interface stalls recorded)" : sb.toString();
     }
 
     private static String firstOwnFrame(Thread edt) {

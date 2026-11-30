@@ -148,7 +148,7 @@ public class HistoryContextMenu {
             addK(eng, label, null, () -> ctx.sendTo(t, first.service(), first.request() == null ? null : first.request().copy(),
                     first.response() == null ? null : first.response().copy(), null));
         }
-        addK(eng, "Schedule task", null, () -> JOptionPane.showMessageDialog(table, "Scheduled tasks are set under Settings > Tasks > Schedule tasks.", "Schedule task", JOptionPane.INFORMATION_MESSAGE));
+        addK(eng, "Schedule task", null, () -> JOptionPane.showMessageDialog(table, "Scheduled tasks are configured under Settings > Tasks > Schedule tasks.", "Schedule task", JOptionPane.INFORMATION_MESSAGE));
         menu.add(eng);
         JMenu record = sub("Record an issue");
         addK(record, "Create a new issue", null, () -> newIssue(first));
@@ -183,7 +183,7 @@ public class HistoryContextMenu {
         }
         if (model != null) {
             addK(menu, "Clear history", null, () -> {
-                if (JOptionPane.showConfirmDialog(table, "Clear the whole history?", "Clear history", JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.OK_OPTION) model.clear();
+                if (JOptionPane.showConfirmDialog(table, "Clear the entire history?", "Clear history", JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.OK_OPTION) model.clear();
             });
         }
 
@@ -234,7 +234,7 @@ public class HistoryContextMenu {
 
     private void addToIssue(LogEntry e) {
         List<Issue> issues = ctx.issues();
-        if (issues.isEmpty()) { JOptionPane.showMessageDialog(table, "There are no issues yet. Create a new one instead.", "Add to existing issue", JOptionPane.INFORMATION_MESSAGE); return; }
+        if (issues.isEmpty()) { JOptionPane.showMessageDialog(table, "No issues exist. Create a new issue instead.", "Add to existing issue", JOptionPane.INFORMATION_MESSAGE); return; }
         Object pick = JOptionPane.showInputDialog(table, "Issue:", "Add to existing issue", JOptionPane.PLAIN_MESSAGE, null,
                 issues.stream().map(Issue::title).toArray(), issues.get(0).title());
         if (pick != null) ctx.alert("proxy", "Added " + e.url() + " as evidence to \"" + pick + "\"");
@@ -242,7 +242,7 @@ public class HistoryContextMenu {
 
     private void openInBrowser(LogEntry e) {
         try { java.awt.Desktop.getDesktop().browse(java.net.URI.create(e.url())); }
-        catch (Exception ex) { clip(e.url()); JOptionPane.showMessageDialog(table, "Could not open a browser; the URL is on the clipboard.", "Open in browser", JOptionPane.INFORMATION_MESSAGE); }
+        catch (Exception ex) { clip(e.url()); JOptionPane.showMessageDialog(table, "Could not open a browser. The URL has been copied to the clipboard.", "Open in browser", JOptionPane.INFORMATION_MESSAGE); }
     }
 
     private void newHistoryWindow() {

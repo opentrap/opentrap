@@ -49,20 +49,20 @@ public final class EngineLogin {
                                String username, String password) {
         // Said at once: without a browser the engine would only wait until it gave up.
         if (opensuite.proxy.EmbeddedBrowser.findBinary() == null || opensuite.proxy.EmbeddedBrowser.findDriver() == null)
-            return Result.failed("no browser is installed for the scan to log in with. Open the browser once from the toolbar "
-                    + "to have it fetched, or use the browser's session instead");
+            return Result.failed("no browser is installed for the scan login. Open the browser once from the toolbar "
+                    + "to download it, or use the browser's session instead");
         boolean noSandbox = settings != null && settings.getBool(opensuite.proxy.BrowserFlags.NO_SANDBOX, false);
         if (!noSandbox && !opensuite.proxy.EmbeddedBrowser.sandboxWorks())
-            return Result.failed("this system does not let the browser use its sandbox, so it cannot open the login page. "
-                    + "Turn on \"Allow Open Suite's browser to run without a sandbox\" at Settings > Tools > Browser, "
+            return Result.failed("the browser sandbox is not available on this system, so the login page cannot be opened. "
+                    + "Enable \"Allow Open Suite's browser to run without a sandbox\" under Settings > Tools > Browser, "
                     + "or use the browser's session instead");
         Set<String> all = new LinkedHashSet<>(sites);
         HttpService page = loginUrl == null ? null : HttpService.parse(loginUrl);
-        if (page == null) return Result.failed("\"" + loginUrl + "\" is not an address a browser can open");
+        if (page == null) return Result.failed("\"" + loginUrl + "\" is not a URL that a browser can open");
         all.add(page.url());
         List<Seen> seen = new ArrayList<>();
         try {
-            if (!api.canBrowserLogin()) return Result.failed("this scan engine has no way to log in with a browser");
+            if (!api.canBrowserLogin()) return Result.failed("this scan engine does not support browser-based login");
             api.setBrowserSandboxOff(noSandbox);
             try { api.removeContext(CONTEXT); } catch (Exception ignore) { /* none yet */ }
             String ctx = api.newContext(CONTEXT);
@@ -98,7 +98,7 @@ public final class EngineLogin {
 
     /** Work out from what the browser did whether the login was accepted, and what the session is. */
     static Result judge(List<Seen> seen, String username) {
-        if (seen.isEmpty()) return Result.failed("the browser opened the login page but nothing was sent");
+        if (seen.isEmpty()) return Result.failed("the browser opened the login page but no request was sent");
         // Only what came after the password was sent belongs to the session.
         int sent = -1;
         for (int i = 0; i < seen.size(); i++) {
@@ -112,8 +112,8 @@ public final class EngineLogin {
         for (Seen s : after) if (s.status() == 200 && s.body() != null && s.body().contains("<")) last = s.body();
         boolean formBack = LoginFlow.asksForPassword(last);
         if (headers.isEmpty())
-            return Result.failed(formBack ? "the login form came back, so the username or password was not accepted"
-                    : "the login left no cookie and no token to stay logged in with");
+            return Result.failed(formBack ? "the login form was displayed again, so the username or password was not accepted"
+                    : "the login produced no session cookie or token");
         List<ScanAuth.Check> checks = new ArrayList<>();
         List<ScanAuth.Check> candidates = ScanAuth.candidatesFrom(after, 6);
         // A page that names the user is the best proof there is.
@@ -122,9 +122,9 @@ public final class EngineLogin {
         for (ScanAuth.Check c : candidates)
             if (ScanAuth.distinguishes(c, headers).startsWith("Good")) checks.add(c);
         if (checks.isEmpty() && formBack)
-            return Result.failed("the login form came back, so the username or password was not accepted");
+            return Result.failed("the login form was displayed again, so the username or password was not accepted");
         return new Result(true, !checks.isEmpty(), headers, checks,
-                checks.isEmpty() ? "logged in, but no page was found that shows it" : "logged in");
+                checks.isEmpty() ? "logged in, but no page was found that confirms the login" : "logged in");
     }
 
     private static boolean names(ScanAuth.Check c, List<Seen> seen, String username) {

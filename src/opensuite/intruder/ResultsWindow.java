@@ -129,7 +129,7 @@ public class ResultsWindow extends JFrame {
         table.setAutoCreateRowSorter(true);
         // Newest first, so the latest result is on the top row while an attack runs.
         table.getRowSorter().setSortKeys(List.of(new javax.swing.RowSorter.SortKey(0, javax.swing.SortOrder.DESCENDING)));
-        table.getTableHeader().setToolTipText("Click a column to sort by it");
+        table.getTableHeader().setToolTipText("Click a column header to sort by that column");
         table.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) showSelected();
         });
@@ -166,7 +166,7 @@ public class ResultsWindow extends JFrame {
         // applies it, then what is shown, with the table's menu.
         captureButton.addActionListener(e -> askFilter(true));
         viewButton.addActionListener(e -> askFilter(false));
-        applyCapture.setToolTipText("Keep only the results the capture filter describes");
+        applyCapture.setToolTipText("Store only results that match the capture filter");
         applyCapture.setBorder(Ui.pad(0, 2, 0, 0));
         applyCapture.setPreferredSize(new Dimension(applyCapture.getPreferredSize().width, Ui.tall(22)));
         JPanel captureBar = Ui.filterBar(captureButton, applyCapture);
@@ -632,7 +632,7 @@ public class ResultsWindow extends JFrame {
 
     private void exportCsv() {
         JFileChooser fc = new JFileChooser();
-        fc.setDialogTitle("export results to CSV");
+        fc.setDialogTitle("Export results to CSV");
         if (fc.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
         try (java.io.PrintWriter w = new java.io.PrintWriter(fc.getSelectedFile(), java.nio.charset.StandardCharsets.UTF_8)) {
             int cols = model.getColumnCount();
@@ -685,7 +685,7 @@ public class ResultsWindow extends JFrame {
     /** Ask for a saved attack file and show it in a results window of its own. */
     public static void openSaved(SuiteContext ctx, Component parent) {
         JFileChooser fc = new JFileChooser();
-        fc.setDialogTitle("open saved attack");
+        fc.setDialogTitle("Open saved attack");
         // Attacks kept with the project are in the folder beside its file.
         if (ctx != null && ctx.projectFile() != null && attackFolder(ctx.projectFile()).isDirectory()) {
             fc.setCurrentDirectory(attackFolder(ctx.projectFile()));
@@ -725,7 +725,7 @@ public class ResultsWindow extends JFrame {
             String how = s == null ? "ask" : s.get(IntruderSettingsPanel.CLOSE_RUNNING, "ask");
             if ("ask".equals(how)) {
                 opensuite.ui.NoticeDialog.Answer a = opensuite.ui.NoticeDialog.ask(this, opensuite.ui.NoticeDialog.Kind.INFO,
-                        "Close attack?", "This attack is still running. In the background it carries on, and stays listed under "
+                        "Close attack?", "This attack is still running. If continued in the background, it remains listed under "
                                 + "Intruder > Attack results.", null, null, "Remember my choice", 1,
                         "Continue in background", "Discard");
                 how = a.button() == 0 ? "background" : a.button() == 1 ? "delete" : "cancel";

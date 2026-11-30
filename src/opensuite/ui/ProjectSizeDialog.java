@@ -92,14 +92,14 @@ public final class ProjectSizeDialog {
         sp.setPreferredSize(new Dimension(560, Math.min(260, 40 + rows.size() * 22)));
 
         java.io.File f = ctx.projectFile();
-        String fileLine = f == null ? "This session is not saved as a project yet."
+        String fileLine = f == null ? "This session has not been saved as a project."
                 : "Project file: " + f.getName() + ", " + human(f.length()) + " on disk.";
         boolean keep = ProjectOptions.keepAuditBodies(ctx.settings());
         JTextArea note = Ui.note("In memory, uncompressed: " + human(total) + ". " + fileLine
                 + " The file is compressed and "
-                + (keep ? "keeps every audit response body, as the project settings ask."
-                        : "leaves audit response bodies out; the findings keep their own full copies.")
-                + " Save a copy with in-scope items only, or fewer tools, to shrink it further.");
+                + (keep ? "includes every audit response body, as configured in the project settings."
+                        : "excludes audit response bodies; findings retain their own full copies.")
+                + " To reduce the size further, save a copy with in-scope items only or with fewer tools.");
         Ui.sizeNote(note, 560);
 
         JPanel body = new JPanel(new BorderLayout(0, 10));
