@@ -239,9 +239,22 @@ public final class ApiDefinitionPanel extends JPanel {
             form.setOpaque(false);
             GridBagConstraints c = new GridBagConstraints();
             c.insets = new Insets(4, 4, 4, 4); c.anchor = GridBagConstraints.LINE_START;
-            c.gridx = 0; c.gridy = 0; form.add(Ui.label("Auth type:"), c); c.gridx = 1; form.add(type, c);
-            c.gridx = 0; c.gridy = 1; form.add(nameLabel, c); c.gridx = 1; form.add(name, c);
-            c.gridx = 0; c.gridy = 2; form.add(valueLabel, c); c.gridx = 1; form.add(value, c);
+            // The three inputs are one width and keep it: a grid falls back to an input's
+            // smallest size, a few pixels, if the window is even slightly short of room.
+            // The label column is as wide as its longest wording, so nothing moves with the type.
+            Dimension box = new Dimension(Ui.em(260), Math.max(name.getPreferredSize().height, type.getPreferredSize().height));
+            for (JComponent in : new JComponent[] {type, name, value}) { in.setPreferredSize(box); in.setMinimumSize(box); }
+            JLabel typeLabel = Ui.label("Auth type:");
+            int lw = new JLabel("Header name:").getFontMetrics(Ui.PLAIN).stringWidth("Header name:") + Ui.em(6);
+            for (JLabel l : new JLabel[] {typeLabel, nameLabel, valueLabel}) {
+                Dimension d = new Dimension(lw, box.height);
+                l.setPreferredSize(d); l.setMinimumSize(d);
+            }
+            GridBagConstraints in = (GridBagConstraints) c.clone();
+            in.gridx = 1; in.fill = GridBagConstraints.HORIZONTAL; in.weightx = 1;
+            c.gridx = 0; c.gridy = 0; form.add(typeLabel, c); in.gridy = 0; form.add(type, in);
+            c.gridx = 0; c.gridy = 1; form.add(nameLabel, c); in.gridy = 1; form.add(name, in);
+            c.gridx = 0; c.gridy = 2; form.add(valueLabel, c); in.gridy = 2; form.add(value, in);
             int ok = JOptionPane.showConfirmDialog(parent, form, "Add Auth", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
             if (ok != JOptionPane.OK_OPTION) return null;
             return new Auth(String.valueOf(type.getSelectedItem()), name.getText().strip(), new String(value.getPassword()));

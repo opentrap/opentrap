@@ -561,6 +561,7 @@ public final class Theme {
         d.put("OptionPane.sameSizeButtons", Boolean.TRUE);
         d.put("OptionPane.buttonMinimumWidth", Ui.em(84));
         d.put("OptionPane.isYesLast", Boolean.TRUE);
+        fitOptionWindows();
         d.put("OptionPane.informationIcon", new DialogIcon(DialogIcon.Kind.INFO));
         d.put("OptionPane.questionIcon", new DialogIcon(DialogIcon.Kind.QUESTION));
         d.put("OptionPane.warningIcon", new DialogIcon(DialogIcon.Kind.WARNING));
@@ -689,5 +690,33 @@ public final class Theme {
         @Override public FontUIResource getMenuTextFont() { return font; }
         @Override public FontUIResource getWindowTitleFont() { return font; }
         @Override public FontUIResource getSubTextFont() { return font; }
+    }
+
+    private static boolean fittingOptionWindows;
+
+    /**
+     * Give every message and question window the room its content asks for.
+     * A window is sized before the desktop adds its title bar, and on many Linux
+     * desktops the bar then comes out of the content, leaving it a bar's height
+     * short. A form laid out on a grid answers any shortfall by dropping every
+     * input to its smallest size, a few pixels wide. Once the window is open
+     * its real room is known, so it is grown by whatever is missing.
+     */
+    private static synchronized void fitOptionWindows() {
+        if (fittingOptionWindows || GraphicsEnvironment.isHeadless()) return;
+        fittingOptionWindows = true;
+        Toolkit.getDefaultToolkit().addAWTEventListener(ev -> {
+            if (ev.getID() != java.awt.event.WindowEvent.WINDOW_OPENED || !(ev.getSource() instanceof JDialog dlg)) return;
+            Container content = dlg.getContentPane();
+            if (content.getComponentCount() == 0 || !(content.getComponent(0) instanceof JOptionPane)) return;
+            SwingUtilities.invokeLater(() -> {
+                if (!dlg.isShowing()) return;
+                Dimension want = content.getPreferredSize(), has = content.getSize();
+                int dw = Math.max(0, want.width - has.width), dh = Math.max(0, want.height - has.height);
+                if (dw == 0 && dh == 0) return;
+                dlg.setSize(dlg.getWidth() + dw, dlg.getHeight() + dh);
+                dlg.validate();
+            });
+        }, AWTEvent.WINDOW_EVENT_MASK);
     }
 }
