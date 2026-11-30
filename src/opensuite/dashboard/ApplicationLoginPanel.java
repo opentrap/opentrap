@@ -328,8 +328,10 @@ public final class ApplicationLoginPanel extends JPanel {
         JScrollPane sp = Ui.scroll(list);
         sp.setPreferredSize(new Dimension(Ui.em(420), Ui.em(200)));
         JPanel p = new JPanel(new BorderLayout(0, 8));
-        p.add(Ui.note("Request headers observed for the target that are not listed as session headers. Select any that carry this "
-                + "application's session; hold Ctrl to select several. They are then listed with the others and follow the browser's session."), BorderLayout.NORTH);
+        javax.swing.JTextArea note = Ui.note("Request headers observed for the target that are not listed as session headers. Select any that carry this "
+                + "application's session; hold Ctrl to select several. They are then listed with the others and follow the browser's session.");
+        Ui.sizeNote(note, Ui.em(420));
+        p.add(note, BorderLayout.NORTH);
         p.add(sp, BorderLayout.CENTER);
         if (JOptionPane.showConfirmDialog(this, p, "Session headers", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return;
         for (String name : list.getSelectedValuesList()) ScanAuth.MARKED.add(name.toLowerCase(java.util.Locale.ROOT));
