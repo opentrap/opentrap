@@ -112,53 +112,38 @@ public final class SiteProgress {
     }
 
     /**
-     * Where the scan as a whole stands, in a few words, for the task's card.
-     * Every number in it is a count of the sites in that state, the same
-     * states the list of sites shows, so the two can never disagree; and a
-     * site that failed is said to have failed, never to be done. "Crawling 5
-     * of 5 sites", then "Auditing 2 and crawling 1 of 5 sites, 1 finished, 1
-     * failed", then "4 sites finished, 1 failed". Empty for a scan of one
-     * site, which the card already describes.
+     * Where the scan as a whole stands, in a few words, for the task's card:
+     * the number of sites, then every state that has sites in it with how
+     * many, so the counts always add up to the total and match the list of
+     * sites row for row. "5 sites: 1 auditing, 1 crawling, 1 queued, 2
+     * failed". A site that failed is said to have failed, never to be done.
+     * Empty for a scan of one site, which the card already describes.
      */
     public String summary() {
         String[] parts = summaryParts();
-        return parts[1].isEmpty() ? parts[0] : parts[0].isEmpty() ? parts[1] : parts[0] + ", " + parts[1];
+        return parts[1].isEmpty() ? parts[0] : parts[0].endsWith(":") ? parts[0] + " " + parts[1] : parts[0] + ", " + parts[1];
     }
 
     /**
-     * The summary in two halves: what is being done and what finished, then
-     * what went wrong (sites failed), which a card may show in another colour.
-     * Both empty for a scan of one site.
+     * The summary in two halves: the sites and every state but failed, then
+     * the sites that failed, which a card may show in another colour. Both
+     * empty for a scan of one site.
      */
     public String[] summaryParts() {
         if (!several()) return new String[] {"", ""};
-        int n = sites.size(), auditing = 0, crawling = 0, finished = 0, failed = 0, skipped = 0, stopped = 0;
-        for (Site s : sites) switch (s.status) {
-            case AUDITING -> auditing++;
-            case CRAWLING -> crawling++;
-            case FINISHED -> finished++;
-            case FAILED -> failed++;
-            case SKIPPED -> skipped++;
-            case STOPPED -> stopped++;
-            default -> { }
+        int n = sites.size();
+        // In the order the work goes, so the line reads from what is furthest on to what has not begun.
+        Status[] order = {Status.FINISHED, Status.AUDITING, Status.CRAWLED, Status.CRAWLING, Status.QUEUED, Status.WAITING, Status.SKIPPED, Status.STOPPED};
+        StringBuilder b = new StringBuilder(n + " sites:");
+        boolean any = false;
+        for (Status st : order) {
+            int c = count(st);
+            if (c == 0) continue;
+            b.append(any ? ", " : " ").append(c).append(' ').append(st.label().toLowerCase(Locale.ROOT));
+            any = true;
         }
-        int over = finished + failed + skipped + stopped;
-        StringBuilder b = new StringBuilder();
-        if (over == n) {
-            if (finished > 0) b.append(finished).append(finished == 1 ? " site finished" : " sites finished");
-        } else {
-            if (auditing > 0 && crawling > 0) b.append("Auditing ").append(auditing).append(" and crawling ").append(crawling);
-            else if (auditing > 0) b.append("Auditing ").append(auditing);
-            else if (crawling > 0) b.append("Crawling ").append(crawling);
-            else b.append("Preparing ").append(n - over);
-            b.append(" of ").append(n).append(" sites");
-            if (finished > 0) b.append(", ").append(finished).append(" finished");
-        }
-        if (skipped > 0) b.append(b.length() == 0 ? "" : ", ").append(skipped).append(" skipped");
-        if (stopped > 0) b.append(b.length() == 0 ? "" : ", ").append(stopped).append(" stopped");
-        String wrong = failed == 0 ? "" : over == n && b.length() == 0
-                ? failed + (failed == 1 ? " site failed" : " sites failed") : failed + " failed";
-        return new String[] {b.toString(), wrong};
+        int failed = count(Status.FAILED);
+        return new String[] {b.toString(), failed == 0 ? "" : failed + " failed"};
     }
 
     /**

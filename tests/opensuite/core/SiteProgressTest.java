@@ -37,29 +37,22 @@ public final class SiteProgressTest {
             Expect.isTrue(p.several(), "a scan of several sites");
         });
 
-        Harness.test("the summary counts the sites in each state, as the list shows them", () -> {
+        Harness.test("the summary lists every state with its count, and the counts add up to the sites", () -> {
             SiteProgress p = new SiteProgress();
             for (String h : new String[] {"a", "b", "c", "d", "e"}) p.add("http://" + h + ".example", null);
-            Expect.equal(p.summary(), "Preparing 5 of 5 sites", "none started yet");
-            p.set("http://a.example", SiteProgress.Status.CRAWLING);
-            Expect.equal(p.summary(), "Crawling 1 of 5 sites", "one crawling is one, whatever the others wait for");
-            for (String h : new String[] {"b", "c", "d", "e"}) p.set("http://" + h + ".example", SiteProgress.Status.CRAWLING);
-            Expect.equal(p.summary(), "Crawling 5 of 5 sites", "all crawled together");
-            p.set("http://b.example", SiteProgress.Status.FAILED, "refused");
-            p.set("http://a.example", SiteProgress.Status.QUEUED);
-            Expect.equal(p.summary(), "Crawling 3 of 5 sites, 1 failed", "a failed site has failed: it is not called done");
+            Expect.equal(p.summary(), "5 sites: 5 waiting", "none started yet");
+            for (String h : new String[] {"a", "b", "c", "d", "e"}) p.set("http://" + h + ".example", SiteProgress.Status.CRAWLING);
+            Expect.equal(p.summary(), "5 sites: 5 crawling", "all crawled together");
             p.set("http://a.example", SiteProgress.Status.AUDITING);
-            p.set("http://c.example", SiteProgress.Status.AUDITING);
-            Expect.equal(p.summary(), "Auditing 2 and crawling 2 of 5 sites, 1 failed", "both kinds of work at once");
-            p.set("http://a.example", SiteProgress.Status.FINISHED);
-            p.set("http://d.example", SiteProgress.Status.QUEUED);
+            p.set("http://b.example", SiteProgress.Status.FAILED, "refused");
+            p.set("http://c.example", SiteProgress.Status.FAILED, "refused");
             p.set("http://e.example", SiteProgress.Status.QUEUED);
-            Expect.equal(p.summary(), "Auditing 1 of 5 sites, 1 finished, 1 failed", "finished and failed counted apart");
-            p.set("http://c.example", SiteProgress.Status.FINISHED);
+            Expect.equal(p.summary(), "5 sites: 1 auditing, 1 crawling, 1 queued, 2 failed", "every site is counted once, a failed one as failed");
+            Expect.equal(p.summaryParts()[1], "2 failed", "what went wrong is given apart, for another colour");
+            p.set("http://a.example", SiteProgress.Status.FINISHED);
             p.set("http://d.example", SiteProgress.Status.FINISHED);
             p.set("http://e.example", SiteProgress.Status.SKIPPED);
-            Expect.equal(p.summary(), "3 sites finished, 1 skipped, 1 failed", "all over, each by its own word");
-            Expect.equal(p.summaryParts()[1], "1 failed", "what went wrong is given apart, for another colour");
+            Expect.equal(p.summary(), "5 sites: 2 finished, 1 skipped, 2 failed", "all over, each by its own word");
         });
 
         Harness.test("a scan where every site failed says so", () -> {
@@ -68,7 +61,7 @@ public final class SiteProgressTest {
             p.add("http://b.example", null);
             p.set("http://a.example", SiteProgress.Status.FAILED);
             p.set("http://b.example", SiteProgress.Status.FAILED);
-            Expect.equal(p.summary(), "2 sites failed", "nothing finished");
+            Expect.equal(p.summary(), "2 sites: 2 failed", "nothing finished");
         });
 
         Harness.test("a scan of one site has no summary of its own", () -> {

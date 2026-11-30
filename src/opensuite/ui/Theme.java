@@ -694,6 +694,23 @@ public final class Theme {
 
     private static boolean fittingOptionWindows;
 
+    private static void raise(Dialog d) {
+        if (!d.isShowing()) return;
+        d.toFront();
+        d.requestFocus();
+    }
+
+    /** Bring forward the waiting question that holds {@code w} up, if there is one. */
+    private static void raiseQuestionsOver(Window w) {
+        for (Window o : Window.getWindows()) {
+            if (!(o instanceof Dialog d) || !d.isModal() || !d.isShowing()) continue;
+            // The question belongs to this window, or to one this window belongs to.
+            for (Window up = d.getOwner(); up != null; up = up.getOwner()) {
+                if (up == w) { raise(d); return; }
+            }
+        }
+    }
+
     /**
      * Give every message and question window the room its content asks for.
      * A window is sized before the desktop adds its title bar, and on many Linux
@@ -705,6 +722,20 @@ public final class Theme {
     private static synchronized void fitOptionWindows() {
         if (fittingOptionWindows || GraphicsEnvironment.isHeadless()) return;
         fittingOptionWindows = true;
+        // A question that waits for an answer must be seen. Some desktops open it
+        // under the window it belongs to, or let that window be raised over it,
+        // and the window then takes no clicks and looks frozen. So a question is
+        // brought to the front when it opens, and again whenever a window it is
+        // holding up is clicked or comes forward.
+        Toolkit.getDefaultToolkit().addAWTEventListener(ev -> {
+            int id = ev.getID();
+            if (id == java.awt.event.WindowEvent.WINDOW_OPENED && ev.getSource() instanceof Dialog d && d.isModal()) {
+                SwingUtilities.invokeLater(() -> raise(d));
+            } else if ((id == java.awt.event.WindowEvent.WINDOW_ACTIVATED || id == java.awt.event.WindowEvent.WINDOW_GAINED_FOCUS)
+                    && ev.getSource() instanceof Window w && !(w instanceof Dialog dd && dd.isModal())) {
+                SwingUtilities.invokeLater(() -> raiseQuestionsOver(w));
+            }
+        }, AWTEvent.WINDOW_EVENT_MASK | AWTEvent.WINDOW_FOCUS_EVENT_MASK);
         Toolkit.getDefaultToolkit().addAWTEventListener(ev -> {
             if (ev.getID() != java.awt.event.WindowEvent.WINDOW_OPENED || !(ev.getSource() instanceof JDialog dlg)) return;
             Container content = dlg.getContentPane();

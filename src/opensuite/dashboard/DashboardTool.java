@@ -2232,7 +2232,7 @@ public class DashboardTool implements ToolModule {
                 boolean plain = task.note().isEmpty() && task.waiting().isEmpty() && (finished || task.state() == ScanTask.State.RUNNING);
                 if (plain && !among[1].isEmpty()) {
                     String lead = finished ? statusText(true, crawl) : among[0];
-                    st.setText("<html>" + escapeHtml(lead) + (lead.isEmpty() ? "" : ", ")
+                    st.setText("<html>" + escapeHtml(lead) + (lead.isEmpty() ? "" : lead.endsWith(":") ? " " : ", ")
                             + "<font color='#C0392B'>" + escapeHtml(among[1]) + "</font></html>");
                 }
                 st.setToolTipText(task.note().isEmpty() ? null : task.note());
