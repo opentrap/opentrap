@@ -187,7 +187,7 @@ public final class SessionGuard {
                 ScanAuth.Verdict v = verdict(live);
                 if (v.state() == ScanAuth.State.OUT) {
                     if (auth.mode == ScanAuth.Mode.CREDENTIALS) throw new Exception("logged in, but the session check " + v.detail());
-                    lost("The session is not logged in (the check " + v.detail() + ")");
+                    lost("The session is not logged in (the check " + failed + v.detail() + ")");
                 }
             }
         }
@@ -226,11 +226,20 @@ public final class SessionGuard {
     }
 
     /** All the checks together: out when any is, in when all are, and unknown otherwise. */
+    /** The check that last found the session ended, as "GET http://host/path ", or empty. */
+    private String failed = "";
+
     private ScanAuth.Verdict verdict(List<ScanAuth.Header> session) {
         ScanAuth.Verdict unknown = null, in = null;
         for (ScanAuth.Check c : checks) {
             ScanAuth.Verdict v = ScanAuth.run(c, sent(session));
-            if (v.state() == ScanAuth.State.OUT) return v;
+            if (v.state() == ScanAuth.State.OUT) {
+                // Which request said so: with several hosts, that names the one to log in to again.
+                String target = c.request == null ? "" : c.request.method() + " "
+                        + (c.service == null ? "" : c.service.url()) + c.request.path();
+                failed = target.isBlank() ? "" : target + " ";
+                return v;
+            }
             if (v.state() == ScanAuth.State.UNKNOWN) unknown = v; else in = v;
         }
         return unknown != null ? unknown : in;
@@ -377,7 +386,7 @@ public final class SessionGuard {
         failures = 0;
         if (auth.mode == ScanAuth.Mode.CREDENTIALS && auth.relogin && logins < 3) {
             logins++;
-            task.log("The session has ended (the check " + v.detail() + "): logging in again");
+            task.log("The session has ended (the check " + failed + v.detail() + "): logging in again");
             ctx.taskChanged(task);
             EngineLogin.Result r = EngineLogin.login(api, ctx.settings(), sites, loginUrl, auth.username, auth.password);
             if (r.ok()) {
@@ -391,7 +400,7 @@ public final class SessionGuard {
             task.log("Logging in again failed: " + r.detail());
             if (logins < 3) return;
         }
-        lost("The session has ended (the check " + v.detail() + ")");
+        lost("The session has ended (the check " + failed + v.detail() + ")");
     }
 
     /**
