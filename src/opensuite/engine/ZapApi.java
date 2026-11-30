@@ -404,7 +404,9 @@ public final class ZapApi {
      * or cookie that a check has changed, and holds one scan without holding
      * the others of the same site. Version 3 names the alerts raised since a
      * given one, so they need not all be listed again each time. Version 4
-     * tells which rules an audit has started on which addresses.
+     * tells which rules an audit has started on which addresses. Version 5
+     * lists the requests recorded since a given one, passing over any the
+     * engine cannot read back.
      */
     public int gateVersion() {
         int v = gateVersion;
@@ -595,6 +597,32 @@ public final class ZapApi {
     }
 
     /** Total messages ZAP has recorded this session (all tools). */
+    /** Requests recorded since a given one: the requests, the number of the last record looked at, how many were unreadable, and whether more wait. */
+    public record History(List<JsonValue> messages, int next, int skipped, boolean more) {}
+
+    /** The version of the add-on that lists the engine's requests from a given one on, passing over any it cannot read. */
+    public static final int HISTORY_NEEDS_GATE = 5;
+
+    /**
+     * Ask Open Suite's add-on for the requests recorded after the one numbered
+     * {@code after}. Needs version {@link #HISTORY_NEEDS_GATE} of the add-on.
+     */
+    public History messagesAfter(int after, int count) throws Exception {
+        List<JsonValue> all = arr(call("opensuitegate", "view", "messages",
+                p("after", String.valueOf(after), "count", String.valueOf(count))), "messages");
+        List<JsonValue> messages = new java.util.ArrayList<>();
+        int next = after, skipped = 0;
+        boolean more = false;
+        for (JsonValue m : all) {
+            String n = str(m, "next");
+            if (n == null || n.isEmpty() || str(m, "requestHeader") != null && !str(m, "requestHeader").isEmpty()) { messages.add(m); continue; }
+            try { next = Integer.parseInt(n.trim()); } catch (NumberFormatException e) { /* stays where it was */ }
+            try { skipped = Integer.parseInt(String.valueOf(str(m, "skipped")).trim()); } catch (NumberFormatException e) { /* none said */ }
+            more = "1".equals(str(m, "more"));
+        }
+        return new History(messages, next, skipped, more);
+    }
+
     public int numberOfMessages() throws Exception {
         return intOf(call("core", "view", "numberOfMessages", null), "numberOfMessages");
     }

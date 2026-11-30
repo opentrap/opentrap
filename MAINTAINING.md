@@ -146,6 +146,15 @@ visible behind it; the main frame is shown once the dialog returns. One window a
 time means a startup window the desktop fails to draw cannot leave a locked main
 window in front of the user.
 
+**A scan of several sites is one task.** `ZapScanner.crawlAndAudit` starts the
+engine's crawler on every site at once, sharing the scan's thread setting between
+them, then gives each site its browser crawl and its audit in turn, in the order
+the crawls ended: the engine runs one browser crawl at a time, and audits side by
+side would multiply the load. `core/SiteProgress` holds each site's status for the
+task (saved with it), and the dashboard draws the Summary's site list, the card's
+progress line and the site filter from it. A site the user skips is stopped where
+it is; one nothing could be fetched from is marked failed and the rest go on.
+
 **The memory figure is the whole of Open Suite, not the heap.** `core/MemoryUse` adds
 the application's process, the engine's process tree, every other descendant process
 (the browsers) and the engine's working folder when that folder is on a filesystem
@@ -193,8 +202,12 @@ add-on, built by `tools/build-gate.sh` into the engine's add-on folder whenever
 `build.sh` finds an engine to compile it against. It does what the engine's API
 cannot: it holds a scan's requests while the scan is paused or its session is being
 restored, puts the scan's session on the requests it lets through, lists the alerts
-raised since a given one, and reports which rule an audit has started on which
-address (the Audit items table is drawn from that). Its version is
+raised since a given one, reports which rule an audit has started on which
+address (the Audit items table is drawn from that), and lists the requests recorded
+since a given one. That last view exists because the engine's own listing reads its
+whole history on every call and fails outright at the first record it cannot read
+back, which an audit rule produces now and then; the Logger and the request counts
+then stopped for the rest of the scan. Its version is
 `OPENSUITE_GATE_VERSION` in `tools/versions` and is part of the add-on's file name.
 Raise it whenever the add-on's source changes: an engine unpacked by an earlier
 release is replaced only when the set of add-on files differs. The application

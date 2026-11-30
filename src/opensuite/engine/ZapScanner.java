@@ -509,7 +509,8 @@ public final class ZapScanner {
                         + (mine == null ? 0 : mine.locations()) + " location(s)");
                 if (lastCrawl) {
                     reportSkipped(crawlTask);
-                    crawlTask.log("Crawl finished: " + crawlTask.requests() + " request(s)");
+                    // With several sites each has said so itself, and the task's requests by now include audits.
+                    if (!several) crawlTask.log("Crawl finished: " + crawlTask.requests() + " request(s)");
                 }
                 sites.set(site, thenAudit ? opensuite.core.SiteProgress.Status.CRAWLED : opensuite.core.SiteProgress.Status.FINISHED, "");
                 ctx.taskChanged(crawlTask);
@@ -1032,6 +1033,7 @@ public final class ZapScanner {
     private void drain(String phase, boolean toSiteMap, ScanTask task) {
         noteWaiting(task);
         try {
+            if (api.gateVersion() >= ZapApi.HISTORY_NEEDS_GATE) { drainAfter(phase, task); return; }
             int total = api.numberOfMessages();
             int added = 0;
             while (imported.get() < total) {
@@ -1053,6 +1055,35 @@ public final class ZapScanner {
             // scan. Trace it so the history is not quietly incomplete.
             Debug.log("engine history import failed: " + e);
         }
+    }
+
+    private int unreadable;
+
+    /**
+     * The same import by way of Open Suite's add-on, which gives the requests
+     * recorded since the last one taken and passes over any the engine cannot
+     * read back. The cursor is then the number of the last record looked at,
+     * not a count of records.
+     */
+    private void drainAfter(String phase, ScanTask task) throws Exception {
+        int added = 0;
+        while (true) {
+            int from = imported.get();
+            ZapApi.History h = api.messagesAfter(from, 500);
+            for (JsonValue m : h.messages()) {
+                String tool = toolFor(ZapApi.str(m, "type"), phase);
+                if (tool == null) continue;
+                if (importMessage(m, tool, "crawl".equals(tool)) && tool.equals(phase)) added++;
+            }
+            if (h.skipped() > 0) {
+                unreadable += h.skipped();
+                Debug.log("engine history: " + h.skipped() + " request(s) could not be read back and are not in the Logger (" + unreadable + " so far)");
+            }
+            if (h.next() <= from) break;
+            imported.set(h.next());
+            if (!h.more()) break;
+        }
+        if (added > 0 && task != null) task.addRequests(added);
     }
 
     /**

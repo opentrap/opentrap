@@ -15,8 +15,17 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Two views. One lists the alerts raised since a given one; the other tells
- * which rules an audit has started on which addresses ({@link RuleSteps}).
+ * Three views. One lists the alerts raised since a given one; one tells
+ * which rules an audit has started on which addresses ({@link RuleSteps});
+ * one gives the requests recorded since a given one.
+ *
+ * <p>The engine's own listing of its requests reads every record from the
+ * first on every call, and gives up on the whole listing at the first record
+ * it cannot read back. An audit rule now and then sends a request the engine
+ * itself cannot read again, and from then on nothing more could be listed:
+ * the scan went on, but its requests stopped being counted or logged. The
+ * view here starts from the record the caller last had and passes over one
+ * that cannot be read, saying how many it passed.
  *
  * <p>The engine's own listing reads every alert from the start on every call
  * and compares each with all those before it, so its cost grows with the
@@ -31,6 +40,7 @@ public class GateApi extends ApiImplementor {
     public static final String PREFIX = "opensuitegate";
     private static final String VIEW_ALERT_IDS = "alertIds";
     private static final String VIEW_RULE_STEPS = "ruleSteps";
+    private static final String VIEW_MESSAGES = "messages";
     private static final int MOST = 2000;
     /** The most steps given in one answer; the caller asks again for the rest. */
     private static final int STEPS = 50_000;
@@ -38,6 +48,7 @@ public class GateApi extends ApiImplementor {
     public GateApi() {
         addApiView(new ApiView(VIEW_ALERT_IDS, new String[]{"after"}, new String[]{"baseurl", "count"}));
         addApiView(new ApiView(VIEW_RULE_STEPS, new String[]{"scanId"}, new String[]{"after", "names", "addresses"}));
+        addApiView(new ApiView(VIEW_MESSAGES, new String[]{"after"}, new String[]{"count"}));
     }
 
     @Override public String getPrefix() { return PREFIX; }
@@ -45,6 +56,7 @@ public class GateApi extends ApiImplementor {
     @Override
     public ApiResponse handleApiView(String name, JSONObject params) throws ApiException {
         if (VIEW_RULE_STEPS.equals(name)) return ruleSteps(params);
+        if (VIEW_MESSAGES.equals(name)) return messages(params);
         if (!VIEW_ALERT_IDS.equals(name)) throw new ApiException(ApiException.Type.BAD_VIEW);
         int after, most;
         try {
@@ -111,6 +123,50 @@ public class GateApi extends ApiImplementor {
             out.put("more", b.more() ? "1" : "0");
             return new ApiResponseSet<>(VIEW_RULE_STEPS, out);
         } catch (RuntimeException e) {
+            throw new ApiException(ApiException.Type.INTERNAL_ERROR, String.valueOf(e));
+        }
+    }
+
+    /**
+     * The requests recorded after the one numbered {@code after}, oldest
+     * first, at most {@code count} of them, each as the engine's own listing
+     * gives it. The last item is not a request: it says where the caller is
+     * now ("next", the number of the last record looked at), how many records
+     * could not be read and were passed over ("skipped"), and whether there
+     * are more to ask for ("more").
+     */
+    private ApiResponse messages(JSONObject params) throws ApiException {
+        int after = number(params, "after");
+        int most = number(params, "count");
+        if (most <= 0) most = 500;
+        try {
+            org.parosproxy.paros.db.TableHistory table = Model.getSingleton().getDb().getTableHistory();
+            long session = Model.getSingleton().getSession().getSessionId();
+            List<Integer> ids = new java.util.ArrayList<>(table.getHistoryIdsStartingAt(session, after + 1));
+            java.util.Collections.sort(ids);
+            org.zaproxy.zap.extension.api.ApiResponseList out = new org.zaproxy.zap.extension.api.ApiResponseList(VIEW_MESSAGES);
+            int next = after, skipped = 0, looked = 0;
+            boolean more = false;
+            for (int id : ids) {
+                if (id <= after) continue;
+                if (looked >= most) { more = true; break; }
+                looked++;
+                next = id;
+                try {
+                    org.parosproxy.paros.db.RecordHistory r = table.read(id);
+                    if (r == null) { skipped++; continue; }
+                    out.addItem(org.zaproxy.zap.extension.api.ApiResponseConversionUtils.httpMessageToSet(id, r.getHistoryType(), r.getHttpMessage()));
+                } catch (Exception | LinkageError e) {
+                    skipped++;   // a record the engine cannot read back: it is passed over, and the rest are still given
+                }
+            }
+            Map<String, String> mark = new LinkedHashMap<>();
+            mark.put("next", String.valueOf(next));
+            mark.put("skipped", String.valueOf(skipped));
+            mark.put("more", more ? "1" : "0");
+            out.addItem(new ApiResponseSet<>("mark", mark));
+            return out;
+        } catch (Exception e) {
             throw new ApiException(ApiException.Type.INTERNAL_ERROR, String.valueOf(e));
         }
     }

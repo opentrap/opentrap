@@ -157,6 +157,11 @@ browser has open and a running history of its requests. The audit items table
 lists every address being audited with how many of the scan's rules have been
 run on it, its findings and its requests, and a paused scan sends nothing at all.
 
+Give a scan several sites and it stays one task. Every site is crawled from the
+start and listed in the task's summary with its own status, locations, requests and
+findings; each is then audited in turn. One box narrows every tab to a single site,
+a right-click skips a site, and an address entered twice is scanned once.
+
 ## Highlights
 
 - **Proxy-first by design** - intercept, replay and edit live traffic, with the whole toolset one click away.
