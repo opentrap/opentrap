@@ -446,6 +446,17 @@ public class DashboardTool implements ToolModule {
         allTabs.add(new Object[] { "Logger", buildTaskLoggerTab() });
         allTabs.add(new Object[] { "Audit log", buildAuditLogTab() });
         allTabs.add(new Object[] { "Live crawl view", crawlGraph });
+        // While the tab is open on a scan that is running, it shows the page the scan's own browser has open.
+        new opensuite.engine.CrawlWatch(this::zapEngine).start(
+                () -> {
+                    ScanTask t = selected;
+                    return crawlGraph.isShowing() && t != null && t.state() == ScanTask.State.RUNNING
+                            && t.type() != ScanTask.Type.LIVE_PASSIVE;
+                },
+                f -> SwingUtilities.invokeLater(() -> {
+                    if (f == null) crawlGraph.setPage(null, null, null, 0);
+                    else crawlGraph.setPage(f.image(), f.url(), f.title(), f.pages());
+                }));
         applyTabs(0);
         taskTabsHost.setOpaque(false);
         taskTabsHost.add(taskTabs, BorderLayout.CENTER);
@@ -627,7 +638,7 @@ public class DashboardTool implements ToolModule {
         logScroll.setOpaque(false);
         logScroll.getViewport().setOpaque(false);
 
-        JPanel cfgHead = sectionHeader("Task configuration", sectionIcon("pencil"),
+        JPanel cfgHead = sectionHeader("Task configuration", NewScanWizard.scanMarkIcon(Theme.TEXT, 1.2f),
                 "View configuration", () -> openTaskSettings(selected, cfgType));
         cfgLink = (JComponent) ((BorderLayout) ((JPanel) cfgHead.getComponent(0)).getLayout()).getLayoutComponent(BorderLayout.EAST);
         JPanel stateCard = card();
@@ -1946,7 +1957,9 @@ public class DashboardTool implements ToolModule {
                 // Active task, or a finished one: show the status word next to a
                 // small state icon. A finished task reads in green.
                 JLabel st = Ui.label(statusText(finished, crawl));
-                st.setIcon(statusIcon(task.state()));
+                // A scan at work carries the scan mark; any other state its own.
+                boolean working = !finished && task.state() == ScanTask.State.RUNNING && task != liveCrawl;
+                st.setIcon(working ? NewScanWizard.scanMarkIcon(null, 1.2f) : statusIcon(task.state()));
                 st.setIconTextGap(5);
                 if (finished && task.note().isEmpty()) st.setForeground(FINISHED_GREEN);
                 st.setToolTipText(task.note().isEmpty() ? null : task.note());
@@ -2394,15 +2407,8 @@ public class DashboardTool implements ToolModule {
             crawlGraph.clear();
         }
 
-        if (t.type() == ScanTask.Type.LIVE_ACTIVE && rerun.containsKey(t) && detachedFrame == null) {
-            // Crawl task: show the crawl view, not the scan/issues view.
-            rightCards.show(rightBody, "crawl");
-            crawlStats.setText("Discovered locations: " + t.discoveredLocations()
-                    + "   ·   Requests: " + t.requests());
-            crawlLog.setText(String.join("\n", t.logLines()));
-            crawlLog.setCaretPosition(crawlLog.getDocument().getLength());
-            return;
-        }
+        // A scan shows the same row of tabs while it crawls as while it audits,
+        // the Live crawl view among them.
         rightCards.show(rightBody, "scan");
         applyIssueTables();
 

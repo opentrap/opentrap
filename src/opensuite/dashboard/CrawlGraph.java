@@ -23,6 +23,10 @@ public final class CrawlGraph extends JPanel {
     private final CardLayout cards = new CardLayout();
     private final Graph graph = new Graph();
     private final JLabel caption = Ui.label("");
+    private final JLabel pageCaption = Ui.label("");
+    private final PageView page = new PageView();
+    private boolean pageShown;
+    private String fallback = "empty";
 
     public CrawlGraph() {
         setLayout(cards);
@@ -47,17 +51,66 @@ public final class CrawlGraph extends JPanel {
         live.add(caption, BorderLayout.NORTH);
         live.add(graph, BorderLayout.CENTER);
         add(live, "live");
+
+        JPanel shown = new JPanel(new BorderLayout());
+        shown.setOpaque(false);
+        pageCaption.setForeground(Theme.MUTED);
+        pageCaption.setBorder(Ui.pad(6, 8, 4, 8));
+        shown.add(pageCaption, BorderLayout.NORTH);
+        shown.add(page, BorderLayout.CENTER);
+        add(shown, "page");
         cards.show(this, "empty");
+    }
+
+    /**
+     * Show the page the scan's browser has open, as that browser drew it, or
+     * go back to the map of locations when no browser has a page open.
+     */
+    public void setPage(java.awt.image.BufferedImage image, String url, String title, int pages) {
+        if (image == null) {
+            if (pageShown) { pageShown = false; page.set(null); cards.show(this, fallback); }
+            return;
+        }
+        page.set(image);
+        String what = title == null || title.isBlank() ? url : title + "  \u00b7  " + url;
+        pageCaption.setText(what + (pages > 1 ? "   (the newest of " + pages + " pages open in the scan's browsers)" : ""));
+        if (!pageShown) { pageShown = true; cards.show(this, "page"); }
+    }
+
+    /** The picture of a page, drawn as large as fits without changing its shape. */
+    private static final class PageView extends JComponent {
+        private java.awt.image.BufferedImage image;
+        void set(java.awt.image.BufferedImage img) { image = img; repaint(); }
+        @Override protected void paintComponent(Graphics g) {
+            if (image == null) return;
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            g2.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+            int pad = 8, w = getWidth() - 2 * pad, h = getHeight() - 2 * pad;
+            if (w <= 0 || h <= 0) { g2.dispose(); return; }
+            double k = Math.min((double) w / image.getWidth(), (double) h / image.getHeight());
+            int dw = (int) Math.round(image.getWidth() * k), dh = (int) Math.round(image.getHeight() * k);
+            int x = pad + (w - dw) / 2, y = pad;
+            g2.drawImage(image, x, y, dw, dh, null);
+            g2.setColor(Theme.BORDER);
+            g2.drawRect(x, y, dw - 1, dh - 1);
+            g2.dispose();
+        }
     }
 
     /** Replace the graph's contents with these URLs (any order). */
     public void setUrls(List<String> urls, boolean crawling) {
         graph.set(urls);
         caption.setText(urls.size() + " location(s) discovered" + (crawling ? ", crawling..." : ""));
-        cards.show(this, urls.isEmpty() && !crawling ? "empty" : "live");
+        fallback = urls.isEmpty() && !crawling ? "empty" : "live";
+        if (!pageShown) cards.show(this, fallback);
     }
 
-    public void clear() { graph.set(List.of()); cards.show(this, "empty"); }
+    public void clear() {
+        graph.set(List.of());
+        fallback = "empty";
+        if (!pageShown) cards.show(this, "empty");
+    }
 
     /** A radial tree of path segments. */
     private static final class Graph extends JComponent {

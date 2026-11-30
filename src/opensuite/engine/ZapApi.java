@@ -360,6 +360,17 @@ public final class ZapApi {
         }
     }
 
+    /** Add or take away an argument the engine starts its browsers with. */
+    public void setBrowserArgument(String argument, boolean on) throws Exception {
+        Map<String, String> q = p("browser", "chrome", "argument", argument);
+        if (on) {
+            q.put("enabled", "true");
+            call("selenium", "action", "addBrowserArgument", q);
+        } else {
+            call("selenium", "action", "removeBrowserArgument", q);
+        }
+    }
+
     /** Bound the AJAX spider's concurrent headless-browser pool. */
     public void setAjaxBrowsers(int n) throws Exception {
         call("ajaxSpider", "action", "setOptionNumberOfBrowsers", p("Integer", String.valueOf(n)));

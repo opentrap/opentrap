@@ -167,6 +167,13 @@ public final class ZapEngine {
     }
 
     public boolean available() { return jar != null || bundled; }
+
+    /** Every process the engine has started, its browsers among them. None for an engine that was not started here. */
+    public java.util.List<ProcessHandle> descendants() {
+        Process p = proc;
+        if (p == null || !p.isAlive()) return java.util.List.of();
+        try { return p.toHandle().descendants().toList(); } catch (RuntimeException e) { return java.util.List.of(); }
+    }
     public ZapApi api() { return api; }
     public String base() { return base; }
 
@@ -244,6 +251,8 @@ public final class ZapEngine {
             if (responds()) {
                 // The login add-on's notes on how a login works are not findings about the target.
                 try { api.disablePassiveChecks(EngineLogin.OWN_CHECKS); } catch (Exception ignore) { }
+                // Its browsers start so that the Live crawl view can show their pages.
+                CrawlWatch.arm(api);
                 return;
             }
             Thread.sleep(1500);

@@ -361,6 +361,9 @@ public class NewScanWizard extends JDialog {
         prevButton = Ui.button("← Previous");
         nextButton = Ui.button("Next →");
         scanButton = Ui.button("Scan");
+        scanButton.setIcon(scanMarkIcon(java.awt.Color.WHITE, 1.25f));   // white, as the word beside it is on this button
+        scanButton.setHorizontalTextPosition(SwingConstants.LEADING);
+        scanButton.setIconTextGap(6);
         scanButton.setEnabled(false);
         cancel.addActionListener(e -> { started = false; dispose(); });
         prevButton.addActionListener(e -> selectStep(step - 1));
@@ -434,6 +437,31 @@ public class NewScanWizard extends JDialog {
         g.draw(trace);
     }
 
+    /**
+     * The scan mark as a small icon beside a word: after Scan on its button,
+     * before Crawling on a task's card, beside Task configuration. With no
+     * colour given it takes the colour of the text it sits beside.
+     */
+    public static Icon scanMarkIcon(Color col, float stroke) {
+        final double f = (15 + Ui.fontGrowth() / 2.0) / 16.0;
+        final int size = (int) Math.round(16 * f);
+        return new Icon() {
+            @Override public int getIconWidth() { return size; }
+            @Override public int getIconHeight() { return size; }
+            @Override public void paintIcon(java.awt.Component c, java.awt.Graphics gr, int x, int y) {
+                Graphics2D g = (Graphics2D) gr.create();
+                g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+                g.setRenderingHint(java.awt.RenderingHints.KEY_STROKE_CONTROL, java.awt.RenderingHints.VALUE_STROKE_PURE);
+                g.translate(x, y);
+                g.scale(f, f);
+                g.setColor(col != null ? col : c.getForeground());
+                g.setStroke(new BasicStroke(stroke, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                drawScanMark(g);
+                g.dispose();
+            }
+        };
+    }
+
     /** A step's icon for the rail, drawn as it is painted so it stays sharp at any size. */
     static Icon railIcon(String kind, Color col) {
         final double f = (20 + Ui.fontGrowth() / 2.0) / 22.0;
@@ -458,13 +486,20 @@ public class NewScanWizard extends JDialog {
         g.setStroke(new BasicStroke(1.45f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         switch (kind) {
             case "type" -> {
-                // A speaker with two waves: what kind of scan to send out.
-                java.awt.geom.Path2D.Double horn = new java.awt.geom.Path2D.Double();
-                horn.moveTo(3.2, 8.6); horn.lineTo(6.8, 8.6); horn.lineTo(11.2, 4.8); horn.lineTo(11.2, 17.2);
-                horn.lineTo(6.8, 13.4); horn.lineTo(3.2, 13.4); horn.closePath();
-                g.draw(horn);
-                g.draw(new java.awt.geom.Arc2D.Double(9.6, 7.4, 7.2, 7.2, -48, 96, java.awt.geom.Arc2D.OPEN));
-                g.draw(new java.awt.geom.Arc2D.Double(8.2, 4.4, 12.0, 13.2, -48, 96, java.awt.geom.Arc2D.OPEN));
+                // The scan mark's sweep without its trace, and a second curve
+                // beyond it: the kinds of scan that can be sent out.
+                g.translate(1.6, 2.6);
+                g.scale(1.05, 1.05);
+                java.awt.geom.Path2D.Double sweep = new java.awt.geom.Path2D.Double();
+                sweep.moveTo(1.3, 8.0);
+                sweep.lineTo(11.0, 1.9);
+                sweep.quadTo(15.0, 8.0, 11.0, 14.1);
+                sweep.closePath();
+                g.draw(sweep);
+                java.awt.geom.Path2D.Double outer = new java.awt.geom.Path2D.Double();
+                outer.moveTo(14.0, 1.5);
+                outer.quadTo(18.6, 8.0, 14.0, 14.5);
+                g.draw(outer);
             }
             case "details" -> {
                 g.translate(2.6, 2.6);
