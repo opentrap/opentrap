@@ -286,7 +286,6 @@ public final class SessionGuard {
     public void begin() throws Exception {
         if (auth.isEmpty()) return;
         clearStale();
-        List<ScanAuth.Check> offered = new ArrayList<>();
         if (auth.mode == ScanAuth.Mode.CREDENTIALS) {
             loginUrl = auth.loginUrl == null ? "" : auth.loginUrl.trim();
             if (loginUrl.isEmpty()) {
@@ -301,15 +300,13 @@ public final class SessionGuard {
             EngineLogin.Result r = EngineLogin.login(api, ctx.settings(), sites, loginUrl, auth.username, auth.password);
             if (!r.ok()) throw new Exception("could not log in: " + r.detail());
             live = new ArrayList<>(r.headers());
-            offered.addAll(r.checks());
-            task.log(r.confirmed() ? "Logged in as " + auth.username
-                    : "Logged in as " + auth.username + ", but no page was found that confirms the login");
+            task.log("Login completed as " + auth.username + ": a session was received");
         } else if (auth.mode == ScanAuth.Mode.BROWSER) {
             live = new ArrayList<>(auth.headers);
             if (live.isEmpty()) throw new Exception("the browser's session was chosen but no session header is selected");
         }
         lastSeen = opensuite.core.LogEntry.peekCounter();
-        if (auth.mode != ScanAuth.Mode.NONE && auth.monitor) settleChecks(offered);
+        if (auth.mode != ScanAuth.Mode.NONE && auth.monitor) settleChecks();
         apply();
         task.log("Scanning with " + auth.describe() + "; applied to scanner requests only");
         task.setSession("Logged in at scan start");
@@ -318,16 +315,19 @@ public final class SessionGuard {
                 task.log("Session monitoring is disabled, as configured: the scan will not detect a session loss");
                 task.setSession("Not monitored, as configured");
             } else if (checks.isEmpty()) {
-                task.setSession("Cannot be checked: no session check was found");
-                task.log("No session check was found, so the scan cannot detect a session loss. "
-                        + "Add one under Application login to monitor the session.");
+                task.setSession("Not monitored: no session check is set");
+                task.log("Session not monitored: no session check is set. The scan cannot detect a session loss and will not pause for one. "
+                        + "Add a session check under Application login to monitor the session.");
             } else {
                 for (ScanAuth.Check c : checks) task.log("Session check: " + c.request.method() + " " + c.service.url()
-                        + c.request.requestTarget() + (c.measured.isEmpty() ? "" : " (" + c.measured + ")"));
+                        + c.request.requestTarget() + ". " + c.measured);
                 ScanAuth.Verdict v = verdict(live);
                 if (v.state() == ScanAuth.State.OUT) {
-                    if (auth.mode == ScanAuth.Mode.CREDENTIALS) throw new Exception("logged in, but the session check " + v.detail());
+                    if (auth.mode == ScanAuth.Mode.CREDENTIALS)
+                        throw new Exception("the login was not confirmed: after logging in, the session check " + failed + v.detail());
                     lost("The session is not logged in (the check " + failed + v.detail() + ")");
+                } else if (v.state() == ScanAuth.State.IN && auth.mode == ScanAuth.Mode.CREDENTIALS) {
+                    task.log("Login confirmed by the session check");
                 }
             }
         }
@@ -340,24 +340,28 @@ public final class SessionGuard {
     }
 
     /**
-     * Settle the session checks. The ones the user settled on are tried again
-     * now and used where they still tell logged in from logged out. With none
-     * given, requests the session was seen to work on, from every host, are
-     * tried and one kept for each session header some request depends on.
+     * Settle the session checks: each one the user set is proven again on the
+     * application with the session the scan now has. One whose text is also
+     * there without the session is not used, since it could never report a
+     * loss. One whose text is missing now is kept: the session is not logged
+     * in, which is the very thing it is there to say. Nothing is worked out
+     * in place of a check the user did not set.
      */
-    private void settleChecks(List<ScanAuth.Check> offered) {
-        if (!auth.checks.isEmpty()) {
-            for (ScanAuth.Check given : auth.checks) {
-                ScanAuth.Check c = ScanAuth.withProof(given, auth.inProof, auth.outProof);
-                ScanAuth.measure(c, live, auth.extra);
-                if (c.usable || !c.text.isEmpty() || !c.outText.isEmpty()) checks.add(c);
-                else task.log("Session check not used: " + c.request.method() + " " + c.service.url() + c.request.requestTarget()
-                        + ". " + c.measured);
+    private void settleChecks() {
+        for (ScanAuth.Check given : auth.checks) {
+            if (given.text.isEmpty()) {
+                task.log("Session check not used: " + given.request.method() + " " + given.service.url() + given.request.requestTarget()
+                        + ". No logged-in text is set for it.");
+                continue;
             }
-        } else {
-            List<ScanAuth.Check> candidates = new ArrayList<>(offered);
-            candidates.addAll(ScanAuth.candidatesAcross(ctx.store().all(), sites, 6));
-            checks.addAll(ScanAuth.choose(candidates, live, auth.extra, auth.checkEach, auth.inProof, auth.outProof));
+            ScanAuth.Check c = new ScanAuth.Check(given.service, given.request);
+            c.text = given.text;
+            ScanAuth.measure(c, live, auth.extra);
+            if (c.misleading) {
+                task.log("Session check not used: " + c.request.method() + " " + c.service.url() + c.request.requestTarget() + ". " + c.measured);
+                continue;
+            }
+            checks.add(c);
         }
         if (!checks.isEmpty())
             for (ScanAuth.Header h : ScanAuth.unwatched(checks, live))
@@ -594,12 +598,19 @@ public final class SessionGuard {
             if (r.ok()) {
                 live = new ArrayList<>(r.headers());
                 apply();
-                task.log("Logged in again as " + auth.username);
-                release();
-                ctx.taskChanged(task);
-                return;
+                // A login counts only when the marked text is back; a failing target leaves it open for the next look.
+                ScanAuth.Verdict now = verdict(live);
+                if (now.state() != ScanAuth.State.OUT) {
+                    task.log(now.state() == ScanAuth.State.IN ? "Logged in again as " + auth.username + ": confirmed by the session check"
+                            : "Logged in again as " + auth.username + "; the session check " + now.detail());
+                    release();
+                    ctx.taskChanged(task);
+                    return;
+                }
+                task.log("Logging in again was not confirmed: the check " + failed + now.detail());
+            } else {
+                task.log("Logging in again failed: " + r.detail());
             }
-            task.log("Logging in again failed: " + r.detail());
             if (logins < 3) return;
         }
         lost("The session has ended (the check " + failed + v.detail() + ")");

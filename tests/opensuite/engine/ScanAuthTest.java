@@ -16,7 +16,8 @@ import java.util.Set;
 /**
  * Tests how a scan's session is picked out of the proxy history and kept up
  * to date, how a login form is read and filled in, and the patterns handed
- * to the engine. Nothing here touches the network.
+ * to the engine. The session check is proven against a small application
+ * run inside the test.
  */
 public final class ScanAuthTest {
 
@@ -82,7 +83,7 @@ public final class ScanAuthTest {
 
         Harness.test("the check's request loses the browser's session and gains the scan's", () -> {
             ScanAuth.Check c = new ScanAuth.Check(app, new HttpMessage(Bytes.bytes(
-                    "GET /account HTTP/1.1\r\nHost: app.test\r\nCookie: session=browser\r\nAuthorization: Bearer browser\r\nIf-None-Match: \"x\"\r\n\r\n")), 200);
+                    "GET /account HTTP/1.1\r\nHost: app.test\r\nCookie: session=browser\r\nAuthorization: Bearer browser\r\nIf-None-Match: \"x\"\r\n\r\n")));
             List<ScanAuth.Header> hs = List.of(new ScanAuth.Header("https://app.test", "Cookie", "session=scan"),
                     new ScanAuth.Header("https://api.test", "Authorization", "Bearer api"));
             HttpMessage with = ScanAuth.dressed(c, hs, true), without = ScanAuth.dressed(c, hs, false);
@@ -90,12 +91,6 @@ public final class ScanAuthTest {
             Expect.isNull(with.header("Authorization"), "another site's token is not sent here");
             Expect.isNull(with.header("If-None-Match"), "no cached answer");
             Expect.isNull(without.header("Cookie"), "bare without the session");
-        });
-
-        Harness.test("page lengths are compared loosely", () -> {
-            Expect.isTrue(ScanAuth.near(5000, 5600), "within a fifth");
-            Expect.isTrue(ScanAuth.near(100, 250), "small pages within 200 bytes");
-            Expect.isFalse(ScanAuth.near(5000, 900), "a different page");
         });
 
         Harness.test("a login form is read into a request with the credentials marked", () -> {
@@ -146,43 +141,98 @@ public final class ScanAuthTest {
             Expect.isFalse(LoginFlow.asksForPassword("<p>Your password was changed</p><input type=text name=q>"), "a page that only mentions one");
         });
 
-        Harness.test("only a logged-out answer counts as the session ending", () -> {
-            ScanAuth.Check c = new ScanAuth.Check(app, new HttpMessage(Bytes.bytes("GET /account HTTP/1.1\r\nHost: app.test\r\n\r\n")), 200);
-            c.outStatus = 302; c.outLength = 0; c.outLocation = "/login";
-            Expect.equal(ScanAuth.judge(c, 200, 900, "", "hello").state(), ScanAuth.State.IN, "as with the session");
-            Expect.equal(ScanAuth.judge(c, 302, 0, "/login", "").state(), ScanAuth.State.OUT, "as without it");
-            Expect.equal(ScanAuth.judge(c, 302, 0, "/maintenance", "").state(), ScanAuth.State.UNKNOWN, "sent somewhere else is neither");
-            Expect.equal(ScanAuth.judge(c, 500, 80, "", "oops").state(), ScanAuth.State.UNKNOWN, "the target failing");
-            Expect.equal(ScanAuth.judge(c, 503, 0, "/login", "").state(), ScanAuth.State.UNKNOWN, "failing wins over looking logged out");
-            Expect.equal(ScanAuth.judge(c, 429, 0, "", "").state(), ScanAuth.State.UNKNOWN, "too many requests");
-            Expect.equal(ScanAuth.judge(c, 404, 10, "", "").state(), ScanAuth.State.UNKNOWN, "like neither");
+        Harness.test("the session is valid while the response contains the marked text", () -> {
+            ScanAuth.Check c = new ScanAuth.Check(app, new HttpMessage(Bytes.bytes("GET /account HTTP/1.1\r\nHost: app.test\r\n\r\n")));
+            c.text = "Alice Marlow";
+            Expect.equal(ScanAuth.judge(c, 200, "HTTP/1.1 200 OK\n\nHello Alice Marlow").state(), ScanAuth.State.IN, "the text is there");
+            Expect.equal(ScanAuth.judge(c, 200, "HTTP/1.1 200 OK\n\nPlease log in").state(), ScanAuth.State.OUT, "the text is gone");
+            // Status code and size decide nothing: applications differ in both.
+            Expect.equal(ScanAuth.judge(c, 302, "HTTP/1.1 302 Found\nLocation: /login\n\n").state(), ScanAuth.State.OUT, "a redirect without the text");
+            Expect.equal(ScanAuth.judge(c, 401, "HTTP/1.1 401 Unauthorized\n\n{}").state(), ScanAuth.State.OUT, "a refusal without the text");
+            Expect.equal(ScanAuth.judge(c, 403, "HTTP/1.1 403 Forbidden\n\nHello Alice Marlow").state(), ScanAuth.State.IN, "any status with the text");
+            // A failing target says nothing about the session.
+            Expect.equal(ScanAuth.judge(c, 500, "HTTP/1.1 500\n\noops").state(), ScanAuth.State.UNKNOWN, "an error of the target's own");
+            Expect.equal(ScanAuth.judge(c, 503, "HTTP/1.1 503\n\n").state(), ScanAuth.State.UNKNOWN, "unavailable");
+            Expect.equal(ScanAuth.judge(c, 429, "HTTP/1.1 429\n\n").state(), ScanAuth.State.UNKNOWN, "too many requests");
+            Expect.equal(ScanAuth.judge(c, 408, "HTTP/1.1 408\n\n").state(), ScanAuth.State.UNKNOWN, "a time-out");
+            Expect.isTrue(ScanAuth.judge(c, 200, "HTTP/1.1 200 OK\n\nnothing").detail().contains("without \"Alice Marlow\""), "the log says what was missing");
+            // A check with no text is never used to decide.
+            ScanAuth.Check bare = new ScanAuth.Check(app, c.request);
+            Expect.equal(ScanAuth.judge(bare, 200, "anything").state(), ScanAuth.State.UNKNOWN, "no text set");
+            Expect.equal(ScanAuth.judge(bare, 401, "").state(), ScanAuth.State.UNKNOWN, "nothing is assumed from a status");
+            // Text in a header counts: the whole response as shown is searched.
+            ScanAuth.Check head = new ScanAuth.Check(app, c.request);
+            head.text = "X-User: alice";
+            Expect.equal(ScanAuth.judge(head, 204, "HTTP/1.1 204 No Content\nX-User: alice\n\n").state(), ScanAuth.State.IN, "marked in the head");
+        });
 
-            // The same status both ways: the length tells them apart.
-            ScanAuth.Check same = new ScanAuth.Check(app, c.request, 200);
-            same.length = 5000; same.outStatus = 200; same.outLength = 800;
-            Expect.equal(ScanAuth.judge(same, 200, 5100, "", "").state(), ScanAuth.State.IN, "about the logged-in length");
-            Expect.equal(ScanAuth.judge(same, 200, 820, "", "").state(), ScanAuth.State.OUT, "about the logged-out length");
-            Expect.equal(ScanAuth.judge(same, 200, 2500, "", "").state(), ScanAuth.State.UNKNOWN, "about neither");
+        Harness.test("a response is shown and searched in one form", () -> {
+            HttpMessage r = new HttpMessage(Bytes.bytes("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n{\"user\":{\"email\":\"a@b.test\"}}"));
+            String shown = ScanAuth.shown(r);
+            Expect.equal(shown, "HTTP/1.1 200 OK\nContent-Type: application/json\n\n{\"user\":{\"email\":\"a@b.test\"}}", "head and body, plain line ends");
+            Expect.equal(ScanAuth.bodyOf(shown), "{\"user\":{\"email\":\"a@b.test\"}}", "the body alone");
+            Expect.equal(ScanAuth.quoted("a\nb"), "\"a b\"", "one line in a message");
+            Expect.isTrue(ScanAuth.quoted("x".repeat(100)).length() < 70, "cut short when long");
+        });
 
-            // Proof text is the user's own word for it.
-            ScanAuth.Check proof = new ScanAuth.Check(app, c.request, 200);
-            proof.text = "Alice Marlow"; proof.outText = "Please log in";
-            Expect.equal(ScanAuth.judge(proof, 200, 10, "", "Hello Alice Marlow").state(), ScanAuth.State.IN, "logged-in text");
-            Expect.equal(ScanAuth.judge(proof, 200, 10, "", "Please log in").state(), ScanAuth.State.OUT, "logged-out text");
-            Expect.equal(ScanAuth.judge(proof, 200, 10, "", "Welcome").state(), ScanAuth.State.OUT, "the logged-in text is gone");
-            Expect.equal(ScanAuth.judge(proof, 502, 10, "", "Please log in").state(), ScanAuth.State.UNKNOWN, "a failing target proves nothing");
+        Harness.test("a check is proven on the application before it is used", () -> {
+            try (App site = new App()) {
+                List<ScanAuth.Header> session = List.of(new ScanAuth.Header(site.service.url(), "Cookie", "sid=good"));
+                // The same status and nearly the same size either way: only the text tells.
+                ScanAuth.Check who = site.check("/whoami");
+                who.text = "alice@app.test";
+                ScanAuth.Proof p = ScanAuth.measure(who, session, List.of());
+                Expect.isTrue(p.ok() && who.usable, "there with the session, gone without: " + p.said());
+                Expect.isTrue(who.measured.startsWith("Verified"), who.measured);
+                Expect.equal(site.hits("/whoami"), ScanAuth.TIMES + 1, "three times with the session and once without");
+                Expect.equal(who.needs.size(), 1, "it depends on the one session header");
+                Expect.equal(ScanAuth.run(who, session).state(), ScanAuth.State.IN, "and reports logged in");
+                Expect.equal(ScanAuth.run(who, List.of(new ScanAuth.Header(site.service.url(), "Cookie", "sid=expired"))).state(),
+                        ScanAuth.State.OUT, "an ended session is reported");
 
-            // Never tried without a session: nothing is assumed about what logged out looks like.
-            ScanAuth.Check bare = new ScanAuth.Check(app, c.request, 200);
-            Expect.equal(ScanAuth.judge(bare, 401, 0, "", "").state(), ScanAuth.State.UNKNOWN, "a refusal is not assumed to mean logged out");
-            Expect.equal(ScanAuth.judge(bare, 302, 0, "/login", "").state(), ScanAuth.State.UNKNOWN, "nor is a redirect");
-            Expect.equal(ScanAuth.judge(bare, 404, 0, "", "").state(), ScanAuth.State.UNKNOWN, "missing is not logged out");
+                // Text that is on the page logged in or not can never report a loss.
+                ScanAuth.Check pub = site.check("/public");
+                pub.text = "Welcome to the shop";
+                ScanAuth.Proof both = ScanAuth.measure(pub, session, List.of());
+                Expect.isTrue(!both.ok() && both.misleading() && !pub.usable, "refused: " + both.said());
+                Expect.isTrue(both.said().contains("also in the response without the session"), both.said());
+
+                // Text that changes on every request would report losses that are not.
+                ScanAuth.Check clock = site.check("/clock");
+                clock.text = "request 1";
+                ScanAuth.Proof moving = ScanAuth.measure(clock, session, List.of());
+                Expect.isTrue(!moving.ok() && !moving.misleading(), "refused: " + moving.said());
+                Expect.isTrue(moving.said().contains("request 2 of 3"), moving.said());
+
+                // Text that is not in the response at all.
+                ScanAuth.Check wrong = site.check("/whoami");
+                wrong.text = "bob@app.test";
+                Expect.isFalse(ScanAuth.measure(wrong, session, List.of()).ok(), "not there with the session");
+
+                // No text, no check.
+                Expect.isFalse(ScanAuth.measure(site.check("/whoami"), session, List.of()).ok(), "nothing marked");
+
+                // Which header it depends on is found by leaving each out.
+                List<ScanAuth.Header> two = List.of(new ScanAuth.Header(site.service.url(), "Cookie", "sid=good"),
+                        new ScanAuth.Header(site.service.url(), "X-Trace", "abc"));
+                ScanAuth.Check again = site.check("/whoami");
+                again.text = "alice@app.test";
+                ScanAuth.measure(again, two, List.of());
+                Expect.equal(again.needs, Set.of(two.get(0).key()), "the cookie, not the header that changes nothing");
+
+                // A target that fails is not a lost session.
+                ScanAuth.Check down = site.check("/broken");
+                down.text = "alice@app.test";
+                Expect.equal(ScanAuth.run(down, session).state(), ScanAuth.State.UNKNOWN, "an error page proves nothing");
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
         });
 
         Harness.test("checks left unwatched are told", () -> {
             ScanAuth.Header cookie = new ScanAuth.Header(app.url(), "Cookie", "s=1");
             ScanAuth.Header token = new ScanAuth.Header("https://api.test", "Authorization", "Bearer x");
-            ScanAuth.Check c = new ScanAuth.Check(app, new HttpMessage(Bytes.bytes("GET /account HTTP/1.1\r\nHost: app.test\r\n\r\n")), 200);
+            ScanAuth.Check c = new ScanAuth.Check(app, new HttpMessage(Bytes.bytes("GET /account HTTP/1.1\r\nHost: app.test\r\n\r\n")));
             c.usable = true;
             c.needs.add(cookie.key());
             List<ScanAuth.Header> bare = ScanAuth.unwatched(List.of(c), List.of(cookie, token));
@@ -190,9 +240,21 @@ public final class ScanAuthTest {
             Expect.equal(bare.get(0).site(), "https://api.test", "the token on the other host");
             c.usable = false;
             Expect.equal(ScanAuth.unwatched(List.of(c), List.of(cookie, token)).size(), 2, "a check that is not usable watches nothing");
-            ScanAuth.Check p = ScanAuth.withProof(c, " Alice ", "Please log in");
-            Expect.equal(p.text, "Alice", "proof text is carried, trimmed");
-            Expect.equal(p.outText, "Please log in", "and the logged-out text");
+        });
+
+        Harness.test("a header the user marks is taken for a session header", () -> {
+            Expect.isFalse(ScanAuth.isAuthHeader("X-Acme-Sid"), "a name of the application's own is not known");
+            ScanAuth.MARKED.add("x-acme-sid");
+            try {
+                Expect.isTrue(ScanAuth.isAuthHeader("X-Acme-Sid"), "once marked it is");
+                List<LogEntry> h = new ArrayList<>();
+                h.add(entry("proxy", app, "GET /a HTTP/1.1\r\nHost: app.test\r\nX-Acme-Sid: 77\r\n\r\n"));
+                List<ScanAuth.Header> got = ScanAuth.capture(h, Set.of(app.url()), 0);
+                Expect.equal(got.size(), 1, "and it is read from the browser's requests");
+                Expect.equal(got.get(0).value(), "77", "with its value");
+            } finally {
+                ScanAuth.MARKED.remove("x-acme-sid");
+            }
         });
 
         Harness.test("proof is text only one answer has", () -> {
@@ -365,5 +427,45 @@ public final class ScanAuthTest {
             Expect.isTrue(!found.contains("comment"), "a field that is not hidden is not offered");
             Expect.equal(ScanAuth.hiddenFields(List.of(e), Set.of("http://other.test"), 10).size(), 0, "another site's forms are not read");
         });
+    }
+
+    /** A small application of its own design: one status and one size for nearly everything, so only text tells logged in from out. */
+    private static final class App implements AutoCloseable {
+        final com.sun.net.httpserver.HttpServer server;
+        final HttpService service;
+        final java.util.Map<String, Integer> hits = new java.util.concurrent.ConcurrentHashMap<>();
+
+        App() throws Exception {
+            server = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+            server.createContext("/", x -> {
+                String path = x.getRequestURI().getPath();
+                int n = hits.merge(path, 1, Integer::sum);
+                String cookie = x.getRequestHeaders().getFirst("Cookie");
+                boolean in = cookie != null && cookie.contains("sid=good");
+                int code = 200;
+                String body;
+                switch (path) {
+                    case "/whoami" -> body = in ? "{\"user\":{\"email\":\"alice@app.test\"}}" : "{\"user\":{\"email\":\"nobody@none.test\"}}";
+                    case "/public" -> body = "<html><h1>Welcome to the shop</h1></html>";
+                    case "/clock" -> body = "<html>" + (in ? "Signed in. " : "") + "This is request " + n + "</html>";
+                    case "/broken" -> { code = 500; body = "error"; }
+                    default -> { code = 404; body = "none"; }
+                }
+                byte[] out = body.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                x.sendResponseHeaders(code, out.length);
+                x.getResponseBody().write(out);
+                x.close();
+            });
+            server.start();
+            service = HttpService.parse("http://127.0.0.1:" + server.getAddress().getPort());
+        }
+
+        ScanAuth.Check check(String path) {
+            return new ScanAuth.Check(service, new HttpMessage(Bytes.bytes("GET " + path + " HTTP/1.1\r\nHost: 127.0.0.1:" + server.getAddress().getPort() + "\r\n\r\n")));
+        }
+
+        int hits(String path) { return hits.getOrDefault(path, 0); }
+
+        @Override public void close() { server.stop(0); }
     }
 }

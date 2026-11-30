@@ -19,9 +19,10 @@ import java.util.Set;
  *
  * <p>The engine says a login ran to its end whether or not the application
  * accepted it, so its word is not taken. What the browser sent after the login
- * is read back, the cookies and tokens it carried become the scanner's
- * headers, and a page it fetched with them is asked for again with and
- * without them: a login is confirmed when the two answers differ.
+ * is read back and the cookies and tokens it carried become the scanner's
+ * headers. Whether those make a valid session is not judged here: that is
+ * for the session check, by the text the user marked. The pages the browser
+ * fetched after logging in are handed back to be offered for that check.
  */
 public final class EngineLogin {
     private EngineLogin() {}
@@ -35,11 +36,12 @@ public final class EngineLogin {
     static final String OWN_CHECKS = "10111,10112,10113";
 
     /**
-     * What a login gave. {@code confirmed} is false when the login went
-     * through but no page could be found that shows it worked.
+     * What a login gave: the session's headers, and the requests the browser
+     * made with them, to offer for a session check. {@code ok} says only that
+     * a session was received.
      */
-    public record Result(boolean ok, boolean confirmed, List<ScanAuth.Header> headers, List<ScanAuth.Check> checks, String detail) {
-        static Result failed(String why) { return new Result(false, false, List.of(), List.of(), why); }
+    public record Result(boolean ok, List<ScanAuth.Header> headers, List<ScanAuth.Check> checks, String detail) {
+        static Result failed(String why) { return new Result(false, List.of(), List.of(), why); }
     }
 
     /** One request the browser made while logging in, and how it was answered. */
@@ -114,17 +116,10 @@ public final class EngineLogin {
         if (headers.isEmpty())
             return Result.failed(formBack ? "the login form was displayed again, so the username or password was not accepted"
                     : "the login produced no session cookie or token");
-        List<ScanAuth.Check> checks = new ArrayList<>();
-        List<ScanAuth.Check> candidates = ScanAuth.candidatesFrom(after, 6);
-        // A page that names the user is the best proof there is.
+        List<ScanAuth.Check> candidates = new ArrayList<>(ScanAuth.candidatesFrom(after, 40));
+        // Offered first: a page that names the user, the likeliest to have text worth marking.
         candidates.sort((a, b) -> Boolean.compare(names(b, after, username), names(a, after, username)));
-        // Every one that tells is kept: the scan picks among them, one for each header where it can.
-        for (ScanAuth.Check c : candidates)
-            if (ScanAuth.distinguishes(c, headers).startsWith("Good")) checks.add(c);
-        if (checks.isEmpty() && formBack)
-            return Result.failed("the login form was displayed again, so the username or password was not accepted");
-        return new Result(true, !checks.isEmpty(), headers, checks,
-                checks.isEmpty() ? "logged in, but no page was found that confirms the login" : "logged in");
+        return new Result(true, headers, candidates, "a session was received");
     }
 
     private static boolean names(ScanAuth.Check c, List<Seen> seen, String username) {

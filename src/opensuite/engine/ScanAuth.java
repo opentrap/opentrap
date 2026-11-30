@@ -23,8 +23,11 @@ import java.util.Set;
  * the proxy history, so any login a person can do in a browser works. In
  * {@link Mode#CREDENTIALS} the suite logs in itself with a username and a
  * password and uses what the application hands back, which lets a scan log in
- * again unattended. Either way a session check, one request that only works
- * when logged in, tells the scan when the session has ended.
+ * again unattended. Either way a session check tells the scan when the
+ * session has ended: a request, and text the user marked in its response that
+ * is there only while logged in. The session is valid while the response
+ * contains that text. Nothing else about a response is judged: not its status
+ * code and not its size, which differ from one application to the next.
  */
 public final class ScanAuth {
 
@@ -88,47 +91,46 @@ public final class ScanAuth {
         return out;
     }
 
+    /**
+     * A session check: a request, and the text its response contains only
+     * while the session is valid. The text is marked by the user in a real
+     * response of this application and proven before use: see {@link #measure}.
+     */
     public static final class Check {
         public HttpService service;
         public HttpMessage request;
-        /** The status a logged-in answer has. */
-        public int status = 200;
-        /** Text only a logged-in answer contains, or empty. */
+        /** The text a logged-in response contains. A check without it is not used. */
         public String text = "";
-        /** Text only a logged-out answer contains, or empty. */
-        public String outText = "";
-        /** The length a logged-in answer has, or -1 when the status is enough. */
-        public int length = -1;
-        /** The logged-out answer, as seen when the check was tried without the session; -1 until then. */
-        public int outStatus = -1, outLength = -1;
-        public String outLocation = "";
-        /** What trying it on the application showed, in words, and whether that makes it fit to use. */
+        /** What proving it on the application showed, in words, and whether that makes it fit to use. */
         public String measured = "";
         public boolean usable;
+        /** The text was found without the session too: it would say "logged in" for ever, so the check is never used. */
+        public boolean misleading;
         /** The session headers it was found to depend on, as {@link Header#key()} gives them. */
         public final Set<String> needs = new java.util.LinkedHashSet<>();
 
         public Check() {}
-        public Check(HttpService service, HttpMessage request, int status) {
-            this.service = service; this.request = request; this.status = status;
+        public Check(HttpService service, HttpMessage request) {
+            this.service = service; this.request = request;
         }
 
         public String label() {
             if (service == null || request == null) return "";
-            return request.method() + " " + service.url() + request.requestTarget() + " answers " + status
-                    + (text.isEmpty() ? "" : " containing \"" + text + "\"");
+            return request.method() + " " + service.url() + request.requestTarget()
+                    + (text.isEmpty() ? "" : " containing " + quoted(text));
         }
     }
 
     /**
-     * What an answer to a check says. {@code UNKNOWN} is an answer that is
-     * neither: the target failing, or a page like nothing seen before. Only
+     * What an answer to a check says. {@code IN}: the marked text is there.
+     * {@code OUT}: it is not. {@code UNKNOWN}: the target gave no answer or an
+     * error of its own, which says nothing about the session. Only
      * {@code OUT} is a reason to act.
      */
     public enum State { IN, OUT, UNKNOWN }
 
     /** What a check found. */
-    public record Verdict(State state, int status, int length, String location, String detail) {
+    public record Verdict(State state, int status, String detail) {
         public boolean loggedIn() { return state == State.IN; }
     }
 
@@ -139,7 +141,7 @@ public final class ScanAuth {
     public final List<Header> extra = new ArrayList<>();
     /** Take up a newer session when the browser gets one while the scan runs. */
     public boolean follow = true;
-    /** The session checks the user settled on, or empty to have them worked out when the scan starts. */
+    /** The session checks the user set. With none, the session is not monitored: nothing is worked out in their place. */
     public final List<Check> checks = new ArrayList<>();
     /** Leave links that log out alone. */
     public boolean skipLogout = true;
@@ -155,10 +157,6 @@ public final class ScanAuth {
     public boolean monitor = true;
     /** Pause the scan when the session ends; off, the scan carries on and only says so. */
     public boolean pauseOnLoss = true;
-    /** Text that proves an answer is a logged-in one, and text that proves it is a logged-out one; either may be empty. */
-    public String inProof = "", outProof = "";
-    /** Have a check found for each of the session's headers, so one ending is not hidden by another still working. */
-    public boolean checkEach = true;
     public String username = "", password = "";
     /** The page to log in at, or empty to find it when the scan starts. */
     public String loginUrl = "";
@@ -190,17 +188,24 @@ public final class ScanAuth {
         ScanAuth a = new ScanAuth();
         a.mode = mode; a.headers.addAll(headers); a.extra.addAll(extra); a.follow = follow;
         a.checks.addAll(checks); a.skipLogout = skipLogout; a.skipLoops = skipLoops; a.sessionMissing = sessionMissing; a.username = username; a.password = password;
-        a.avoid.addAll(avoid); a.dropCookies.addAll(dropCookies); a.monitor = monitor; a.pauseOnLoss = pauseOnLoss; a.inProof = inProof; a.outProof = outProof;
-        a.checkEach = checkEach; a.loginUrl = loginUrl; a.relogin = relogin;
+        a.avoid.addAll(avoid); a.dropCookies.addAll(dropCookies); a.monitor = monitor; a.pauseOnLoss = pauseOnLoss;
+        a.loginUrl = loginUrl; a.relogin = relogin;
         return a;
     }
 
     // ------------------------------------------------- picking out a session
 
+    /**
+     * Header names the user has said carry this application's session. An
+     * application of its own making may name such a header anything at all,
+     * so the names below cannot be the whole list. Held in lower case.
+     */
+    public static final Set<String> MARKED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
     /** Whether a request header is one that carries a session or a credential. */
     public static boolean isAuthHeader(String name) {
         String n = name.toLowerCase(Locale.ROOT);
-        if (n.equals("cookie") || n.equals("authorization")) return true;
+        if (n.equals("cookie") || n.equals("authorization") || MARKED.contains(n)) return true;
         if (n.startsWith("proxy-") || n.startsWith("sec-") || n.startsWith("accept") || n.startsWith("content-")) return false;
         if (n.equals("www-authenticate") || n.equals("origin") || n.equals("referer")) return false;
         return n.contains("token") || n.contains("api-key") || n.contains("apikey") || n.contains("api_key")
@@ -327,10 +332,11 @@ public final class ScanAuth {
     // ------------------------------------------------------ the session check
 
     /**
-     * A request from the browser's history fit to be the session check: the
-     * newest page or API answer that was fetched with the session and came
-     * back 200. Whether it really tells logged in from logged out is for
-     * {@link #distinguishes} to say.
+     * Requests from the browser's history to offer for a session check: the
+     * pages and API calls it fetched, newest first, each address once. Only
+     * GET requests are offered, since a check is sent again and again and
+     * must change nothing. Which of them shows a login is for the user to say,
+     * by marking text in its response.
      */
     public static List<Check> candidates(List<LogEntry> history, Collection<String> sites, int limit) {
         List<Check> out = new ArrayList<>();
@@ -341,20 +347,12 @@ public final class ScanAuth {
             if (!"proxy".equals(e.tool()) || e.service() == null || !sites.contains(e.service().url())) continue;
             looked++;
             try {
-                if (e.status() != 200 || !"GET".equals(e.method())) continue;
+                if (e.status() < 200 || e.status() > 299 || !"GET".equals(e.method())) continue;
                 String ext = e.fileExtension();
                 if (ext != null && ext.matches("(?i)js|css|png|jpe?g|gif|svg|ico|woff2?|ttf|map|webp|mp4")) continue;
                 HttpMessage req = e.request();
-                if (req == null) continue;
-                boolean carries = false;
-                for (String line : req.headerLines()) {
-                    int c = line.indexOf(':');
-                    if (c > 0 && isAuthHeader(line.substring(0, c).trim())) { carries = true; break; }
-                }
-                if (!carries || !seen.add(e.service().url() + req.requestTarget())) continue;
-                Check ch = new Check(e.service(), req.copy(), 200);
-                ch.length = e.responseBodyBytes();
-                out.add(ch);
+                if (req == null || !seen.add(e.service().url() + req.requestTarget())) continue;
+                out.add(new Check(e.service(), req.copy()));
             } catch (RuntimeException ignored) { /* an entry that cannot be read is no candidate */ }
         }
         return out;
@@ -367,15 +365,10 @@ public final class ScanAuth {
         for (int i = seen.size() - 1; i >= 0 && out.size() < limit; i--) {
             EngineLogin.Seen s = seen.get(i);
             HttpMessage req = s.request();
-            if (s.status() != 200 || !"GET".equals(req.method())) continue;
+            if (s.status() < 200 || s.status() > 299 || !"GET".equals(req.method())) continue;
             if (req.path().matches("(?i).*\\.(js|css|png|jpe?g|gif|svg|ico|woff2?|ttf|map|webp|mp4)")) continue;
-            boolean carries = false;
-            for (String line : req.headerLines()) {
-                int c = line.indexOf(':');
-                if (c > 0 && isAuthHeader(line.substring(0, c).trim())) { carries = true; break; }
-            }
-            if (!carries || !had.add(s.service().url() + req.requestTarget())) continue;
-            out.add(new Check(s.service(), req.copy(), 200));
+            if (!had.add(s.service().url() + req.requestTarget())) continue;
+            out.add(new Check(s.service(), req.copy()));
         }
         return out;
     }
@@ -397,162 +390,118 @@ public final class ScanAuth {
         return req;
     }
 
-    /** Send the check with the given headers and say whether the answer is a logged-in one. */
-    public static Verdict run(Check c, List<Header> headers) {
-        return send(c, headers, true);
+    /**
+     * A response as text: its head and its unpacked body, with line ends as
+     * plain line feeds. This one form is what the user is shown to mark text
+     * in and what is searched for that text afterwards, so what was marked is
+     * what is looked for.
+     */
+    public static String shown(HttpMessage response) {
+        if (response == null) return "";
+        return (response.headerText() + response.bodyText()).replace("\r\n", "\n");
     }
 
-    private static Verdict send(Check c, List<Header> headers, boolean withSession) {
+    /** One sending of a check: the status and the response as {@link #shown} gives it, or why there was none. */
+    public record Answer(int status, String shown, String error) {
+        public boolean ok() { return error == null; }
+    }
+
+    /** Send the check's request, with the session's headers or with none. Redirects are not followed: the answer is the application's own. */
+    public static Answer ask(Check c, List<Header> headers, boolean withSession) {
         HttpClient.Options opt = new HttpClient.Options();
         opt.followRedirects = false;
         opt.updateContentLength = true;
         HttpClient.Result r = new HttpClient().send(c.service, dressed(c, headers, withSession), opt);
-        if (!r.ok()) return new Verdict(State.UNKNOWN, 0, 0, "", "returned no response: " + r.error);
-        String location = r.response.header("Location");
-        return judge(c, r.response.statusCode(), r.response.body().length, location == null ? "" : location,
-                r.response.bodyText());
+        if (!r.ok()) return new Answer(0, "", String.valueOf(r.error));
+        return new Answer(r.response.statusCode(), shown(r.response), null);
+    }
+
+    /** Send the check with the given headers and say whether the answer is a logged-in one. */
+    public static Verdict run(Check c, List<Header> headers) {
+        Answer a = ask(c, headers, true);
+        if (!a.ok()) return new Verdict(State.UNKNOWN, 0, "returned no response: " + a.error());
+        return judge(c, a.status(), a.shown());
     }
 
     /**
-     * What an answer says about the session. It is logged out when it holds
-     * the logged-out text or looks like the answer the check gave without the
-     * session; logged in when it holds the logged-in text or looks like the
-     * answer it gave with it; and unknown otherwise. A target that is failing
-     * (an error of its own, or too many requests) is always unknown, never a
-     * lost session.
+     * What an answer says about the session, by the one rule there is: the
+     * session is valid while the response contains the marked text. Without
+     * the text it is logged out, unless the target is failing (an error of
+     * its own, too many requests, a time-out), which says nothing either way.
      */
-    static Verdict judge(Check c, int status, int len, String location, String body) {
+    static Verdict judge(Check c, int status, String shown) {
         String why = "returned " + status;
+        if (c.text.isEmpty()) return new Verdict(State.UNKNOWN, status, "has no logged-in text set");
+        if (shown != null && shown.contains(c.text)) return new Verdict(State.IN, status, why + " containing " + quoted(c.text));
         if (status >= 500 || status == 429 || status == 408)
-            return new Verdict(State.UNKNOWN, status, len, location, why + ", which indicates a target-side failure");
-        if (!c.outText.isEmpty() && ((body != null && body.contains(c.outText)) || location.contains(c.outText)))
-            return new Verdict(State.OUT, status, len, location, why + " containing \"" + c.outText + "\"");
-        if (!c.text.isEmpty()) {
-            if (body != null && body.contains(c.text)) return new Verdict(State.IN, status, len, location, why);
-            return new Verdict(State.OUT, status, len, location, why + " without \"" + c.text + "\"");
-        }
-        boolean sameStatusBothWays = c.outStatus == c.status;
-        if (c.outStatus >= 0 && status == c.outStatus
-                && (!sameStatusBothWays || near(len, c.outLength))
-                && (c.outLocation.isEmpty() || c.outLocation.equals(location)))
-            return new Verdict(State.OUT, status, len, location, why
-                    + (location.isEmpty() ? "" : " with a redirect to " + location) + ", the same as without a session");
-        if (status == c.status && (c.length < 0 || near(len, c.length)))
-            return new Verdict(State.IN, status, len, location, why);
-        return new Verdict(State.UNKNOWN, status, len, location, why + ", which matches neither the logged-in nor the logged-out response");
+            return new Verdict(State.UNKNOWN, status, why + ", which indicates a target-side failure");
+        return new Verdict(State.OUT, status, why + " without " + quoted(c.text));
     }
 
-    /** Lengths within a fifth of each other (or 200 bytes) are the same page. */
-    static boolean near(int a, int b) {
-        return Math.abs(a - b) <= Math.max(200, Math.max(a, b) / 5);
+    /** Text in quotation marks for a message, cut short when long and kept to one line. */
+    public static String quoted(String text) {
+        String t = text == null ? "" : text.replace("\n", " ").strip();
+        return "\"" + (t.length() > 60 ? t.substring(0, 57) + "..." : t) + "\"";
+    }
+
+    /** How many times a check is sent with the session when it is proven. */
+    public static final int TIMES = 3;
+
+    /** What proving a check showed: whether it can be used, why, and the last answers either way for the user to look at. */
+    public record Proof(boolean ok, boolean misleading, String said, Answer with, Answer without) {}
+
+    /**
+     * Prove a check on the application before it is relied on. Its request is
+     * sent {@value #TIMES} times with the session and the text must be in
+     * every answer: text that comes and goes (a time, a token) would report a
+     * lost session that is not lost. It is then sent once without the session
+     * and the text must be absent: text that is there either way would never
+     * report a loss at all.
+     */
+    public static Proof prove(Check c, List<Header> headers) {
+        if (c.text.isEmpty()) return new Proof(false, false, "No logged-in text is set.", null, null);
+        String t = quoted(c.text);
+        Answer with = null;
+        for (int i = 1; i <= TIMES; i++) {
+            with = ask(c, headers, true);
+            if (!with.ok()) return new Proof(false, false, "No response with the session (" + with.error() + ").", with, null);
+            if (!with.shown().contains(c.text))
+                return new Proof(false, false, "Not verified: " + t + " is not in the response with the session (request " + i + " of " + TIMES
+                        + " returned " + with.status() + ").", with, null);
+        }
+        Answer without = ask(c, headers, false);
+        if (!without.ok())
+            return new Proof(false, false, "Not verified: no response without the session (" + without.error() + ").", with, without);
+        if (without.shown().contains(c.text))
+            return new Proof(false, true, "Not usable: " + t + " is also in the response without the session, so it cannot show that the session has ended.",
+                    with, without);
+        return new Proof(true, false, "Verified: " + t + " is in " + TIMES + " of " + TIMES + " responses with the session and absent without it.",
+                with, without);
     }
 
     /**
-     * Whether the check tells a session from none: it is sent once with the
-     * headers and once without, and the two answers must differ. On success
-     * the check is tuned to what the logged-in answer looked like; the
-     * returned text says what was seen either way.
+     * Prove a check and record the result on it, then find which of the
+     * session's headers it depends on by sending it with each one left out
+     * in turn: the ones without which the text is gone.
      */
-    public static String distinguishes(Check c, List<Header> headers) {
-        // Sent bare, so that neither answer is judged by what an earlier try left behind.
-        Check bare = new Check(c.service, c.request, c.status);
-        Verdict with = send(bare, headers, true);
-        if (with.status() == 0) return "Failed: it " + with.detail();
-        if (with.status() != c.status) return "Failed: with the session it returned " + with.status() + ", not " + c.status;
-        HttpClient.Options opt = new HttpClient.Options();
-        opt.followRedirects = false;
-        opt.updateContentLength = true;
-        HttpClient.Result out = new HttpClient().send(c.service, dressed(c, headers, false), opt);
-        HttpClient.Result in = c.text.isEmpty() && c.outText.isEmpty() ? null : new HttpClient().send(c.service, dressed(c, headers, true), opt);
-        if (in != null && in.ok()) {
-            String body = in.response.bodyText();
-            if (!c.text.isEmpty() && !body.contains(c.text)) return "Failed: with the session the response does not contain \"" + c.text + "\"";
-            if (!c.outText.isEmpty() && body.contains(c.outText)) return "Failed: with the session the response contains \"" + c.outText + "\" too";
-        }
-        if (!out.ok()) {
-            c.outStatus = -1; c.outLength = -1; c.outLocation = ""; c.length = -1;
-            return "Failed: without the session it returned no response, so the two cannot be compared";
-        }
-        int outStatus = out.response.statusCode(), outLen = out.response.body().length;
-        String outLocation = out.response.header("Location");
-        String outBody = out.response.bodyText();
-        if (!c.text.isEmpty() && outBody.contains(c.text)) return "Failed: \"" + c.text + "\" is also present without the session";
-        c.outStatus = outStatus; c.outLength = outLen; c.outLocation = outLocation == null ? "" : outLocation;
-        if (outStatus != with.status()) {
-            c.length = -1;
-            return "Good: this application returned " + with.status() + " with the session and " + outStatus + " without it";
-        }
-        if (!c.text.isEmpty()) return "Good: \"" + c.text + "\" is present only with the session";
-        if (!c.outText.isEmpty() && outBody.contains(c.outText)) return "Good: \"" + c.outText + "\" is present only without the session";
-        if (!near(with.length(), outLen)) {
-            c.length = with.length();
-            return "Good: this application returned " + with.length() + " bytes with the session and " + outLen + " without it";
-        }
-        c.outStatus = -1; c.outLength = -1; c.outLocation = "";
-        return "Failed: this application responds identically with and without the session, so the check cannot detect session loss";
-    }
-
-    /**
-     * Try a check on the application: send it with and without the session,
-     * record what came back, and find which of the session's headers it
-     * depends on by sending it with each one left out in turn. Nothing about
-     * the application is assumed; a check is usable only when the two answers
-     * were seen to differ.
-     */
-    public static void measure(Check c, List<Header> session, List<Header> extra) {
+    public static Proof measure(Check c, List<Header> session, List<Header> extra) {
         List<Header> all = new ArrayList<>(extra);
         all.addAll(session);
-        String said = distinguishes(c, all);
-        c.usable = said.startsWith("Good");
-        c.measured = said.substring(said.indexOf(':') + 1).trim();
+        Proof p = prove(c, all);
+        c.usable = p.ok();
+        c.misleading = p.misleading();
+        c.measured = p.said();
         c.needs.clear();
-        if (!c.usable) return;
+        if (!c.usable) return p;
         List<Header> own = new ArrayList<>();
         for (Header h : session) if (h.site().isEmpty() || h.site().equals(c.service.url())) own.add(h);
-        if (own.size() == 1) { c.needs.add(own.get(0).key()); return; }
+        if (own.size() == 1) { c.needs.add(own.get(0).key()); return p; }
         for (Header h : own) {
             List<Header> rest = new ArrayList<>(all);
             rest.remove(h);
-            if (run(c, rest).state() != State.IN) c.needs.add(h.key());
+            if (run(c, rest).state() == State.OUT) c.needs.add(h.key());
         }
-    }
-
-    /** A copy of a check carrying the proof texts given for the scan. */
-    public static Check withProof(Check from, String inProof, String outProof) {
-        Check c = new Check(from.service, from.request, from.status);
-        c.text = !from.text.isEmpty() ? from.text : inProof == null ? "" : inProof.trim();
-        c.outText = outProof == null ? "" : outProof.trim();
-        c.length = from.length;
-        return c;
-    }
-
-    /**
-     * From requests the session was seen to work on, the checks to use: each
-     * is tried on the application, and one is kept for every session header
-     * that some request was found to depend on, so that each host and each
-     * cookie or token is watched by a request of its own where there is one.
-     * With {@code each} off, the first usable one is taken alone.
-     */
-    public static List<Check> choose(List<Check> candidates, List<Header> session, List<Header> extra,
-                                     boolean each, String inProof, String outProof) {
-        List<Check> out = new ArrayList<>();
-        Set<String> covered = new java.util.LinkedHashSet<>();
-        for (Check candidate : candidates) {
-            if (each && !out.isEmpty()) {
-                // Nothing left to learn from a host whose headers are all watched already.
-                boolean more = false;
-                for (Header h : session)
-                    if ((h.site().isEmpty() || h.site().equals(candidate.service.url())) && !covered.contains(h.key())) more = true;
-                if (!more) continue;
-            }
-            Check c = withProof(candidate, inProof, outProof);
-            measure(c, session, extra);
-            if (!c.usable) continue;
-            if (!each) { out.add(c); break; }
-            if (out.isEmpty() || !covered.containsAll(c.needs)) { out.add(c); covered.addAll(c.needs); }
-            if (covered.size() >= session.size()) break;
-        }
-        return out;
+        return p;
     }
 
     /** The session headers that none of the checks depends on: their ending would not be noticed. */
@@ -564,18 +513,11 @@ public final class ScanAuth {
         return out;
     }
 
-    /**
-     * Candidates from every one of the sites, a few from each and taken in
-     * turn, so that an application spread over many hosts has each of them
-     * looked at and not only the one browsed last.
-     */
-    public static List<Check> candidatesAcross(List<LogEntry> history, Collection<String> sites, int perSite) {
-        List<List<Check>> bySite = new ArrayList<>();
-        for (String site : sites) bySite.add(candidates(history, Set.of(site), perSite));
-        List<Check> out = new ArrayList<>();
-        for (int i = 0; i < perSite; i++)
-            for (List<Check> l : bySite) if (i < l.size()) out.add(l.get(i));
-        return out;
+    /** The body of a response as {@link #shown} gives it: what follows the head. */
+    public static String bodyOf(String shown) {
+        if (shown == null) return "";
+        int i = shown.indexOf("\n\n");
+        return i < 0 ? "" : shown.substring(i + 2);
     }
 
     /**
@@ -594,15 +536,4 @@ public final class ScanAuth {
         return out;
     }
 
-    /** Send the check both ways and return the two bodies: logged in first, logged out second; null when either fails. */
-    public static String[] bothAnswers(Check c, List<Header> headers) {
-        HttpClient.Options opt = new HttpClient.Options();
-        opt.followRedirects = false;
-        opt.updateContentLength = true;
-        HttpClient.Result in = new HttpClient().send(c.service, dressed(c, headers, true), opt);
-        HttpClient.Result out = new HttpClient().send(c.service, dressed(c, headers, false), opt);
-        if (!in.ok() || !out.ok()) return null;
-        String loc = out.response.header("Location");
-        return new String[] { in.response.bodyText(), out.response.bodyText() + (loc == null ? "" : "\n" + loc) };
-    }
 }

@@ -1,0 +1,278 @@
+package opensuite.dashboard;
+
+import opensuite.engine.ScanAuth;
+import opensuite.ui.Theme;
+import opensuite.ui.Ui;
+
+import javax.swing.DefaultListModel;
+import javax.swing.JButton;
+import javax.swing.JComponent;
+import javax.swing.JDialog;
+import javax.swing.JLabel;
+import javax.swing.JList;
+import javax.swing.JMenuItem;
+import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
+import javax.swing.JScrollPane;
+import javax.swing.JTabbedPane;
+import javax.swing.JTextArea;
+import javax.swing.JTextField;
+import javax.swing.ListSelectionModel;
+import javax.swing.SwingUtilities;
+import java.awt.BorderLayout;
+import java.awt.Component;
+import java.awt.Dimension;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Where a session check is made. The user selects a request, the request is
+ * sent with the scan's session and its real response is shown, and the user
+ * marks text in it that is there only while logged in. The text is then
+ * proven on the application before the check can be added: it must be in
+ * every response with the session and absent without it.
+ *
+ * <p>Nothing here decides what a logged-in response looks like. The user says
+ * so, by the text, and the application confirms it.
+ */
+final class SessionCheckDialog {
+    private SessionCheckDialog() {}
+
+    /** The most of a response that is put on screen. The whole of it is searched whatever is shown. */
+    static final int SHOWN = 400_000;
+
+    /**
+     * @param candidates the requests to choose from
+     * @param session    the session's headers, as the scan will send them
+     * @param extra      the headers typed in by hand, sent as well
+     * @return the proven check to add, or null when the window was closed without one
+     */
+    static ScanAuth.Check show(Component parent, List<ScanAuth.Check> candidates, List<ScanAuth.Header> session, List<ScanAuth.Header> extra) {
+        JDialog dialog = new JDialog(SwingUtilities.getWindowAncestor(parent), "Session check", java.awt.Dialog.ModalityType.APPLICATION_MODAL);
+        List<ScanAuth.Header> all = new ArrayList<>(extra);
+        all.addAll(session);
+
+        List<String> names = new ArrayList<>();
+        for (ScanAuth.Check c : candidates) names.add(c.request.method() + "  " + c.service.url() + c.request.requestTarget());
+        DefaultListModel<String> listed = new DefaultListModel<>();
+        List<Integer> listedIndex = new ArrayList<>();
+        JList<String> list = new JList<>(listed);
+        list.setFont(Ui.PLAIN);
+        list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        list.setVisibleRowCount(6);
+        JTextField search = new JTextField();
+        search.setFont(Ui.PLAIN);
+        search.setToolTipText("Show only requests whose URL contains this text. Multiple words must all match");
+        JLabel count = Ui.label(" ");
+        count.setForeground(Theme.MUTED);
+
+        JTextArea with = area(), without = area();
+        JTabbedPane answers = new JTabbedPane();
+        answers.addTab("Response with the session", Ui.scroll(with));
+        answers.addTab("Response without the session", Ui.scroll(without));
+        without.setText("Shown once the text has been verified.");
+
+        JTextField text = Ui.field("", 34);
+        JButton use = Ui.button("Use selection", "Use the text selected in the response as the logged-in text, and verify it");
+        JButton suggest = Ui.button("Suggest", "List text found in the response with the session and not in the response without it");
+        JButton verify = Ui.button("Verify", "Send the request " + ScanAuth.TIMES + " times with the session and once without it, and check the text each time");
+        JLabel result = Ui.label("Select a request.");
+        JButton add = Ui.button("Add check"), cancel = Ui.button("Cancel");
+        add.setEnabled(false);
+
+        // What is on screen now, and what was last proven: Add is offered only for a proven pair of request and text.
+        ScanAuth.Check[] current = {null}, proven = {null};
+        int[] turn = {0};
+        ScanAuth.Check[] chosen = {null};
+
+        Runnable unproven = () -> { proven[0] = null; add.setEnabled(false); };
+
+        Runnable fill = () -> {
+            listed.clear();
+            listedIndex.clear();
+            List<String> match = ApplicationLoginPanel.matching(names, search.getText());
+            java.util.Set<String> want = new java.util.HashSet<>(match);
+            for (int i = 0; i < names.size(); i++) if (want.contains(names.get(i))) { listed.addElement(names.get(i)); listedIndex.add(i); }
+            count.setText(listed.size() + " of " + names.size() + " shown");
+        };
+
+        Runnable send = () -> {
+            int row = list.getSelectedIndex();
+            if (row < 0 || row >= listedIndex.size()) return;
+            ScanAuth.Check from = candidates.get(listedIndex.get(row));
+            ScanAuth.Check c = new ScanAuth.Check(from.service, from.request);
+            current[0] = c;
+            unproven.run();
+            int mine = ++turn[0];
+            with.setText("");
+            without.setText("Shown once the text has been verified.");
+            answers.setSelectedIndex(0);
+            result.setText("Sending the request with the session...");
+            new Thread(() -> {
+                ScanAuth.Answer a = ScanAuth.ask(c, all, true);
+                SwingUtilities.invokeLater(() -> {
+                    if (mine != turn[0]) return;
+                    if (!a.ok()) { result.setText("No response with the session (" + a.error() + ")."); return; }
+                    show(with, a.shown());
+                    result.setText("Returned " + a.status() + ". Select text in the response that appears only while logged in, then press Use selection.");
+                });
+            }, "session-check-send").start();
+        };
+
+        Runnable prove = () -> {
+            ScanAuth.Check c = current[0];
+            if (c == null) { result.setText("Select a request first."); return; }
+            String wanted = text.getText();
+            if (wanted.isBlank()) { result.setText("Enter the logged-in text, or select it in the response and press Use selection."); return; }
+            c.text = wanted;
+            unproven.run();
+            int mine = ++turn[0];
+            result.setText("Verifying...");
+            for (JButton b : new JButton[] {use, suggest, verify}) b.setEnabled(false);
+            new Thread(() -> {
+                ScanAuth.Proof p;
+                try { p = ScanAuth.measure(c, session, extra); }
+                catch (RuntimeException ex) { p = new ScanAuth.Proof(false, false, "Could not be verified: " + ex, null, null); }
+                final ScanAuth.Proof got = p;
+                SwingUtilities.invokeLater(() -> {
+                    for (JButton b : new JButton[] {use, suggest, verify}) b.setEnabled(true);
+                    if (mine != turn[0]) return;
+                    result.setText(got.said());
+                    result.setToolTipText(got.said());
+                    if (got.with() != null && got.with().ok()) show(with, got.with().shown());
+                    if (got.without() != null && got.without().ok()) show(without, got.without().shown());
+                    // A refusal is explained by the response that caused it: bring that one to the front.
+                    if (got.misleading()) answers.setSelectedIndex(1);
+                    if (got.ok() && wanted.equals(text.getText())) { proven[0] = c; add.setEnabled(true); }
+                });
+            }, "session-check-prove").start();
+        };
+
+        list.addListSelectionListener(e -> { if (!e.getValueIsAdjusting()) send.run(); });
+        search.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            @Override public void insertUpdate(javax.swing.event.DocumentEvent e) { fill.run(); }
+            @Override public void removeUpdate(javax.swing.event.DocumentEvent e) { fill.run(); }
+            @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { fill.run(); }
+        });
+        search.addActionListener(e -> { if (!listed.isEmpty()) { list.setSelectedIndex(0); list.requestFocusInWindow(); } });
+        text.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            @Override public void insertUpdate(javax.swing.event.DocumentEvent e) { unproven.run(); }
+            @Override public void removeUpdate(javax.swing.event.DocumentEvent e) { unproven.run(); }
+            @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { unproven.run(); }
+        });
+        text.addActionListener(e -> prove.run());
+        verify.addActionListener(e -> prove.run());
+        use.addActionListener(e -> {
+            JTextArea shown = answers.getSelectedIndex() == 0 ? with : null;
+            String picked = shown == null ? null : shown.getSelectedText();
+            if (picked == null || picked.isBlank()) {
+                result.setText("Select text in the response with the session first.");
+                return;
+            }
+            text.setText(picked);
+            prove.run();
+        });
+        suggest.addActionListener(e -> {
+            ScanAuth.Check c = current[0];
+            if (c == null) { result.setText("Select a request first."); return; }
+            int mine = turn[0];
+            suggest.setEnabled(false);
+            result.setText("Comparing the responses with and without the session...");
+            new Thread(() -> {
+                ScanAuth.Answer in = ScanAuth.ask(c, all, true), out = ScanAuth.ask(c, all, false);
+                List<String> found = in.ok() && out.ok()
+                        ? ScanAuth.proofs(ScanAuth.bodyOf(in.shown()), out.shown(), 10) : new ArrayList<>();
+                SwingUtilities.invokeLater(() -> {
+                    suggest.setEnabled(true);
+                    if (mine != turn[0]) return;
+                    if (out.ok()) show(without, out.shown());
+                    if (found.isEmpty()) {
+                        result.setText(in.ok() && out.ok() ? "No text was found that is only in the response with the session. Select another request."
+                                : "The two responses could not be compared: one returned no response.");
+                        return;
+                    }
+                    result.setText("Select one of the suggestions, or mark other text in the response.");
+                    JPopupMenu menu = new JPopupMenu();
+                    for (String s : found) {
+                        JMenuItem item = new JMenuItem(s);
+                        item.setFont(Ui.PLAIN);
+                        item.addActionListener(ev -> { text.setText(s); prove.run(); });
+                        menu.add(item);
+                    }
+                    // Above the button: it sits at the foot of the window, with no room below.
+                    menu.show(suggest, 0, -menu.getPreferredSize().height);
+                });
+            }, "session-check-suggest").start();
+        });
+        add.addActionListener(e -> { chosen[0] = proven[0]; dialog.dispose(); });
+        cancel.addActionListener(e -> dialog.dispose());
+
+        fill.run();
+        JPanel find = new JPanel(new BorderLayout(8, 0));
+        find.setOpaque(false);
+        find.add(Ui.label("Search:"), BorderLayout.WEST);
+        find.add(search, BorderLayout.CENTER);
+        find.add(count, BorderLayout.EAST);
+        JScrollPane listScroll = Ui.scroll(list);
+        listScroll.setPreferredSize(new Dimension(Ui.em(700), Ui.em(118)));
+        JPanel top = new JPanel(new BorderLayout(0, 6));
+        top.setOpaque(false);
+        JTextArea note = Ui.note("Select a request whose response shows that you are logged in, such as an account page or an API call that returns your details. "
+                + "The request is sent with the scan's session and its response is shown below. Mark text that appears only while logged in: "
+                + "the session is treated as valid for as long as the response contains that text.");
+        Ui.sizeNote(note, Ui.em(700));
+        top.add(note, BorderLayout.NORTH);
+        top.add(find, BorderLayout.CENTER);
+        top.add(listScroll, BorderLayout.SOUTH);
+
+        answers.setPreferredSize(new Dimension(Ui.em(700), Ui.em(250)));
+
+        JPanel textRow = new JPanel(new BorderLayout(8, 0));
+        textRow.setOpaque(false);
+        textRow.add(Ui.label("Logged-in text:"), BorderLayout.WEST);
+        textRow.add(text, BorderLayout.CENTER);
+        textRow.add(Ui.row(use, suggest, verify), BorderLayout.EAST);
+        JPanel buttons = new JPanel(new BorderLayout(8, 0));
+        buttons.setOpaque(false);
+        buttons.add(result, BorderLayout.CENTER);
+        buttons.add(Ui.row(cancel, add), BorderLayout.EAST);
+        JPanel bottom = new JPanel(new BorderLayout(0, 8));
+        bottom.setOpaque(false);
+        bottom.add(textRow, BorderLayout.NORTH);
+        bottom.add(buttons, BorderLayout.SOUTH);
+
+        JPanel p = new JPanel(new BorderLayout(0, 8));
+        p.setBorder(Ui.pad(12, 12, 12, 12));
+        p.add(top, BorderLayout.NORTH);
+        p.add(answers, BorderLayout.CENTER);
+        p.add(bottom, BorderLayout.SOUTH);
+        dialog.setContentPane(p);
+        // Escape closes an open list of suggestions first, and the window only when there is none.
+        dialog.getRootPane().registerKeyboardAction(e -> {
+                    javax.swing.MenuSelectionManager menus = javax.swing.MenuSelectionManager.defaultManager();
+                    if (menus.getSelectedPath().length > 0) menus.clearSelectedPath(); else dialog.dispose();
+                },
+                javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
+        dialog.pack();
+        dialog.setLocationRelativeTo(SwingUtilities.getWindowAncestor(parent));
+        SwingUtilities.invokeLater(search::requestFocusInWindow);
+        dialog.setVisible(true);
+        return chosen[0];
+    }
+
+    private static JTextArea area() {
+        JTextArea a = new JTextArea();
+        a.setEditable(false);
+        a.setFont(Ui.MONO);
+        a.setLineWrap(true);
+        a.setWrapStyleWord(false);
+        return a;
+    }
+
+    /** Put a response on screen from its start. A very long one is cut for display only. */
+    private static void show(JTextArea area, String shown) {
+        area.setText(shown.length() > SHOWN
+                ? shown.substring(0, SHOWN) + "\n\n[The rest of this response is not displayed. All of it is searched for the text.]" : shown);
+        area.setCaretPosition(0);
+    }
+}
