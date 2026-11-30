@@ -116,6 +116,7 @@ public final class ApplicationLoginPanel extends JPanel {
     private final JTable checkTable = new JTable(checkModel);
     private final JLabel checkNote = Ui.label(" ");
     private final JCheckBox skipLogout = Ui.check("Leave log out links alone", true);
+    private final JCheckBox skipLoops = Ui.check("Leave alone addresses that are not pages: repeating ones (/a/b/a/b/a/b) and lines of error reports (/app/file.js:68:18)", true);
 
     // What the Options window sets. Each part of keeping a scan logged in can be switched off by itself.
     private boolean monitor = true, pauseOnLoss = true, checkEach = true, relogin = true;
@@ -454,7 +455,8 @@ public final class ApplicationLoginPanel extends JPanel {
         avoidRow.add(avoidScroll, BorderLayout.CENTER);
         JLabel avoidNote = Ui.label("Add or select the log out pages, and anything else that ends your session, so the scan does not lose it.");
         avoidNote.setForeground(Theme.MUTED);
-        JPanel p = Ui.vbox(avoidRow, avoidNote, Box.createVerticalStrut(6), checkRow, checkNote, optionsRow, Box.createVerticalStrut(6),
+        skipLoops.setOpaque(false);
+        JPanel p = Ui.vbox(avoidRow, avoidNote, skipLoops, Box.createVerticalStrut(6), checkRow, checkNote, optionsRow, Box.createVerticalStrut(6),
                 Ui.bold("Extra headers on the scanner's requests"), Box.createVerticalStrut(3), extraRow);
         p.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, Ui.GRID), Ui.pad(8, 0, 0, 0)));
         return p;
@@ -588,7 +590,7 @@ public final class ApplicationLoginPanel extends JPanel {
         JCheckBox again = Ui.check("Log in again when the session ends (username and password only)", relogin);
         JTextField in = Ui.field(inProof, 30), out = Ui.field(outProof, 30);
         JButton suggest = Ui.button("Suggest", "send the session check with and without the session, and offer text found only in one");
-        JCheckBox logout = Ui.check("Leave log out links alone (addresses with log out, sign out, log off or sign off in them)", skipLogout.isSelected());
+        JCheckBox logout = Ui.check("Leave log out links and buttons alone (addresses with log out, sign out, log off or sign off in them)", skipLogout.isSelected());
         JTextField tokens = Ui.field(String.join(", ", formTokens), 30);
         JButton tokenSuggest = Ui.button("Suggest", "list the hidden fields of forms seen at the target");
         tokenSuggest.addActionListener(e -> {
@@ -807,6 +809,7 @@ public final class ApplicationLoginPanel extends JPanel {
         ScanAuth a = new ScanAuth();
         a.extra.addAll(extra);
         a.skipLogout = skipLogout.isSelected();
+        a.skipLoops = skipLoops.isSelected();
         a.checks.addAll(checks);
         a.monitor = monitor; a.pauseOnLoss = pauseOnLoss; a.checkEach = checkEach; a.relogin = relogin;
         a.inProof = inProof; a.outProof = outProof;

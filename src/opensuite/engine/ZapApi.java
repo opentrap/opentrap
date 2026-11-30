@@ -316,6 +316,12 @@ public final class ZapApi {
         call("pscan", "action", "disableScanners", p("ids", ids));
     }
 
+    /** Whether the two crawlers pass over links and buttons that log out, by the engine's own reckoning of what those are. */
+    public void setLogoutAvoidance(boolean on) throws Exception {
+        call("spider", "action", "setOptionLogoutAvoidance", p("Boolean", String.valueOf(on)));
+        call("ajaxSpider", "action", "setOptionLogoutAvoidance", p("Boolean", String.valueOf(on)));
+    }
+
     /** Whether the crawler keeps cookies it is sent; off while a session's own cookies are forced. */
     public void setSpiderAcceptCookies(boolean on) throws Exception {
         call("spider", "action", "setOptionAcceptCookies", p("Boolean", String.valueOf(on)));

@@ -86,7 +86,42 @@ public final class SessionGuard {
         if (auth.mode != ScanAuth.Mode.NONE && auth.skipLogout)
             for (String site : sites) out.add(logoutGuess(site));
         for (String typed : auth.avoid) out.addAll(avoidPatterns(typed, sites));
+        if (auth.skipLoops) { out.add(LOOP); out.add(SOURCE_POSITION); }
         return new ArrayList<>(out);
+    }
+
+    /**
+     * An address whose path repeats itself: the same one to three folders,
+     * three times or more in a row, as in /a/b/a/b/a/b. No real site is laid
+     * out so; it is what a crawl makes when a page answers every address and
+     * its links are then followed from inside themselves, without end. The
+     * first folder of the run must have a letter in it, so a run of numbers
+     * (/2024/2024/2024 is still unlikely, /1/1/1 less so) is not taken for one.
+     */
+    public static final String LOOP =
+            "(?i)https?://[^/?#]+(?:/[^?#]*?)?(/(?=[^/?#]*[a-z])[^/?#]+(?:/[^/?#]+){0,2})\\1{2,}(?:[/?#].*)?";
+
+    /**
+     * An address that ends in a place in a source file, as in
+     * /srv/app/routes/files.js:68:18. That is a line of an error report the
+     * application printed, which the crawler took for a link; asking for it
+     * finds nothing, and where the application answers every address with
+     * its front page, each one becomes a new place to crawl from.
+     */
+    public static final String SOURCE_POSITION = "(?i)https?://[^?#]*\\.[a-z][a-z0-9]{0,5}:\\d+(?::\\d+)?\\)?";
+
+    /**
+     * Tell the engine's two crawlers whether to pass over links and buttons
+     * that log out. The patterns above stop a log out address being requested;
+     * this also stops the browser crawl clicking a log out button that sends
+     * no request of its own, as a single-page application's does.
+     */
+    public void applyLogoutAvoidance() {
+        boolean on = auth.mode != ScanAuth.Mode.NONE && auth.skipLogout;
+        try {
+            api.setLogoutAvoidance(on);
+            if (on) task.log("The crawl passes over links and buttons that log out");
+        } catch (Exception ignored) { /* an engine without the option: the address patterns still hold */ }
     }
 
     private final List<String> tokensAdded = new ArrayList<>();
@@ -116,6 +151,8 @@ public final class SessionGuard {
     public void logLeftAlone() {
         for (String page : auth.avoid) task.log("Out of scope for this scan: " + page);
         if (!auth.avoid.isEmpty()) task.log("Those pages are left alone over http and https, on any port of their host");
+        if (auth.skipLoops) task.log("Addresses that are not pages are left alone: ones that repeat themselves (/a/b/a/b/a/b, a crawl going "
+                + "round in a loop) and places in source files from error reports (/app/file.js:68:18)");
         if (auth.mode == ScanAuth.Mode.NONE || !auth.avoid.isEmpty()) return;
         boolean known = false;
         if (auth.skipLogout) {
@@ -182,7 +219,9 @@ public final class SessionGuard {
         String host = m.group(1);
         int colon = host.lastIndexOf(':');
         if (colon > 0 && host.substring(colon + 1).matches("\\d+")) host = host.substring(0, colon);
-        return "(?i)https?://" + starred(host) + "(:\\d+)?" + starred(m.group(2));
+        // This machine has several names, and an application on it answers to them all.
+        String name = host.matches("(?i)localhost|127\\.0\\.0\\.1|\\[::1\\]") ? "(localhost|127\\.0\\.0\\.1|\\[::1\\])" : starred(host);
+        return "(?i)https?://" + name + "(:\\d+)?" + starred(m.group(2));
     }
 
     /**

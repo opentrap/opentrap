@@ -143,6 +143,8 @@ public final class ScanAuth {
     public final List<Check> checks = new ArrayList<>();
     /** Leave links that log out alone. */
     public boolean skipLogout = true;
+    /** Leave alone addresses that repeat themselves, which is a crawl going round in a loop. Holds whether or not the scan logs in. */
+    public boolean skipLoops = true;
     /** Addresses the scan leaves alone as well, one pattern each; * stands for anything. */
     public final List<String> avoid = new ArrayList<>();
     /** Cookies the user unticked, as site, a line break, and the cookie's name: never sent, even when the browser sends them later. */
@@ -185,7 +187,7 @@ public final class ScanAuth {
     public ScanAuth copy() {
         ScanAuth a = new ScanAuth();
         a.mode = mode; a.headers.addAll(headers); a.extra.addAll(extra); a.follow = follow;
-        a.checks.addAll(checks); a.skipLogout = skipLogout; a.username = username; a.password = password;
+        a.checks.addAll(checks); a.skipLogout = skipLogout; a.skipLoops = skipLoops; a.username = username; a.password = password;
         a.avoid.addAll(avoid); a.dropCookies.addAll(dropCookies); a.monitor = monitor; a.pauseOnLoss = pauseOnLoss; a.inProof = inProof; a.outProof = outProof;
         a.checkEach = checkEach; a.loginUrl = loginUrl; a.relogin = relogin;
         return a;

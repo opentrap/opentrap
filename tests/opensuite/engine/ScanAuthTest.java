@@ -251,6 +251,39 @@ public final class ScanAuthTest {
             Expect.isTrue("https://shop.app.test/pay".matches(SessionGuard.avoidPatterns("http://*.app.test/pay", sites).get(0)), "* in a host");
         });
 
+        Harness.test("an address that repeats itself is a crawl loop, and others are not", () -> {
+            String loop = SessionGuard.LOOP;
+            Expect.isTrue("http://127.0.0.1:3000/x/assets/public/assets/public/assets/public/favicon_js.ico".matches(loop), "two folders, three times");
+            Expect.isTrue("http://127.0.0.1:3000/home/linux/router/assets/public/assets/public/assets/public".matches(loop), "ending on the run");
+            Expect.isTrue("https://app.test/a/a/a?x=1".matches(loop), "one folder, three times, with a query");
+            Expect.isTrue("https://app.test/a/b/c/a/b/c/a/b/c/page".matches(loop), "three folders, three times");
+            Expect.isFalse("https://app.test/assets/public/assets/public/logo.png".matches(loop), "twice is not a loop");
+            Expect.isFalse("https://app.test/shop/items/shop-items/items".matches(loop), "like names are not a repeat");
+            Expect.isFalse("https://app.test/grid/1/1/1".matches(loop), "a run of numbers is not taken for one");
+            Expect.isFalse("https://app.test/account/orders?next=/a/a/a".matches(loop), "a query is not a path");
+            Expect.isFalse("http://127.0.0.1:3000/rest/products/search?q=".matches(loop), "an ordinary address");
+        });
+
+        Harness.test("a place in a source file is not a page", () -> {
+            String at = SessionGuard.SOURCE_POSITION;
+            Expect.isTrue("http://127.0.0.1:3000/home/app/build/routes/fileServer.js:68:18".matches(at), "file, line and column");
+            Expect.isTrue("http://127.0.0.1:3000/home/app/build/routes/fileServer.js:68:18)".matches(at), "with the bracket an error report closes with");
+            Expect.isTrue("https://app.test/srv/app/views.py:120".matches(at), "file and line");
+            Expect.isFalse("http://127.0.0.1:3000/assets/public/main.js".matches(at), "a script is a page");
+            Expect.isFalse("http://127.0.0.1:3000/rest/products/1".matches(at), "a port is not a line number");
+            Expect.isFalse("https://app.test/time/12:30".matches(at), "a time is not one either");
+            Expect.isFalse("https://app.test/search?q=main.js:68:18".matches(at), "nor is anything in a query");
+        });
+
+        Harness.test("this machine's names are one host for a page left alone", () -> {
+            String p = SessionGuard.avoidPatterns("http://127.0.0.1:3000/logout", List.of("http://127.0.0.1:3000")).get(0);
+            Expect.isTrue("http://localhost:3000/logout".matches(p), "localhost");
+            Expect.isTrue("https://127.0.0.1:3000/logout".matches(p), "the address itself, over https");
+            Expect.isFalse("http://127.0.0.2:3000/logout".matches(p), "not another machine");
+            String q = SessionGuard.avoidPatterns("http://localhost/logout", List.of("http://localhost")).get(0);
+            Expect.isTrue("http://127.0.0.1:8080/logout".matches(q), "and the other way round");
+        });
+
         Harness.test("a browser login is judged by what the browser then sent", () -> {
             EngineLogin.Seen page = EngineLogin.seen(new ZapApi.Recorded("11", "GET https://app.test/login HTTP/1.1\r\nHost: app.test\r\n\r\n", "",
                     "HTTP/1.1 200 OK\r\n\r\n", "<form><input type=password name=p></form>"));
