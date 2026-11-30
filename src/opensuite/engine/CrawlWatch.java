@@ -42,6 +42,9 @@ public final class CrawlWatch {
     /** One look: the page a browser has open, with how many browsers are at work. */
     public record Frame(BufferedImage image, String url, String title, int pages) {}
 
+    /** The size the engine's browsers open at. Their default is 800 by 600, which most pages treat as a small screen. */
+    public static final String WINDOW_ARG = "--window-size=1366,768";
+
     private static final Pattern DATA_DIR = Pattern.compile("--user-data-dir=(\\S+)");
     private static final long EVERY_MS = 600;
 
@@ -57,6 +60,8 @@ public final class CrawlWatch {
     /** Have the engine start its browsers so that their pages can be looked at. */
     public static void arm(ZapApi api) {
         try { api.setBrowserArgument(PORT_ARG, true); } catch (Exception ignore) { /* the view stays empty */ }
+        // A window the size of an ordinary desktop one, so a page is laid out and shown as it usually looks.
+        try { api.setBrowserArgument(WINDOW_ARG, true); } catch (Exception ignore) { /* the browser keeps its small default */ }
     }
 
     /**

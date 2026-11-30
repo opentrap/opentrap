@@ -88,7 +88,8 @@ public final class CrawlGraph extends JPanel {
             g2.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
             int pad = 8, w = getWidth() - 2 * pad, h = getHeight() - 2 * pad;
             if (w <= 0 || h <= 0) { g2.dispose(); return; }
-            double k = Math.min((double) w / image.getWidth(), (double) h / image.getHeight());
+            // Never larger than the browser drew it: a page blown up to fill the tab looks zoomed in.
+            double k = Math.min(1.0, Math.min((double) w / image.getWidth(), (double) h / image.getHeight()));
             int dw = (int) Math.round(image.getWidth() * k), dh = (int) Math.round(image.getHeight() * k);
             int x = pad + (w - dw) / 2, y = pad;
             g2.drawImage(image, x, y, dw, dh, null);
