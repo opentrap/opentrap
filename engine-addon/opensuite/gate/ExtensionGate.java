@@ -57,6 +57,7 @@ public class ExtensionGate extends ExtensionAdaptor implements HttpSenderListene
     public void hook(ExtensionHook hook) {
         super.hook(hook);
         hook.addHttpSenderListener(this);
+        hook.addApiImplementor(new GateApi());
     }
 
     @Override public boolean canUnload() { return true; }

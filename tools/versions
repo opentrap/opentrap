@@ -60,4 +60,4 @@ ZAP_ADDON_AUTHHELPER=0.44.0
 ZAP_ADDON_AUTHHELPER_SHA256=40a52308a5d40074222f1d669712c7f59e0d9a35a948b5bb7f8e00057c01f5a0
 # Open Suite's own engine add-on (engine-addon/), built by tools/build-gate.sh.
 # Raise this whenever its source changes, so unpacked engines are replaced.
-OPENSUITE_GATE_VERSION=2
+OPENSUITE_GATE_VERSION=3

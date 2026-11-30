@@ -151,9 +151,17 @@ public final class ZapScanner {
      * Say when a crawl was ended by its time limit and not by running out of
      * pages, and whether it was still finding new ones: that is a crawl cut
      * short, and what it did not reach is not audited.
+     *
+     * <p>Open Suite ends the crawl at the limit itself, so that this is known
+     * and not guessed from how long the crawl ran. The engine cannot say: its
+     * crawler is ended by a limit of N minutes only once N + 1 whole minutes
+     * have gone, and one that ran out of pages in that last minute looks the
+     * same afterwards as one that was stopped.
+     *
+     * @param stoppedAtLimit the crawl was still running at its limit and was stopped there
      */
-    static String timeLimitNote(String what, int limitMin, long ranMs, long sinceNewMs) {
-        if (limitMin <= 0 || ranMs < limitMin * 60_000L - 5_000) return null;
+    static String timeLimitNote(String what, int limitMin, boolean stoppedAtLimit, long sinceNewMs) {
+        if (limitMin <= 0 || !stoppedAtLimit) return null;
         String limit = limitMin + (limitMin == 1 ? " minute" : " minutes");
         return sinceNewMs < 60_000
                 ? what + " stopped at its time limit (" + limit + ") while still discovering new locations. Coverage is incomplete: "
@@ -249,7 +257,7 @@ public final class ZapScanner {
                         pullAlerts(at, task, seen);
                     }
                 }
-                pullAlerts(at, task, seen);
+                pullAlerts(at, task, seen, true);
                 drain("audit", false, task);
                 done++;
                 task.setItemsDone(Math.min(100, done * 100 / items.size()));
@@ -353,8 +361,9 @@ public final class ZapScanner {
                 continue;
             }
             ScanGate.running(crawlTask.number, "S" + sid);
-            boolean zapPaused = false;
+            boolean zapPaused = false, atLimit = false;
             long crawlBegan = System.currentTimeMillis(), lastNew = crawlBegan;
+            long crawlLimit = cfg.crawlDurationMin() > 0 ? cfg.crawlDurationMin() * 60_000L : Long.MAX_VALUE;
             while (true) {
                 // Stop the moment the task is deleted, so nothing keeps crawling.
                 if (crawlTask.cancelled()) { stopQuietly(() -> api.spiderStop(sid)); break; }
@@ -381,12 +390,18 @@ public final class ZapScanner {
                 }
                 ctx.taskChanged(crawlTask);
                 if (st >= 100) break;
+                // Still crawling at its time limit: it is stopped here, at the limit as stated.
+                if (System.currentTimeMillis() - crawlBegan >= crawlLimit) {
+                    stopQuietly(() -> api.spiderStop(sid));
+                    atLimit = true;
+                    break;
+                }
                 Thread.sleep(1000);
             }
             ScanGate.running(crawlTask.number, null);
             if (!crawlTask.cancelled()) {
                 long now = System.currentTimeMillis();
-                String cut = timeLimitNote("Crawl", cfg.crawlDurationMin(), now - crawlBegan, now - lastNew);
+                String cut = timeLimitNote("Crawl", cfg.crawlDurationMin(), atLimit, now - lastNew);
                 if (cut != null) crawlTask.log(cut);
                 try { for (String u : api.spiderOutOfScope(sid)) noteSkipped(u); } catch (Exception ignore) { /* the list is then shorter */ }
             }
@@ -505,7 +520,7 @@ public final class ZapScanner {
                     Thread.sleep(2000);
                 }
                 ScanGate.running(auditTask.number, null);
-                pullAlerts(seed.service().url(), auditTask, seen);
+                pullAlerts(seed.service().url(), auditTask, seen, true);
                 drain("audit", false, auditTask);
                 doneSeeds++;
             }
@@ -568,7 +583,9 @@ public final class ZapScanner {
             api.setAjaxBrowser("chrome-headless");
             api.setAjaxBrowsers(2);   // bound the headless-browser pool
             try {
-                api.setAjaxMaxDuration(cfg.ajaxMaxDurationMin());
+                // The engine's own limit is set a minute later than the scan's: Open
+                // Suite ends the crawl at the limit itself, and so knows that it did.
+                api.setAjaxMaxDuration(cfg.ajaxMaxDurationMin() > 0 ? cfg.ajaxMaxDurationMin() + 1 : 0);
                 api.setAjaxMaxCrawlDepth(cfg.ajaxMaxDepth());
                 api.setAjaxMaxCrawlStates(cfg.ajaxMaxStates());
             } catch (Exception ignore) { /* use the engine defaults */ }
@@ -578,12 +595,11 @@ public final class ZapScanner {
             api.ajaxSpiderScan(seedUrl, contextId == null ? null : SCOPE_CONTEXT);
             ScanGate.running(crawlTask.number, "J");
 
-            // Local wall-clock backstop mirroring the engine's own time budget, so
-            // the loop still ends even if the engine does not stop itself. With no
+            // The time limit is kept here. With no
             // time limit the crawl ends when the browser has nothing left to try, or
             // when it has gone a good while without finding anything new: a
             // single-page application can be clicked through for ever.
-            boolean limited = cfg.ajaxMaxDurationMin() > 0;
+            boolean limited = cfg.ajaxMaxDurationMin() > 0, atLimit = false;
             long began = System.currentTimeMillis(), lastNew = began;
             long deadline = limited ? began + cfg.ajaxMaxDurationMin() * 60_000L : Long.MAX_VALUE;
             int lastLoc = -1;
@@ -602,8 +618,9 @@ public final class ZapScanner {
                 }
                 ctx.taskChanged(crawlTask);
                 long now = System.currentTimeMillis();
-                if (now > deadline) {
+                if (now >= deadline) {
                     try { api.ajaxSpiderStop(); } catch (Exception ignore) { }
+                    atLimit = true;
                     break;
                 }
                 if (!limited && now - lastNew > AJAX_IDLE_MS) {
@@ -615,7 +632,7 @@ public final class ZapScanner {
             }
             if (!crawlTask.cancelled()) {
                 long now = System.currentTimeMillis();
-                String cut = timeLimitNote("AJAX crawl", cfg.ajaxMaxDurationMin(), now - began, now - lastNew);
+                String cut = timeLimitNote("AJAX crawl", cfg.ajaxMaxDurationMin(), atLimit, now - lastNew);
                 if (cut != null) crawlTask.log(cut);
             }
             drain("crawl", true, crawlTask);
@@ -654,23 +671,38 @@ public final class ZapScanner {
      * usually raises the header and disclosure findings first, and an audit
      * that found them too still found them.
      */
+    private final Map<String, AlertFeed> feeds = new HashMap<>();   // one for each site this scan reads alerts of
+
     private void pullAlerts(String baseurl, ScanTask task, Map<String, Issue.Severity> seen) throws Exception {
+        pullAlerts(baseurl, task, seen, false);
+    }
+
+    /**
+     * @param all read every alert waiting, however many: for the last look, when the
+     *            audit is over. While it runs one part is read at a time, so that a
+     *            long backlog does not keep the scan from seeing a pause or a stop.
+     */
+    private void pullAlerts(String baseurl, ScanTask task, Map<String, Issue.Severity> seen, boolean all) throws Exception {
         String source = "Scan " + task.number;
         // One evidence cache for this listing: findings on the same message
         // share its request/response pair instead of copying it per alert.
         java.util.Map<String, Evidence> evidence = new java.util.HashMap<>();
-        for (JsonValue a : api.alerts(baseurl, 0, 100000)) {
-            String id = ZapApi.str(a, "id");
-            if (id == null || seen.containsKey(id)) continue;
-            Issue is = mapAlert(api, a, evidence);
-            if (is == null) continue;
-            seen.put(id, is.severity());
-            is.setSource(source);
-            // addIssue de-duplicates and records this task as a finder, so the
-            // live passive poller getting to a finding first no longer hides it
-            // from the audit's own view, and a re-run audit shows it too.
-            ctx.addIssue(is);
-        }
+        // Only the alerts raised since the last look are read: see AlertFeed.
+        AlertFeed feed = feeds.computeIfAbsent(baseurl == null ? "" : baseurl, b -> new AlertFeed(api, b));
+        do {
+            for (JsonValue a : feed.next()) {
+                String id = ZapApi.str(a, "id");
+                if (id == null || seen.containsKey(id)) continue;
+                Issue is = mapAlert(api, a, evidence);
+                if (is == null) continue;
+                seen.put(id, is.severity());
+                is.setSource(source);
+                // addIssue de-duplicates and records this task as a finder, so the
+                // live passive poller getting to a finding first no longer hides it
+                // from the audit's own view, and a re-run audit shows it too.
+                ctx.addIssue(is);
+            }
+        } while (all && feed.more() && !task.cancelled());
         // The card counts are this task's de-duplicated findings by severity, not
         // the raw alert count: a site-wide finding seen on many URLs is one issue,
         // so counting raw alerts over-stated the total many times over.

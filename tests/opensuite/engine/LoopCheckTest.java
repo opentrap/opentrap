@@ -142,11 +142,11 @@ public final class LoopCheckTest {
         });
 
         Harness.test("a crawl cut short by its time limit says so", () -> {
-            Expect.isTrue(ZapScanner.timeLimitNote("Crawl", 0, 3_600_000, 0) == null, "no limit, no notice");
-            Expect.isTrue(ZapScanner.timeLimitNote("Crawl", 5, 120_000, 1_000) == null, "ended by itself well inside the limit");
-            String cut = ZapScanner.timeLimitNote("Crawl", 5, 300_500, 4_000);
+            Expect.isTrue(ZapScanner.timeLimitNote("Crawl", 0, false, 0) == null, "no limit, no notice");
+            Expect.isTrue(ZapScanner.timeLimitNote("Crawl", 5, false, 1_000) == null, "ended by itself well inside the limit");
+            String cut = ZapScanner.timeLimitNote("Crawl", 5, true, 4_000);
             Expect.isTrue(cut != null && cut.contains("5 minutes") && cut.contains("still discovering"), "at the limit and still finding: " + cut);
-            String quiet = ZapScanner.timeLimitNote("AJAX crawl", 1, 60_000, 200_000);
+            String quiet = ZapScanner.timeLimitNote("AJAX crawl", 1, true, 200_000);
             Expect.isTrue(quiet != null && quiet.contains("1 minute)") && !quiet.contains("still discovering"), "at the limit with nothing new: " + quiet);
         });
 

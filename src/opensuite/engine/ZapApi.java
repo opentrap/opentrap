@@ -29,6 +29,11 @@ public final class ZapApi {
     private final java.net.http.HttpClient http =
             java.net.http.HttpClient.newBuilder()
                     .connectTimeout(Duration.ofSeconds(5))
+                    // One connection to a call. The engine answers the calls of one
+                    // connection one after another, so with them all on a single
+                    // connection a slow call held up every other, the hold on a
+                    // paused scan among them.
+                    .version(java.net.http.HttpClient.Version.HTTP_1_1)
                     .build();
 
     public ZapApi(String base, String apiKey) {
@@ -397,7 +402,8 @@ public final class ZapApi {
      * The version of Open Suite's own add-on in this engine, or 0 when it is
      * not there. Version 2 applies a scan's session itself, sparing a header
      * or cookie that a check has changed, and holds one scan without holding
-     * the others of the same site.
+     * the others of the same site. Version 3 names the alerts raised since a
+     * given one, so they need not all be listed again each time.
      */
     public int gateVersion() {
         int v = gateVersion;
@@ -538,6 +544,30 @@ public final class ZapApi {
     public List<JsonValue> messages(String baseurl, int start, int count) throws Exception {
         return arr(call("core", "view", "messages",
                 p("baseurl", baseurl, "start", String.valueOf(start), "count", String.valueOf(count))), "messages");
+    }
+
+    /** The alerts raised after a given one: their numbers, the last number looked at, and the highest there is. */
+    public record NewAlerts(List<Integer> ids, int last, int top) {}
+
+    /**
+     * Ask Open Suite's add-on which alerts are newer than the one numbered
+     * {@code after}, on URLs beginning with {@code baseurl} where one is given.
+     * Needs version {@link AlertFeed#NEEDS_GATE} of the add-on.
+     */
+    public NewAlerts alertIdsAfter(int after, String baseurl) throws Exception {
+        JsonValue v = call("opensuitegate", "view", "alertIds",
+                p("after", String.valueOf(after), "baseurl", baseurl == null ? "" : baseurl));
+        String last = str(v, "last"), top = str(v, "top"), ids = str(v, "ids");
+        if (last == null || top == null) throw new java.io.IOException("the engine did not list its new alerts");
+        List<Integer> out = new java.util.ArrayList<>();
+        if (ids != null) for (String id : ids.split(",")) if (!id.isBlank()) out.add(Integer.parseInt(id.trim()));
+        return new NewAlerts(out, Integer.parseInt(last.trim()), Integer.parseInt(top.trim()));
+    }
+
+    /** One alert by its number, or null where there is none. */
+    public JsonValue alert(int id) throws Exception {
+        JsonValue v = call("core", "view", "alert", p("id", String.valueOf(id)));
+        return v == null ? null : v.get("alert");
     }
 
     public JsonValue message(String id) throws Exception {

@@ -102,4 +102,40 @@ public final class GateRules {
         }
         return sb.toString();
     }
+
+    // ------------------------------------------------------ alerts since
+
+    /**
+     * The alerts newer than one already had: their numbers in rising order,
+     * the last number looked at, and the highest number there is. Where the
+     * caller wants only one site's alerts the others are passed over, and
+     * count as looked at. No more than {@code most} are named at once: the
+     * caller asks again from {@code last}.
+     */
+    public record Newer(List<Integer> ids, int last, int top) {
+        public String idList() {
+            StringBuilder b = new StringBuilder();
+            for (int id : ids) { if (b.length() > 0) b.append(','); b.append(id); }
+            return b.toString();
+        }
+    }
+
+    public static Newer newer(java.util.Collection<Integer> all, int after, int most, java.util.function.IntPredicate wanted) {
+        List<Integer> sorted = new ArrayList<>();
+        int top = -1;
+        for (Integer id : all) {
+            if (id == null) continue;
+            if (id > top) top = id;
+            if (id > after) sorted.add(id);
+        }
+        java.util.Collections.sort(sorted);
+        List<Integer> ids = new ArrayList<>();
+        int last = after;
+        for (int id : sorted) {
+            if (most > 0 && ids.size() >= most) break;
+            if (wanted == null || wanted.test(id)) ids.add(id);
+            last = id;
+        }
+        return new Newer(ids, last, top);
+    }
 }

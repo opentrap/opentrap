@@ -89,6 +89,9 @@ public final class LivePassiveScanner {
         t.start();
     }
 
+    private AlertFeed feed;     // read by the poller only
+    private ZapApi feedOf;
+
     private synchronized void startPoller() {
         if (poller != null) return;
         poller = new Thread(() -> {
@@ -101,12 +104,17 @@ public final class LivePassiveScanner {
                     // message share its evidence, and the cache never outlives
                     // the listing it was built from.
                     java.util.Map<String, ZapScanner.Evidence> evidence = new java.util.HashMap<>();
-                    for (JsonValue a : ze.api().alerts("", 0, 100000)) {
-                        String id = ZapApi.str(a, "id");
-                        if (id != null && !seen.add(id)) continue;   // already mapped
-                        Issue is = ZapScanner.mapAlert(ze.api(), a, evidence);
-                        if (is != null) { is.setSource(SOURCE); ctx.addIssue(is); }
-                    }
+                    // Only the alerts raised since the last look are read: see AlertFeed.
+                    // A new engine numbers its alerts from the start again.
+                    if (feed == null || feedOf != ze.api()) { feed = new AlertFeed(ze.api(), ""); feedOf = ze.api(); seen.clear(); }
+                    do {
+                        for (JsonValue a : feed.next()) {
+                            String id = ZapApi.str(a, "id");
+                            if (id != null && !seen.add(id)) continue;   // already mapped
+                            Issue is = ZapScanner.mapAlert(ze.api(), a, evidence);
+                            if (is != null) { is.setSource(SOURCE); ctx.addIssue(is); }
+                        }
+                    } while (feed.more() && enabled);
                 } catch (Exception e) {
                     // A dead or restarting engine must not kill the poller, but
                     // the failure is traced rather than dropped: with the loop

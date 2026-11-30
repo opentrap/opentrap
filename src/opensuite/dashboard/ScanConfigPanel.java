@@ -148,7 +148,7 @@ public final class ScanConfigPanel extends JPanel {
         preset.setFont(Ui.PLAIN);
         preset.setRenderer(new PresetRenderer());
         preset.setMaximumRowCount(6);
-        preset.setPreferredSize(new Dimension(520, 44));
+        preset.setPreferredSize(new Dimension(Ui.em(580), 44));   // wide enough for the longest description
         preset.addActionListener(e -> onPreset());
 
         JPanel top = new JPanel(new BorderLayout(0, 6));

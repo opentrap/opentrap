@@ -46,7 +46,7 @@ public class LoggerTool implements ToolModule {
         table = new JTable(model);
         Ui.styleTable(table);
         // #, time, tool, method, host, path, query, params, status, length, timer, comment
-        Ui.proportionalWidths(table, 66, 222, 111, 87, 222, 223, 222, 155, 133, 88, 222, 167);   // the reference's proportions
+        Ui.proportionalWidths(table, 92, 222, 111, 87, 222, 223, 222, 155, 133, 88, 222, 167);   // the reference's proportions
         Ui.centerCells(table);
         TableRowSorter<Model> sorter = new TableRowSorter<>(model);
         table.setRowSorter(sorter);
