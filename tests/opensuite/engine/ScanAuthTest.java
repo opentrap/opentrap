@@ -170,7 +170,6 @@ public final class ScanAuthTest {
             HttpMessage r = new HttpMessage(Bytes.bytes("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n{\"user\":{\"email\":\"a@b.test\"}}"));
             String shown = ScanAuth.shown(r);
             Expect.equal(shown, "HTTP/1.1 200 OK\nContent-Type: application/json\n\n{\"user\":{\"email\":\"a@b.test\"}}", "head and body, plain line ends");
-            Expect.equal(ScanAuth.bodyOf(shown), "{\"user\":{\"email\":\"a@b.test\"}}", "the body alone");
             Expect.equal(ScanAuth.quoted("a\nb"), "\"a b\"", "one line in a message");
             Expect.isTrue(ScanAuth.quoted("x".repeat(100)).length() < 70, "cut short when long");
         });
@@ -255,14 +254,6 @@ public final class ScanAuthTest {
             } finally {
                 ScanAuth.MARKED.remove("x-acme-sid");
             }
-        });
-
-        Harness.test("proof is text only one answer has", () -> {
-            List<String> in = ScanAuth.proofs("<html><h1>Account</h1><p>Signed in as Alice Marlow</p><a>Help</a><script>var x='Secret thing';</script></html>",
-                    "<html><h1>Account</h1><p>Please log in</p><a>Help</a></html>", 5);
-            Expect.isTrue(in.contains("Signed in as Alice Marlow"), "the phrase the other lacks: " + in);
-            Expect.isFalse(in.contains("Account"), "what both have is no proof");
-            Expect.isFalse(in.toString().contains("Secret"), "script is not read");
         });
 
         Harness.test("an unticked cookie stays out when the browser sends it again", () -> {

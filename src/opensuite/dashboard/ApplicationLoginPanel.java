@@ -108,7 +108,7 @@ public final class ApplicationLoginPanel extends JPanel {
             return switch (c) {
                 case 0 -> k.request.method() + " " + k.service.url() + k.request.requestTarget();
                 case 1 -> k.text.replace("\n", " ");
-                case 2 -> k.measured.isEmpty() ? "Not verified yet: press Test" : k.measured;
+                case 2 -> k.measured.isEmpty() ? "Not verified yet: press Verify" : k.measured;
                 default -> watches(k);
             };
         }
@@ -487,9 +487,9 @@ public final class ApplicationLoginPanel extends JPanel {
     private final List<Component> checkParts = new ArrayList<>();
 
     private JPanel commonPanel() {
-        JButton add = Ui.button("Add...", "Select a request, mark the text in its response that appears only while logged in, and verify it");
+        JButton add = Ui.button("Add...", "Select a request, highlight the text in its response that appears only while logged in, and verify it");
         JButton drop = Ui.button("Remove", "Remove the selected check from the list");
-        JButton test = Ui.button("Test", "Verify each check again: its text must be in every response with the session and absent without it");
+        JButton test = Ui.button("Verify", "Verify each check again: its text must be in every response with the session and absent without it");
         add.addActionListener(e -> addCheck());
         drop.addActionListener(e -> { int r = checkTable.getSelectedRow(); if (r >= 0) { checks.remove(r); checkModel.fireTableDataChanged(); showCheck(); } });
         test.addActionListener(e -> testChecks(test));
@@ -849,7 +849,7 @@ public final class ApplicationLoginPanel extends JPanel {
             for (ScanAuth.Check c : checks) if (!c.measured.isEmpty()) tried = true;
             List<String> bare = new ArrayList<>();
             if (tried) for (ScanAuth.Header h : ScanAuth.unwatched(checks, sessionNow())) bare.add(h.name() + " on " + h.site());
-            text = !tried ? "Press Test to verify the checks against the application."
+            text = !tried ? "Press Verify to check them against the application."
                     : bare.isEmpty() ? "Every session header is monitored by a check."
                     : "Not monitored: " + String.join("; ", bare) + ". Add a check on a request that requires it, or its expiry will not be detected.";
         }

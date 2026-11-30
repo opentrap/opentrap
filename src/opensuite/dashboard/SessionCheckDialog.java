@@ -10,9 +10,7 @@ import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JList;
-import javax.swing.JMenuItem;
 import javax.swing.JPanel;
-import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
 import javax.swing.JTextArea;
@@ -31,7 +29,8 @@ import java.util.List;
  * sent with the scan's session and without it, and both requests and their
  * real responses are shown: the requests, so it can be seen which cookie,
  * token or other header carries the session; the responses, so the user can
- * mark text that is there only while logged in. The text is then
+ * highlight text that is there only while logged in. Highlighting it puts it
+ * in the Logged-in text box; Verify proves it; OK adds the check. The text is then
  * proven on the application before the check can be added: it must be in
  * every response with the session and absent without it.
  *
@@ -80,13 +79,11 @@ final class SessionCheckDialog {
         answers.addTab("Without the session", pair(withoutSent, without));
 
         JTextField text = Ui.field("", 34);
-        JButton use = Ui.button("Use selected text", "Use the text selected in the response with the session as the logged-in text, and run the test");
-        JButton suggest = Ui.button("Suggest text", "List text found in the response with the session and not in the response without it");
-        JButton clear = Ui.button("Clear", "Remove the logged-in text and its test result, to select other text");
-        JButton verify = Ui.button("Run test", "Send the request " + ScanAuth.TIMES + " times with the session and once without it, and check for the text each time");
+        JButton verify = Ui.button("Verify", "Send the request " + ScanAuth.TIMES + " times with the session and once without it, and check for the text each time");
+        JButton clear = Ui.button("Clear", "Remove the logged-in text and its result, to highlight other text");
         JLabel result = Ui.label("Select a request.");
         result.setForeground(Theme.TEXT);
-        JButton add = Ui.button("Add check", "Add this request and its logged-in text as a session check. Available once the test has passed");
+        JButton add = Ui.button("OK", "Add this request and its logged-in text as a session check. Available once the text has been verified");
         JButton cancel = Ui.button("Cancel");
         // What the result line says, and how: plainly, or as a test that passed or failed.
         java.util.function.BiConsumer<String, Color> say = (words, colour) -> {
@@ -134,7 +131,7 @@ final class SessionCheckDialog {
                     if (!a.ok()) { say.accept("No response with the session (" + a.error() + ").", Theme.TEXT); return; }
                     String said = "Returned " + a.status() + " with the session and "
                             + (b.ok() ? String.valueOf(b.status()) : "no response") + " without it. "
-                            + "Select text that shows you are logged in.";
+                            + "Highlight text in the response that shows you are logged in.";
                     say.accept(said, Theme.TEXT);
                 });
             }, "session-check-send").start();
@@ -144,19 +141,19 @@ final class SessionCheckDialog {
             ScanAuth.Check c = current[0];
             if (c == null) { say.accept("Select a request first.", Theme.TEXT); return; }
             String wanted = text.getText();
-            if (wanted.isBlank()) { say.accept("Enter the logged-in text, or select it in the response and press Use selected text.", Theme.TEXT); return; }
+            if (wanted.isBlank()) { say.accept("Highlight the logged-in text in the response with the session first.", Theme.TEXT); return; }
             c.text = wanted;
             unproven.run();
             int mine = ++turn[0];
-            say.accept("Running the test...", Theme.TEXT);
-            for (JButton b : new JButton[] {use, suggest, verify}) b.setEnabled(false);   // Clear stays: it calls a test off
+            say.accept("Verifying...", Theme.TEXT);
+            verify.setEnabled(false);   // Clear stays: it calls a check off
             new Thread(() -> {
                 ScanAuth.Proof p;
                 try { p = ScanAuth.measure(c, session, extra); }
-                catch (RuntimeException ex) { p = new ScanAuth.Proof(false, false, "The test could not be run: " + ex, null, null); }
+                catch (RuntimeException ex) { p = new ScanAuth.Proof(false, false, "Could not be verified: " + ex, null, null); }
                 final ScanAuth.Proof got = p;
                 SwingUtilities.invokeLater(() -> {
-                    for (JButton b : new JButton[] {use, suggest, verify}) b.setEnabled(true);
+                    verify.setEnabled(true);
                     if (mine != turn[0]) return;
                     say.accept(got.said(), got.ok() ? Theme.OK : FAILED);
                     if (got.with() != null) { show(withSent, got.with().sent()); if (got.with().ok()) show(with, got.with().shown()); }
@@ -178,7 +175,7 @@ final class SessionCheckDialog {
         // Text changed after a test: the result on show no longer speaks for what is in the box.
         Runnable edited = () -> {
             unproven.run();
-            if (result.getForeground() != Theme.TEXT) say.accept("The text has changed. Press Run test to test it.", Theme.TEXT);
+            if (result.getForeground() != Theme.TEXT) say.accept("The text has changed. Press Verify.", Theme.TEXT);
         };
         text.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
             @Override public void insertUpdate(javax.swing.event.DocumentEvent e) { edited.run(); }
@@ -186,57 +183,28 @@ final class SessionCheckDialog {
             @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { edited.run(); }
         });
         clear.addActionListener(e -> {
-            ++turn[0];                      // a test still running is no longer waited for
+            ++turn[0];                      // a check still running is no longer waited for
             text.setText("");
             unproven.run();
             say.accept(current[0] == null ? "Select a request."
-                    : "Select text in the response with the session, then press Use selected text.", Theme.TEXT);
+                    : "Highlight text in the response that shows you are logged in.", Theme.TEXT);
             text.requestFocusInWindow();
         });
         text.addActionListener(e -> prove.run());
         verify.addActionListener(e -> prove.run());
-        use.addActionListener(e -> {
-            JTextArea shown = answers.getSelectedIndex() == 0 ? with : null;
-            String picked = shown == null ? null : shown.getSelectedText();
-            if (picked == null || picked.isBlank()) {
-                say.accept("Select text in the response on the With the session tab first.", Theme.TEXT);
-                return;
-            }
-            text.setText(picked);
-            prove.run();
+        // Text highlighted in the response with the session goes straight into the box: by the mouse when it
+        // is let go, or by the keys. Verifying is left to the button, so nothing is sent while the user is still choosing.
+        Runnable picked = () -> {
+            String chosenText = with.getSelectedText();
+            if (chosenText == null || chosenText.isBlank() || chosenText.equals(text.getText())) return;
+            text.setText(chosenText);
+            say.accept("Press Verify to check this text.", Theme.TEXT);
+        };
+        with.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override public void mouseReleased(java.awt.event.MouseEvent e) { picked.run(); }
         });
-        suggest.addActionListener(e -> {
-            ScanAuth.Check c = current[0];
-            if (c == null) { say.accept("Select a request first.", Theme.TEXT); return; }
-            int mine = turn[0];
-            suggest.setEnabled(false);
-            say.accept("Comparing the responses with and without the session...", Theme.TEXT);
-            new Thread(() -> {
-                ScanAuth.Answer in = ScanAuth.ask(c, all, true), out = ScanAuth.ask(c, all, false);
-                List<String> found = in.ok() && out.ok()
-                        ? ScanAuth.proofs(ScanAuth.bodyOf(in.shown()), out.shown(), 10) : new ArrayList<>();
-                SwingUtilities.invokeLater(() -> {
-                    suggest.setEnabled(true);
-                    if (mine != turn[0]) return;
-                    show(withoutSent, out.sent());
-                    if (out.ok()) show(without, out.shown());
-                    if (found.isEmpty()) {
-                        say.accept(in.ok() && out.ok() ? "No text was found that is only in the response with the session. Select another request."
-                                : "The two responses could not be compared: one returned no response.", Theme.TEXT);
-                        return;
-                    }
-                    say.accept("Select one of the suggestions, or mark other text in the response.", Theme.TEXT);
-                    JPopupMenu menu = new JPopupMenu();
-                    for (String s : found) {
-                        JMenuItem item = new JMenuItem(s);
-                        item.setFont(Ui.PLAIN);
-                        item.addActionListener(ev -> { text.setText(s); prove.run(); });
-                        menu.add(item);
-                    }
-                    // Above the button: it sits at the foot of the window, with no room below.
-                    menu.show(suggest, 0, -menu.getPreferredSize().height);
-                });
-            }, "session-check-suggest").start();
+        with.addKeyListener(new java.awt.event.KeyAdapter() {
+            @Override public void keyReleased(java.awt.event.KeyEvent e) { picked.run(); }
         });
         add.addActionListener(e -> { chosen[0] = proven[0]; dialog.dispose(); });
         cancel.addActionListener(e -> dialog.dispose());
@@ -252,8 +220,8 @@ final class SessionCheckDialog {
         JPanel top = new JPanel(new BorderLayout(0, 6));
         top.setOpaque(false);
         JTextArea note = Ui.note("Select a request whose response shows that you are logged in, such as an account page or an API call that returns your details. "
-                + "It is sent with the scan's session and without it, and both requests and responses are shown below. Mark text that appears only "
-                + "while logged in: the session is treated as valid for as long as the response contains that text.");
+                + "It is sent with the scan's session and without it, and both requests and responses are shown below. Highlight text that appears "
+                + "only while logged in, then press Verify: the session is treated as valid for as long as the response contains that text.");
         Ui.sizeNote(note, Ui.em(WIDE));
         top.add(note, BorderLayout.NORTH);
         top.add(find, BorderLayout.CENTER);
@@ -261,28 +229,24 @@ final class SessionCheckDialog {
 
         answers.setPreferredSize(new Dimension(Ui.em(WIDE), Ui.em(290)));
 
-        // Three rows: the text; the buttons that act on it; the result and the buttons that close the window.
-        // Every button is the same size, so the rows line up.
-        JButton[] all6 = {use, suggest, clear, verify, cancel, add};
+        // Three rows: the text, what was found of it, and the buttons together, all the same size.
+        JButton[] four = {verify, clear, cancel, add};
         int bw = 0, bh = 0;
-        for (JButton b : all6) { bw = Math.max(bw, b.getPreferredSize().width); bh = Math.max(bh, b.getPreferredSize().height); }
-        for (JButton b : all6) { b.setPreferredSize(new Dimension(bw, bh)); b.setMinimumSize(new Dimension(bw, bh)); }
+        for (JButton b : four) { bw = Math.max(bw, b.getPreferredSize().width); bh = Math.max(bh, b.getPreferredSize().height); }
+        bw = Math.max(bw, Ui.em(84));
+        for (JButton b : four) { b.setPreferredSize(new Dimension(bw, bh)); b.setMinimumSize(new Dimension(bw, bh)); }
         JPanel textRow = new JPanel(new BorderLayout(8, 0));
         textRow.setOpaque(false);
         textRow.add(Ui.label("Logged-in text:"), BorderLayout.WEST);
         textRow.add(text, BorderLayout.CENTER);
-        JPanel actRow = new JPanel(new BorderLayout(8, 0));
-        actRow.setOpaque(false);
-        actRow.add(Ui.row(use, suggest, clear), BorderLayout.WEST);
-        actRow.add(Ui.row(verify), BorderLayout.EAST);
         JPanel buttons = new JPanel(new BorderLayout(8, 0));
         buttons.setOpaque(false);
-        buttons.add(result, BorderLayout.CENTER);
+        buttons.add(Ui.row(verify, clear), BorderLayout.WEST);
         buttons.add(Ui.row(cancel, add), BorderLayout.EAST);
         JPanel bottom = new JPanel(new BorderLayout(0, 8));
         bottom.setOpaque(false);
         bottom.add(textRow, BorderLayout.NORTH);
-        bottom.add(actRow, BorderLayout.CENTER);
+        bottom.add(result, BorderLayout.CENTER);
         bottom.add(buttons, BorderLayout.SOUTH);
 
         JPanel p = new JPanel(new BorderLayout(0, 8));
@@ -291,11 +255,7 @@ final class SessionCheckDialog {
         p.add(answers, BorderLayout.CENTER);
         p.add(bottom, BorderLayout.SOUTH);
         dialog.setContentPane(p);
-        // Escape closes an open list of suggestions first, and the window only when there is none.
-        dialog.getRootPane().registerKeyboardAction(e -> {
-                    javax.swing.MenuSelectionManager menus = javax.swing.MenuSelectionManager.defaultManager();
-                    if (menus.getSelectedPath().length > 0) menus.clearSelectedPath(); else dialog.dispose();
-                },
+        dialog.getRootPane().registerKeyboardAction(e -> dialog.dispose(),
                 javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
         dialog.pack();
         dialog.setLocationRelativeTo(SwingUtilities.getWindowAncestor(parent));

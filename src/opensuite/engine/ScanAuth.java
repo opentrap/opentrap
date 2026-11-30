@@ -517,27 +517,4 @@ public final class ScanAuth {
         return out;
     }
 
-    /** The body of a response as {@link #shown} gives it: what follows the head. */
-    public static String bodyOf(String shown) {
-        if (shown == null) return "";
-        int i = shown.indexOf("\n\n");
-        return i < 0 ? "" : shown.substring(i + 2);
-    }
-
-    /**
-     * Text found in one answer and not in the other, to offer as proof: words
-     * and short phrases of the logged-in answer that the logged-out one lacks.
-     */
-    public static List<String> proofs(String has, String lacks, int limit) {
-        List<String> out = new ArrayList<>();
-        if (has == null || lacks == null) return out;
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("[\\p{L}\\p{N}][\\p{L}\\p{N} .@_'-]{3,38}[\\p{L}\\p{N}]")
-                .matcher(has.replaceAll("(?is)<script.*?</script>|<style.*?</style>", " ").replaceAll("<[^>]*>", "\n"));
-        while (m.find() && out.size() < limit) {
-            String t = m.group().trim();
-            if (!lacks.contains(t) && !out.contains(t)) out.add(t);
-        }
-        return out;
-    }
-
 }
