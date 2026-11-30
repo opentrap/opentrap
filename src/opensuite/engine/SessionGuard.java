@@ -108,7 +108,7 @@ public final class SessionGuard {
      * finds nothing, and where the application answers every address with
      * its front page, each one becomes a new place to crawl from.
      */
-    public static final String SOURCE_POSITION = "(?i)https?://[^?#]*\\.[a-z][a-z0-9]{0,5}:\\d+(?::\\d+)?\\)?";
+    public static final String SOURCE_POSITION = "(?i)https?://[^/?#]+/[^?#]*\\.[a-z][a-z0-9]{0,5}:\\d+(?::\\d+)?\\)?";
 
     /**
      * Tell the engine's two crawlers whether to pass over links and buttons

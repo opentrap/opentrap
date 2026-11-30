@@ -129,15 +129,49 @@ public final class ApplicationLoginPanel extends JPanel {
     private final CardLayout cards = new CardLayout();
     private final JPanel body = new JPanel(cards);
     private final JPanel common;
+    private final JPanel modes;
+    private final JPanel noneCard;
+    private final JTabbedPane lower = new JTabbedPane();
+
+    /**
+     * The step from top to bottom: the three choices, the session, and the
+     * tabs under it. The choices take the height they need; what is left is
+     * shared between the session and the tabs, so each list has room for
+     * several rows and none is cut off at the bottom. A scan that does not log
+     * in has no session to show, so the tabs take all of it.
+     */
+    private final class Shared implements LayoutManager {
+        private static final int GAP = 10;
+        @Override public void addLayoutComponent(String name, Component c) { }
+        @Override public void removeLayoutComponent(Component c) { }
+        @Override public Dimension preferredLayoutSize(Container parent) {
+            Dimension m = modes.getPreferredSize(), b = body.getPreferredSize(), c = common.getPreferredSize();
+            return new Dimension(Math.max(m.width, Math.max(b.width, c.width)), m.height + b.height + c.height + 2 * GAP);
+        }
+        @Override public Dimension minimumLayoutSize(Container parent) { return new Dimension(200, 200); }
+        @Override public void layoutContainer(Container parent) {
+            int w = parent.getWidth(), h = parent.getHeight();
+            int top = modes.getPreferredSize().height;
+            modes.setBounds(0, 0, w, top);
+            int left = Math.max(0, h - top - 2 * GAP);
+            int session = useNone.isSelected() ? Math.min(left, noneCard.getPreferredSize().height) : sessionShare(left);
+            body.setBounds(0, top + GAP, w, session);
+            common.setBounds(0, top + GAP + session + GAP, w, Math.max(0, left - session));
+        }
+    }
+
+    /** How much of the height left over the session takes: a little under half, the tabs having their own headings to fit. */
+    static int sessionShare(int left) { return Math.max(0, left * 45 / 100); }
 
     public ApplicationLoginPanel(SuiteContext ctx, Supplier<List<String>> targets) {
-        super(new BorderLayout(0, 10));
+        super(null);
         this.ctx = ctx;
         this.targets = targets;
         setOpaque(false);
         ButtonGroup g = new ButtonGroup();
         g.add(useBrowser); g.add(useCredentials); g.add(useNone);
-        add(Ui.vbox(useBrowser, useCredentials, useNone), BorderLayout.NORTH);
+        modes = Ui.vbox(useBrowser, useCredentials, useNone);
+        add(modes);
 
         body.setOpaque(false);
         body.add(browserCard(), "browser");
@@ -146,9 +180,11 @@ public final class ApplicationLoginPanel extends JPanel {
         none.setOpaque(false);
         none.add(Ui.note("The scan sends no session of its own. Pages behind a login are not reached."), BorderLayout.NORTH);
         body.add(none, "none");
-        add(body, BorderLayout.CENTER);
+        noneCard = none;
+        add(body);
         common = commonPanel();
-        add(common, BorderLayout.SOUTH);
+        add(common);
+        setLayout(new Shared());
 
         java.awt.event.ActionListener pick = e -> { chosenByHand = true; showMode(); };
         useBrowser.addActionListener(pick); useCredentials.addActionListener(pick); useNone.addActionListener(pick);
@@ -157,6 +193,7 @@ public final class ApplicationLoginPanel extends JPanel {
 
     private void showMode() {
         cards.show(body, useBrowser.isSelected() ? "browser" : useCredentials.isSelected() ? "credentials" : "none");
+        revalidate();
         boolean session = !useNone.isSelected();
         for (Component c : checkParts) c.setEnabled(session);
         showOptionsLabel();
@@ -403,10 +440,10 @@ public final class ApplicationLoginPanel extends JPanel {
         checkTable.getColumnModel().getColumn(1).setPreferredWidth(360);
         checkTable.getColumnModel().getColumn(2).setPreferredWidth(140);
         JScrollPane checkScroll = Ui.scroll(checkTable);
-        checkScroll.setPreferredSize(new Dimension(200, 86));
+        checkScroll.setPreferredSize(new Dimension(200, 110));
         JPanel checkHead = new JPanel(new BorderLayout(8, 0));
         checkHead.setOpaque(false);
-        checkHead.add(Ui.bold("Session checks"), BorderLayout.WEST);
+        checkHead.add(Ui.bold("Requests that show the session is working"), BorderLayout.WEST);
         checkHead.add(Ui.row(add, drop, find, test), BorderLayout.EAST);
         JPanel checkRow = new JPanel(new BorderLayout(0, 4));
         checkRow.setOpaque(false);
@@ -418,7 +455,7 @@ public final class ApplicationLoginPanel extends JPanel {
         addHeader.addActionListener(e -> addExtra());
         remove.addActionListener(e -> { int i = extraTable.getSelectedRow(); if (i >= 0) { extra.remove(i); extraModel.fireTableDataChanged(); } });
         JScrollPane sp = Ui.scroll(extraTable);
-        sp.setPreferredSize(new Dimension(200, 62));
+        sp.setPreferredSize(new Dimension(200, 110));
         JPanel extraRow = new JPanel(new BorderLayout(6, 0));
         extraRow.setOpaque(false);
         extraRow.add(Ui.buttonColumn(addHeader, remove), BorderLayout.WEST);
@@ -442,12 +479,12 @@ public final class ApplicationLoginPanel extends JPanel {
             for (String v : avoidList.getSelectedValuesList()) { avoid.remove(v); avoidModel.removeElement(v); }
         });
         avoidList.setFont(Ui.PLAIN);
-        avoidList.setVisibleRowCount(3);
+        avoidList.setVisibleRowCount(5);
         JScrollPane avoidScroll = Ui.scroll(avoidList);
-        avoidScroll.setPreferredSize(new Dimension(200, 58));
+        avoidScroll.setPreferredSize(new Dimension(200, 110));
         JPanel avoidHead = new JPanel(new BorderLayout(8, 0));
         avoidHead.setOpaque(false);
-        avoidHead.add(Ui.bold("Out of scope for this scan"), BorderLayout.WEST);
+        avoidHead.add(Ui.bold("Pages this scan does not request"), BorderLayout.WEST);
         avoidHead.add(Ui.row(addTyped, select, unselect), BorderLayout.EAST);
         JPanel avoidRow = new JPanel(new BorderLayout(0, 4));
         avoidRow.setOpaque(false);
@@ -457,11 +494,46 @@ public final class ApplicationLoginPanel extends JPanel {
         avoidNote.setForeground(Theme.MUTED);
         skipLoops.setOpaque(false);
         skipLoops.setToolTipText("<html>Some sites answer any address with a page, so a crawl can keep inventing new ones for ever.<br>With this on, two kinds are skipped: addresses that repeat a folder over and over (/a/b/a/b/a/b),<br>and text from a site's crash report that only looks like a link (/app/file.js:68:18).<br>Real pages are not affected. Untick it only if a scan is missing pages it should find.</html>");
-        JPanel p = Ui.vbox(avoidRow, avoidNote, skipLoops, Box.createVerticalStrut(6), checkRow, checkNote, optionsRow, Box.createVerticalStrut(6),
-                Ui.bold("Extra headers on the scanner's requests"), Box.createVerticalStrut(3), extraRow);
-        p.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, Ui.GRID), Ui.pad(8, 0, 0, 0)));
+        // Each list has a tab to itself, so it has the height of the whole lower half and not a third of it.
+        lower.addTab("Out of scope", tab(avoidRow, Ui.vbox(avoidNote, skipLoops)));
+        lower.addTab("Session checks", tab(checkRow, checkNote));
+        JLabel extraNote = Ui.label("Sent on every request the scanner makes, as well as the session.");
+        extraNote.setForeground(Theme.MUTED);
+        lower.addTab("Extra headers", tab(extraRow, extraNote));
+        avoidModel.addListDataListener(new javax.swing.event.ListDataListener() {
+            @Override public void intervalAdded(javax.swing.event.ListDataEvent e) { nameTabs(); }
+            @Override public void intervalRemoved(javax.swing.event.ListDataEvent e) { nameTabs(); }
+            @Override public void contentsChanged(javax.swing.event.ListDataEvent e) { nameTabs(); }
+        });
+        checkModel.addTableModelListener(e -> nameTabs());
+        extraModel.addTableModelListener(e -> nameTabs());
+        nameTabs();
+        JPanel p = new JPanel(new BorderLayout(0, 6));
+        p.setOpaque(false);
+        p.add(lower, BorderLayout.CENTER);
+        p.add(optionsRow, BorderLayout.SOUTH);
         return p;
     }
+
+    /** One tab: a list that takes the room there is, with what is said about it underneath. */
+    private static JPanel tab(JComponent list, JComponent under) {
+        JPanel p = new JPanel(new BorderLayout(0, 4));
+        p.setOpaque(false);
+        p.setBorder(Ui.pad(8, 8, 6, 8));
+        p.add(list, BorderLayout.CENTER);
+        p.add(under, BorderLayout.SOUTH);
+        return p;
+    }
+
+    /** Each tab says how many entries it holds, so a list that is not in front is not forgotten. */
+    private void nameTabs() {
+        if (lower.getTabCount() < 3) return;
+        lower.setTitleAt(0, tabTitle("Out of scope", avoidModel.size()));
+        lower.setTitleAt(1, tabTitle("Session checks", checks.size()));
+        lower.setTitleAt(2, tabTitle("Extra headers", extra.size()));
+    }
+
+    static String tabTitle(String name, int entries) { return entries == 0 ? name : name + " (" + entries + ")"; }
 
     private void checkChanged() { showCheck(); }
 
@@ -472,19 +544,7 @@ public final class ApplicationLoginPanel extends JPanel {
     private void addAvoid() {
         JTextArea typed = new JTextArea(5, 44);
         typed.setFont(Ui.PLAIN);
-        // Typing goes straight into the box. The window puts OK in focus as it opens,
-        // so the box is asked for once the window itself has the focus.
-        typed.addHierarchyListener(e -> {
-            if ((e.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) == 0 || !typed.isShowing()) return;
-            java.awt.Window w = SwingUtilities.getWindowAncestor(typed);
-            if (w == null) return;
-            w.addWindowFocusListener(new java.awt.event.WindowAdapter() {
-                @Override public void windowGainedFocus(java.awt.event.WindowEvent ev) {
-                    w.removeWindowFocusListener(this);
-                    SwingUtilities.invokeLater(typed::requestFocusInWindow);
-                }
-            });
-        });
+        focusOnOpen(typed);
         JPanel p = new JPanel(new BorderLayout(0, 8));
         p.add(Ui.note("Type the addresses the scan must not request, one on a line. A whole address (https://app.example/logout), "
                 + "a path that holds at every target (/logout), or * for anything (/admin/*). A page is left alone over http and https, on any port of its host."), BorderLayout.NORTH);
@@ -534,17 +594,100 @@ public final class ApplicationLoginPanel extends JPanel {
         for (String pg : pages) if (ends.matcher(pg).find()) ordered.add(pg);
         int likely = ordered.size();
         for (String pg : pages) if (!ordered.contains(pg)) ordered.add(pg);
-        JList<String> list = new JList<>(ordered.toArray(new String[0]));
+        // What is picked is kept apart from what is shown, so a page picked under one search stays picked under the next.
+        Set<String> picked = new LinkedHashSet<>(ordered.subList(0, likely));
+        DefaultListModel<String> shown = new DefaultListModel<>();
+        JList<String> list = new JList<>(shown);
         list.setFont(Ui.PLAIN);
-        if (likely > 0) list.setSelectionInterval(0, likely - 1);
+        JTextField search = new JTextField();
+        search.setFont(Ui.PLAIN);
+        search.setToolTipText("show only the pages whose address has this in it, such as logout. Several words: all of them");
+        JLabel count = Ui.label(" ");
+        count.setForeground(Theme.MUTED);
+        boolean[] filling = {false};
+        Runnable say = () -> count.setText(shown.size() + " of " + ordered.size() + " shown, " + picked.size() + " selected");
+        Runnable fill = () -> {
+            filling[0] = true;
+            shown.clear();
+            List<String> match = matching(ordered, search.getText());
+            shown.addAll(match);
+            List<Integer> rows = new ArrayList<>();
+            for (int i = 0; i < match.size(); i++) if (picked.contains(match.get(i))) rows.add(i);
+            list.setSelectedIndices(rows.stream().mapToInt(Integer::intValue).toArray());
+            filling[0] = false;
+            say.run();
+        };
+        list.addListSelectionListener(e -> {
+            if (filling[0] || e.getValueIsAdjusting()) return;
+            for (int i = 0; i < shown.size(); i++) {
+                if (list.isSelectedIndex(i)) picked.add(shown.get(i)); else picked.remove(shown.get(i));
+            }
+            say.run();
+        });
+        search.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            @Override public void insertUpdate(javax.swing.event.DocumentEvent e) { fill.run(); }
+            @Override public void removeUpdate(javax.swing.event.DocumentEvent e) { fill.run(); }
+            @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { fill.run(); }
+        });
+        // Enter in the search box goes to the list. It does not press OK, which would add pages nobody looked at.
+        search.addActionListener(e -> { list.requestFocusInWindow(); if (list.isSelectionEmpty() && !shown.isEmpty()) list.ensureIndexIsVisible(0); });
+        focusOnOpen(search);
+        fill.run();
         JScrollPane sp = Ui.scroll(list);
         sp.setPreferredSize(new Dimension(Ui.em(560), Ui.em(280)));
-        JPanel p = new JPanel(new BorderLayout(0, 8));
-        p.add(Ui.note("A scan requests every page it finds. Select the pages it must not request: log out, and anything else that ends "
+        JPanel find = new JPanel(new BorderLayout(8, 0));
+        find.setOpaque(false);
+        find.add(Ui.label("Search:"), BorderLayout.WEST);
+        find.add(search, BorderLayout.CENTER);
+        find.add(count, BorderLayout.EAST);
+        JPanel top = new JPanel(new BorderLayout(0, 8));
+        top.setOpaque(false);
+        top.add(Ui.note("A scan requests every page it finds. Select the pages it must not request: log out, and anything else that ends "
                 + "your session or changes the account. Hold Ctrl to select several. A page is left alone over http and https, on any port of its host."), BorderLayout.NORTH);
+        top.add(find, BorderLayout.SOUTH);
+        JPanel p = new JPanel(new BorderLayout(0, 8));
+        p.add(top, BorderLayout.NORTH);
         p.add(sp, BorderLayout.CENTER);
         if (JOptionPane.showConfirmDialog(this, p, "Out of scope for this scan", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return;
-        for (String v : list.getSelectedValuesList()) if (!avoid.contains(v)) { avoid.add(v); avoidModel.addElement(v); }
+        for (String v : picked) if (!avoid.contains(v)) { avoid.add(v); avoidModel.addElement(v); }
+    }
+
+    /**
+     * The pages whose address has what was typed in it, in the order given.
+     * Capitals make no difference. Several words narrow the search: an address
+     * must have every one of them. Nothing typed shows every page.
+     */
+    static List<String> matching(List<String> pages, String typed) {
+        List<String> words = new ArrayList<>();
+        if (typed != null) for (String w : typed.toLowerCase(java.util.Locale.ROOT).trim().split("\\s+")) if (!w.isEmpty()) words.add(w);
+        if (words.isEmpty()) return new ArrayList<>(pages);
+        List<String> out = new ArrayList<>();
+        for (String pg : pages) {
+            String low = pg.toLowerCase(java.util.Locale.ROOT);
+            boolean all = true;
+            for (String w : words) if (!low.contains(w)) { all = false; break; }
+            if (all) out.add(pg);
+        }
+        return out;
+    }
+
+    /**
+     * Typing goes straight into this box when its window opens. The window
+     * puts OK in focus as it opens, so the box is asked for once the window
+     * itself has the focus.
+     */
+    private static void focusOnOpen(JComponent box) {
+        box.addHierarchyListener(e -> {
+            if ((e.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) == 0 || !box.isShowing()) return;
+            java.awt.Window w = SwingUtilities.getWindowAncestor(box);
+            if (w == null) return;
+            w.addWindowFocusListener(new java.awt.event.WindowAdapter() {
+                @Override public void windowGainedFocus(java.awt.event.WindowEvent ev) {
+                    w.removeWindowFocusListener(this);
+                    SwingUtilities.invokeLater(box::requestFocusInWindow);
+                }
+            });
+        });
     }
 
     /** The session as the scan would send it now: the ticked headers. Empty when the scan logs in by itself. */

@@ -47,6 +47,25 @@ public final class ScanWizardTest {
             Expect.equal(NewScanWizard.prefixUrls("new.test", seen), java.util.List.of("https://new.test/"), "a prefix never seen: guessed, as before");
         });
 
+        Harness.test("the page picker finds a page by a piece of its address", () -> {
+            java.util.List<String> pages = java.util.List.of("http://shop.test/rest/user/Logout", "http://shop.test/api/Users/",
+                    "http://shop.test/rest/user/whoami", "http://shop.test/assets/logo.png");
+            Expect.equal(ApplicationLoginPanel.matching(pages, "logout"), java.util.List.of("http://shop.test/rest/user/Logout"), "capitals make no difference");
+            Expect.equal(ApplicationLoginPanel.matching(pages, "  user  "), java.util.List.of("http://shop.test/rest/user/Logout",
+                    "http://shop.test/api/Users/", "http://shop.test/rest/user/whoami"), "every page with it, in the order given");
+            Expect.equal(ApplicationLoginPanel.matching(pages, "rest who"), java.util.List.of("http://shop.test/rest/user/whoami"), "several words: all of them");
+            Expect.equal(ApplicationLoginPanel.matching(pages, ""), pages, "nothing typed: every page");
+            Expect.equal(ApplicationLoginPanel.matching(pages, null), pages, "no text at all: every page");
+            Expect.equal(ApplicationLoginPanel.matching(pages, "signout"), java.util.List.of(), "no page has it: none");
+        });
+
+        Harness.test("the login step shares its height and counts what each tab holds", () -> {
+            Expect.equal(ApplicationLoginPanel.tabTitle("Out of scope", 0), "Out of scope", "an empty list: the name alone");
+            Expect.equal(ApplicationLoginPanel.tabTitle("Out of scope", 3), "Out of scope (3)", "a list with entries: how many");
+            Expect.equal(ApplicationLoginPanel.sessionShare(500), 225, "the session takes a little under half of what is left");
+            Expect.equal(ApplicationLoginPanel.sessionShare(0), 0, "no room: none");
+        });
+
 
         check("the configuration panel builds in every mode", () -> {
             for (ScanConfigPanel.Mode m : ScanConfigPanel.Mode.values()) {

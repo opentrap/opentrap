@@ -277,6 +277,10 @@ public final class ScanAuthTest {
             Expect.isFalse("http://127.0.0.1:3000/rest/products/1".matches(at), "a port is not a line number");
             Expect.isFalse("https://app.test/time/12:30".matches(at), "a time is not one either");
             Expect.isFalse("https://app.test/search?q=main.js:68:18".matches(at), "nor is anything in a query");
+            Expect.isFalse("http://shop.test:8080".matches(at), "a site named with its port is the site, not a line of a file");
+            Expect.isFalse("https://app.example.com:8443".matches(at), "the same over https");
+            Expect.isFalse("http://shop.test:8080/".matches(at), "nor its front page");
+            Expect.isTrue("http://shop.test:8080/app/file.js:68:18".matches(at), "a place in a file is still caught on such a site");
         });
 
         Harness.test("this machine's names are one host for a page left alone", () -> {
