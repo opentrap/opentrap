@@ -103,6 +103,7 @@ public final class ZapScanner {
             for (LoopCheck.Finding f : loops.examine(site, urls)) {
                 if (f.loop()) {
                     api.excludeFromContext(SCOPE_CONTEXT, f.pattern());
+                    task.bar(f.pattern());
                     task.log("Crawl loop confirmed: " + f.sample() + " returns the same response as " + f.shorter()
                             + ". URLs on " + f.site() + " that repeat /" + f.name() + "/ three or more times are skipped from now on.");
                 } else {
@@ -283,26 +284,29 @@ public final class ZapScanner {
         String id = api.newContext(SCOPE_CONTEXT);
         if (id == null || id.isBlank()) throw new Exception("the engine did not create the scope context");
         int inc = 0, exc = 0;
+        java.util.List<String> included = new ArrayList<>(), excluded = new ArrayList<>();
         for (opensuite.core.Scope.Rule r : ctx.scope().include()) {
             String re = r.urlRegex();
-            if (re != null) { api.includeInContext(SCOPE_CONTEXT, re); inc++; }
+            if (re != null) { api.includeInContext(SCOPE_CONTEXT, re); included.add(re); inc++; }
         }
         if (inc == 0) {
             // No usable include rule: bind the scan to the targets themselves.
             for (Seed seed : seeds) {
                 for (String p : opensuite.core.Scope.sitePrefixes(seed.service())) {
                     String re = opensuite.core.Scope.Rule.prefix(p, false).urlRegex();
-                    if (re != null) { api.includeInContext(SCOPE_CONTEXT, re); inc++; }
+                    if (re != null) { api.includeInContext(SCOPE_CONTEXT, re); included.add(re); inc++; }
                 }
             }
         }
         for (opensuite.core.Scope.Rule r : ctx.scope().exclude()) {
             String re = r.urlRegex();
-            if (re != null) { api.excludeFromContext(SCOPE_CONTEXT, re); exc++; }
+            if (re != null) { api.excludeFromContext(SCOPE_CONTEXT, re); excluded.add(re); exc++; }
         }
         // Links that would end the scan's own session are left alone.
-        for (String re : avoid) { api.excludeFromContext(SCOPE_CONTEXT, re); exc++; }
+        for (String re : avoid) { api.excludeFromContext(SCOPE_CONTEXT, re); excluded.add(re); exc++; }
         api.setContextInScope(SCOPE_CONTEXT, true);
+        // The task knows its own limits, so what is shown of the scan can leave out what the scan refused.
+        task.setReach(included, excluded);
         task.log("Scope applied to the engine: " + inc + " include rule(s), " + exc + " exclude rule(s)"
                 + (avoid.isEmpty() ? "" : ", including the pages excluded from this scan"));
         return id;

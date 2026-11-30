@@ -458,6 +458,9 @@ public class DashboardTool implements ToolModule {
                     ScanTask w = watchedScan();
                     if (w == null) return;
                     if (w != selected || !crawlGraph.isShowing()) return;
+                    // A page the scan refused to request (another site, a page left out by a rule) is the engine's
+                    // refusal and no part of the target: it is not shown. The Event log lists what was left out.
+                    if (w.refuses(f.url())) { SwingUtilities.invokeLater(() -> crawlGraph.stillLive(w)); return; }
                     java.awt.image.BufferedImage fitted = crawlGraph.prepare(f.image(), f.cssWidth());
                     SwingUtilities.invokeLater(() -> {
                         if (selected == w) crawlGraph.setPage(w, f.image(), fitted, f.cssWidth(), f.url(), f.title(), f.pages());
@@ -2458,21 +2461,12 @@ public class DashboardTool implements ToolModule {
         }
         // Live crawl view, the activity: what this scan is doing, in plain words, and the requests it sent last.
         if (t.type() != ScanTask.Type.LIVE_PASSIVE || liveTaskSettings.containsKey(t)) {
-            List<String[]> latest = new ArrayList<>();
-            java.text.SimpleDateFormat hms = new java.text.SimpleDateFormat("HH:mm:ss");
-            for (int i = scanLogModel.getRowCount() - 1; i >= 0 && latest.size() < 15; i--) {
+            List<LogEntry> latest = new ArrayList<>();
+            for (int i = scanLogModel.getRowCount() - 1; i >= 0 && latest.size() < CrawlGraph.HISTORY; i--) {
                 LogEntry en = scanLogModel.at(i);
-                if (en == null || (en.time() != null && en.time().getTime() < t.startedAt())) continue;
-                try {
-                    HttpMessage answer = en.response();
-                    String carried = "";
-                    if (!t.sessionHeaders().isEmpty()) {
-                        carried = "Not sent";
-                        for (String name : t.sessionHeaders()) if (en.request().header(name) != null) carried = "Sent";
-                    }
-                    latest.add(new String[] {en.time() == null ? "" : hms.format(en.time()), en.request().method(),
-                            en.service().url() + en.request().requestTarget(), answer == null ? "" : String.valueOf(answer.statusCode()), carried});
-                } catch (RuntimeException ignored) { }
+                if (en == null || en.request() == null || en.service() == null
+                        || (en.time() != null && en.time().getTime() < t.startedAt())) continue;
+                latest.add(en);
             }
             String stage = t.state() == ScanTask.State.FINISHED ? (t.note().isEmpty() ? "Finished" : t.note())
                     : t.state() == ScanTask.State.PAUSED ? (t.note().isEmpty() ? "Paused" : t.note())
@@ -2480,7 +2474,7 @@ public class DashboardTool implements ToolModule {
                     : t.type() == ScanTask.Type.LIVE_ACTIVE ? "Crawling" : t.type() == ScanTask.Type.AUDIT ? "Auditing" : "Running";
             String session = t.session().isEmpty() ? "No login configured" : t.session();
             crawlGraph.setActivity(stage, session, t.discoveredLocations() + (t.discoveredLocations() == 1 ? " location, " : " locations, ")
-                    + t.requests() + (t.requests() == 1 ? " request" : " requests"), latest);
+                    + t.requests() + (t.requests() == 1 ? " request" : " requests"), latest, t.sessionHeaders());
         } else {
             crawlGraph.clear();
         }

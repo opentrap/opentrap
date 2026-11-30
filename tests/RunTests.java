@@ -71,6 +71,7 @@ public final class RunTests {
         new opensuite.ui.SettingsPagesTest().run();
         new opensuite.ui.IssueBurstTest().run();
         new opensuite.dashboard.ScanWizardTest().run();
+        new opensuite.dashboard.LiveViewTest().run();
         new opensuite.core.MessageCharsetTest().run();
         new opensuite.core.BodyEncodingTest().run();
         new opensuite.core.IssueAttributionTest().run();

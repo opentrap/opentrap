@@ -277,7 +277,9 @@ final class SessionCheckDialog {
                 titled("Request", request), titled("Response", response));
         split.setBorder(null);
         split.setDividerSize(6);
-        split.setResizeWeight(0.42);
+        // Placed by proportion each time the pane is given its size. Left to itself the divider of a tab
+        // first drawn after its text had loaded was placed from that text, and squeezed the request.
+        Ui.balance(split, 0.42);
         return split;
     }
 

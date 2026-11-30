@@ -166,7 +166,8 @@ public final class SessionGuard {
         boolean on = auth.mode != ScanAuth.Mode.NONE && auth.skipLogout;
         try {
             api.setLogoutAvoidance(on);
-            if (on) task.log("Logout links and buttons are excluded from the crawl");
+            if (on) task.log("Logout rule on: links and buttons that log out are not requested (URLs containing log out, sign out, "
+                    + "log off or sign off). To include them, clear Skip logout links and buttons under Application login, Options.");
         } catch (Exception ignored) { /* an engine without the option: the address patterns still hold */ }
     }
 

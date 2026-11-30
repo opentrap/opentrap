@@ -27,13 +27,9 @@ public final class CrawlGraph extends JPanel {
     private final JToggleButton browserFace = Ui.chip("Browser"), activityFace = Ui.chip("Activity");
     private final JPanel faces = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
     private final JLabel stageValue = Ui.label(" "), sessionValue = Ui.label(" "), foundValue = Ui.label(" ");
-    private final javax.swing.table.DefaultTableModel latestModel = new javax.swing.table.DefaultTableModel(
-            new Object[] {"Time", "Method", "Address", "Status", "Session"}, 0) {
-        @Override public boolean isCellEditable(int row, int column) { return false; }
-    };
+    private final LatestModel latestModel = new LatestModel();
     private boolean hasActivity;     // the task on show is a scan with something to say
     private Boolean chosen;          // the face picked by hand: true the activity, false the browser; null, not picked
-    private String latestKey = "";
     private final PageView page = new PageView();
     private final JLabel pageTitle = Ui.bold(" ");
     private final StateChip chip = new StateChip();
@@ -99,8 +95,7 @@ public final class CrawlGraph extends JPanel {
         latest.setRowSelectionAllowed(false);
         latest.setFocusable(false);
         latest.getTableHeader().setReorderingAllowed(false);
-        int[] widths = {Ui.em(70), Ui.em(60), Ui.em(480), Ui.em(60), Ui.em(80)};
-        latest.getColumnModel().getColumn(4).setHeaderValue("Session");
+        int[] widths = {Ui.em(60), Ui.em(70), Ui.em(60), Ui.em(480), Ui.em(60), Ui.em(80)};
         latest.getTableHeader().setToolTipText("Session: whether the request carried the scan's session headers");
         for (int i = 0; i < widths.length; i++) latest.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
         JPanel activityTop = new JPanel(new BorderLayout(0, Ui.em(8)));
@@ -213,6 +208,14 @@ public final class CrawlGraph extends JPanel {
     static final int GRACE_MS = 5000;
     private final javax.swing.Timer settle = new javax.swing.Timer(GRACE_MS, e -> notLive(liveKey));
     { settle.setRepeats(false); }
+
+    /**
+     * The browser is at work, on a page that is not to be shown: one the scan
+     * refused to request. What is on show stays, and stays live.
+     */
+    public void stillLive(Object key) {
+        if (key == liveKey) liveAt = System.currentTimeMillis();
+    }
 
     /**
      * The scan on show has no browser open now: its browser stage is over,
@@ -352,22 +355,68 @@ public final class CrawlGraph extends JPanel {
         }
     }
 
+    /** How many of a scan's requests the activity keeps to scroll back through. */
+    public static final int HISTORY = 1000;
+
+    /**
+     * The scan's latest requests, newest at the top, each under its number in
+     * the log as every other history shows it. The rows are read from the
+     * entries as they are drawn, so only the ones in view cost anything.
+     */
+    static final class LatestModel extends javax.swing.table.AbstractTableModel {
+        private static final String[] COLS = {"#", "Time", "Method", "Address", "Status", "Session"};
+        private final java.text.SimpleDateFormat hms = new java.text.SimpleDateFormat("HH:mm:ss");
+        private List<opensuite.core.LogEntry> rows = List.of();
+        private java.util.Set<String> session = java.util.Set.of();
+
+        /** Returns whether anything changed. */
+        boolean set(List<opensuite.core.LogEntry> newestFirst, java.util.Set<String> sessionHeaders) {
+            boolean same = newestFirst.size() == rows.size() && session.equals(sessionHeaders)
+                    && (rows.isEmpty() || (rows.get(0) == newestFirst.get(0) && rows.get(rows.size() - 1) == newestFirst.get(newestFirst.size() - 1)));
+            if (same) return false;
+            rows = newestFirst;
+            session = sessionHeaders;
+            fireTableDataChanged();
+            return true;
+        }
+
+        @Override public int getRowCount() { return rows.size(); }
+        @Override public int getColumnCount() { return COLS.length; }
+        @Override public String getColumnName(int c) { return COLS[c]; }
+        @Override public boolean isCellEditable(int r, int c) { return false; }
+        @Override public Object getValueAt(int r, int c) {
+            if (r < 0 || r >= rows.size()) return "";
+            opensuite.core.LogEntry e = rows.get(r);
+            try {
+                switch (c) {
+                    case 0: return e.number();
+                    case 1: return e.time() == null ? "" : hms.format(e.time());
+                    case 2: return e.request().method();
+                    case 3: return e.service().url() + e.request().requestTarget();
+                    case 4: return e.response() == null ? "" : String.valueOf(e.response().statusCode());
+                    default:
+                        if (session.isEmpty()) return "";
+                        for (String name : session) if (e.request().header(name) != null) return "Sent";
+                        return "Not sent";
+                }
+            } catch (RuntimeException unreadable) {
+                return "";
+            }
+        }
+    }
+
     /**
      * Say what the scan on show is doing. {@code latest} is its last requests,
-     * newest first, each as time, method, address, status and whether it carried the session.
+     * newest first; {@code sessionHeaders} the names of the headers that carry
+     * its session, to say of each request whether it was sent with them.
      */
-    public void setActivity(String stage, String session, String found, List<String[]> latest) {
+    public void setActivity(String stage, String session, String found, List<opensuite.core.LogEntry> latest,
+                            java.util.Set<String> sessionHeaders) {
         if (!stage.equals(stageValue.getText())) stageValue.setText(stage);
         if (!session.equals(sessionValue.getText())) sessionValue.setText(session);
         if (!found.equals(foundValue.getText())) foundValue.setText(found);
-        // The table is only rebuilt when its rows have changed, so it does not flicker.
-        StringBuilder key = new StringBuilder();
-        for (String[] r : latest) key.append(String.join("\t", r)).append('\n');
-        if (!key.toString().equals(latestKey)) {
-            latestKey = key.toString();
-            latestModel.setRowCount(0);
-            for (String[] r : latest) latestModel.addRow(r);
-        }
+        // The table is only told when its rows have changed, so it does not flicker.
+        latestModel.set(latest, sessionHeaders);
         if (!hasActivity) { hasActivity = true; arrange(); }
     }
 

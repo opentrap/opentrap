@@ -191,6 +191,48 @@ public class ScanTask {
     public java.util.Set<String> sessionHeaders() { return sessionHeaders; }
     public void setSessionHeaders(java.util.Set<String> names) { sessionHeaders = names == null ? java.util.Set.of() : java.util.Set.copyOf(names); }
 
+    private volatile java.util.List<java.util.regex.Pattern> reach = java.util.List.of();
+    private final java.util.List<java.util.regex.Pattern> barred = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    /**
+     * The limits this scan was given, as the patterns handed to the engine:
+     * the addresses it may request, and those among them it must not.
+     */
+    public void setReach(java.util.Collection<String> include, java.util.Collection<String> exclude) {
+        java.util.List<java.util.regex.Pattern> in = new java.util.ArrayList<>();
+        for (String re : include) try { in.add(java.util.regex.Pattern.compile(re)); } catch (RuntimeException ignored) { }
+        reach = java.util.List.copyOf(in);
+        barred.clear();
+        for (String re : exclude) bar(re);
+    }
+
+    /** One more pattern the scan must not request, added while it runs. */
+    public void bar(String regex) {
+        try { barred.add(java.util.regex.Pattern.compile(regex)); } catch (RuntimeException ignored) { }
+    }
+
+    /**
+     * Whether this scan refuses to request an address: it is outside the
+     * addresses the scan may request, or one it was told to leave alone. The
+     * same patterns the engine holds are asked, the same way: against the
+     * address without its fragment, with and without its query. False for
+     * anything that is not an http address, and while the limits are not yet
+     * known.
+     */
+    public boolean refuses(String url) {
+        java.util.List<java.util.regex.Pattern> in = reach;
+        if (url == null || in.isEmpty() || !url.regionMatches(true, 0, "http", 0, 4)) return false;
+        int hash = url.indexOf('#');
+        String whole = hash < 0 ? url : url.substring(0, hash);
+        int q = whole.indexOf('?');
+        String bare = q < 0 ? whole : whole.substring(0, q);
+        boolean allowed = false;
+        for (java.util.regex.Pattern p : in) if (p.matcher(bare).matches() || p.matcher(whole).matches()) { allowed = true; break; }
+        if (!allowed) return true;
+        for (java.util.regex.Pattern p : barred) if (p.matcher(bare).matches() || p.matcher(whole).matches()) return true;
+        return false;
+    }
+
     private volatile String waiting = "";
 
     /** Why a running scan is sending nothing just now, in a few words; empty when it is not held up. */
