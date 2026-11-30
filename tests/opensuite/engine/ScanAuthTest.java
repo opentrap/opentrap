@@ -228,6 +228,24 @@ public final class ScanAuthTest {
             Expect.isFalse("https://app.test/blog/about".matches(SessionGuard.logoutGuess("https://app.test")), "not other links");
         });
 
+        Harness.test("a page left alone is left alone over http and https alike", () -> {
+            List<String> sites = List.of("http://app.test");
+            String picked = SessionGuard.avoidPatterns("http://app.test/logout", sites).get(0);
+            Expect.isTrue("http://app.test/logout".matches(picked), "as it was picked");
+            Expect.isTrue("https://app.test/logout".matches(picked), "and over https");
+            Expect.isTrue("https://app.test:443/logout?next=1".matches(picked), "with the usual port written out, and a query");
+            Expect.isFalse("https://app.test/logout-help".matches(picked), "not a longer page");
+            Expect.isFalse("https://other.test/logout".matches(picked), "not another host");
+            String ported = SessionGuard.avoidPatterns("http://127.0.0.1:8392/logout", sites).get(0);
+            Expect.isTrue("https://127.0.0.1:8392/logout".matches(ported), "a port of its own is kept, either scheme");
+            Expect.isFalse("http://127.0.0.1:8393/logout".matches(ported), "another port is another application");
+            String path = SessionGuard.avoidPatterns("/signout", sites).get(0);
+            Expect.isTrue("https://app.test/signout".matches(path), "a typed path too");
+            Expect.isTrue("https://app.test/user/Log-Out".matches(SessionGuard.logoutGuess("http://app.test")), "and log out links by name");
+            Expect.equal(SessionGuard.avoidPatterns("/signout", List.of("http://app.test", "https://app.test")).size(), 1, "both schemes of a site make one pattern");
+            Expect.isTrue("https://shop.app.test/pay".matches(SessionGuard.avoidPatterns("http://*.app.test/pay", sites).get(0)), "* in a host");
+        });
+
         Harness.test("a browser login is judged by what the browser then sent", () -> {
             EngineLogin.Seen page = EngineLogin.seen(new ZapApi.Recorded("11", "GET https://app.test/login HTTP/1.1\r\nHost: app.test\r\n\r\n", "",
                     "HTTP/1.1 200 OK\r\n\r\n", "<form><input type=password name=p></form>"));

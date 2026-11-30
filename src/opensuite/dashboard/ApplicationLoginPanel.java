@@ -434,6 +434,8 @@ public final class ApplicationLoginPanel extends JPanel {
         showOptionsLabel();
         JButton select = Ui.button("Select...", "pick the pages this scan is not to request");
         JButton unselect = Ui.button("Remove", "let the scan request the selected page again");
+        JButton addTyped = Ui.button("Add...", "type the addresses this scan is not to request");
+        addTyped.addActionListener(e -> addAvoid());
         select.addActionListener(e -> selectAvoid());
         unselect.addActionListener(e -> {
             for (String v : avoidList.getSelectedValuesList()) { avoid.remove(v); avoidModel.removeElement(v); }
@@ -445,12 +447,12 @@ public final class ApplicationLoginPanel extends JPanel {
         JPanel avoidHead = new JPanel(new BorderLayout(8, 0));
         avoidHead.setOpaque(false);
         avoidHead.add(Ui.bold("Out of scope for this scan"), BorderLayout.WEST);
-        avoidHead.add(Ui.row(select, unselect), BorderLayout.EAST);
+        avoidHead.add(Ui.row(addTyped, select, unselect), BorderLayout.EAST);
         JPanel avoidRow = new JPanel(new BorderLayout(0, 4));
         avoidRow.setOpaque(false);
         avoidRow.add(avoidHead, BorderLayout.NORTH);
         avoidRow.add(avoidScroll, BorderLayout.CENTER);
-        JLabel avoidNote = Ui.label("Select the log out pages, and anything else that ends your session, so the scan does not lose it.");
+        JLabel avoidNote = Ui.label("Add or select the log out pages, and anything else that ends your session, so the scan does not lose it.");
         avoidNote.setForeground(Theme.MUTED);
         JPanel p = Ui.vbox(avoidRow, avoidNote, Box.createVerticalStrut(6), checkRow, checkNote, optionsRow, Box.createVerticalStrut(6),
                 Ui.bold("Extra headers on the scanner's requests"), Box.createVerticalStrut(3), extraRow);
@@ -459,6 +461,45 @@ public final class ApplicationLoginPanel extends JPanel {
     }
 
     private void checkChanged() { showCheck(); }
+
+    /**
+     * Type the addresses this scan is not to request, one on a line. For pages
+     * that have not been browsed to, and for whole areas given with a *.
+     */
+    private void addAvoid() {
+        JTextArea typed = new JTextArea(5, 44);
+        typed.setFont(Ui.PLAIN);
+        // Typing goes straight into the box. The window puts OK in focus as it opens,
+        // so the box is asked for once the window itself has the focus.
+        typed.addHierarchyListener(e -> {
+            if ((e.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) == 0 || !typed.isShowing()) return;
+            java.awt.Window w = SwingUtilities.getWindowAncestor(typed);
+            if (w == null) return;
+            w.addWindowFocusListener(new java.awt.event.WindowAdapter() {
+                @Override public void windowGainedFocus(java.awt.event.WindowEvent ev) {
+                    w.removeWindowFocusListener(this);
+                    SwingUtilities.invokeLater(typed::requestFocusInWindow);
+                }
+            });
+        });
+        JPanel p = new JPanel(new BorderLayout(0, 8));
+        p.add(Ui.note("Type the addresses the scan must not request, one on a line. A whole address (https://app.example/logout), "
+                + "a path that holds at every target (/logout), or * for anything (/admin/*). An address is left alone over http and https alike."), BorderLayout.NORTH);
+        p.add(Ui.scroll(typed), BorderLayout.CENTER);
+        if (JOptionPane.showConfirmDialog(this, p, "Out of scope for this scan", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return;
+        for (String v : typedAddresses(typed.getText())) if (!avoid.contains(v)) { avoid.add(v); avoidModel.addElement(v); }
+    }
+
+    /** What was typed, a line at a time: blank lines and repeats dropped, spaces around an address removed. */
+    static List<String> typedAddresses(String typed) {
+        List<String> out = new ArrayList<>();
+        if (typed == null) return out;
+        for (String line : typed.split("\\R")) {
+            String t = line.strip();
+            if (!t.isEmpty() && !out.contains(t)) out.add(t);
+        }
+        return out;
+    }
 
     /**
      * Pick the pages this scan is not to request, from the pages seen at its
@@ -497,7 +538,7 @@ public final class ApplicationLoginPanel extends JPanel {
         sp.setPreferredSize(new Dimension(Ui.em(560), Ui.em(280)));
         JPanel p = new JPanel(new BorderLayout(0, 8));
         p.add(Ui.note("A scan requests every page it finds. Select the pages it must not request: log out, and anything else that ends "
-                + "your session or changes the account. Hold Ctrl to select several."), BorderLayout.NORTH);
+                + "your session or changes the account. Hold Ctrl to select several. A page is left alone over http and https alike."), BorderLayout.NORTH);
         p.add(sp, BorderLayout.CENTER);
         if (JOptionPane.showConfirmDialog(this, p, "Out of scope for this scan", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return;
         for (String v : list.getSelectedValuesList()) if (!avoid.contains(v)) { avoid.add(v); avoidModel.addElement(v); }

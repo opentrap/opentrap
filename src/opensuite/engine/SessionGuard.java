@@ -81,11 +81,12 @@ public final class SessionGuard {
      * each site, and the ones the user listed.
      */
     public List<String> logoutPatterns() {
-        List<String> out = new ArrayList<>();
+        // A set: the same site given as http and as https comes to the same pattern.
+        java.util.Set<String> out = new java.util.LinkedHashSet<>();
         if (auth.mode != ScanAuth.Mode.NONE && auth.skipLogout)
             for (String site : sites) out.add(logoutGuess(site));
         for (String typed : auth.avoid) out.addAll(avoidPatterns(typed, sites));
-        return out;
+        return new ArrayList<>(out);
     }
 
     private final List<String> tokensAdded = new ArrayList<>();
@@ -135,7 +136,7 @@ public final class SessionGuard {
 
     /** The pattern that guesses a site's log-out links by their names. */
     public static String logoutGuess(String site) {
-        return "(?i)" + regex(site) + "/[^?#]*(log[-_]?out|sign[-_]?out|log[-_]?off|sign[-_]?off)[^?#]*(\\?.*)?";
+        return "(?i)" + eitherScheme(site) + "/[^?#]*(log[-_]?out|sign[-_]?out|log[-_]?off|sign[-_]?off)[^?#]*(\\?.*)?";
     }
 
     /**
@@ -144,19 +145,43 @@ public final class SessionGuard {
      * query string after the address is covered too.
      */
     public static List<String> avoidPatterns(String typed, java.util.Collection<String> sites) {
-        List<String> out = new ArrayList<>();
+        java.util.Set<String> out = new java.util.LinkedHashSet<>();
         String t = typed == null ? "" : typed.trim();
-        if (t.isEmpty()) return out;
+        if (t.isEmpty()) return new ArrayList<>();
+        String tail = t.contains("?") ? "" : "(\\?.*)?";
+        if (t.matches("(?i)https?://.*")) out.add(eitherScheme(t) + tail);
+        else for (String site : sites) out.add(eitherScheme(site) + (t.startsWith("/") ? "" : "/.*") + starred(t) + tail);
+        return new ArrayList<>(out);
+    }
+
+    /** Text as a pattern for itself, with * standing for anything. */
+    private static String starred(String text) {
         StringBuilder re = new StringBuilder();
-        String[] parts = t.split("\\*", -1);
+        String[] parts = text.split("\\*", -1);
         for (int i = 0; i < parts.length; i++) {
             if (i > 0) re.append(".*");
             re.append(regex(parts[i]));
         }
-        String tail = t.contains("?") ? "" : "(\\?.*)?";
-        if (t.matches("(?i)https?://.*")) out.add(re + tail);
-        else for (String site : sites) out.add(regex(site) + (t.startsWith("/") ? "" : "/.*") + re + tail);
-        return out;
+        return re.toString();
+    }
+
+    private static final java.util.regex.Pattern ADDRESS = java.util.regex.Pattern.compile("(?i)https?://([^/?#]*)(.*)");
+
+    /**
+     * A site or a whole address as a pattern that holds whether it is asked for
+     * over http or https. A page that ends the session does so either way, and
+     * an application often answers on both, so naming one names the other. With
+     * no port, or the usual one, the usual port of either is covered; a port of
+     * its own is kept as it is.
+     */
+    static String eitherScheme(String address) {
+        java.util.regex.Matcher m = ADDRESS.matcher(address == null ? "" : address.trim());
+        if (!m.matches()) return starred(address == null ? "" : address.trim());
+        String host = m.group(1), port = "";
+        int colon = host.lastIndexOf(':');
+        if (colon > 0 && host.substring(colon + 1).matches("\\d+")) { port = host.substring(colon + 1); host = host.substring(0, colon); }
+        boolean usual = port.isEmpty() || port.equals("80") || port.equals("443");
+        return "https?://" + starred(host) + (usual ? "(:(80|443))?" : ":" + port) + starred(m.group(2));
     }
 
     /**
