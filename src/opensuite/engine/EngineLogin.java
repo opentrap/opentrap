@@ -47,6 +47,10 @@ public final class EngineLogin {
 
     public static Result login(ZapApi api, Settings settings, Collection<String> sites, String loginUrl,
                                String username, String password) {
+        // Said at once: without a browser the engine would only wait until it gave up.
+        if (opensuite.proxy.EmbeddedBrowser.findBinary() == null || opensuite.proxy.EmbeddedBrowser.findDriver() == null)
+            return Result.failed("no browser is installed for the scan to log in with. Open the browser once from the toolbar "
+                    + "to have it fetched, or use the browser's session instead");
         boolean noSandbox = settings != null && settings.getBool(opensuite.proxy.BrowserFlags.NO_SANDBOX, false);
         if (!noSandbox && !opensuite.proxy.EmbeddedBrowser.sandboxWorks())
             return Result.failed("this system does not let the browser use its sandbox, so it cannot open the login page. "

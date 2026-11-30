@@ -153,6 +153,7 @@ public class Main {
             }
             Debug.log("showing main window (" + w + "x" + h + ")");
             frame.setVisible(true);
+            opensuite.core.FreezeWatch.start();
             frame.toFront();
             frame.requestFocus();
             Debug.log("main window is visible");

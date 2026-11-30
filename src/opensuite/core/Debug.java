@@ -84,6 +84,29 @@ public final class Debug {
         if (file != null) {
             file.println(line);
             if (ex != null) ex.printStackTrace(file);
+        } else {
+            keep(line, ex);
         }
+    }
+
+    private static final long ERRORS_MAX = 512 * 1024;
+
+    /**
+     * Without {@code --debug} there is no session log, and a copy started from
+     * a desktop icon has no console either. Errors are then kept in one small
+     * file, {@code ~/.opensuite/logs/errors.log}, started afresh when it grows
+     * large, so that a failure can still be looked into afterwards.
+     */
+    private static synchronized void keep(String line, Throwable ex) {
+        try {
+            Path dir = Path.of(System.getProperty("user.home"), ".opensuite", "logs");
+            Files.createDirectories(dir);
+            Path f = dir.resolve("errors.log");
+            boolean fresh = !Files.exists(f) || Files.size(f) > ERRORS_MAX;
+            try (PrintStream out = new PrintStream(new FileOutputStream(f.toFile(), !fresh), true, "UTF-8")) {
+                out.println(LocalDateTime.now().toLocalDate() + " " + line);
+                if (ex != null) ex.printStackTrace(out);
+            }
+        } catch (Exception ignored) { /* the console still has it */ }
     }
 }

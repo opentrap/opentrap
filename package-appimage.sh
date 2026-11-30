@@ -112,7 +112,11 @@ Terminal=false
 DESK
 
 echo ">> packing the AppImage"
-ARCH=x86_64 "$AIT" --appimage-extract-and-run AppDir dist/opensuite-x86_64.appimage
+# Packed beside the old file and then moved over it in one step, so a copy of
+# the old one that is running keeps the file it was started from.
+rm -f dist/.opensuite-x86_64.appimage.new
+ARCH=x86_64 "$AIT" --appimage-extract-and-run AppDir dist/.opensuite-x86_64.appimage.new
+mv -f dist/.opensuite-x86_64.appimage.new dist/opensuite-x86_64.appimage
 
 echo
 echo "Built dist/opensuite-x86_64.appimage"
