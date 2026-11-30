@@ -277,6 +277,11 @@ comparer and a full traffic logger, all in one window.
 Today Open Suite ships as a single self-contained Linux AppImage. It needs nothing
 installed: the Java runtime and the scan engine are inside the file.
 
+**How much memory does it use?**
+The figure at the bottom right of the window is the total for everything Open Suite
+runs: the application, the scan engine, the browsers it starts and any scan data held
+in memory, shown against the memory of the computer. Hover over it for each part.
+
 **How big do project files get?**
 A project keeps every page the crawl fetched, everything you did by hand and every
 finding with its full request and response. An audit sends thousands of probe

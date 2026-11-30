@@ -553,6 +553,14 @@ public final class Theme {
         d.put("ToolTip.foreground", bg);
         d.put("ToolTip.border", BorderFactory.createEmptyBorder(5, 8, 5, 8));
         d.put("OptionPane.messageForeground", text);
+        // Every message and question window alike: its content clear of the frame,
+        // its buttons one size, together at the right with the answer that goes ahead last.
+        d.put("OptionPane.border", BorderFactory.createEmptyBorder(Ui.em(14), Ui.em(16), Ui.em(12), Ui.em(16)));
+        d.put("OptionPane.buttonAreaBorder", BorderFactory.createEmptyBorder(Ui.em(14), 0, 0, 0));
+        d.put("OptionPane.buttonOrientation", SwingConstants.RIGHT);
+        d.put("OptionPane.sameSizeButtons", Boolean.TRUE);
+        d.put("OptionPane.buttonMinimumWidth", Ui.em(84));
+        d.put("OptionPane.isYesLast", Boolean.TRUE);
         d.put("OptionPane.informationIcon", new DialogIcon(DialogIcon.Kind.INFO));
         d.put("OptionPane.questionIcon", new DialogIcon(DialogIcon.Kind.QUESTION));
         d.put("OptionPane.warningIcon", new DialogIcon(DialogIcon.Kind.WARNING));

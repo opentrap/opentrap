@@ -384,7 +384,7 @@ public class NewScanWizard extends JDialog {
         c.gridy = row++; c.insets = new Insets(0, 0, 0, 0); body.add(isolated, c);
         c.gridy = row; c.weighty = 1; c.fill = GridBagConstraints.BOTH; body.add(Box.createGlue(), c);
 
-        return stepPanel("URLs to scan", "Define the URLs to scan. Open Suite will begin crawling from these URLs.", Ui.scroll(body));
+        return stepPanel("URLs to scan", "Define the URLs to scan. Open Suite will begin crawling from these URLs.", clear(Ui.scrollPlain(body)));
     }
 
     /** A grid that takes the width of the scroll pane it sits in and scrolls only downwards. */
@@ -395,6 +395,13 @@ public class NewScanWizard extends JDialog {
         @Override public int getScrollableBlockIncrement(Rectangle r, int o, int d) { return 160; }
         @Override public boolean getScrollableTracksViewportWidth() { return true; }
         @Override public boolean getScrollableTracksViewportHeight() { return false; }
+    }
+
+    /** A scrolling page with no frame or ground of its own: it sits on the step's, level with its heading. */
+    private static JScrollPane clear(JScrollPane sp) {
+        sp.setOpaque(false);
+        sp.getViewport().setOpaque(false);
+        return sp;
     }
 
     private JComponent stepPanel(String title, String subtitle, JComponent body) {
@@ -440,6 +447,7 @@ public class NewScanWizard extends JDialog {
         JPanel l = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 6));
         l.add(help);
         JPanel r = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 6));
+        Ui.sameSize(cancel, prevButton, nextButton, scanButton);
         r.add(cancel); r.add(prevButton); r.add(nextButton); r.add(scanButton);
         bar.add(l, BorderLayout.WEST);
         bar.add(r, BorderLayout.EAST);

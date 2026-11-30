@@ -275,6 +275,13 @@ public final class Ui {
         return b;
     }
 
+    /** Give a row of buttons one size, the largest of theirs and no narrower than a short word needs. */
+    public static void sameSize(JButton... buttons) {
+        int w = em(84), h = 0;
+        for (JButton b : buttons) { Dimension d = b.getPreferredSize(); w = Math.max(w, d.width); h = Math.max(h, d.height); }
+        for (JButton b : buttons) { Dimension d = new Dimension(w, h); b.setPreferredSize(d); b.setMinimumSize(d); }
+    }
+
     public static JButton button(String text, String tooltip) {
         JButton b = button(text);
         b.setToolTipText(tip(tooltip));

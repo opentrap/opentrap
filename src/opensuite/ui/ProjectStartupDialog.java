@@ -192,7 +192,12 @@ public final class ProjectStartupDialog extends JDialog {
         JPanel p = new JPanel();
         p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
         p.setOpaque(false);
-        p.add(formRow("Name:", newName));
+        // The name is as wide as the file boxes below it: the space a button takes there is left empty here.
+        JPanel nameRow = new JPanel(new BorderLayout(8, 0));
+        nameRow.setOpaque(false);
+        nameRow.add(newName, BorderLayout.CENTER);
+        nameRow.add(Box.createRigidArea(chooseSize()), BorderLayout.EAST);
+        p.add(formRow("Name:", nameRow));
         p.add(Box.createVerticalStrut(6));
         p.add(formRow("File:", fileRow(newFile)));
         return p;
@@ -255,9 +260,16 @@ public final class ProjectStartupDialog extends JDialog {
         return p;
     }
 
+    /** One size for both Choose buttons, so the boxes beside them are one width too. */
+    private static Dimension chooseSize() {
+        Dimension a = Ui.button("Choose folder...").getPreferredSize(), b = Ui.button("Choose file...").getPreferredSize();
+        return new Dimension(Math.max(a.width, b.width), Math.max(a.height, b.height));
+    }
+
     private JComponent fileRow(JTextField field) {
         boolean isNew = field == newFile;
         JButton choose = Ui.button(isNew ? "Choose folder..." : "Choose file...");
+        choose.setPreferredSize(chooseSize());
         choose.addActionListener(e -> {
             JFileChooser fc = new JFileChooser();
             if (isNew) {
@@ -360,8 +372,10 @@ public final class ProjectStartupDialog extends JDialog {
         JButton next = Ui.primaryButton("Next", "open the project");
         cancel.addActionListener(e -> { proceeded = false; dispose(); });
         next.addActionListener(e -> onNext());
+        Ui.sameSize(cancel, next);
         JPanel bar = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 8));
-        bar.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, Ui.GRID));
+        // The buttons end where the boxes above them end.
+        bar.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, Ui.GRID), Ui.pad(0, 0, 0, 14)));
         bar.add(cancel); bar.add(next);
         return bar;
     }

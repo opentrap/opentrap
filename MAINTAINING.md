@@ -140,6 +140,23 @@ client it pushes its vendor icon to the compositor itself (Chrome 135+) and does
 not carry the class, so nothing above would attach. Through XWayland it does.
 The helper's activity is recorded in `~/.opensuite/browser/window-icon.log`.
 
+**The project is chosen before the main window exists.** `Main` shows
+`ProjectStartupDialog` with no owner, as a window of its own, and builds nothing
+visible behind it; the main frame is shown once the dialog returns. One window at a
+time means a startup window the desktop fails to draw cannot leave a locked main
+window in front of the user.
+
+**The memory figure is the whole of Open Suite, not the heap.** `core/MemoryUse` adds
+the application's process, the engine's process tree, every other descendant process
+(the browsers) and the engine's working folder when that folder is on a filesystem
+held in memory (`tmpfs`). It reads proportional set size from `/proc`, so it is whole
+on Linux only; elsewhere it falls back to the heap and the tooltip says so.
+
+**Buttons in a row are one size.** `Ui.sameSize` sizes a row of buttons alike, and
+`Theme` sets every `JOptionPane` window to the same padding, with its buttons one
+size at the right and the confirming answer last. Use these and do not size buttons
+by hand.
+
 **HiDPI scaling works by relaunching the JVM.** Java fixes `sun.java2d.uiScale` at
 startup, so the UI scales uniformly only if the factor is set before any window is
 built. `opensuite.ui.UiScale` picks the factor (the `-Dopensuite.scale` flag, else the

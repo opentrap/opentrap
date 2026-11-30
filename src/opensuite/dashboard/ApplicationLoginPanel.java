@@ -791,12 +791,12 @@ public final class ApplicationLoginPanel extends JPanel {
         JCheckBox again = Ui.check("Log in again when the session ends (username and password only)", relogin);
         JCheckBox logout = Ui.check("Skip logout links and buttons (URLs containing log out, sign out, log off or sign off)", skipLogout.isSelected());
         JTextField tokens = Ui.field(String.join(", ", formTokens), 30);
-        JButton tokenSuggest = Ui.button("Suggest", "List the hidden fields of forms observed at the target");
-        tokenSuggest.addActionListener(e -> {
+        JButton tokenSelect = Ui.button("Select...", "Select from the hidden fields of forms observed at the target");
+        tokenSelect.addActionListener(e -> {
             List<String> found = ScanAuth.hiddenFields(ctx.store().all(), sites(), 12);
             if (found.isEmpty()) {
-                JOptionPane.showMessageDialog(tokenSuggest, "No form with a hidden field of a non-standard name has been observed at the target.\n"
-                        + "Browse to the form first, then press Suggest again.", "Form tokens", JOptionPane.INFORMATION_MESSAGE);
+                JOptionPane.showMessageDialog(tokenSelect, "No form with a hidden field of a non-standard name has been observed at the target.\n"
+                        + "Browse to the form first, then press Select again.", "Form tokens", JOptionPane.INFORMATION_MESSAGE);
                 return;
             }
             JList<String> pick = new JList<>(found.toArray(new String[0]));
@@ -804,7 +804,7 @@ public final class ApplicationLoginPanel extends JPanel {
             JPanel box = new JPanel(new BorderLayout(0, 6));
             box.add(Ui.note("Hidden fields of forms observed at the target. Select those that change each time the form is loaded."), BorderLayout.NORTH);
             box.add(Ui.scroll(pick), BorderLayout.CENTER);
-            if (JOptionPane.showConfirmDialog(tokenSuggest, box, "Form tokens", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return;
+            if (JOptionPane.showConfirmDialog(tokenSelect, box, "Form tokens", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return;
             List<String> now = tokenList(tokens.getText());
             for (String v : pick.getSelectedValuesList()) if (!now.contains(v)) now.add(v);
             tokens.setText(String.join(", ", now));
@@ -823,7 +823,7 @@ public final class ApplicationLoginPanel extends JPanel {
         JPanel tokenRow = new JPanel(new BorderLayout(6, 0));
         tokenRow.setOpaque(false);
         tokenRow.add(tokens, BorderLayout.CENTER);
-        tokenRow.add(tokenSuggest, BorderLayout.EAST);
+        tokenRow.add(tokenSelect, BorderLayout.EAST);
         JPanel p = Ui.vbox(watch, indent, Box.createVerticalStrut(10), logout, Box.createVerticalStrut(10),
                 Ui.bold("Form tokens"),
                 Ui.note("A form that carries a new token each time it is loaded is tested only if the scanner knows the token field name. "
