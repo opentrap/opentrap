@@ -179,6 +179,24 @@ public class ScanTask {
         return out;
     }
 
+    private volatile String session = "";
+
+    /** What is known of the scan's login just now, in a few words; empty for a scan that does not log in. */
+    public String session() { return session; }
+    public void setSession(String s) { session = s == null ? "" : s; }
+
+    private volatile java.util.Set<String> sessionHeaders = java.util.Set.of();
+
+    /** The names, in small letters, of the headers that carry this scan's session; none for a scan that does not log in. */
+    public java.util.Set<String> sessionHeaders() { return sessionHeaders; }
+    public void setSessionHeaders(java.util.Set<String> names) { sessionHeaders = names == null ? java.util.Set.of() : java.util.Set.copyOf(names); }
+
+    private volatile String waiting = "";
+
+    /** Why a running scan is sending nothing just now, in a few words; empty when it is not held up. */
+    public String waiting() { return waiting; }
+    public void setWaiting(String w) { waiting = w == null ? "" : w; }
+
     public String stateLabel() {
         return switch (state) { case RUNNING -> "Running"; case PAUSED -> "Paused"; case FINISHED -> "Finished"; };
     }

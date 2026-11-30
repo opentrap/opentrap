@@ -7,22 +7,30 @@ import opensuite.ui.Ui;
 import javax.swing.*;
 import java.awt.*;
 import java.awt.geom.Ellipse2D;
-import java.awt.geom.Line2D;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
- * The Live crawl view: an empty state while nothing is crawling, and while a
- * crawl runs a live tree of the paths it has discovered, drawn as a radial
- * graph from the host at the centre. Fed with URLs as they are seen.
+ * The Live crawl view. It has two faces, chosen with the two buttons at its
+ * top: the browser, which is the page the scan's own browser has open (or
+ * had open last), and the activity, which says in plain words what the scan
+ * is doing: its stage, whether it is logged in, what it has found and the
+ * requests it sent last. With nothing chosen it shows the browser when there
+ * is a page to show and the activity when there is not.
  */
 public final class CrawlGraph extends JPanel {
 
     private final CardLayout cards = new CardLayout();
-    private final Graph graph = new Graph();
-    private final JLabel caption = Ui.label("");
+    private final JPanel body = new JPanel(cards);
+    private final JToggleButton browserFace = Ui.chip("Browser"), activityFace = Ui.chip("Activity");
+    private final JPanel faces = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+    private final JLabel stageValue = Ui.label(" "), sessionValue = Ui.label(" "), foundValue = Ui.label(" ");
+    private final javax.swing.table.DefaultTableModel latestModel = new javax.swing.table.DefaultTableModel(
+            new Object[] {"Time", "Method", "Address", "Status", "Session"}, 0) {
+        @Override public boolean isCellEditable(int row, int column) { return false; }
+    };
+    private boolean hasActivity;     // the task on show is a scan with something to say
+    private Boolean chosen;          // the face picked by hand: true the activity, false the browser; null, not picked
+    private String latestKey = "";
     private final PageView page = new PageView();
     private final JLabel pageTitle = Ui.bold(" ");
     private final StateChip chip = new StateChip();
@@ -34,11 +42,25 @@ public final class CrawlGraph extends JPanel {
     private long liveAt;             // when its last picture came
     private long textAt;             // when the words above the picture last changed
     private Object lastToken;        // the kept page on show, when not live
-    private String fallback = "empty";
 
     public CrawlGraph() {
-        setLayout(cards);
+        setLayout(new BorderLayout());
         setOpaque(false);
+        body.setOpaque(false);
+        ButtonGroup pick = new ButtonGroup();
+        pick.add(browserFace);
+        pick.add(activityFace);
+        browserFace.setToolTipText("the page the scan's own browser has open, or had open last");
+        activityFace.setToolTipText("what the scan is doing: its stage, its session, what it has found and its latest requests");
+        browserFace.addActionListener(e -> { chosen = Boolean.FALSE; arrange(); });
+        activityFace.addActionListener(e -> { chosen = Boolean.TRUE; arrange(); });
+        faces.setOpaque(false);
+        faces.setBorder(Ui.pad(8, PageView.PAD - 6, 0, PageView.PAD));
+        faces.add(browserFace);
+        faces.add(activityFace);
+        faces.setVisible(false);
+        add(faces, BorderLayout.NORTH);
+        add(body, BorderLayout.CENTER);
         JPanel empty = new JPanel(new GridBagLayout());
         empty.setOpaque(false);
         JPanel col = new JPanel();
@@ -50,15 +72,44 @@ public final class CrawlGraph extends JPanel {
         t.setForeground(Theme.MUTED);
         for (JComponent c : new JComponent[]{icon, h, t}) { c.setAlignmentX(Component.CENTER_ALIGNMENT); col.add(c); col.add(Box.createVerticalStrut(8)); }
         empty.add(col, new GridBagConstraints());
-        add(empty, "empty");
+        body.add(empty, "empty");
 
-        JPanel live = new JPanel(new BorderLayout());
-        live.setOpaque(false);
-        caption.setForeground(Theme.MUTED);
-        caption.setBorder(Ui.pad(6, 8, 4, 8));
-        live.add(caption, BorderLayout.NORTH);
-        live.add(graph, BorderLayout.CENTER);
-        add(live, "live");
+        // The activity: three lines of what the scan is doing, then the requests it sent last.
+        JPanel facts = new JPanel(new GridBagLayout());
+        facts.setOpaque(false);
+        GridBagConstraints gc = new GridBagConstraints();
+        gc.anchor = GridBagConstraints.WEST;
+        gc.insets = new Insets(0, 0, Ui.em(6), Ui.em(18));
+        Object[][] rows = {{"Stage", stageValue}, {"Session", sessionValue}, {"Found", foundValue}};
+        for (int i = 0; i < rows.length; i++) {
+            gc.gridy = i;
+            gc.gridx = 0; gc.weightx = 0;
+            JLabel k = Ui.label((String) rows[i][0]);
+            k.setForeground(Theme.MUTED);
+            facts.add(k, gc);
+            gc.gridx = 1; gc.weightx = 1;
+            facts.add((JLabel) rows[i][1], gc);
+        }
+        JTable latest = new JTable(latestModel);
+        latest.setFont(Ui.PLAIN);
+        latest.setFillsViewportHeight(true);
+        latest.setRowSelectionAllowed(false);
+        latest.setFocusable(false);
+        latest.getTableHeader().setReorderingAllowed(false);
+        int[] widths = {Ui.em(70), Ui.em(60), Ui.em(480), Ui.em(60), Ui.em(80)};
+        latest.getColumnModel().getColumn(4).setHeaderValue("Session");
+        latest.getTableHeader().setToolTipText("Session: whether the request carried the scan's session headers");
+        for (int i = 0; i < widths.length; i++) latest.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
+        JPanel activityTop = new JPanel(new BorderLayout(0, Ui.em(8)));
+        activityTop.setOpaque(false);
+        activityTop.add(facts, BorderLayout.NORTH);
+        activityTop.add(Ui.bold("Latest requests"), BorderLayout.SOUTH);
+        JPanel activity = new JPanel(new BorderLayout(0, Ui.em(6)));
+        activity.setOpaque(false);
+        activity.setBorder(Ui.pad(12, PageView.PAD, 12, PageView.PAD));
+        activity.add(activityTop, BorderLayout.NORTH);
+        activity.add(Ui.scroll(latest), BorderLayout.CENTER);
+        body.add(activity, "activity");
 
         // The page view: two lines that never change height or place, then the picture.
         // The first line is the page's title, the second its state, its address and a short note.
@@ -104,8 +155,16 @@ public final class CrawlGraph extends JPanel {
             if (now.right != right) { head.setBorder(Ui.pad(10, PageView.PAD, 8, right)); head.revalidate(); }
         };
         shown.add(scroller, BorderLayout.CENTER);
-        add(shown, "page");
-        cards.show(this, "empty");
+        body.add(shown, "page");
+        arrange();
+    }
+
+    /** Put the right face on show: the one picked by hand, or the browser when it has a page and the activity when it has not. */
+    private void arrange() {
+        boolean activity = hasActivity && (chosen != null ? chosen : !pageShown);
+        faces.setVisible(hasActivity);
+        (activity ? activityFace : browserFace).setSelected(true);
+        cards.show(body, activity ? "activity" : pageShown ? "page" : "empty");
     }
 
     /**
@@ -134,7 +193,7 @@ public final class CrawlGraph extends JPanel {
         if (fresh || !java.util.Objects.equals(url, shownUrl)) { shownUrl = url; textAt = now; }
         page.set(image, fitted, cssWidth);
         words(title, url, StateChip.LIVE, "Live", pages == 1 ? "1 browser open" : pages + " browsers open");
-        if (!pageShown) { pageShown = true; cards.show(this, "page"); }
+        if (!pageShown) { pageShown = true; arrange(); }
     }
 
     /** Whether a picture of {@code next} may be shown now: it is the page on show, or that page has had its time. */
@@ -158,8 +217,7 @@ public final class CrawlGraph extends JPanel {
         liveKey = null;
         if (token == null) {
             lastToken = null;
-            if (pageShown) { pageShown = false; page.set(null, null, 0); }
-            cards.show(this, fallback);
+            if (pageShown) { pageShown = false; page.set(null, null, 0); arrange(); }
             return;
         }
         if (token != lastToken) {
@@ -171,7 +229,7 @@ public final class CrawlGraph extends JPanel {
         words(title, url, "Paused".equals(state) ? StateChip.PAUSED : StateChip.IDLE, state,
                 "Last seen " + java.time.LocalTime.ofInstant(java.time.Instant.ofEpochMilli(seenAt), java.time.ZoneId.systemDefault())
                         .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss")));
-        if (!pageShown) { pageShown = true; cards.show(this, "page"); }
+        if (!pageShown) { pageShown = true; arrange(); }
     }
 
     private void words(String title, String url, int kind, String state, String note) {
@@ -289,94 +347,27 @@ public final class CrawlGraph extends JPanel {
         }
     }
 
-    /** Replace the graph's contents with these URLs (any order). */
-    public void setUrls(List<String> urls, boolean crawling) {
-        graph.set(urls);
-        caption.setText(urls.size() + " location(s) discovered" + (crawling ? ", crawling..." : ""));
-        fallback = urls.isEmpty() && !crawling ? "empty" : "live";
-        if (!pageShown) cards.show(this, fallback);
+    /**
+     * Say what the scan on show is doing. {@code latest} is its last requests,
+     * newest first, each as time, method, address, status and whether it carried the session.
+     */
+    public void setActivity(String stage, String session, String found, List<String[]> latest) {
+        if (!stage.equals(stageValue.getText())) stageValue.setText(stage);
+        if (!session.equals(sessionValue.getText())) sessionValue.setText(session);
+        if (!found.equals(foundValue.getText())) foundValue.setText(found);
+        // The table is only rebuilt when its rows have changed, so it does not flicker.
+        StringBuilder key = new StringBuilder();
+        for (String[] r : latest) key.append(String.join("\t", r)).append('\n');
+        if (!key.toString().equals(latestKey)) {
+            latestKey = key.toString();
+            latestModel.setRowCount(0);
+            for (String[] r : latest) latestModel.addRow(r);
+        }
+        if (!hasActivity) { hasActivity = true; arrange(); }
     }
 
+    /** The task on show is not a scan: there is nothing to say and no browser to show. */
     public void clear() {
-        graph.set(List.of());
-        fallback = "empty";
-        if (!pageShown) cards.show(this, "empty");
-    }
-
-    /** A radial tree of path segments. */
-    private static final class Graph extends JComponent {
-        private final Node root = new Node("");
-        private int count;
-
-        private static final class Node {
-            final String name;
-            final Map<String, Node> kids = new LinkedHashMap<>();
-            Node(String n) { name = n; }
-            int leaves() { if (kids.isEmpty()) return 1; int s = 0; for (Node k : kids.values()) s += k.leaves(); return s; }
-        }
-
-        void set(List<String> urls) {
-            root.kids.clear();
-            count = 0;
-            for (String u : urls) {
-                try {
-                    java.net.URI uri = java.net.URI.create(u);
-                    String host = uri.getHost() == null ? u : uri.getHost();
-                    Node h = root.kids.computeIfAbsent(host, Node::new);
-                    String path = uri.getRawPath() == null ? "" : uri.getRawPath();
-                    Node cur = h;
-                    for (String seg : path.split("/")) {
-                        if (seg.isEmpty()) continue;
-                        cur = cur.kids.computeIfAbsent(seg, Node::new);
-                    }
-                    count++;
-                } catch (Exception ignore) { }
-            }
-            repaint();
-        }
-
-        @Override protected void paintComponent(Graphics g) {
-            Graphics2D g2 = (Graphics2D) g.create();
-            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g2.setColor(Theme.BG);
-            g2.fillRect(0, 0, getWidth(), getHeight());
-            if (root.kids.isEmpty()) { g2.dispose(); return; }
-            double cx = getWidth() / 2.0, cy = getHeight() / 2.0;
-            int depth = depth(root, 0);
-            double ring = Math.max(40, Math.min(cx, cy) / Math.max(1, depth + 0.5));
-            g2.setFont(Ui.PLAIN.deriveFont(10f));
-            layout(g2, root, cx, cy, 0, 0, Math.PI * 2, ring, cx, cy);
-            g2.dispose();
-        }
-
-        private int depth(Node n, int d) {
-            int m = d;
-            for (Node k : n.kids.values()) m = Math.max(m, depth(k, d + 1));
-            return m;
-        }
-
-        private void layout(Graphics2D g, Node n, double x, double y, int level, double a0, double a1, double ring, double cx, double cy) {
-            int total = Math.max(1, n.leaves());
-            double a = a0;
-            for (Node k : n.kids.values()) {
-                double span = (a1 - a0) * k.leaves() / total;
-                double mid = a + span / 2;
-                double kx = cx + Math.cos(mid) * ring * (level + 1);
-                double ky = cy + Math.sin(mid) * ring * (level + 1);
-                g.setColor(Theme.BORDER);
-                g.draw(new Line2D.Double(x, y, kx, ky));
-                layout(g, k, kx, ky, level + 1, a, a + span, ring, cx, cy);
-                a += span;
-            }
-            // Draw this node on top of its edges.
-            double r = level == 0 ? 7 : 4.5;
-            g.setColor(level == 0 ? Ui.ACCENT : n.kids.isEmpty() ? Theme.MUTED : Theme.CONTROL);
-            g.fill(new Ellipse2D.Double(x - r, y - r, 2 * r, 2 * r));
-            if (level <= 2 && !n.name.isEmpty()) {
-                g.setColor(Theme.TEXT);
-                String label = n.name.length() > 18 ? n.name.substring(0, 16) + ".." : n.name;
-                g.drawString(label, (float) (x + r + 2), (float) (y + 4));
-            }
-        }
+        if (hasActivity) { hasActivity = false; arrange(); }
     }
 }

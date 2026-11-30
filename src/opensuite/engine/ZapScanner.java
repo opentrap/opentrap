@@ -64,6 +64,9 @@ public final class ZapScanner {
      * only sent, and the engine's passive rules read the answers.
      */
     public void auditRequests(java.util.List<Item> items, boolean active, ScanConfig cfg, ScanTask task) throws Exception {
+        java.util.List<String> held = new java.util.ArrayList<>();
+        for (Item i : items) held.add(i.service().url());
+        gateSites = held;
         try {
             if (active) {
                 try {
@@ -208,6 +211,9 @@ public final class ZapScanner {
      */
     public void crawlAndAudit(java.util.List<Seed> seeds, boolean thenAudit,
                               ScanConfig cfg, ScanTask crawlTask) throws Exception {
+        java.util.List<String> at = new java.util.ArrayList<>();
+        for (Seed s : seeds) at.add(s.service().url());
+        gateSites = at;
         // ---- crawl each seed into the one task ---------------------------
         try {
             api.setSpiderMaxDepth(cfg.crawlDepth());
@@ -677,7 +683,32 @@ public final class ZapScanner {
      * @param phase the tool to count the batch against when a record carries
      *              no type, and the one whose entries count as this task's requests
      */
+    private volatile java.util.List<String> gateSites = java.util.List.of();
+    private int waitingOn;
+
+    /**
+     * Say so when this scan is stopped by another scan's hold on the same
+     * site, and again when it is let go. Without this it would only sit at
+     * "Crawling" or "Auditing" and send nothing, with no word of why.
+     */
+    private void noteWaiting(ScanTask task) {
+        Integer other = ScanGate.heldByOther(task.number, gateSites);
+        int now = other == null ? 0 : other;
+        if (now == waitingOn) return;
+        waitingOn = now;
+        if (now != 0) {
+            task.setWaiting("Waiting for scan " + now);
+            task.log("Waiting: scan " + now + " of the same site is paused or checking its session, and that holds every scan request "
+                    + "to the site. This scan carries on when scan " + now + " is resumed or removed.");
+        } else {
+            task.setWaiting("");
+            task.log("Scan requests to the site are let through again: carrying on");
+        }
+        ctx.taskChanged(task);
+    }
+
     private void drain(String phase, boolean toSiteMap, ScanTask task) {
+        noteWaiting(task);
         try {
             int total = api.numberOfMessages();
             int added = 0;

@@ -249,22 +249,87 @@ public class NewScanWizard extends JDialog {
         updateButtons();
     }
 
+    /** The sites this project has had an answer from, as "http://host:port", the latest first. */
+    private static java.util.List<String> seenSites(SuiteContext ctx) {
+        java.util.LinkedHashSet<String> out = new java.util.LinkedHashSet<>();
+        try {
+            java.util.List<opensuite.core.LogEntry> all = ctx.store().all();
+            for (int i = all.size() - 1, looked = 0; i >= 0 && looked < 20000; i--, looked++) {
+                opensuite.core.LogEntry e = all.get(i);
+                if (e == null || e.service() == null || out.contains(e.service().url())) continue;
+                // Only a site that has answered for itself: a link the crawl tried and got nothing from, or
+                // only a gateway's "could not reach it", is not a place to start.
+                if (e.error() != null && !e.error().isBlank()) continue;
+                opensuite.core.HttpMessage answer = e.response();
+                if (answer != null && answer.statusCode() > 0 && answer.statusCode() < 500) out.add(e.service().url());
+            }
+        } catch (RuntimeException ignored) { }
+        return new java.util.ArrayList<>(out);
+    }
+
+    /**
+     * Where a scan of a scope rule's host would start. A rule that names a
+     * host for any protocol or any port does not say where the application
+     * is; the project's own traffic does, so the sites really seen at that
+     * host are offered (http://host:3000/ and not a guessed https://host/).
+     * Only a host with no traffic is guessed at, from what the rule does say.
+     */
+    static java.util.List<String> startingUrls(String protocol, String host, String port, java.util.Collection<String> seen) {
+        boolean anyProtocol = protocol == null || protocol.isBlank() || "any".equalsIgnoreCase(protocol);
+        boolean anyPort = port == null || !port.matches("\\d+");
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (String site : seen) {
+            try {
+                opensuite.core.HttpService svc = opensuite.core.HttpService.parse(site);
+                if (!svc.host().equalsIgnoreCase(host)) continue;
+                if (!anyProtocol && !site.toLowerCase(java.util.Locale.ROOT).startsWith(protocol.toLowerCase(java.util.Locale.ROOT) + "://")) continue;
+                if (!anyPort && svc.port() != Integer.parseInt(port)) continue;
+                String u = svc.url() + "/";
+                if (!out.contains(u) && out.size() < 5) out.add(u);
+            } catch (RuntimeException ignored) { }
+        }
+        if (!out.isEmpty()) return out;
+        String scheme = anyProtocol || "https".equalsIgnoreCase(protocol) ? "https" : "http";
+        boolean usual = anyPort || port.equals("https".equals(scheme) ? "443" : "80");
+        out.add(scheme + "://" + host + (usual ? "" : ":" + port) + "/");
+        return out;
+    }
+
+    /** The same for a prefix rule written without a protocol: "host", "host:port" or either with a path. */
+    static java.util.List<String> prefixUrls(String prefix, java.util.Collection<String> seen) {
+        int slash = prefix.indexOf('/');
+        String hostPort = slash < 0 ? prefix : prefix.substring(0, slash);
+        String path = slash < 0 ? "/" : prefix.substring(slash);
+        int colon = hostPort.lastIndexOf(':');
+        boolean port = colon > 0 && hostPort.substring(colon + 1).matches("\\d+");
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (String u : startingUrls("any", port ? hostPort.substring(0, colon) : hostPort, port ? hostPort.substring(colon + 1) : "", seen))
+            out.add(u.substring(0, u.length() - 1) + path);
+        return out;
+    }
+
     private JComponent buildScanDetails(SuiteContext ctx) {
         urls.setFont(Ui.MONO);
         StringBuilder sb = new StringBuilder();
+        java.util.List<String> seen = null;
         try {
             for (var r : ctx.scope().include()) {
                 if (!r.enabled) continue;
                 if (r.isPrefix()) {
                     String p = r.prefix;
-                    if (!p.contains("://")) p = "https://" + p;
+                    if (!p.contains("://")) {
+                        // A prefix with no protocol: start where its host was really seen, as below.
+                        if (seen == null) seen = seenSites(ctx);
+                        for (String u : prefixUrls(p, seen)) sb.append(u).append('\n');
+                        continue;
+                    }
                     if (!p.substring(p.indexOf("://") + 3).contains("/")) p = p + "/";
                     sb.append(p).append('\n');
                 } else {
                     String host = opensuite.core.Scope.display(r.host);
                     if (!host.isBlank() && host.matches("[A-Za-z0-9.-]+")) {
-                        sb.append("https".equalsIgnoreCase(r.protocol) || "any".equalsIgnoreCase(r.protocol) ? "https://" : "http://")
-                          .append(host).append("/\n");
+                        if (seen == null) seen = seenSites(ctx);
+                        for (String u : startingUrls(r.protocol, host, opensuite.core.Scope.display(r.port), seen)) sb.append(u).append('\n');
                     }
                 }
             }

@@ -33,6 +33,21 @@ public final class ScanWizardTest {
     public void run() {
         Harness.suite("scan wizard");
 
+        Harness.test("a new scan starts where the scoped host was really seen", () -> {
+            java.util.List<String> seen = java.util.List.of("http://127.0.0.1:3000", "https://shop.test", "http://127.0.0.1:8392", "http://shop.test");
+            Expect.equal(NewScanWizard.startingUrls("any", "127.0.0.1", "", seen),
+                    java.util.List.of("http://127.0.0.1:3000/", "http://127.0.0.1:8392/"), "any protocol and port: each site seen there");
+            Expect.equal(NewScanWizard.startingUrls("any", "127.0.0.1", "8392", seen), java.util.List.of("http://127.0.0.1:8392/"), "a named port");
+            Expect.equal(NewScanWizard.startingUrls("http", "shop.test", "", seen), java.util.List.of("http://shop.test/"), "a named protocol");
+            Expect.equal(NewScanWizard.startingUrls("any", "new.test", "", seen), java.util.List.of("https://new.test/"), "never seen: guessed");
+            Expect.equal(NewScanWizard.startingUrls("http", "new.test", "8080", seen), java.util.List.of("http://new.test:8080/"), "never seen, with a port");
+            Expect.equal(NewScanWizard.prefixUrls("127.0.0.1", seen),
+                    java.util.List.of("http://127.0.0.1:3000/", "http://127.0.0.1:8392/"), "a prefix that is only a host");
+            Expect.equal(NewScanWizard.prefixUrls("127.0.0.1:3000/rest", seen), java.util.List.of("http://127.0.0.1:3000/rest"), "a prefix with a port and a path");
+            Expect.equal(NewScanWizard.prefixUrls("new.test", seen), java.util.List.of("https://new.test/"), "a prefix never seen: guessed, as before");
+        });
+
+
         check("the configuration panel builds in every mode", () -> {
             for (ScanConfigPanel.Mode m : ScanConfigPanel.Mode.values()) {
                 ScanConfigPanel panel = new ScanConfigPanel(m);

@@ -24,6 +24,21 @@ public final class ScanGateTest {
             Expect.equal(ScanGate.value(1700000000000L, "app.test:443 api.test:80"), "1700000000000 app.test:443 api.test:80", "value");
         });
 
+        Harness.test("a scan can tell that another scan is holding its site", () -> {
+            // Port 9 on this machine refuses at once: the hold is kept here whether or not the engine can be told.
+            ZapApi nowhere = new ZapApi("http://127.0.0.1:9", "none");
+            ScanGate.hold(nowhere, 987001, List.of("http://app.test:3000"));
+            try {
+                Expect.equal(ScanGate.heldByOther(987002, List.of("http://app.test:3000")), Integer.valueOf(987001), "the same site");
+                Expect.equal(ScanGate.heldByOther(987002, List.of("http://other.test", "http://app.test:3000/")), Integer.valueOf(987001), "one of several");
+                Expect.isTrue(ScanGate.heldByOther(987002, List.of("http://app.test:3001")) == null, "another port is another site");
+                Expect.isTrue(ScanGate.heldByOther(987001, List.of("http://app.test:3000")) == null, "its own hold is not another's");
+            } finally {
+                ScanGate.release(nowhere, 987001);
+            }
+            Expect.isTrue(ScanGate.heldByOther(987002, List.of("http://app.test:3000")) == null, "let go");
+        });
+
         Harness.test("a task that was never held is not holding, and letting it go does nothing", () -> {
             Expect.isTrue(!ScanGate.holding(987654), "not holding");
             ScanGate.release(null, 987654);

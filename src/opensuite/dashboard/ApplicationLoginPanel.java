@@ -116,7 +116,7 @@ public final class ApplicationLoginPanel extends JPanel {
     private final JTable checkTable = new JTable(checkModel);
     private final JLabel checkNote = Ui.label(" ");
     private final JCheckBox skipLogout = Ui.check("Leave log out links alone", true);
-    private final JCheckBox skipLoops = Ui.check("Leave alone addresses that are not pages: repeating ones (/a/b/a/b/a/b) and lines of error reports (/app/file.js:68:18)", true);
+    private final JCheckBox skipLoops = Ui.check("Leave alone addresses that are not pages: repeating ones (/a/b/a/b/a/b) and lines of stack traces (/app/file.js:68:18)", true);
 
     // What the Options window sets. Each part of keeping a scan logged in can be switched off by itself.
     private boolean monitor = true, pauseOnLoss = true, checkEach = true, relogin = true;
@@ -827,6 +827,7 @@ public final class ApplicationLoginPanel extends JPanel {
             a.password = c.password;
             a.loginUrl = loginPage.getText().strip();
         }
+        a.sessionMissing = useBrowser.isSelected() && a.mode == ScanAuth.Mode.NONE;
         if (a.mode == ScanAuth.Mode.NONE) a.checks.clear();
         return a;
     }

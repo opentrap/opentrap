@@ -257,6 +257,10 @@ public final class ScanAuthTest {
             Expect.isTrue("http://127.0.0.1:3000/home/linux/router/assets/public/assets/public/assets/public".matches(loop), "ending on the run");
             Expect.isTrue("https://app.test/a/a/a?x=1".matches(loop), "one folder, three times, with a query");
             Expect.isTrue("https://app.test/a/b/c/a/b/c/a/b/c/page".matches(loop), "three folders, three times");
+            Expect.isTrue("http://127.0.0.1:3000/assets/public/images/products/assets/public/assets/assets/public/x.js".matches(loop), "the same folder again and again, not in a row");
+            Expect.isTrue("https://app.test/a/x/a/y/a".matches(loop), "ending on the third");
+            Expect.isFalse("https://app.test/a/x/a/y/ab".matches(loop), "a longer name is another name");
+            Expect.isFalse("https://app.test/a/b/c/a/d".matches(loop), "twice is not a loop, apart");
             Expect.isFalse("https://app.test/assets/public/assets/public/logo.png".matches(loop), "twice is not a loop");
             Expect.isFalse("https://app.test/shop/items/shop-items/items".matches(loop), "like names are not a repeat");
             Expect.isFalse("https://app.test/grid/1/1/1".matches(loop), "a run of numbers is not taken for one");

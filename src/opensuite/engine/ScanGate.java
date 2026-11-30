@@ -50,6 +50,22 @@ public final class ScanGate {
 
     public static boolean holding(int task) { return HELD.containsKey(task); }
 
+    /**
+     * The number of another task that is holding one of these sites, or null.
+     * The add-on tells requests apart by where they go and not by which scan
+     * sent them, so one scan's hold stops every scan of the same site; a scan
+     * that is stopped so has to be able to say whose hold it is waiting on.
+     */
+    public static Integer heldByOther(int task, Collection<String> sites) {
+        List<String> mine = List.of(sitesValue(sites).split(" "));
+        for (Map.Entry<Integer, Hold> e : HELD.entrySet()) {
+            if (e.getKey() == task) continue;
+            for (String theirs : e.getValue().sites().split(" "))
+                if (!theirs.isEmpty() && mine.contains(theirs)) return e.getKey();
+        }
+        return null;
+    }
+
     private static void write(int task, Hold h) {
         try { h.api().setGlobalVar(PREFIX + task, value(System.currentTimeMillis() + LEASE_MS, h.sites())); }
         catch (Exception ignore) { /* an engine that cannot be reached is not sending either */ }

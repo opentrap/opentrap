@@ -2076,6 +2076,7 @@ public class DashboardTool implements ToolModule {
             if (!finished) {
                 if (task.state() == ScanTask.State.PAUSED && !task.note().isEmpty()) return task.note();
                 if (task.state() != ScanTask.State.RUNNING || task == liveCrawl) return task.stateLabel();
+                if (!task.waiting().isEmpty()) return task.waiting();
                 return crawl ? "Crawling" : audit ? "Auditing" : task.stateLabel();
             }
             // A scan that never ran says so, and why, where it would have said it finished.
@@ -2461,14 +2462,31 @@ public class DashboardTool implements ToolModule {
         if (detachedFrame != null && t == detachedTask) {
             rightCards.show(rightBody, "detached");
         }
-        // Live crawl view: the locations this task's crawl has reached so far.
+        // Live crawl view, the activity: what this scan is doing, in plain words, and the requests it sent last.
         if (t.type() != ScanTask.Type.LIVE_PASSIVE || liveTaskSettings.containsKey(t)) {
-            List<String> urls = new ArrayList<>();
-            for (int i = 0; i < scanLogModel.getRowCount() && urls.size() < 2000; i++) {
+            List<String[]> latest = new ArrayList<>();
+            java.text.SimpleDateFormat hms = new java.text.SimpleDateFormat("HH:mm:ss");
+            for (int i = scanLogModel.getRowCount() - 1; i >= 0 && latest.size() < 15; i--) {
                 LogEntry en = scanLogModel.at(i);
-                if (en != null && "crawl".equals(en.tool())) urls.add(en.service().url() + en.request().path());
+                if (en == null || (en.time() != null && en.time().getTime() < t.startedAt())) continue;
+                try {
+                    HttpMessage answer = en.response();
+                    String carried = "";
+                    if (!t.sessionHeaders().isEmpty()) {
+                        carried = "Not sent";
+                        for (String name : t.sessionHeaders()) if (en.request().header(name) != null) carried = "Sent";
+                    }
+                    latest.add(new String[] {en.time() == null ? "" : hms.format(en.time()), en.request().method(),
+                            en.service().url() + en.request().requestTarget(), answer == null ? "" : String.valueOf(answer.statusCode()), carried});
+                } catch (RuntimeException ignored) { }
             }
-            crawlGraph.setUrls(urls, t.type() == ScanTask.Type.LIVE_ACTIVE && t.state() == ScanTask.State.RUNNING);
+            String stage = t.state() == ScanTask.State.FINISHED ? (t.note().isEmpty() ? "Finished" : t.note())
+                    : t.state() == ScanTask.State.PAUSED ? (t.note().isEmpty() ? "Paused" : t.note())
+                    : !t.waiting().isEmpty() ? t.waiting()
+                    : t.type() == ScanTask.Type.LIVE_ACTIVE ? "Crawling" : t.type() == ScanTask.Type.AUDIT ? "Auditing" : "Running";
+            String session = t.session().isEmpty() ? "This scan does not log in" : t.session();
+            crawlGraph.setActivity(stage, session, t.discoveredLocations() + (t.discoveredLocations() == 1 ? " address, " : " addresses, ")
+                    + t.requests() + (t.requests() == 1 ? " request" : " requests"), latest);
         } else {
             crawlGraph.clear();
         }

@@ -91,15 +91,15 @@ public final class SessionGuard {
     }
 
     /**
-     * An address whose path repeats itself: the same one to three folders,
-     * three times or more in a row, as in /a/b/a/b/a/b. No real site is laid
-     * out so; it is what a crawl makes when a page answers every address and
-     * its links are then followed from inside themselves, without end. The
-     * first folder of the run must have a letter in it, so a run of numbers
-     * (/2024/2024/2024 is still unlikely, /1/1/1 less so) is not taken for one.
+     * An address whose path goes over the same ground again: one folder name
+     * three times or more, as in /a/b/a/b/a/b or /a/x/a/y/a. No real site is
+     * laid out so; it is what a crawl makes when a page answers every address
+     * and its links are then followed from inside themselves, without end.
+     * The name must have a letter in it, so numbers that happen to match
+     * (/grid/1/1/1) are not taken for it.
      */
     public static final String LOOP =
-            "(?i)https?://[^/?#]+(?:/[^?#]*?)?(/(?=[^/?#]*[a-z])[^/?#]+(?:/[^/?#]+){0,2})\\1{2,}(?:[/?#].*)?";
+            "(?i)https?://[^/?#]+(?:/[^/?#]+)*?/((?=[^/?#]*[a-z])[^/?#]+)(?:/[^/?#]+)*?/\\1(?:/[^/?#]+)*?/\\1(?:[/?#].*)?";
 
     /**
      * An address that ends in a place in a source file, as in
@@ -149,10 +149,16 @@ public final class SessionGuard {
      * was put out of scope and no log out link is known for the target.
      */
     public void logLeftAlone() {
+        if (auth.sessionMissing) {
+            // Said as a failure, so it stands out in the log: the scan was meant to be logged in and is not.
+            task.log("The scan could not use the browser's session: no session for this target has been seen in your browsing. "
+                    + "It runs logged out. To scan logged in, log in to the application in the Open Suite browser and start the scan again.");
+            task.setSession("Not logged in: no session for this target was seen in the browser");
+        }
         for (String page : auth.avoid) task.log("Out of scope for this scan: " + page);
         if (!auth.avoid.isEmpty()) task.log("Those pages are left alone over http and https, on any port of their host");
         if (auth.skipLoops) task.log("Addresses that are not pages are left alone: ones that repeat themselves (/a/b/a/b/a/b, a crawl going "
-                + "round in a loop) and places in source files from error reports (/app/file.js:68:18)");
+                + "round in a loop) and places in source files from a stack trace (/app/file.js:68:18)");
         if (auth.mode == ScanAuth.Mode.NONE || !auth.avoid.isEmpty()) return;
         boolean known = false;
         if (auth.skipLogout) {
@@ -259,10 +265,13 @@ public final class SessionGuard {
         if (auth.mode != ScanAuth.Mode.NONE && auth.monitor) settleChecks(offered);
         apply();
         task.log("Scanning with " + auth.describe() + "; only the scanner's requests carry it");
+        task.setSession("Logged in when the scan began");
         if (auth.mode != ScanAuth.Mode.NONE) {
             if (!auth.monitor) {
                 task.log("The session is not being watched, as asked: the scan will not notice if it ends");
+                task.setSession("Not watched, as asked");
             } else if (checks.isEmpty()) {
+                task.setSession("Cannot be checked: no session check was found");
                 task.log("No session check could be found, so the scan cannot tell if the session ends. "
                         + "Choose one under Application login to be told.");
             } else {
@@ -383,6 +392,9 @@ public final class SessionGuard {
                 rules.add(name);
                 if (h.name().equalsIgnoreCase("cookie")) cookie = true;
             }
+            Set<String> carried = new java.util.HashSet<>();
+            for (ScanAuth.Header h : live) carried.add(h.name().toLowerCase(java.util.Locale.ROOT));
+            task.setSessionHeaders(carried);
             // The crawler would otherwise put the cookies it is sent over the session's.
             if (cookie) api.setSpiderAcceptCookies(false);
         }
@@ -430,6 +442,7 @@ public final class SessionGuard {
         if (holding && task.state() == ScanTask.State.RUNNING) holding = false;   // resumed by hand
         ScanAuth.Verdict v = verdict(live);
         if (v.state() == ScanAuth.State.IN) {
+            task.setSession("Logged in, checked at " + clock());
             release();
             failures = 0;
             logins = 0;
@@ -473,6 +486,7 @@ public final class SessionGuard {
         if (auth.mode == ScanAuth.Mode.CREDENTIALS && auth.relogin && logins < 3) {
             logins++;
             task.log("The session has ended (the check " + failed + v.detail() + "): logging in again");
+            task.setSession("Ended at " + clock() + ", logging in again");
             ctx.taskChanged(task);
             EngineLogin.Result r = EngineLogin.login(api, ctx.settings(), sites, loginUrl, auth.username, auth.password);
             if (r.ok()) {
@@ -513,8 +527,13 @@ public final class SessionGuard {
         ctx.taskChanged(task);
     }
 
+    private static String clock() {
+        return java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss"));
+    }
+
     /** The session is gone and the scan cannot get another by itself. */
     private void lost(String why) {
+        task.setSession("Ended at " + clock() + (auth.pauseOnLoss ? ", waiting for a new login" : ", the scan is carrying on logged out"));
         holding = false;   // the hold becomes the wait, or is let go just below
         if (!auth.pauseOnLoss) {
             ScanGate.release(api, task.number);
