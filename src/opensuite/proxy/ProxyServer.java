@@ -186,8 +186,10 @@ public class ProxyServer {
         for (ProxyListener l : listeners) if (l.running) start(l);
     }
 
-    public synchronized void start(ProxyListener cfg) {
-        if (sockets.containsKey(cfg.port)) return;
+    /** Starts the listener; false when its port or address could not be taken. */
+    public synchronized boolean start(ProxyListener cfg) {
+        if (sockets.containsKey(cfg.port)) return true;
+        boolean ok = true;
         try {
             // ALL binds every interface, which is what a null bind address
             // means to ServerSocket; the other two name one address.
@@ -203,10 +205,12 @@ public class ProxyServer {
             ctx.alert("proxy", "proxy service started on port " + cfg.port);
         } catch (IOException e) {
             cfg.running = false;
+            ok = false;
             ctx.alert("proxy", "failed to start proxy service on port " + cfg.port
                     + ". Check whether another service is already using this port.");
         }
         listenersChanged();
+        return ok;
     }
 
     public synchronized void stop(ProxyListener cfg) {

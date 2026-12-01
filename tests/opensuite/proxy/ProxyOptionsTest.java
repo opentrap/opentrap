@@ -15,7 +15,16 @@ import java.util.zip.GZIPOutputStream;
 public final class ProxyOptionsTest {
 
     private static ProxyServer server() {
-        try { return new ProxyServer(new SuiteContext(), Files.createTempDirectory("ot-proxy-options")); }
+        try {
+            java.nio.file.Path dir = Files.createTempDirectory("ot-proxy-options");
+            // Removed with everything in it when the test run ends.
+            Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+                try (java.util.stream.Stream<java.nio.file.Path> all = Files.walk(dir)) {
+                    all.sorted(java.util.Comparator.reverseOrder()).forEach(x -> x.toFile().delete());
+                } catch (Exception ignored) { }
+            }));
+            return new ProxyServer(new SuiteContext(), dir);
+        }
         catch (Exception e) { throw new RuntimeException(e); }
     }
 
@@ -144,6 +153,24 @@ public final class ProxyOptionsTest {
                 WebSocketConnection.interceptServerToClient = s2c;
                 WebSocketConnection.interceptInScopeOnly = scoped;
                 WebSocketConnection.inScope = before;
+            }
+        });
+
+        Harness.test("a listener whose port is taken reports that it did not start, and starts once moved", () -> {
+            try (java.net.ServerSocket taken = new java.net.ServerSocket(0, 5, java.net.InetAddress.getLoopbackAddress())) {
+                ProxyServer server = server();
+                ProxyListener l = new ProxyListener();
+                l.port = taken.getLocalPort();
+                Expect.isTrue(!server.start(l), "start says no when the port is in use");
+                Expect.isTrue(!l.running, "and the listener is not marked running");
+                int free;
+                try (java.net.ServerSocket probe = new java.net.ServerSocket(0)) { free = probe.getLocalPort(); }
+                l.port = free;
+                Expect.isTrue(server.start(l), "it starts on a free port");
+                Expect.isTrue(l.running, "and is then running");
+                server.stop(l);
+            } catch (java.io.IOException e) {
+                throw new RuntimeException(e);
             }
         });
     }

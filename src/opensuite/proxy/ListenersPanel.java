@@ -81,7 +81,7 @@ public class ListenersPanel extends JPanel {
             }
         }
         server.listeners().add(l);
-        server.start(l);
+        startOrSay(l);
         model.fireTableDataChanged();
         table.setRowSelectionInterval(model.getRowCount() - 1, model.getRowCount() - 1);
     }
@@ -93,12 +93,24 @@ public class ListenersPanel extends JPanel {
         ProxyListener edited = ListenerDialog.show(this, current, "Edit proxy listener");
         if (edited == null) return;
         // Rebind: the port or the address may have changed under it.
+        // A listener that could not start is tried again once its port or
+        // address is changed: that change is how the user puts it right.
         boolean wasRunning = current.running;
+        boolean moved = current.port != edited.port || !current.bindHost().equals(edited.bindHost())
+                || current.bind != edited.bind;
         server.stop(current);
         server.listeners().set(i, edited);
-        if (wasRunning) server.start(edited);
+        if (wasRunning || moved) startOrSay(edited);
         model.fireTableDataChanged();
         table.setRowSelectionInterval(i, i);
+    }
+
+    /** Starts the listener and, when it cannot start, says why instead of leaving the box silently empty. */
+    private void startOrSay(ProxyListener l) {
+        if (server.start(l)) return;
+        JOptionPane.showMessageDialog(this, "Failed to start proxy service on " + l.interfaceLabel()
+                + ". Check whether another service is already using this port.",
+                "Proxy listeners", JOptionPane.ERROR_MESSAGE);
     }
 
     private void removeSelected() {
@@ -138,7 +150,7 @@ public class ListenersPanel extends JPanel {
         @Override public void setValueAt(Object v, int r, int c) {
             ProxyListener l = server.listeners().get(r);
             if (c == 0) {
-                if (Boolean.TRUE.equals(v)) server.start(l); else server.stop(l);
+                if (Boolean.TRUE.equals(v)) startOrSay(l); else server.stop(l);
             } else if (c == 6) {
                 l.http2 = Boolean.TRUE.equals(v);
             }

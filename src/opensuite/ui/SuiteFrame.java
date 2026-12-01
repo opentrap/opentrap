@@ -59,10 +59,21 @@ public class SuiteFrame extends JFrame {
     private opensuite.session.SessionPanel sessionPanel;   // Settings > Sessions, built on first use
     private ConfigLibraryPanel configLibrary;             // Settings > Configuration library
 
+    /** The project's name for the title bar: its file name without the ending, or the temporary project. */
+    static String projectLabel(java.io.File f) {
+        if (f == null) return "Temporary Project";
+        String n = f.getName();
+        int dot = n.lastIndexOf('.');
+        return dot > 0 ? n.substring(0, dot) : n;
+    }
+
     public SuiteFrame(SuiteContext ctx, String title) {
-        super(title + " - Temporary Project");
+        super(title + " - " + projectLabel(ctx.projectFile()));
         this.ctx = ctx;
         ctx.setFrame(this);
+        // The title names the project in use, as the first screen named it.
+        ctx.onProjectFile(() -> javax.swing.SwingUtilities.invokeLater(
+                () -> setTitle(title + " - " + projectLabel(ctx.projectFile()))));
         // Suite-level settings panes. Tools register their own in init().
         SettingsDialog.register("Sessions", () -> {
             if (sessionPanel == null) sessionPanel = new opensuite.session.SessionPanel(ctx);

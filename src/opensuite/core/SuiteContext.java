@@ -157,7 +157,14 @@ public class SuiteContext {
     public void setFrame(java.awt.Frame f) { this.frame = f; }
 
     public java.io.File projectFile() { return projectFile; }
-    public void setProjectFile(java.io.File f) { this.projectFile = f; }
+    public void setProjectFile(java.io.File f) {
+        this.projectFile = f;
+        Runnable r = onProjectFile;
+        if (r != null) r.run();
+    }
+    private volatile Runnable onProjectFile;
+    /** Told whenever the session is bound to another project file, or to none. */
+    public void onProjectFile(Runnable r) { this.onProjectFile = r; }
 
     // True while a project is being opened, so a listener can tell a scope
     // that arrived from the file apart from one the user just added.

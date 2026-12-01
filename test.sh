@@ -40,4 +40,7 @@ PREFS="$(mktemp -d)"
 trap 'rm -rf "$PREFS"' EXIT
 # Sizes follow the desktop font. The tests pin the smallest size, so that a
 # measured width means the same on every machine.
-java -Dopensuite.fontSize=11 -Djava.util.prefs.userRoot="$PREFS" -Djava.util.prefs.systemRoot="$PREFS/system" -cp "lib/*:build:build-tests" RunTests
+# Temporary files the tests make go under the same folder, so a run leaves
+# nothing behind in the system's temporary folder.
+mkdir -p "$PREFS/tmp"
+java -Djava.io.tmpdir="$PREFS/tmp" -Dopensuite.fontSize=11 -Djava.util.prefs.userRoot="$PREFS" -Djava.util.prefs.systemRoot="$PREFS/system" -cp "lib/*:build:build-tests" RunTests
