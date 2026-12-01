@@ -846,6 +846,7 @@ public class MessageEditor extends JPanel {
         this.service = svc;
         this.message = m == null ? new HttpMessage(new byte[0]) : m;
         this.relatedRequest = related;
+        this.marks = List.of();   // marks belong to the message they were set on
         loadActiveFromMessage();
         refreshViews();
         SwingUtilities.invokeLater(this::scrollToFirstMatch);
@@ -922,6 +923,61 @@ public class MessageEditor extends JPanel {
         if (ctx != null && !ctx.settings().getBool("editor.display.prettyByDefault", true)) return text;
         try { return PrettyPrint.message(text, m.contentType()); }
         catch (RuntimeException | StackOverflowError e) { return text; }   // formatting is decoration only
+    }
+
+    /** The parts of the message a finding points at: marked in their own colour, apart from the search box. */
+    private List<String> marks = List.of();
+    private static final Color MARK = new Color(0xEC, 0x67, 0x3A, 120);
+
+    /**
+     * Mark the given pieces of text wherever they occur (a finding's evidence,
+     * the payload that was sent) and bring the first into view. The search box
+     * is left alone and its own matches are still shown in the search colour.
+     */
+    public void mark(String... terms) {
+        List<String> keep = new ArrayList<>();
+        if (terms != null) for (String t : terms) if (t != null && !t.isBlank() && !keep.contains(t)) keep.add(t);
+        marks = keep;
+        searchField.setText("");
+        highlightMatches(0);
+        JTextComponent a = activeText();
+        String text = a.getText();
+        int first = -1;
+        for (String t : marks) {
+            int at = text.indexOf(t);
+            if (at >= 0 && (first < 0 || at < first)) first = at;
+        }
+        if (first >= 0) {
+            final int pos = first;
+            SwingUtilities.invokeLater(() -> {
+                try {
+                    java.awt.geom.Rectangle2D r = a.modelToView2D(pos);
+                    if (r != null) {
+                        Rectangle view = r.getBounds();
+                        view.y = Math.max(0, view.y - a.getVisibleRect().height / 3);
+                        view.height = a.getVisibleRect().height;
+                        a.scrollRectToVisible(view);
+                    }
+                } catch (BadLocationException | RuntimeException ignored) { }
+            });
+        }
+    }
+
+    private void paintMarks(JTextComponent a, Highlighter h) {
+        if (marks.isEmpty()) return;
+        String text;
+        try { text = a.getDocument().getText(0, a.getDocument().getLength()); }
+        catch (BadLocationException e) { return; }
+        for (String t : marks) {
+            int from = 0, n = 0;
+            while (n++ < 200) {
+                int at = text.indexOf(t, from);
+                if (at < 0) break;
+                try { h.addHighlight(at, at + t.length(), new DefaultHighlighter.DefaultHighlightPainter(MARK)); }
+                catch (BadLocationException ignored) { }
+                from = at + t.length();
+            }
+        }
     }
 
     public void highlight(String term) {
@@ -1467,6 +1523,7 @@ public class MessageEditor extends JPanel {
         Highlighter h = a.getHighlighter();
         h.removeAllHighlights();
         CurrentLine.install(a, false);   // the caret line band is a highlight too; put it back
+        paintMarks(a, h);
         String term = searchField.getText();
         if (term.isEmpty()) { matchLabel.setText("0 highlights"); return; }
 

@@ -1094,7 +1094,9 @@ public final class ZapScanner {
                 try { attachMessage(b, mid, evidence, messages); } catch (Exception ignore) { }
             }
         }
-        return b.build();
+        Issue made = b.build();
+        made.setAttack(nz(ZapApi.str(a, "attack")));
+        return made;
     }
 
     private static String detail(JsonValue a) {

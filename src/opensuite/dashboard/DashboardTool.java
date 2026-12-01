@@ -1217,9 +1217,11 @@ public class DashboardTool implements ToolModule {
         Ui.severityColumn(issuesTable, 6);           // Severity column
         Ui.severityIconColumn(issuesTable, 2, 6, 7);  // the issue badge before the issue type
         issuesTable.getSelectionModel().addListSelectionListener(this::onIssueRowSelected);
+        opensuite.ui.IssueMenu.install(issuesTable, ctx, r -> issuesModel.issueAt(r));
 
         issueDetail = new JEditorPane();
         issueDetail.setEditorKit(Theme.htmlKit());
+        opensuite.ui.Advisory.clickable(issueDetail);
         issueDetail.setEditable(false);
         issueDetail.setFont(Ui.PLAIN);
 
@@ -2866,6 +2868,7 @@ public class DashboardTool implements ToolModule {
         if (issueResponse != null) {
             issueResponse.setMessage(is.service(), resp, req == null ? null : req.copy());
         }
+        opensuite.ui.IssueMenu.markEvidence(is, issueRequest, issueResponse);
     }
 
 
@@ -3250,7 +3253,7 @@ public class DashboardTool implements ToolModule {
                     case 3 -> i.host();
                     case 4 -> i.path();
                     case 5 -> i.param() == null ? "" : i.param();
-                    case 6 -> i.severity().label();
+                    case 6 -> i.severityLabel();
                     case 7 -> i.confidence().label();
                     default -> i.comment();
                 };
@@ -3305,7 +3308,7 @@ public class DashboardTool implements ToolModule {
                 case 5 -> i.host();
                 case 6 -> i.path();
                 case 7 -> i.param() == null ? "" : i.param();
-                case 8 -> i.severity().label();
+                case 8 -> i.severityLabel();
                 default -> i.confidence().label();
             };
         }

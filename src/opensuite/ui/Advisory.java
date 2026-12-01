@@ -69,8 +69,9 @@ public final class Advisory {
         b.append("<h2 style='margin:0 0 6px 0'>").append(esc(i.title())).append("</h2>");
 
         b.append("<table cellpadding=2>");
-        row(b, "Severity", "<span style='color:" + colourFor(i.severity()) + "'>"
-                + esc(i.severity().label()) + "</span>");
+        row(b, "Severity", i.falsePositive() ? "<span style='color:#888888'>False positive</span> <i>(reported as "
+                + esc(i.severity().label()) + ")</i>"
+                : "<span style='color:" + colourFor(i.severity()) + "'>" + esc(i.severity().label()) + "</span>");
         row(b, "Confidence", esc(i.confidence().label()));
         if (withLocation) {
             row(b, "Host", esc(i.service() == null ? "" : i.service().url()));
@@ -80,10 +81,6 @@ public final class Advisory {
         if (i.param() != null && !i.param().isBlank()) row(b, "Parameter", esc(i.param()));
 
         // Classification, only the parts the raising module supplied.
-        if (i.cwe() > 0)  row(b, "CWE", "CWE-" + i.cwe());
-        if (i.wasc() > 0) row(b, "WASC", "WASC-" + i.wasc());
-        List<String> tags = i.tags();
-        if (tags != null && !tags.isEmpty()) row(b, "Classification", esc(String.join(", ", tags)));
         if (i.moduleId() > 0) row(b, "Module", String.valueOf(i.moduleId()));
         b.append("</table>");
 
@@ -112,15 +109,35 @@ public final class Advisory {
         section(b, "Issue background", i.background());
         section(b, "Remediation", i.remediation());
 
-        if (!i.references().isBlank()) {
-            b.append("<h3>References</h3><div style='color:").append(hex(Theme.MUTED)).append("'>");
-            for (String line : i.references().split("\\R")) {
-                if (!line.isBlank()) b.append(esc(line.trim())).append("<br>");
-            }
-            b.append("</div>");
+        List<String> refs = opensuite.core.Classifications.references(i);
+        if (!refs.isEmpty()) {
+            b.append("<h3>References</h3><ul style='margin:0 0 0 14px;padding:0'>");
+            for (String line : refs) b.append("<li>").append(linked(line, line)).append("</li>");
+            b.append("</ul>");
+        }
+        List<opensuite.core.Classifications.Entry> classes = opensuite.core.Classifications.of(i);
+        if (!classes.isEmpty()) {
+            b.append("<h3>Vulnerability classifications</h3><ul style='margin:0 0 0 14px;padding:0'>");
+            for (opensuite.core.Classifications.Entry c : classes) b.append("<li>").append(linked(c.label(), c.link())).append("</li>");
+            b.append("</ul>");
         }
         b.append("</body></html>");
         return b.toString();
+    }
+
+    /** Make the links in an advisory pane open in the system browser. */
+    public static void clickable(javax.swing.JEditorPane pane) {
+        pane.addHyperlinkListener(e -> {
+            if (e.getEventType() == javax.swing.event.HyperlinkEvent.EventType.ACTIVATED && e.getURL() != null) {
+                AboutDialog.open(e.getURL().toString());
+            }
+        });
+    }
+
+    /** Text shown as a link when it leads somewhere on the web, and plainly otherwise. */
+    private static String linked(String text, String to) {
+        if (to == null || !(to.startsWith("http://") || to.startsWith("https://"))) return esc(text);
+        return "<a href='" + esc(to) + "'>" + esc(text) + "</a>";
     }
 
     /** A compact single-finding advisory for the dashboard's narrower pane. */

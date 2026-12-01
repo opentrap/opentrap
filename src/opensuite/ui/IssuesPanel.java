@@ -32,7 +32,7 @@ public final class IssuesPanel extends JPanel {
                 case 2 -> i.title();
                 case 3 -> i.service() == null ? "" : i.service().url();
                 case 4 -> i.path();
-                case 5 -> i.severity().label();
+                case 5 -> i.severityLabel();
                 default -> i.confidence().label();
             };
         }
@@ -49,6 +49,8 @@ public final class IssuesPanel extends JPanel {
         Ui.severityIconColumn(table, 2, 5, 6);
         advisory.setEditable(false);
         advisory.setEditorKit(Theme.htmlKit());
+        Advisory.clickable(advisory);
+        IssueMenu.install(table, ctx, r -> rows.get(table.convertRowIndexToModel(r)));
         table.getSelectionModel().addListSelectionListener(e -> {
             int r = table.getSelectedRow();
             advisory.setText(r < 0 ? "" : Advisory.render(rows.get(table.convertRowIndexToModel(r))));

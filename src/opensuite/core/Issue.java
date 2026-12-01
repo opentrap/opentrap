@@ -78,6 +78,10 @@ public final class Issue implements java.io.Serializable {
     private final long time = System.currentTimeMillis();
     private String source = "";    // which task found it (e.g. "Live audit", "Scan 3")
     private String comment = "";   // user-editable note
+    // The payload the scanner sent to raise this finding; empty for a passive one. Added later: null in older projects.
+    private String attack;
+    // Set by the user: the finding was looked at and is not real.
+    private boolean falsePositive;
 
     // Every location this finding was seen at, as "path [param]" labels. A
     // site-wide finding (one SITE-deduped issue) accumulates the paths it was
@@ -159,6 +163,14 @@ public final class Issue implements java.io.Serializable {
         this.source = s == null ? "" : s;
         if (!this.source.isEmpty()) addFoundBy(this.source);
     }
+    /** The payload that was sent to raise the finding, or "" when nothing was. */
+    public String attack()           { return attack == null ? "" : attack; }
+    public void setAttack(String a)  { this.attack = a; }
+    /** Whether the user has marked the finding as not real. */
+    public boolean falsePositive()   { return falsePositive; }
+    public void setFalsePositive(boolean f) { this.falsePositive = f; }
+    /** The severity as it is shown: "False positive" once marked so. */
+    public String severityLabel()    { return falsePositive ? "False positive" : severity.label(); }
     public String comment()          { return comment; }
     public void setComment(String c) { this.comment = c == null ? "" : c; }
 

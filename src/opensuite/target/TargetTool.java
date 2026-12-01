@@ -485,6 +485,21 @@ public class TargetTool implements ToolModule {
         issueResp = new MessageEditor(ctx, MessageEditor.RESPONSE, false);
 
         issuesTree.addTreeSelectionListener(e -> showIssue());
+        opensuite.ui.Advisory.clickable(issueAdvisory);
+        issuesTree.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override public void mousePressed(java.awt.event.MouseEvent e) { pop(e); }
+            @Override public void mouseReleased(java.awt.event.MouseEvent e) { pop(e); }
+            private void pop(java.awt.event.MouseEvent e) {
+                if (!e.isPopupTrigger()) return;
+                TreePath at = issuesTree.getPathForLocation(e.getX(), e.getY());
+                if (at == null) return;
+                if (!issuesTree.isPathSelected(at)) issuesTree.setSelectionPath(at);
+                java.util.List<Issue> chosen = new ArrayList<>();
+                TreePath[] sel = issuesTree.getSelectionPaths();
+                if (sel != null) for (TreePath p : sel) collectIssues((DefaultMutableTreeNode) p.getLastPathComponent(), chosen);
+                opensuite.ui.IssueMenu.show(issuesTree, e.getX(), e.getY(), ctx, chosen);
+            }
+        });
 
         JLabel header = Ui.bold(" Issues");
         header.setBorder(Ui.pad(3, 2, 3, 2));
@@ -643,6 +658,12 @@ public class TargetTool implements ToolModule {
         return null;
     }
 
+    /** The findings a node of the issues tree stands for: itself, or every one under its type. */
+    private static void collectIssues(DefaultMutableTreeNode tn, java.util.List<Issue> out) {
+        if (tn.getUserObject() instanceof Issue i) { if (!out.contains(i)) out.add(i); return; }
+        for (int c = 0; c < tn.getChildCount(); c++) collectIssues((DefaultMutableTreeNode) tn.getChildAt(c), out);
+    }
+
     private void showIssue() {
         TreePath path = issuesTree.getSelectionPath();
         if (path == null) return;
@@ -657,9 +678,7 @@ public class TargetTool implements ToolModule {
                 i.response() == null ? new HttpMessage(new byte[0]) : i.response().copy(), i.request());
         // Auto-highlight the evidence (the matched text) in the request and
         // response, so the relevant part is obvious.
-        String ev = i.evidence();
-        issueReq.highlight(ev);
-        issueResp.highlight(ev);
+        opensuite.ui.IssueMenu.markEvidence(i, issueReq, issueResp);
         if (pathToIssue != null) {
             pathToIssue.setText(i.request() == null
                     ? "No path available\n\nThis is a passively detected issue. No modified requests were "
@@ -836,12 +855,73 @@ public class TargetTool implements ToolModule {
                 if (!e.isPopupTrigger()) return;
                 TreePath p = tree.getPathForLocation(e.getX(), e.getY());
                 if (p == null) return;
-                tree.setSelectionPath(p);
+                // A right-click inside a selection of several keeps it: the menu then acts on all of them.
+                if (!tree.isPathSelected(p)) tree.setSelectionPath(p);
                 DefaultMutableTreeNode tn = (DefaultMutableTreeNode) p.getLastPathComponent();
                 SiteMap.Node node = (SiteMap.Node) tn.getUserObject();
-                buildNodeMenu(node).show(tree, e.getX(), e.getY());
+                java.util.List<SiteMap.Node> chosen = new ArrayList<>();
+                TreePath[] sel = tree.getSelectionPaths();
+                if (sel != null) for (TreePath sp : sel) {
+                    Object o = ((DefaultMutableTreeNode) sp.getLastPathComponent()).getUserObject();
+                    if (o instanceof SiteMap.Node n && n.service != null) chosen.add(n);
+                }
+                (chosen.size() > 1 ? buildManyMenu(chosen) : buildNodeMenu(node)).show(tree, e.getX(), e.getY());
             }
         });
+    }
+
+    /** The menu for several hosts, folders or items chosen together: each action covers all of them. */
+    private JPopupMenu buildManyMenu(java.util.List<SiteMap.Node> nodes) {
+        JPopupMenu menu = new JPopupMenu();
+        JMenuItem t = new JMenuItem(nodes.size() + " items selected");
+        t.setEnabled(false);
+        menu.add(t);
+        menu.addSeparator();
+        addItem(menu, "Add to scope", () -> {
+            for (SiteMap.Node n : nodes) ctx.scope().includeUrl(n.service, n.path, n.isHost);
+            ctx.scopeChanged();
+        });
+        addItem(menu, "Remove from scope", () -> {
+            for (SiteMap.Node n : nodes) ctx.scope().removeUrl(n.service, n.path, n.isHost);
+            ctx.scopeChanged();
+        });
+        menu.addSeparator();
+        java.util.function.Predicate<Issue> under = i -> {
+            for (SiteMap.Node n : nodes) {
+                if (!i.host().equalsIgnoreCase(n.service.host())) continue;
+                if (n.isHost || i.path().startsWith(n.path)) return true;
+            }
+            return false;
+        };
+        addItem(menu, "Report issues", () -> {
+            java.util.List<Issue> found = new java.util.ArrayList<>();
+            for (Issue i : ctx.issues()) if (under.test(i)) found.add(i);
+            opensuite.report.Export.reportDialog(ctx.frame(), found, "opensuite-report");
+        });
+        addItem(menu, "Delete issues", () -> ctx.removeIssuesWhere(under));
+        menu.addSeparator();
+        final java.util.List<LogEntry> ents = new java.util.ArrayList<>(), requested = new java.util.ArrayList<>();
+        for (SiteMap.Node n : nodes) for (LogEntry e : n.entries()) if (!ents.contains(e)) {
+            ents.add(e);
+            if (!siteMap.isLinked(e) && e.request() != null) requested.add(e);
+        }
+        if (ctx.canScan()) {
+            addItem(menu, "Passively scan selected items", () -> sendToScanner(requested, "passive")).setEnabled(!requested.isEmpty());
+            addItem(menu, "Actively scan selected items", () -> sendToScanner(requested, null)).setEnabled(!requested.isEmpty());
+            menu.addSeparator();
+        }
+        addItem(menu, "Delete selected items", () -> {
+            boolean any = false;
+            for (SiteMap.Node n : nodes) any |= siteMap.remove(n);
+            if (any) rebuildTree();
+        });
+        addItem(menu, "Copy URLs in selected items", () -> {
+            StringBuilder sb = new StringBuilder();
+            for (LogEntry e : ents) sb.append(e.url()).append('\n');
+            opensuite.ui.MessageActions.clip(sb.toString().trim());
+        });
+        addItem(menu, "Save selected items", () -> opensuite.report.Export.saveItemsDialog(ctx.frame(), requested)).setEnabled(!requested.isEmpty());
+        return menu;
     }
 
     private JPopupMenu buildNodeMenu(SiteMap.Node node) {
