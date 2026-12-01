@@ -10,7 +10,6 @@ This file is generated from the registry in `src/opensuite/ui/Unbuilt.java`, whi
 
 | Feature | Reference |
 |---|---|
-| Installed > Running a loaded Java extension as a tool | `OT-EXT-RUN` |
 | Installed > Python and Ruby extensions | `OT-EXT-RUNTIMES` |
 | Store > Installing an add-on from inside the suite | `OT-EXT-STORE` |
 | Custom scan checks > Running saved checks during an audit | `OT-EXT-SCANCHECK` |
@@ -28,4 +27,4 @@ This file is generated from the registry in `src/opensuite/ui/Unbuilt.java`, whi
 |---|---|
 | Encoding as brotli | `OT-DECODER-BROTLI` |
 
-7 open items.
+6 open items.
