@@ -28,6 +28,11 @@ public final class ProjectTasksTest {
                 crawl.addRequests(612);
                 crawl.log("Crawl finished: 612 request(s)");
                 crawl.setState(ScanTask.State.FINISHED);
+                // A scan of two sites keeps both, each with how it stood.
+                crawl.sites().add("http://a.example", "http://a.example/");
+                crawl.sites().add("http://b.example:8080", "http://b.example:8080/app");
+                crawl.sites().set("http://a.example", opensuite.core.SiteProgress.Status.FINISHED);
+                crawl.sites().locations("http://a.example", 9);
                 ctx.addTask(crawl);
                 ScanTask audit = new ScanTask(ScanTask.Type.AUDIT, "Audit of example.com", "ZAP active rules");
                 audit.setCounts(2, 5, 9, 30);
@@ -53,6 +58,10 @@ public final class ProjectTasksTest {
                     Expect.equal(c.discoveredLocations(), 143, "crawl locations");
                     Expect.equal(c.requests(), 612, "crawl requests");
                     Expect.equal(c.logLines().size(), 1, "crawl log");
+                    Expect.equal(c.sites().size(), 2, "both sites of the scan reopen");
+                    Expect.equal(c.sites().get("http://a.example").status(), opensuite.core.SiteProgress.Status.FINISHED, "with how each stood");
+                    Expect.equal(c.sites().get("http://a.example").locations(), 9, "and what was found at it");
+                    Expect.equal(c.sites().get("http://b.example:8080").start(), "http://b.example:8080/app", "and where each began");
                     Expect.equal(a.type(), ScanTask.Type.AUDIT, "audit type");
                     Expect.equal(a.high(), 2, "audit high");
                     Expect.equal(a.info(), 30, "audit info");
