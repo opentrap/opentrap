@@ -930,9 +930,15 @@ public class TargetTool implements ToolModule {
 
     private JPopupMenu buildNodeMenu(SiteMap.Node node) {
         JPopupMenu menu = new JPopupMenu();
-        JMenuItem t = new JMenuItem(Ui.truncate(node.isHost ? node.service.url()
-                : node.entry != null && node.children.isEmpty() ? node.entry.url() : node.path, 60));
-        t.setEnabled(false);
+        // The heading is the address in bold behind the host's padlock, as in the reference.
+        String address = node.isHost ? node.service.url() + "/"
+                : node.entry != null && node.children.isEmpty() ? node.entry.url() : node.path;
+        JLabel t = new JLabel(Ui.truncate(address, 60));
+        t.setFont(Ui.BOLD);
+        t.setForeground(Theme.TAB_TEXT_ON);
+        if (node.service != null) t.setIcon(SiteIcons.host(node.service.secure(), false));
+        t.setIconTextGap(Ui.em(8));
+        t.setBorder(Ui.pad(5, 10, 5, 14));
         menu.add(t);
         menu.addSeparator();
         // One item that reads as the opposite of the node's state, as in the
@@ -1174,25 +1180,8 @@ public class TargetTool implements ToolModule {
         menu.add(sub);
     }
 
-    /** Our own small drawing for the menu items that have one in the reference; the rest carry none. */
-    private static Icon menuIcon(String label) {
-        final int z = 14;
-        final Color c = Theme.MUTED;
-        String l = label.toLowerCase(java.util.Locale.ROOT);
-        if (l.startsWith("add to scope")) return opensuite.ui.Glyphs.plus(z, c);
-        if (l.startsWith("remove from scope")) return opensuite.ui.Glyphs.cross(z, c);
-        if (l.equals("scan") || l.startsWith("actively scan")) return opensuite.ui.Glyphs.play(z, c);
-        if (l.startsWith("passively scan")) return opensuite.ui.Glyphs.search(z, c);
-        if (l.startsWith("delete")) return opensuite.ui.Glyphs.trash(z, c);
-        if (l.startsWith("copy")) return opensuite.ui.Glyphs.copy(z, c);
-        if (l.startsWith("save")) return opensuite.ui.Glyphs.export(z, c);
-        if (l.startsWith("report issues")) return opensuite.ui.Glyphs.section(z, c);
-        if (l.endsWith("documentation")) return opensuite.ui.Glyphs.book(z, c);
-        return null;
-    }
-
     private JMenuItem addItem(JPopupMenu menu, String label, Runnable r) {
-        JMenuItem mi = new JMenuItem(Ui.sentence(label), menuIcon(label));
+        JMenuItem mi = new JMenuItem(Ui.sentence(label));
         mi.setFont(Ui.PLAIN);
         mi.addActionListener(e -> r.run());
         menu.add(mi);

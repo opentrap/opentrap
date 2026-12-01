@@ -71,7 +71,8 @@ public final class FilterDialog extends JDialog {
         this.siteMap = siteMap;
 
         inScope = Ui.check("Show only in-scope items", f.inScopeOnly);
-        hasResp = Ui.check("Hide items without responses", f.hideWithoutResponses);
+        // The same test under the name each place gives it: the site map speaks of requested items.
+        hasResp = Ui.check(siteMap ? "Show only requested items" : "Hide items without responses", f.hideWithoutResponses);
         notFound = Ui.check("Hide not-found items", f.hideNotFound);
         params  = Ui.check("Show only parameterised requests", f.parameterisedOnly);
 
@@ -118,9 +119,9 @@ public final class FilterDialog extends JDialog {
         c.gridy = 0;
 
         c.gridx = 0; grid.add(section("Filter by request type",
-                siteMap ? stack(inScope, params, notFound) : stack(inScope, hasResp, params)), c);
+                siteMap ? stack(inScope, hasResp, params, notFound) : stack(inScope, hasResp, params)), c);
         c.gridx = 1; grid.add(section("Filter by MIME type",
-                two(html, otherText, script, images, xml, css, json, otherBinary)), c);
+                two(html, otherText, script, images, xml, json, css, otherBinary)), c);
         c.gridx = 2; grid.add(section("Filter by status code", stack(s2, s3, s4, s5)), c);
         if (siteMap) { c.gridx = 3; grid.add(section("Folders", stack(emptyFolders)), c); }
         // A table's own groups take the column at the right: the first above, the second below.

@@ -18,9 +18,19 @@ public final class OutOfScopeBanner extends JPanel {
 
     public OutOfScopeBanner(SuiteContext ctx) {
         super(new BorderLayout());
-        setBackground(Theme.ACCENT_FAINT);
-        setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 1, 0, Ui.GRID), Ui.pad(4, 10, 4, 6)));
+        // A pale band set in from the edges, as in the reference: the strip itself is clear and
+        // the band is drawn inside it.
+        setOpaque(false);
+        setBorder(Ui.pad(5, 10, 0, 10));
+        JPanel band = new JPanel(new BorderLayout()) {
+            @Override protected void paintComponent(Graphics g) {
+                g.setColor(Theme.dark ? new Color(0x2C, 0x35, 0x40) : new Color(0xEB, 0xF1, 0xF6));
+                g.fillRect(0, 0, getWidth(), getHeight());
+            }
+        };
+        band.setOpaque(false);
+        band.setBorder(Ui.pad(1, 10, 1, 8));
+        super.add(band, BorderLayout.CENTER);
 
         JLabel text = Ui.label("Logging of out-of-scope Proxy traffic is disabled");
         text.setIcon(ToolIcons.info());
@@ -31,17 +41,17 @@ public final class OutOfScopeBanner extends JPanel {
         middle.setOpaque(false);
         middle.add(text);
         middle.add(reenable);
-        add(middle, BorderLayout.CENTER);
+        band.add(middle, BorderLayout.CENTER);
 
-        JButton close = new JButton("×");
-        close.setFont(Ui.PLAIN.deriveFont(Font.BOLD, 15f));
+        JButton close = new JButton(Glyphs.cross(14, Theme.TEXT));
+        close.setMargin(new Insets(2, 4, 2, 4));
         close.setBorderPainted(false);
         close.setContentAreaFilled(false);
         close.setFocusable(false);
         close.setToolTipText("hide this message");
         close.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         close.addActionListener(e -> { dismissed = true; refresh(ctx); });
-        add(close, BorderLayout.EAST);
+        band.add(close, BorderLayout.EAST);
 
         ctx.settings().addListener(key -> {
             if (ProjectOptions.LOG_OUT_OF_SCOPE.equals(key)) {

@@ -445,7 +445,7 @@ public class ProxyTool implements ToolModule {
             body.setOpaque(false);
             body.add(editor, "message");
 
-            add(Ui.vbox(new NoListenersBanner(ctx, server), bar), BorderLayout.NORTH);
+            add(Ui.vbox(new NoListenersBanner(ctx, server), new OutOfScopeBanner(ctx), bar), BorderLayout.NORTH);
             add(body, BorderLayout.CENTER);
 
             // "Default Proxy interception state": on from the start when the setting says so.

@@ -185,6 +185,8 @@ public final class Ui {
         int i = 0;
         while (i < text.length() && !Character.isLetter(text.charAt(i))) i++;
         if (i >= text.length() || Character.isUpperCase(text.charAt(i))) return text;
+        // A letter that follows a digit belongs to a figure ("2xx", "3rd") and is left as written.
+        if (i > 0 && Character.isDigit(text.charAt(i - 1))) return text;
         return text.substring(0, i) + Character.toUpperCase(text.charAt(i)) + text.substring(i + 1);
     }
 
