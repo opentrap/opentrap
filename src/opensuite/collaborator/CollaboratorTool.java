@@ -340,6 +340,11 @@ public class CollaboratorTool implements ToolModule {
         return true;
     }
 
+    /** Put the number of interactions not yet looked at on the tool's tab, so one that arrives is seen from any tool. */
+    private void showUnread() {
+        if (ctx != null && model != null) ctx.setToolCount(name(), model.unread());
+    }
+
     private void showSelected() {
         int keep = detailTabs.getSelectedIndex();
         detailTabs.removeAll();
@@ -347,7 +352,7 @@ public class CollaboratorTool implements ToolModule {
         if (row < 0) return;
         Interaction i = model.at(table.convertRowIndexToModel(row));
         if (i == null) return;
-        if (viewed.add(i)) table.repaint();
+        if (viewed.add(i)) { table.repaint(); showUnread(); }
 
         // Description, phrased like the commercial tool and naming the query type
         // for a DNS lookup.
@@ -478,9 +483,17 @@ public class CollaboratorTool implements ToolModule {
             int from = rows.size();
             rows.addAll(added);
             fireTableRowsInserted(from, rows.size() - 1);
+            showUnread();
         }
 
-        void clearAll() { rows.clear(); viewed.clear(); fireTableDataChanged(); }
+        void clearAll() { rows.clear(); viewed.clear(); fireTableDataChanged(); showUnread(); }
+
+        /** The interactions that have not been selected yet. */
+        int unread() {
+            int n = 0;
+            for (Interaction i : rows) if (!viewed.contains(i)) n++;
+            return n;
+        }
 
         Interaction at(int row) { return (row >= 0 && row < rows.size()) ? rows.get(row) : null; }
 

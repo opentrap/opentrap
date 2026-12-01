@@ -679,17 +679,7 @@ public class ProxyServer {
                 out.write(Bytes.bytes(head));
                 out.write(der);
             } else {
-                String body = "<!doctype html><html><head><title>Open Suite</title>"
-                        + "<style>body{font:14px system-ui;margin:3em auto;max-width:34em;color:#222}"
-                        + "a.btn{display:inline-block;padding:.6em 1.1em;background:#DB612F;color:#fff;"
-                        + "text-decoration:none;border-radius:4px}</style></head><body>"
-                        + "<h1>Open Suite proxy</h1>"
-                        + "<p>The proxy is running on port " + cfg.port + ".</p>"
-                        + "<p>To intercept TLS traffic, install this certificate authority "
-                        + "and trust it for identifying websites.</p>"
-                        + "<p><a class=\"btn\" href=\"/cert/download\">Download CA certificate</a></p>"
-                        + "<pre style=\"white-space:pre-wrap;font-size:11px;color:#666\">"
-                        + ca.caCertificatePem() + "</pre></body></html>";
+                String body = StartPage.html(cfg.port, ca.caCertificatePem());
                 byte[] b = Bytes.bytes(body);
                 String head = "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n"
                         + "Content-Length: " + b.length + "\r\nConnection: close\r\n\r\n";

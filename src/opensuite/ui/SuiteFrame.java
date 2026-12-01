@@ -358,6 +358,9 @@ public class SuiteFrame extends JFrame {
         // Unread dots: sent-to tools get a dot until they are shown.
         ctx.addSendListener(tool -> SwingUtilities.invokeLater(() -> badgeTool(tool)));
         tabs.addChangeListener(e -> clearBadge(tabs.getSelectedIndex()));
+        // A count of what has not been looked at yet, as in "Collaborator (3)": it stays, on
+        // whichever tab the user is, until each item has been looked at.
+        ctx.addCountListener((tool, n) -> SwingUtilities.invokeLater(() -> countTool(tool, n)));
     }
 
     private void buildMenus() {
@@ -660,7 +663,27 @@ public class SuiteFrame extends JFrame {
     // ---- unread badges: a dot after a tool's name when something was sent to it while it was not showing ----
 
     private static final String DOT = " \u2022";
-    private static String plainTitle(String t) { return t.endsWith(DOT) ? t.substring(0, t.length() - DOT.length()) : t; }
+    private static final java.util.regex.Pattern COUNT = java.util.regex.Pattern.compile(" \\(\\d+\\)$");
+    /** A tab's title without its dot or its count: the tool's name. */
+    static String plainTitle(String t) {
+        if (t.endsWith(DOT)) t = t.substring(0, t.length() - DOT.length());
+        return COUNT.matcher(t).replaceFirst("");
+    }
+    private final java.util.Map<String, Integer> toolCounts = new java.util.HashMap<>();
+    /** A tool's title with its count of things not yet looked at, when it has one. */
+    private String countedTitle(String name) {
+        int n = toolCounts.getOrDefault(name, 0);
+        return n > 0 ? name + " (" + n + ")" : name;
+    }
+    /** Show on a tool's tab how many things in it have not been looked at. */
+    public void countTool(String name, int count) {
+        int i = indexOfTool(name);
+        if (i < 0) return;
+        if (count > 0) toolCounts.put(name, count); else toolCounts.remove(name);
+        boolean dot = tabs.getTitleAt(i).endsWith(DOT);
+        String title = countedTitle(name) + (dot ? DOT : "");
+        if (!title.equals(tabs.getTitleAt(i))) tabs.setTitleAt(i, title);
+    }
     private int indexOfTool(String name) {
         for (int i = 0; i < tabs.getTabCount(); i++) if (plainTitle(tabs.getTitleAt(i)).equals(name)) return i;
         return -1;
@@ -669,10 +692,10 @@ public class SuiteFrame extends JFrame {
     public void badgeTool(String name) {
         int i = indexOfTool(name);
         if (i < 0 || i == tabs.getSelectedIndex() || tabs.getTitleAt(i).endsWith(DOT)) return;
-        tabs.setTitleAt(i, plainTitle(tabs.getTitleAt(i)) + DOT);
+        tabs.setTitleAt(i, tabs.getTitleAt(i) + DOT);
     }
     private void clearBadge(int i) {
-        if (i >= 0 && i < tabs.getTabCount() && tabs.getTitleAt(i).endsWith(DOT)) tabs.setTitleAt(i, plainTitle(tabs.getTitleAt(i)));
+        if (i >= 0 && i < tabs.getTabCount() && tabs.getTitleAt(i).endsWith(DOT)) tabs.setTitleAt(i, countedTitle(plainTitle(tabs.getTitleAt(i))));
     }
 
     private void showProxyHelp() {

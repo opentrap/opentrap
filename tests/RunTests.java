@@ -93,6 +93,7 @@ public final class RunTests {
         new opensuite.ui.SearchWindowTest().run();
         new opensuite.core.MigrationTest().run();
         new opensuite.proxy.BrowserInstallerTest().run();
+        new opensuite.proxy.StartPageTest().run();
         new opensuite.core.TaskScheduleTest().run();
         new opensuite.ui.FontSizingTest().run();
         new opensuite.ui.EditorSearchTest().run();

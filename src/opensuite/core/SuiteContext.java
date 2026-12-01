@@ -209,6 +209,14 @@ public class SuiteContext {
     /** Be told the tool name whenever something is sent to a tool, so the shell can badge its tab. */
     public void addSendListener(java.util.function.Consumer<String> l) { sendListeners.add(l); }
 
+    private final List<java.util.function.BiConsumer<String, Integer>> countListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
+    /** Be told a tool's count of things not yet looked at, so the shell can show it on the tool's tab. */
+    public void addCountListener(java.util.function.BiConsumer<String, Integer> l) { countListeners.add(l); }
+    /** Say how many things in a tool have not been looked at yet. Nought takes the count off its tab. */
+    public void setToolCount(String toolName, int count) {
+        for (java.util.function.BiConsumer<String, Integer> l : countListeners) l.accept(toolName, Math.max(0, count));
+    }
+
     // ---- scan launcher ----
     // Starting a scan lives in the dashboard; a right-click in the site map or
     // history starts one through here without those tools depending on each other.
