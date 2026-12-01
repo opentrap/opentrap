@@ -64,11 +64,12 @@ else
     echo "         will fall back to a system ZAP at runtime if one is installed."
 fi
 
-printf 'Main-Class: opensuite.ui.Main\nImplementation-Version: %s\n' "$TS" > /tmp/opensuite-manifest.txt
+printf 'Main-Class: opensuite.ui.Main\nImplementation-Version: %s\n' "$TS" > dist/.manifest.txt
 OUT="dist/opensuite_${TS}.jar"
 # Each dated jar is about 150 MB: keep the three newest and drop the rest.
 ls -t dist/opensuite_*.jar 2>/dev/null | tail -n +3 | while read -r old; do rm -f "$old"; done
-jar cfm "$OUT" /tmp/opensuite-manifest.txt -C build .
+jar cfm "$OUT" dist/.manifest.txt -C build .
+rm -f dist/.manifest.txt
 
 echo
 echo "Built $OUT ($(du -h "$OUT" | cut -f1))"
