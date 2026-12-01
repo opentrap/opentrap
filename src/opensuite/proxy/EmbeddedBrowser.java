@@ -57,9 +57,44 @@ public final class EmbeddedBrowser {
                 if (jar.getParentFile() != null) dirs.add(jar.getParentFile());
             }
         } catch (Exception ignored) {}
-        dirs.add(new File(System.getProperty("user.home"), "opensuite"));
+        File home = new File(System.getProperty("user.home"));
+        tidyOldInstall(home);
+        dirs.add(fetchedRoot(home));
+        dirs.add(new File(home, OLD_ROOT));   // a copy fetched by an earlier version that could not be moved
         dirs.add(new File(System.getProperty("user.dir")));
         return dirs;
+    }
+
+    /** Where earlier versions fetched the browser to: a folder in plain sight in the home folder. */
+    static final String OLD_ROOT = "opensuite";
+
+    /** The folder a fetched browser's {@code browser/} lives in: inside the application's own hidden folder. */
+    static File fetchedRoot(File home) {
+        return new File(new File(home, ".opensuite"), "bundled");
+    }
+
+    private static boolean tidied;
+
+    /**
+     * Earlier versions fetched the browser to {@code ~/opensuite/browser}, a
+     * folder left loose in the home folder. It is moved once into the
+     * application's own folder, and the old folder removed if nothing else is
+     * in it. Anything that cannot be moved is left where it is, and still found.
+     */
+    static synchronized void tidyOldInstall(File home) {
+        if (tidied && home.equals(new File(System.getProperty("user.home")))) return;
+        tidied = true;
+        try {
+            File old = new File(home, OLD_ROOT), from = new File(old, "browser"), to = new File(fetchedRoot(home), "browser");
+            if (!from.isDirectory() || to.exists()) return;
+            // Only a folder that is the fetched browser and nothing else: a chrome or a driver in it.
+            if (!new File(from, "chromedriver").exists() && !new File(from, "chrome-linux").isDirectory()
+                    && !new File(from, "chrome-linux64").isDirectory()) return;
+            java.nio.file.Files.createDirectories(to.getParentFile().toPath());
+            java.nio.file.Files.move(from.toPath(), to.toPath());
+            String[] left = old.list();
+            if (left != null && left.length == 0) old.delete();
+        } catch (Exception ignored) { /* left in place: it is still looked for there */ }
     }
 
     /**
@@ -96,16 +131,18 @@ public final class EmbeddedBrowser {
 
     /**
      * Where the browser is fetched to: {@code browser/} in the product folder
-     * when that can be written, else {@code ~/opensuite/browser} (a packaged
-     * copy is read-only). Both are places {@link #findBinary} looks.
+     * when that can be written, else {@code ~/.opensuite/bundled/browser} (a
+     * packaged copy is read-only). Both are places {@link #findBinary} looks.
      */
     public static File installDir() {
+        File home = new File(System.getProperty("user.home"));
+        File old = new File(home, OLD_ROOT);
         for (File root : productDirs()) {
-            if (root == null || !root.isDirectory()) continue;
+            if (root == null || !root.isDirectory() || root.equals(old)) continue;
             if (!new File(root, "dist").isDirectory() && !new File(root, "browser").isDirectory()) continue;
             if (root.canWrite()) return new File(root, "browser");
         }
-        return new File(new File(System.getProperty("user.home"), "opensuite"), "browser");
+        return new File(fetchedRoot(home), "browser");
     }
 
     /** True if a Chromium-family browser can be found. */

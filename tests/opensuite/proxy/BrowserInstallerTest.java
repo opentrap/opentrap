@@ -37,6 +37,28 @@ public final class BrowserInstallerTest {
     public void run() {
         Harness.suite("browser installer");
 
+        Harness.test("a browser fetched by an earlier version is moved out of plain sight, once", () -> { try {
+            java.io.File home = java.nio.file.Files.createTempDirectory("oshome").toFile();
+            java.io.File old = new java.io.File(home, "opensuite/browser/chrome-linux");
+            old.mkdirs();
+            java.nio.file.Files.writeString(new java.io.File(old, "chrome").toPath(), "x");
+            EmbeddedBrowser.tidyOldInstall(home);
+            Expect.isTrue(new java.io.File(home, ".opensuite/bundled/browser/chrome-linux/chrome").isFile(), "moved into the application's own folder");
+            Expect.isTrue(!new java.io.File(home, "opensuite").exists(), "the empty old folder is gone");
+            EmbeddedBrowser.tidyOldInstall(home);
+            Expect.isTrue(new java.io.File(home, ".opensuite/bundled/browser/chrome-linux/chrome").isFile(), "a second run changes nothing");
+        } catch (java.io.IOException e) { throw new RuntimeException(e); } });
+
+        Harness.test("an old folder holding anything else is kept", () -> { try {
+            java.io.File home = java.nio.file.Files.createTempDirectory("oshome").toFile();
+            new java.io.File(home, "opensuite/browser/chrome-linux").mkdirs();
+            java.nio.file.Files.writeString(new java.io.File(home, "opensuite/notes.txt").toPath(), "mine");
+            new java.io.File(home, "opensuite/other/browser").mkdirs();
+            EmbeddedBrowser.tidyOldInstall(home);
+            Expect.isTrue(new java.io.File(home, "opensuite/notes.txt").isFile(), "the user's own file is untouched");
+            Expect.isTrue(new java.io.File(home, ".opensuite/bundled/browser/chrome-linux").isDirectory(), "the browser is still moved");
+        } catch (java.io.IOException e) { throw new RuntimeException(e); } });
+
         Harness.test("a browser that gives up as it starts is explained", () -> {
             Expect.isTrue(EmbeddedBrowser.startFailure(0, "anything") == null, "a clean exit is no failure");
             String sandbox = EmbeddedBrowser.startFailure(134,
