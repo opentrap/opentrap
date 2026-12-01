@@ -2884,6 +2884,14 @@ public class DashboardTool implements ToolModule {
         if (!w.started()) return;
         // A scope drawn up in the wizard is this scan's alone: the project's scope is the user's to set.
         opensuite.core.Scope custom = w.customScope();
+        if (w.perSite()) {
+            // Asked for: every URL is a scan of its own, with its own tasks and its own scope.
+            for (String one : w.targetUrls()) {
+                startSpiderFor(java.util.List.of(one), w.crawlAndAudit(), w.config(), w.threads(), w.isolated(), w.apiOnly() ? "API scan" : null,
+                        w.login().auth(), custom);
+            }
+            return;
+        }
         // One job for every URL listed: a single crawl task and audit task.
         startSpiderFor(w.targetUrls(), w.crawlAndAudit(), w.config(), w.threads(), w.isolated(), w.apiOnly() ? "API scan" : null,
                 w.login().auth(), custom);
@@ -3067,6 +3075,7 @@ public class DashboardTool implements ToolModule {
                 zs.crawlAndAudit(fseeds, thenAudit, cfg, task);
             } catch (Exception ex) {
                 task.log("Scan engine error: " + ex.getMessage());
+                opensuite.core.Debug.error("scan " + task.number + " stopped on an engine error", ex);
                 task.setState(opensuite.core.ScanTask.State.FINISHED);
                 ctx.taskChanged(task);
             } finally {

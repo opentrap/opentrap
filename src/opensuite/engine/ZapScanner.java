@@ -27,6 +27,11 @@ public final class ZapScanner {
 
     /** The engine context that mirrors the suite's target scope. */
     public static final String SCOPE_CONTEXT = "Open Suite scope";
+    /**
+     * The engine context that holds this scan's scope. Every scan has its own,
+     * so scans running side by side never draw each other's boundaries.
+     */
+    private final String scopeContext = SCOPE_CONTEXT + " " + Long.toHexString(System.nanoTime());
 
     private final SuiteContext ctx;
     private final ZapApi api;
@@ -102,7 +107,7 @@ public final class ZapScanner {
             java.util.List<String> urls = api.urls(site);
             for (LoopCheck.Finding f : loops.examine(site, urls)) {
                 if (f.loop()) {
-                    api.excludeFromContext(SCOPE_CONTEXT, f.pattern());
+                    api.excludeFromContext(scopeContext, f.pattern());
                     task.bar(f.pattern());
                     task.log("Crawl loop confirmed: " + f.sample() + " returns the same response as " + f.shorter()
                             + ". URLs on " + f.site() + " that repeat /" + f.name() + "/ three or more times are skipped from now on.");
@@ -284,8 +289,15 @@ public final class ZapScanner {
      * scope must not run unbounded.
      */
     private String applyScope(java.util.List<Seed> seeds, ScanTask task) throws Exception {
-        try { api.removeContext(SCOPE_CONTEXT); } catch (Exception ignore) { /* none yet */ }
-        String id = api.newContext(SCOPE_CONTEXT);
+        // One scan at a time: the engine loses a context when two are drawn up at the same moment.
+        synchronized (SCOPE_LOCK) { return applyScopeNow(seeds, task); }
+    }
+
+    private static final Object SCOPE_LOCK = new Object();
+
+    private String applyScopeNow(java.util.List<Seed> seeds, ScanTask task) throws Exception {
+        try { api.removeContext(scopeContext); } catch (Exception ignore) { /* none yet */ }
+        String id = api.newContext(scopeContext);
         if (id == null || id.isBlank()) throw new Exception("the engine did not create the scope context");
         int inc = 0, exc = 0;
         java.util.List<String> included = new ArrayList<>(), excluded = new ArrayList<>();
@@ -293,25 +305,25 @@ public final class ZapScanner {
         for (opensuite.core.Scope.Rule r : scope.include()) {
             if (!r.enabled) continue;
             String re = r.urlRegex();
-            if (re != null) { api.includeInContext(SCOPE_CONTEXT, re); included.add(re); inc++; }
+            if (re != null) { api.includeInContext(scopeContext, re); included.add(re); inc++; }
         }
         if (inc == 0) {
             // No usable include rule: bind the scan to the targets themselves.
             for (Seed seed : seeds) {
                 for (String p : opensuite.core.Scope.sitePrefixes(seed.service())) {
                     String re = opensuite.core.Scope.Rule.prefix(p, false).urlRegex();
-                    if (re != null) { api.includeInContext(SCOPE_CONTEXT, re); included.add(re); inc++; }
+                    if (re != null) { api.includeInContext(scopeContext, re); included.add(re); inc++; }
                 }
             }
         }
         for (opensuite.core.Scope.Rule r : scope.exclude()) {
             if (!r.enabled) continue;
             String re = r.urlRegex();
-            if (re != null) { api.excludeFromContext(SCOPE_CONTEXT, re); excluded.add(re); exc++; }
+            if (re != null) { api.excludeFromContext(scopeContext, re); excluded.add(re); exc++; }
         }
         // Links that would end the scan's own session are left alone.
-        for (String re : avoid) { api.excludeFromContext(SCOPE_CONTEXT, re); excluded.add(re); exc++; }
-        api.setContextInScope(SCOPE_CONTEXT, true);
+        for (String re : avoid) { api.excludeFromContext(scopeContext, re); excluded.add(re); exc++; }
+        api.setContextInScope(scopeContext, true);
         // The task knows its own limits, so what is shown of the scan can leave out what the scan refused.
         task.setReach(included, excluded);
         task.log("Scope applied to the engine: " + inc + " include rule(s), " + exc + " exclude rule(s)"
@@ -377,7 +389,7 @@ public final class ZapScanner {
                 api.accessUrl(seed.url());
                 // 0 = no per-node child limit: crawl every in-scope link within the
                 // depth budget, instead of stopping after 20 links per page.
-                c.sid = api.spiderScan(seed.url(), 0, SCOPE_CONTEXT);
+                c.sid = api.spiderScan(seed.url(), 0, scopeContext);
                 c.began = c.lastNew = System.currentTimeMillis();
                 if (c.sid == null || c.sid.isBlank()) { c.sid = null; c.error = "The engine did not start the crawl"; }
                 continue;
@@ -389,7 +401,7 @@ public final class ZapScanner {
                 try {
                     api.accessUrl(seed.url());
                     if (crawlTask.cancelled()) { c.error = "Stopped"; return; }
-                    String sid = api.spiderScan(seed.url(), 0, SCOPE_CONTEXT);
+                    String sid = api.spiderScan(seed.url(), 0, scopeContext);
                     if (sid == null || sid.isBlank()) { c.error = "The engine did not start the crawl"; return; }
                     c.began = c.lastNew = System.currentTimeMillis();
                     c.sid = sid;
@@ -891,7 +903,7 @@ public final class ZapScanner {
             crawlTask.log("Starting AJAX crawl (headless Chromium, executes JavaScript)...");
             ctx.taskChanged(crawlTask);
             // Bound to the scope context like the traditional crawl.
-            api.ajaxSpiderScan(seedUrl, contextId == null ? null : SCOPE_CONTEXT);
+            api.ajaxSpiderScan(seedUrl, contextId == null ? null : scopeContext);
             ScanGate.running(crawlTask.number, "J");
 
             // The time limit is kept here. With no

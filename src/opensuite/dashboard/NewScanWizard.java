@@ -43,6 +43,7 @@ public class NewScanWizard extends JDialog {
     private final JRadioButton pHttpHttps = Ui.radio("Scan using HTTP & HTTPS", true);
     private final JRadioButton pSpecified = Ui.radio("Scan using my specified protocols", false);
     private final JCheckBox isolated = Ui.check("Run isolated scan", false);
+    private final JCheckBox perSite = Ui.check("Run a separate scan for each URL", false);
     private CustomScopePanel scopePanel;
     private final ScanConfigPanel webConfig = new ScanConfigPanel(ScanConfigPanel.Mode.CRAWL_AND_AUDIT);
     private final ScanConfigPanel apiConfig = new ScanConfigPanel(ScanConfigPanel.Mode.AUDIT);
@@ -101,6 +102,8 @@ public class NewScanWizard extends JDialog {
     public boolean crawlAndAudit() { return typeCrawlAudit.isSelected() || typeApiOnly.isSelected(); }
     public boolean apiOnly()       { return typeApiOnly.isSelected(); }
     public boolean isolated()      { return isolated.isSelected(); }
+    /** Whether every URL listed is to be its own crawl and audit, with its own tasks, rather than one job for all. */
+    public boolean perSite()       { return perSite.isSelected() && targetUrls().size() > 1; }
     public int threads()           { return resourcePool.concurrency(); }
     public opensuite.core.ResourcePool resourcePool() { return resourcePool.selected(); }
     public ApplicationLoginPanel login() { return login; }
@@ -385,6 +388,9 @@ public class NewScanWizard extends JDialog {
         c.gridy = row++; c.insets = new Insets(0, 0, 4, 0);
         body.add(Ui.note("Results from isolated scans do not appear in the Target site map or Issue activity log."), c);
         c.gridy = row++; c.insets = new Insets(0, 0, 0, 0); body.add(isolated, c);
+        perSite.setToolTipText("With several URLs listed, each gets its own tasks on the dashboard, to pause, stop or report on by itself");
+        perSite.setOpaque(false);
+        c.gridy = row++; c.insets = new Insets(6, 0, 0, 0); body.add(perSite, c);
         c.gridy = row; c.weighty = 1; c.fill = GridBagConstraints.BOTH; body.add(Box.createGlue(), c);
 
         return stepPanel("URLs to scan", "Define the URLs to scan. Open Suite will begin crawling from these URLs.", clear(Ui.scrollPlain(body)));
