@@ -180,8 +180,8 @@ resumed. An extension's saved state is checked against the project file's list o
 allowed classes when it is saved, since one class off that list keeps a project from
 opening. The list of extensions is `~/.opensuite/extensions.tsv`. Remove unregisters
 what the extension registered, interrupts its thread, waits five seconds and closes
-its loader; a thread that will not stop is left running, with its loader kept, until
-the suite restarts.
+its loader; a thread that will not stop is left running, with its loader kept and its
+row kept to say so, until the thread has ended or the suite restarts.
 
 **Buttons in a row are one size.** `Ui.sameSize` sizes a row of buttons alike, and
 `Theme` sets every `JOptionPane` window to the same padding, with its buttons one

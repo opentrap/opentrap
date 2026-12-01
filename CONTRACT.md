@@ -81,7 +81,8 @@ suite raises for it, is made there, one at a time.
   the suite.
 - Remove unregisters what the extension registered, interrupts its thread,
   waits five seconds and closes its loader. A thread that will not stop is
-  left running, with its loader kept, until the suite restarts.
+  left running, with its loader kept, until the suite restarts; its row stays
+  to say so until the thread has ended.
 - The list of extensions is `~/.opensuite/extensions.tsv`; they load again at
   startup when "Automatically reload extensions on startup" and the row's
   Auto-reload box are both ticked.

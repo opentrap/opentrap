@@ -153,11 +153,12 @@ public final class ExtensionLoader {
         changed();
     }
 
-    /** Take the extension off the suite at once, on the calling thread's next turn on the event thread, and off the list once its thread has ended. */
+    /** Take the extension off the suite at once, and off the list once its thread has ended. A thread that will not stop keeps its row, to say so. */
     public void remove(LoadedExtension x) {
         if (!items.contains(x)) return;
+        x.removeWanted = true;
         detach(x);
-        start("extension-unload", () -> unload(x, false));
+        start("extension-unload", () -> unload(x));
     }
 
     /** The Loaded box: unchecked takes the extension off the suite but keeps its row; checked loads it again, with a new class loader. */
@@ -175,17 +176,19 @@ public final class ExtensionLoader {
         }
         if (LOADING.equals(x.status)) { x.status = UNLOADING; changed(); return; }
         if (x.module == null) return;
+        x.removeWanted = false;
         detach(x);
-        start("extension-unload", () -> unload(x, true));
+        start("extension-unload", () -> unload(x));
     }
 
-    /** Let an unresponsive extension take events again. */
+    /** Let an unresponsive extension take events again. One that is not running has nothing to resume. */
     public void resume(LoadedExtension x) {
         ExtensionThread thread = x.thread;
-        if (thread == null || !x.unresponsive) return;
+        if (thread == null || !x.unresponsive || x.module == null) return;
         thread.resume();
         x.unresponsive = false;
-        if (x.module != null) { x.status = LOADED; x.note = ""; }
+        x.status = LOADED;
+        x.note = "";
         changed();
     }
 
@@ -204,7 +207,8 @@ public final class ExtensionLoader {
 
     /** Take every extension off the suite without waiting, and stop the watchdog. For a suite that is closing, and for tests. */
     public void close() {
-        closed = true;        for (LoadedExtension x : items) {
+        closed = true;
+        for (LoadedExtension x : items) {
             detach(x);
             ExtensionThread thread = x.thread;
             if (thread != null) { thread.unregisterEverything(); thread.shutdownNow(); }
@@ -218,6 +222,7 @@ public final class ExtensionLoader {
     private void reload(LoadedExtension x) {
         x.status = LOADING;
         x.note = "";
+        x.unresponsive = false;
         x.done = false;
         changed();
         start("extension-load-" + loads.incrementAndGet(), () -> load(x));
@@ -353,17 +358,26 @@ public final class ExtensionLoader {
         }
         if (x.sinkUnder != null) { ctx.unregisterSink(x.sinkUnder); x.sinkUnder = null; }
         x.loaded = false;
-        x.unresponsive = false;
+        // Whether it was unresponsive is left as it is: a thread that is stuck stays stuck while it goes,
+        // and the watchdog and the unload both go by that.
         x.status = UNLOADING;
         x.note = "";
         changed();
     }
 
     /** What is left once the suite has let go: everything the extension registered is unregistered, its thread is interrupted and waited for, and its loader is closed. */
-    private void unload(LoadedExtension x, boolean keepRow) {
+    private void unload(LoadedExtension x) {
         boolean alive = takeDown(x);
-        if (!alive && keepRow && UNLOADING.equals(x.status)) x.status = NOT_LOADED;
-        if (!keepRow) { items.remove(x); saveList(); }
+        if (alive) {
+            // Its row stays, to say so; it goes once the thread has ended.
+            x.note = WONT_UNLOAD;
+        } else if (!x.removeWanted && UNLOADING.equals(x.status)) {
+            x.status = NOT_LOADED;
+        }
+        if (!alive && x.removeWanted) {
+            items.remove(x);
+            saveList();
+        }
         changed();
     }
 
@@ -392,11 +406,15 @@ public final class ExtensionLoader {
 
     private void threadEnded(LoadedExtension x, ExtensionThread thread) {
         closeLoader(x);
-        if (x.thread == thread) {
-            x.thread = null;
-            if (WONT_UNLOAD.equals(x.note)) x.note = "Its thread has ended, so its classes are released.";
-            changed();
+        if (x.thread != thread) return;
+        x.thread = null;
+        if (WONT_UNLOAD.equals(x.note)) {
+            x.note = "Its thread has ended, so its classes are released.";
+            if (!x.removeWanted) x.status = NOT_LOADED;
         }
+        // Remove was asked for and had to wait for the thread: now the row goes.
+        if (x.removeWanted && items.remove(x)) saveList();
+        changed();
     }
 
     private void closeLoader(LoadedExtension x) {

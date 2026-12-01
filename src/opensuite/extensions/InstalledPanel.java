@@ -55,7 +55,7 @@ public final class InstalledPanel extends JPanel {
         JButton down = Ui.button("Down");
         // Nothing to remove or move until a row is picked, as in the reference.
         Runnable picked = () -> { boolean on = selected() != null; remove.setEnabled(on); up.setEnabled(on); down.setEnabled(on);
-            LoadedExtension x = selected(); resume.setEnabled(x != null && x.unresponsive); };
+            LoadedExtension x = selected(); resume.setEnabled(x != null && x.unresponsive && x.module != null); };
         add.addActionListener(e -> {
             LoadExtensionDialog.Result r = LoadExtensionDialog.show(this);
             if (r != null) select(loader.add(r.type(), r.file(), true));
@@ -86,7 +86,9 @@ public final class InstalledPanel extends JPanel {
                 if (x != null && x.unresponsive) {
                     setText(v + " (unresponsive)");
                     setForeground(Ui.SEV_HIGH);
-                    setToolTipText("It is unresponsive: new events to it are paused. Remove it, or resume it from Details.");
+                    setToolTipText(x.module != null
+                            ? "It is unresponsive: new events to it are paused. Remove it, or resume it from Details."
+                            : "It is unresponsive, and " + Character.toLowerCase(x.status.charAt(0)) + x.status.substring(1) + ".");
                 } else {
                     setForeground(sel ? Theme.TEXT : Theme.MUTED);
                     setToolTipText(null);
@@ -415,7 +417,7 @@ public final class InstalledPanel extends JPanel {
         errors.setText("");
         LoadedExtension x = selected();
         loadedBox.setEnabled(x != null);
-        resume.setEnabled(x != null && x.unresponsive);
+        resume.setEnabled(x != null && x.unresponsive && x.module != null);
         loadedBox.setSelected(x != null && x.loaded);
         if (x == null) return;
         details.addRow(new Object[]{"Name", x.name});

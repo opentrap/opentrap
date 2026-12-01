@@ -36,6 +36,8 @@ final class LoadedExtension {
     volatile boolean loaded;
     /** Set by the watchdog: a call has run for too long, and events are paused until it is resumed or removed. */
     volatile boolean unresponsive;
+    /** Remove was asked for; the row goes once the extension's thread has ended. */
+    volatile boolean removeWanted;
     volatile boolean autoReload = true;
     volatile int impact;
     volatile String entryClass;

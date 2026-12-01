@@ -122,7 +122,8 @@ public final class ExtensionLoaderTest {
         Harness.test("a full queue drops events rather than blocking", () -> caseFullQueue());
         Harness.test("an unresponsive extension is marked and paused, and can be resumed", () -> caseUnresponsive());
         Harness.test("a hung init disables the extension, and the suite still comes up", () -> caseHungInit());
-        Harness.test("taking down a hung extension does not block the event thread", () -> caseHungRemove());
+        Harness.test("taking down a hung extension does not block the event thread, and its row stays to say so", () -> caseHungRemove());
+        Harness.test("a removed extension whose thread ends later goes from the list", () -> caseHungRemoveLater());
         Harness.test("a saveState that hangs is left out within its limit", () -> caseHungSave());
         Harness.test("a restoreState that hangs disables the extension", () -> caseHungRestore());
         Harness.test("a sink that hangs does not block the sender", () -> caseHungSink());
@@ -389,22 +390,52 @@ public final class ExtensionLoaderTest {
             LoadedExtension x = rig.add(jar(rig, "slowly", SlowExtension.class));
             rig.ctx.siteMapChanged(entry());
             await("the event reaching the extension", () -> x.thread.runningMillis() > 0);
+            await("the watchdog", () -> x.unresponsive);
+            long marked = alerts(rig, "is unresponsive");
             long[] onEventThread = { 0 };
             SwingUtilities.invokeAndWait(() -> {
                 long started = System.nanoTime();
-                rig.loader.setLoaded(x, false);
+                rig.loader.remove(x);
                 onEventThread[0] = millisSince(started);
             });
-            Expect.isTrue(onEventThread[0] < 100, "the call on the event thread returned in " + onEventThread[0] + " ms");
-            Expect.equal(rig.host.removed.size(), 1, "off the shell at once");
-            Expect.isTrue(rig.ctx.tools().isEmpty(), "off the context at once");
+            Expect.isTrue(onEventThread[0] < 100, "Remove returned on the event thread in " + onEventThread[0] + " ms");
+            Expect.isTrue(rig.host.removed.size() == 1 && rig.ctx.tools().isEmpty(), "off the shell and the context at once");
             await("the wait for its thread", () -> "Won't unload until restart".equals(x.status));
             Expect.isTrue(x.thread != null && x.thread.isAlive(), "its thread is still running: it was never stopped");
             Expect.isFalse(x.loaderClosed, "so its class loader is kept");
-            Expect.equal(rig.loader.items().size(), 1, "and its row stays to say so");
-            Expect.isTrue(x.note.contains("restart"), x.note);
+            Expect.equal(rig.loader.items().size(), 1, "and its row stays, to say so");
+            // Long enough for the watchdog to have looked at it several more times.
+            Thread.sleep(400);
+            Expect.equal(alerts(rig, "is unresponsive"), marked, "it is not reported unresponsive again while it goes");
+            Expect.isFalse(x.errors.toString().contains("shutdown() did not finish"), "and nothing waited for a shutdown it could not run: " + x.errors);
+            rig.loader.resume(x);
+            Expect.equal(x.status, "Won't unload until restart", "there is nothing to resume");
+            Expect.isTrue(x.unresponsive, "and it is still marked as it was");
             rig.ctx.siteMapChanged(entry());
             Expect.equal(x.thread.registrations(), 0, "nothing of it is left on the suite's lists");
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        } finally {
+            System.clearProperty(SlowExtension.MODE);
+            rig.close();
+        }
+    }
+
+    private void caseHungRemoveLater() {
+        Rig rig = new Rig(SHORT);
+        System.setProperty(SlowExtension.MODE, "listener-stick-a-while");
+        try {
+            LoadedExtension x = rig.add(jar(rig, "slowly", SlowExtension.class));
+            rig.ctx.siteMapChanged(entry());
+            await("the event reaching the extension", () -> x.thread.runningMillis() > 0);
+            rig.loader.remove(x);
+            await("the wait for its thread", () -> "Won't unload until restart".equals(x.status));
+            Expect.equal(rig.loader.items().size(), 1, "its row stays while its thread runs");
+            // The fixture gives up after a second and a half, ignoring interrupts until then.
+            await("its thread ending and the row going", () -> rig.loader.items().isEmpty());
+            Expect.isTrue(x.loaderClosed, "then its class loader is closed");
+            Expect.isNull(x.thread, "and nothing of it is held");
+            Expect.isTrue(rig.host.removed.size() == 1, "the shell was asked once");
         } catch (Exception e) {
             throw new RuntimeException(e);
         } finally {
