@@ -1984,8 +1984,7 @@ public class DashboardTool implements ToolModule {
     /**
      * How far the audit of an address has got: a percentage and a small bar.
      * It is a rough guide: the checks differ a great deal in size, so it does
-     * not move evenly. The checks still to come are listed when the pointer
-     * rests on it.
+     * not move evenly.
      */
     private final class RulesRunRenderer extends javax.swing.table.DefaultTableCellRenderer {
         private int percent = -1;
@@ -1998,13 +1997,6 @@ public class DashboardTool implements ToolModule {
             opensuite.core.RuleProgress p = auditItemsModel.progress();
             if (it == null || p == null || !(v instanceof opensuite.core.RuleProgress.Count n)) return this;
             percent = n.total() == 0 ? 100 : n.percent();
-            List<String> waiting = p.waiting(it.url), skipped = p.skipped(it.url);
-            String tip = waiting.isEmpty()
-                    ? (n.total() == 0 ? "No active check of this scan applies to a single address"
-                            : "Every active check has been made on this address")
-                    : "Active checks still to be made on this address:<br>" + listed(waiting);
-            if (!skipped.isEmpty()) tip += "<br><br>Skipped by the engine, and not counted:<br>" + listed(skipped);
-            setToolTipText("<html>" + tip + "</html>");
             return this;
         }
 
@@ -2033,13 +2025,6 @@ public class DashboardTool implements ToolModule {
             g.drawString(text, getWidth() - pad - fm.stringWidth(text), (getHeight() - fm.getHeight()) / 2 + fm.getAscent());
             g.dispose();
         }
-    }
-
-    /** Up to a dozen names, one to a line, and how many more there are. */
-    private static String listed(List<String> names) {
-        int shown = Math.min(names.size(), 12);
-        return escapeHtml(String.join("\n", names.subList(0, shown))).replace("\n", "<br>")
-                + (names.size() > shown ? "<br>and " + (names.size() - shown) + " more" : "");
     }
 
     private static String escapeHtml(String s) {
@@ -2783,6 +2768,17 @@ public class DashboardTool implements ToolModule {
         capItemsActive.setText(crawlTask ? "Responses processed:" : "Audit items in progress:");
         capItemsDone.setText(crawlTask ? "Responses queued:" : "Audit items completed:");
         if (requestsRow != null) requestsRow.setVisible(!crawlTask);
+        // A scan says how far its audit has got as one rough percentage: a count of checks read as if
+        // they were a list of static rules, when each is a set of live requests. The live tasks, which
+        // have no end, keep their counts.
+        boolean scan = !passive && !crawlTask;
+        if (scan) {
+            capTotalItems.setText("Audit progress:");
+            int pct = (int) Math.max(0, Math.min(100, Math.round(frac * 100)));
+            progTotalItems.setText(t.type() == ScanTask.Type.AUDIT ? pct + "%"
+                    : t.state() == ScanTask.State.FINISHED ? "No audit" : "Not started");
+        }
+        for (JComponent c : new JComponent[] {capItemsActive, progItemsActive, capItemsDone, progItemsDone}) c.setVisible(!scan);
         if (crawlTask) {
             progTotalItems.setText(Integer.toString(opensuite.target.PassiveCrawl.itemsAdded()));
             progItemsActive.setText(Integer.toString(opensuite.target.PassiveCrawl.responsesProcessed()));
