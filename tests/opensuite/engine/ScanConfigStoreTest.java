@@ -69,6 +69,10 @@ public final class ScanConfigStoreTest {
             });
         } finally {
             System.setProperty("user.home", home);
+            // The folder made for the test goes with it.
+            try (java.util.stream.Stream<Path> all = Files.walk(tmp)) {
+                all.sorted(java.util.Comparator.reverseOrder()).forEach(p -> { try { Files.deleteIfExists(p); } catch (Exception ignored) { } });
+            } catch (Exception ignored) { }
         }
     }
 }
