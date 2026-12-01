@@ -1755,7 +1755,7 @@ public class DashboardTool implements ToolModule {
 
     // ---------------------------------------------------- audit items / logger
 
-    /** Audit items: one row for each address the audit has worked on, with the rules run on it. */
+    /** Audit items: one row for each address the audit has worked on, with how far the audit of it has got. */
     private JComponent buildAuditItemsTab() {
         auditItemsTable = new JTable(auditItemsModel);
         Ui.styleTable(auditItemsTable);
@@ -1863,7 +1863,7 @@ public class DashboardTool implements ToolModule {
      */
     private final class AuditItemsModel extends AbstractTableModel {
         private static final int STATUS = 3, RULES = 4, ISSUES = 5;
-        private final String[] cols = {"#", "Host", "URL", "Status", "Rules run",
+        private final String[] cols = {"#", "Host", "URL", "Status", "Progress",
                 "Issues", "Requests", "Errors", "Parameters", "Start time", "End time", "Comment"};
         private final List<AuditItem> all = new ArrayList<>();       // every address audit traffic was seen for, in order
         private final java.util.Map<String, AuditItem> byKey = new java.util.HashMap<>();
@@ -1981,22 +1981,57 @@ public class DashboardTool implements ToolModule {
         }
     }
 
-    /** Rules run on an address, "12 of 47", with the rules still to run listed when the pointer rests on it. */
+    /**
+     * How far the audit of an address has got: a percentage and a small bar.
+     * It is a rough guide: the checks differ a great deal in size, so it does
+     * not move evenly. The checks still to come are listed when the pointer
+     * rests on it.
+     */
     private final class RulesRunRenderer extends javax.swing.table.DefaultTableCellRenderer {
+        private int percent = -1;
+
         @Override public Component getTableCellRendererComponent(JTable t, Object v, boolean sel, boolean f, int r, int c) {
-            super.getTableCellRendererComponent(t, v == null ? "" : v.toString(), sel, f, r, c);
+            super.getTableCellRendererComponent(t, "", sel, f, r, c);
             setToolTipText(null);
+            percent = -1;
             AuditItem it = auditItemsModel.at(t.convertRowIndexToModel(r));
             opensuite.core.RuleProgress p = auditItemsModel.progress();
             if (it == null || p == null || !(v instanceof opensuite.core.RuleProgress.Count n)) return this;
+            percent = n.total() == 0 ? 100 : n.percent();
             List<String> waiting = p.waiting(it.url), skipped = p.skipped(it.url);
             String tip = waiting.isEmpty()
-                    ? (n.total() == 0 ? "No rule of this scan applies to a single address"
-                            : "All " + n.total() + " rules have been run on this address")
-                    : "Not run on this address yet:<br>" + listed(waiting);
+                    ? (n.total() == 0 ? "No active check of this scan applies to a single address"
+                            : "Every active check has been made on this address")
+                    : "Active checks still to be made on this address:<br>" + listed(waiting);
             if (!skipped.isEmpty()) tip += "<br><br>Skipped by the engine, and not counted:<br>" + listed(skipped);
             setToolTipText("<html>" + tip + "</html>");
             return this;
+        }
+
+        @Override protected void paintComponent(Graphics g0) {
+            super.paintComponent(g0);
+            if (percent < 0) return;
+            Graphics2D g = (Graphics2D) g0.create();
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_LCD_HRGB);
+            g.setFont(getFont());
+            FontMetrics fm = g.getFontMetrics();
+            int pad = Ui.em(6), textW = fm.stringWidth("100%"), gap = Ui.em(6);
+            int barH = Math.max(4, Ui.em(5)), barW = Math.max(0, getWidth() - pad * 2 - textW - gap);
+            int y = (getHeight() - barH) / 2;
+            if (barW >= Ui.em(16)) {
+                g.setColor(Theme.BORDER);
+                g.fillRoundRect(pad, y, barW, barH, barH, barH);
+                int fill = (int) Math.round(barW * percent / 100.0);
+                if (fill > 0) {
+                    g.setColor(percent >= 100 ? FINISHED_GREEN : Theme.ACCENT);
+                    g.fillRoundRect(pad, y, Math.max(barH, fill), barH, barH, barH);
+                }
+            }
+            String text = percent + "%";
+            g.setColor(getForeground());
+            g.drawString(text, getWidth() - pad - fm.stringWidth(text), (getHeight() - fm.getHeight()) / 2 + fm.getAscent());
+            g.dispose();
         }
     }
 

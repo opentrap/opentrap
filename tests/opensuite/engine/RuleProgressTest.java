@@ -49,6 +49,9 @@ public final class RuleProgressTest {
                     rule(90019, "A", "C", true, false, "Server Side Code Injection"));
             RuleProgress p = new RuleProgress();
             RuleFeed.take(answer(kept, rules, 0, 0, 0, 1000), new ArrayList<>(), new ArrayList<>(), p);
+            Expect.equal(p.count(SITE + "/").percent(), 66, "shown as a rough percentage");
+            Expect.equal(new RuleProgress.Count(0, 0).percent(), 0, "nothing applies: no division by nothing");
+            Expect.equal(new RuleProgress.Count(5, 3).percent(), 100, "never over the whole");
             Expect.equal(p.count(SITE + "/").toString(), "2 of 3", "two started; the site rule and the skipped rule are not counted");
             Expect.equal(p.count(SITE + "/basket?id=7").toString(), "1 of 3", "the same address with a query");
             Expect.equal(p.waiting(SITE + "/basket"), List.of("SQL Injection", "Cross Site Scripting (Reflected)"), "what is still to run, in the engine's order");

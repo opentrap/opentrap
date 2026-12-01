@@ -36,6 +36,8 @@ public final class RuleProgress {
             int c = Long.compare((long) run * Math.max(1, o.total), (long) o.run * Math.max(1, total));
             return c != 0 ? c : Integer.compare(total, o.total);
         }
+        /** How far the address is through the checks that apply to it, 0 to 100. */
+        public int percent() { return total <= 0 ? 0 : (int) Math.min(100, (long) run * 100 / total); }
         @Override public String toString() { return run + " of " + total; }
     }
 
