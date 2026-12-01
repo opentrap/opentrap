@@ -15,7 +15,7 @@ import java.awt.*;
 public final class CoreExtensionSettingsPanel extends OptionsPage {
 
     public CoreExtensionSettingsPanel(Settings s) {
-        JCheckBox reload = bind(s, "ext.reloadOnStartup", true, "Automatically reload extensions on startup");
+        JCheckBox reload = bind(s, ExtensionLoader.RELOAD_ON_STARTUP, true, "Automatically reload extensions on startup");
         JCheckBox update = bind(s, "ext.updateOnStartup", true, "Automatically update installed extensions on startup");
         section("Startup behavior",
                 Ui.note("Use these settings to control how Open Suite handles extensions on startup."),

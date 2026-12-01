@@ -17,6 +17,8 @@ import java.lang.reflect.AccessFlag;
 import java.lang.reflect.InvocationTargetException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -76,21 +78,28 @@ public final class ExtensionLoader {
 
     static final String UNLOADING = "Unloading...", NOT_LOADED = "Not loaded", LOADED = "Loaded", LOADING = "Loading...";
     static final String WONT_UNLOAD = "Its thread is still running, so its classes stay loaded until Open Suite is restarted. Nothing more is sent to it.";
+    /** Settings > Extensions > Startup behavior: load the listed extensions again as the suite starts. */
+    public static final String RELOAD_ON_STARTUP = "ext.reloadOnStartup";
+    /** The first line of the list file. */
+    private static final String LIST_HEADER = "# Open Suite extensions: type, file, auto-reload. Written by Extensions > Installed; edit it only while the suite is closed.";
 
     private final SuiteContext ctx;
     private final ToolHost host;
     private final Timeouts timeouts;
+    /** Where the list is kept between runs; null keeps no list. */
+    private final Path listFile;
     private final List<LoadedExtension> items = new CopyOnWriteArrayList<>();
     private final List<Listener> listeners = new CopyOnWriteArrayList<>();
     private final AtomicLong loads = new AtomicLong();
     private volatile boolean closed;
     private Thread watchdog;
 
-    public ExtensionLoader(SuiteContext ctx, ToolHost host) { this(ctx, host, Timeouts.standard()); }
+    public ExtensionLoader(SuiteContext ctx, ToolHost host, Path listFile) { this(ctx, host, listFile, Timeouts.standard()); }
 
-    public ExtensionLoader(SuiteContext ctx, ToolHost host, Timeouts timeouts) {
+    public ExtensionLoader(SuiteContext ctx, ToolHost host, Path listFile, Timeouts timeouts) {
         this.ctx = ctx;
         this.host = host;
+        this.listFile = listFile;
         this.timeouts = timeouts;
     }
 
@@ -116,9 +125,32 @@ public final class ExtensionLoader {
         LoadedExtension x = new LoadedExtension(type, file);
         x.autoReload = autoReload;
         items.add(x);
+        saveList();
         changed();
         start("extension-load-" + loads.incrementAndGet(), () -> load(x));
         return x;
+    }
+
+    /**
+     * Load again, as the suite starts, the extensions listed last time. One
+     * whose Auto-reload box was ticked loads when "Automatically reload
+     * extensions on startup" is ticked too; the others are listed and not
+     * loaded. A file that has moved is listed as not found. Each loads on a
+     * thread of its own, and joins the window as it is ready.
+     */
+    public void reloadOnStartup() {
+        for (Saved saved : readList()) {
+            LoadedExtension x = new LoadedExtension(saved.type(), saved.file());
+            x.autoReload = saved.autoReload();
+            items.add(x);
+            if (x.autoReload && ctx.settings().getBool(RELOAD_ON_STARTUP, true)) {
+                start("extension-load-" + loads.incrementAndGet(), () -> load(x));
+            } else {
+                x.status = NOT_LOADED;
+                x.done = true;
+            }
+        }
+        changed();
     }
 
     /** Take the extension off the suite at once, on the calling thread's next turn on the event thread, and off the list once its thread has ended. */
@@ -157,7 +189,8 @@ public final class ExtensionLoader {
         changed();
     }
 
-    public void setAutoReload(LoadedExtension x, boolean on) { x.autoReload = on; changed(); }
+    /** The Auto-reload box: whether the extension loads again as the suite starts. */
+    public void setAutoReload(LoadedExtension x, boolean on) { x.autoReload = on; saveList(); changed(); }
 
     /** Move the extension up or down the list. */
     public void move(LoadedExtension x, int delta) {
@@ -165,13 +198,13 @@ public final class ExtensionLoader {
         if (from < 0 || to < 0 || to >= items.size()) return;
         items.remove(from);
         items.add(to, x);
+        saveList();
         changed();
     }
 
     /** Take every extension off the suite without waiting, and stop the watchdog. For a suite that is closing, and for tests. */
     public void close() {
-        closed = true;
-        for (LoadedExtension x : items) {
+        closed = true;        for (LoadedExtension x : items) {
             detach(x);
             ExtensionThread thread = x.thread;
             if (thread != null) { thread.unregisterEverything(); thread.shutdownNow(); }
@@ -330,7 +363,7 @@ public final class ExtensionLoader {
     private void unload(LoadedExtension x, boolean keepRow) {
         boolean alive = takeDown(x);
         if (!alive && keepRow && UNLOADING.equals(x.status)) x.status = NOT_LOADED;
-        if (!keepRow) items.remove(x);
+        if (!keepRow) { items.remove(x); saveList(); }
         changed();
     }
 
@@ -413,6 +446,49 @@ public final class ExtensionLoader {
         ctx.alert("extensions", "Extension " + x.name + " is unresponsive: " + why + ". New events to it are paused.");
         x.unresponsive = true;
         changed();
+    }
+
+    // ---- the list between runs ----
+
+    /** One line of the list. */
+    private record Saved(String type, File file, boolean autoReload) {}
+
+    /** The list as it was left: type, file and whether it loads again, one per line. */
+    private List<Saved> readList() {
+        List<Saved> out = new ArrayList<>();
+        if (listFile == null || !Files.isRegularFile(listFile)) return out;
+        try {
+            for (String line : Files.readAllLines(listFile, StandardCharsets.UTF_8)) {
+                if (line.isBlank() || line.startsWith("#")) continue;
+                String[] fields = line.split("\t", -1);
+                if (fields.length < 2) continue;
+                out.add(new Saved(fields[0], new File(fields[1]), fields.length > 2 && Boolean.parseBoolean(fields[2])));
+            }
+        } catch (IOException e) {
+            Debug.error("the list of extensions could not be read from " + listFile, e);
+        }
+        return out;
+    }
+
+    /** Write the list beside itself and move it into place, so a crash while it is written leaves the old list. */
+    private synchronized void saveList() {
+        if (listFile == null || closed) return;
+        StringBuilder text = new StringBuilder(LIST_HEADER).append('\n');
+        for (LoadedExtension x : items) {
+            text.append(x.type).append('\t').append(x.file.getAbsolutePath()).append('\t').append(x.autoReload).append('\n');
+        }
+        try {
+            Path beside = listFile.resolveSibling(listFile.getFileName() + ".saving");
+            if (listFile.getParent() != null) Files.createDirectories(listFile.getParent());
+            Files.writeString(beside, text.toString(), StandardCharsets.UTF_8);
+            try {
+                Files.move(beside, listFile, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+            } catch (java.nio.file.AtomicMoveNotSupportedException e) {
+                Files.move(beside, listFile, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (IOException e) {
+            Debug.error("the list of extensions could not be written to " + listFile, e);
+        }
     }
 
     // ---- helpers ----

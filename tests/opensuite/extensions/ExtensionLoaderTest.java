@@ -81,10 +81,15 @@ public final class ExtensionLoaderTest {
         final RecordingHost host;
         final ExtensionLoader loader;
         final List<File> files = new ArrayList<>();
+        /** Where this rig's loader keeps its list between runs. */
+        final Path list;
 
         Rig(ExtensionLoader.Timeouts timeouts) {
             host = new RecordingHost(ctx);
-            loader = new ExtensionLoader(ctx, host, timeouts);
+            try { list = Files.createTempFile("opensuite-ext-list", ".tsv"); }
+            catch (IOException e) { throw new RuntimeException(e); }
+            files.add(list.toFile());
+            loader = new ExtensionLoader(ctx, host, list, timeouts);
         }
 
         LoadedExtension add(File jar) {
@@ -126,6 +131,7 @@ public final class ExtensionLoaderTest {
         Harness.test("a state a project saved before the extension loaded is given to it as it loads", () -> caseHeldStateAtLoad());
         Harness.test("a held state that does not restore in time has the extension disabled as it loads", () -> caseHeldStateHung());
         Harness.test("the library folder puts its jars on the extension's own class path", () -> caseLibraryFolder());
+        Harness.test("the extensions listed last time load again on startup", () -> caseStartup());
     }
 
     // ---- the cases ----
@@ -587,6 +593,56 @@ public final class ExtensionLoaderTest {
 
     private static long alerts(Rig rig, String words) {
         return rig.ctx.alerts().stream().filter(a -> a.message.contains(words)).count();
+    }
+
+    /** The lines of a file, none if it cannot be read yet. */
+    private static List<String> lines(Path file) {
+        try { return Files.readAllLines(file); }
+        catch (IOException e) { return List.of(); }
+    }
+
+    // ---- startup ----
+
+    private void caseStartup() {
+        Rig rig = new Rig(SHORT);
+        try {
+            File hello = jar(rig, "hello", HelloExtension.class);
+            File alsoHello = jar(rig, "hello-again", HelloExtension.class);
+            File moved = new File(hello.getParentFile(), "moved-away.jar");
+            Files.writeString(rig.list, "# Open Suite extensions\nJava\t" + hello + "\ttrue\nJava\t" + moved + "\ttrue\nJava\t" + alsoHello + "\tfalse\n\n");
+            rig.loader.reloadOnStartup();
+            await("the listed extensions settling", () -> rig.loader.items().size() == 3 && rig.loader.items().stream().allMatch(x -> x.done));
+            List<LoadedExtension> items = rig.loader.items();
+            Expect.equal(items.get(0).status, "Loaded", "the one that loads again");
+            Expect.equal(items.get(1).status, "File not found", "the one whose file has moved is listed as not found");
+            Expect.equal(items.get(2).status, "Not loaded", "the one whose Auto-reload is off is listed, and not loaded");
+            Expect.equal(rig.host.added.size(), 1, "and only the first was given to the shell");
+
+            // With the setting off, everything is listed and nothing loads.
+            rig.ctx.settings().set(ExtensionLoader.RELOAD_ON_STARTUP, "false");
+            try {
+                Rig off = new Rig(SHORT);
+                try {
+                    Files.writeString(off.list, "Java\t" + hello + "\ttrue\n");
+                    off.loader.reloadOnStartup();
+                    Expect.equal(off.loader.items().size(), 1, "listed");
+                    Expect.equal(off.loader.items().get(0).status, "Not loaded", "and not loaded");
+                    Expect.isTrue(off.host.added.isEmpty(), "nothing was given to the shell");
+                } finally { off.close(); }
+            } finally { rig.ctx.settings().remove(ExtensionLoader.RELOAD_ON_STARTUP); }
+
+            // The list is written as it changes.
+            rig.loader.setAutoReload(items.get(2), true);
+            rig.loader.remove(items.get(1));
+            await("the list being rewritten", () -> lines(rig.list).size() == 3);
+            List<String> lines = lines(rig.list);
+            Expect.isTrue(lines.get(0).startsWith("#"), "the first line is the heading: " + lines.get(0));
+            Expect.equal(lines.get(1), "Java\t" + hello + "\ttrue", "the first extension");
+            Expect.equal(lines.get(2), "Java\t" + alsoHello + "\ttrue", "the second, with its Auto-reload as it now is");
+            Expect.equal(lines.size(), 3, "and nothing else");
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        } finally { rig.close(); }
     }
 
     // ---- helpers ----
