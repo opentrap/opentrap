@@ -78,7 +78,8 @@ public final class ReportWizard extends JDialog {
     public ReportWizard(Frame owner, List<Issue> issues, String baseName) {
         super(owner, "Report issues", true);
         this.issues = issues;
-        this.baseName = baseName;
+        // Stamped with the time, so a later report never writes over an earlier one.
+        this.baseName = baseName + "-" + new java.text.SimpleDateFormat("yyyyMMdd-HHmmss").format(new java.util.Date());
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
 
         Map<String, Integer> counts = new LinkedHashMap<>();

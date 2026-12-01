@@ -52,7 +52,7 @@ public final class Report {
     private static int order(Issue i) { return i.falsePositive() ? 99 : i.severity().ordinal() * 3 + i.confidence().ordinal(); }
 
     private static final String[] SEV = {"High", "Medium", "Low", "Information", "False positive"};
-    private static final String[] SEV_COLOUR = {"#E0474C", "#E8823A", "#4477CC", "#7A8794", "#B0B7BF"};
+    private static final String[] SEV_COLOUR = {"#D51F3D", "#FF6633", "#26649D", "#B0AFAF", "#C9CDD2"};
     private static final String[] CONF = {"Certain", "Firm", "Tentative"};
 
     private static int sevIndex(Issue i) { return i.falsePositive() ? 4 : i.severity().ordinal(); }
@@ -78,6 +78,14 @@ public final class Report {
         return o.organise == Organise.BY_TYPE ? where : i.title() + (o.organise == Organise.BY_SITE ? " " + i.path() : " " + where);
     }
 
+    /** The Open Suite mark, drawn in the page itself so the report stays one file. */
+    private static final String LOGO = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"20 80 360 240\" width=\"54\" height=\"36\" aria-hidden=\"true\">"
+            + "<defs><g id=\"osc\" transform=\"translate(0 2.5)\"><circle cx=\"92\" cy=\"248\" r=\"62\"/><circle cx=\"142\" cy=\"190\" r=\"58\"/>"
+            + "<circle cx=\"211\" cy=\"180\" r=\"95\"/><circle cx=\"300\" cy=\"241\" r=\"69\"/><rect x=\"92\" y=\"200\" width=\"208\" height=\"110\"/></g>"
+            + "<clipPath id=\"osl\"><rect x=\"0\" y=\"0\" width=\"140\" height=\"400\"/></clipPath>"
+            + "<clipPath id=\"osr\"><rect x=\"152\" y=\"0\" width=\"248\" height=\"400\"/></clipPath></defs>"
+            + "<use href=\"#osc\" fill=\"#414143\" clip-path=\"url(#osl)\"/><use href=\"#osc\" fill=\"#EC673A\" clip-path=\"url(#osr)\"/></svg>";
+
     public static String html(List<Issue> all, Options o) {
         List<Issue> issues = chosen(all, o);
         Map<String, List<Issue>> groups = new LinkedHashMap<>();
@@ -86,9 +94,12 @@ public final class Report {
         StringBuilder b = new StringBuilder(64 * 1024);
         b.append("<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">\n<title>").append(esc(o.title)).append("</title>\n<style>\n")
          .append("body{font:14px/1.5 system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1c2733;margin:0;background:#fff}\n")
-         .append(".top{background:#0B0B1E;color:#fff;padding:26px 40px}.top h1{margin:0;font-size:28px}.top h1 span{color:#F26B3A}.top p{margin:6px 0 0;color:#C9C9D6}\n")
          .append(".page{max-width:1100px;margin:0 auto;padding:10px 40px 60px}\n")
-         .append("h1.s{font-size:22px;margin:34px 0 10px;padding-bottom:6px;border-bottom:2px solid #F26B3A}\n")
+         .append(".top{text-align:center;padding:34px 0 22px;border-bottom:2px solid #EC673A}\n")
+         .append(".brand{display:inline-flex;align-items:center;gap:10px;font-size:30px;font-weight:700;letter-spacing:-.5px;color:#414143}.brand span{color:#EC673A}\n")
+         .append(".top h1{margin:14px 0 0;font-size:24px;color:#414143}.top p{margin:6px 0 0;color:#5b6877}\n")
+         .append("table.m,table.chart{margin:14px auto}\n")
+         .append("h1.s{font-size:22px;margin:34px 0 10px;padding-bottom:6px;border-bottom:1px solid #dde3ea;color:#414143}\n")
          .append("h2{font-size:19px;margin:30px 0 8px}h3{font-size:16px;margin:24px 0 6px}h4{font-size:14px;margin:18px 0 6px;color:#0B0B1E}\n")
          .append("table.m{border-collapse:collapse}table.m th,table.m td{padding:6px 14px;text-align:center;border:1px solid #dde3ea}table.m th{background:#f3f5f8;font-weight:600}\n")
          .append("table.m td.l,table.m th.l{text-align:left}\n")
@@ -98,11 +109,12 @@ public final class Report {
          .append("ul.toc{list-style:none;padding-left:0}ul.toc ul{list-style:none;padding-left:22px}ul.toc a{color:#1c2733;text-decoration:none}ul.toc a:hover{text-decoration:underline}\n")
          .append("pre{background:#f6f8fa;border:1px solid #dde3ea;padding:10px;overflow:auto;white-space:pre-wrap;word-break:break-all;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace}\n")
          .append("mark{background:#FFD9A8;color:inherit;padding:1px 0}.snip{color:#8a94a0}.rule{border-top:1px solid #dde3ea;margin:30px 0 0}\n")
-         .append(".nav{font-size:12px;float:right}.nav a{color:#DB612F;margin-left:10px}a{color:#DB612F}\n")
+         .append(".nav{font-size:12px;float:right}.nav a{color:#EC673A;margin-left:10px}a{color:#D2562A}\n")
          .append("</style></head><body>\n")
-         .append("<div class=\"top\"><h1>").append(esc(o.title)).append("</h1><p>Generated ")
+         .append("<div class=\"page\">\n<div class=\"top\"><div class=\"brand\">").append(LOGO).append("<div>Open <span>Suite</span></div></div><h1>")
+         .append(esc(o.title)).append("</h1><p>Generated ")
          .append(esc(new java.text.SimpleDateFormat("d MMMM yyyy, HH:mm").format(new java.util.Date())))
-         .append(" &middot; ").append(issues.size()).append(issues.size() == 1 ? " issue" : " issues").append("</p></div>\n<div class=\"page\">\n");
+         .append(" &middot; ").append(issues.size()).append(issues.size() == 1 ? " issue" : " issues").append("</p></div>\n");
 
         int[][] grid = new int[SEV.length][CONF.length];
         for (Issue i : issues) grid[sevIndex(i)][i.confidence().ordinal()]++;
