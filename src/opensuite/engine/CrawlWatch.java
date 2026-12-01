@@ -78,6 +78,77 @@ public final class CrawlWatch {
 
     public CrawlWatch(java.util.function.Supplier<ZapEngine> engine) { this.engine = engine; }
 
+    // ---- giving the crawl's browser the login a single-page application keeps in storage ----
+
+    /** For each site, what its pages are given: names prefixed "local:" or "session:". */
+    private static final Map<String, Map<String, String>> SEED = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Set<String> seeded = new HashSet<>();   // page id and site
+
+    /** Have the crawl's browser hold these for a site's pages; an empty map takes the site off. */
+    public static void seedStorage(String site, Map<String, String> items) {
+        if (site == null) return;
+        if (items == null || items.isEmpty()) SEED.remove(site); else SEED.put(site, new java.util.LinkedHashMap<>(items));
+    }
+
+    /** The site a page belongs to, written as the rest of the tool writes one. */
+    public static String siteOf(String url) {
+        try {
+            URI u = URI.create(url);
+            if (u.getScheme() == null || u.getHost() == null) return null;
+            boolean secure = u.getScheme().equalsIgnoreCase("https");
+            int port = u.getPort() < 0 ? (secure ? 443 : 80) : u.getPort();
+            return new opensuite.core.HttpService(u.getHost(), port, secure).url();
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    /**
+     * The script run in a page: put in what is missing and, if anything was,
+     * load the page again so the application starts with it. What is already
+     * there is left alone, so a page is reloaded once at most.
+     */
+    public static String seedScript(Map<String, String> items) {
+        StringBuilder local = new StringBuilder("{"), session = new StringBuilder("{");
+        for (Map.Entry<String, String> e : items.entrySet()) {
+            boolean s = e.getKey().startsWith("session:");
+            String name = e.getKey().substring(e.getKey().indexOf(':') + 1);
+            StringBuilder to = s ? session : local;
+            if (to.length() > 1) to.append(',');
+            to.append('"').append(opensuite.spider.Cdp.jsonEscape(name)).append("\":\"").append(opensuite.spider.Cdp.jsonEscape(e.getValue())).append('"');
+        }
+        return "(function(l,s){var n=0;try{for(var k in l){if(localStorage.getItem(k)===null){localStorage.setItem(k,l[k]);n++;}}"
+                + "for(var j in s){if(sessionStorage.getItem(j)===null){sessionStorage.setItem(j,s[j]);n++;}}}catch(e){}"
+                + "if(n>0)location.reload();return n;})(" + local + "}," + session + "})";
+    }
+
+    /** Give each page of a seeded site its storage, once. */
+    private synchronized void seed() {
+        if (SEED.isEmpty()) return;
+        for (int port : ports()) {
+            List<Page> pages;
+            try {
+                HttpRequest rq = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/json/list"))
+                        .timeout(Duration.ofSeconds(1)).build();
+                pages = pagesIn(http.send(rq, HttpResponse.BodyHandlers.ofString()).body());
+            } catch (Exception e) { continue; }
+            for (Page p : pages) {
+                String site = siteOf(p.url());
+                Map<String, String> items = site == null ? null : SEED.get(site);
+                if (items == null || !seeded.add(p.id() + "\n" + site)) continue;
+                Cdp cdp = null;
+                try {
+                    cdp = Cdp.connect(p.socket());
+                    cdp.send("Runtime.evaluate", "{\"expression\":\"" + opensuite.spider.Cdp.jsonEscape(seedScript(items)) + "\"}");
+                } catch (RuntimeException e) {
+                    seeded.remove(p.id() + "\n" + site);   // the page was not ready: tried again on the next look
+                } finally {
+                    if (cdp != null) quiet(cdp);
+                }
+            }
+        }
+    }
+
     /** Have the engine start its browsers so that their pages can be looked at. */
     public static void arm(ZapApi api) {
         try { api.setBrowserArgument(PORT_ARG, true); } catch (Exception ignore) { /* the view stays empty */ }
@@ -99,6 +170,7 @@ public final class CrawlWatch {
             while (!stopped) {
                 try {
                     if (running.getAsBoolean()) {
+                        seed();
                         if (watched.getAsBoolean() || tick % UNWATCHED_EVERY == 0) {
                             Frame f = look();
                             if (f != null || showing) sink.accept(f);

@@ -647,7 +647,7 @@ public class ResultsWindow extends JFrame {
                 w.println(line);
             }
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "export failed: " + ex.getMessage());
+            JOptionPane.showMessageDialog(this, "Export failed: " + ex.getMessage());
         }
     }
 

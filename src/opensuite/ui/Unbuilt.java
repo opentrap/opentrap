@@ -113,7 +113,7 @@ public final class Unbuilt {
         java.nio.file.Files.writeString(java.nio.file.Path.of(args[0]), markdown());
     }
 
-    /** The clipboard payload: only lines that help an AI build the feature. */
+    /** The clipboard payload: the lines a developer needs to find and build the feature. */
     private String prompt() {
         return "Open Suite (Java/Swing security testing suite, OWASP ZAP engine).\n"
              + "Implement: " + location + "  [" + code + "].\n"
@@ -221,7 +221,7 @@ public final class Unbuilt {
         p.add(refs);
         p.add(Box.createVerticalStrut(10));
 
-        JLabel copyHint = Ui.label("\"Copy for AI\" puts exactly this on the clipboard:");
+        JLabel copyHint = Ui.label("\"Copy details\" puts exactly this on the clipboard:");
         copyHint.setForeground(Theme.MUTED);
         copyHint.setAlignmentX(Component.LEFT_ALIGNMENT);
         p.add(copyHint);
@@ -248,7 +248,7 @@ public final class Unbuilt {
 
     /** Copy / GitHub (and optional Close) row. */
     private JPanel buttonBar(Component near, JButton trailing) {
-        JButton copy = Ui.primaryButton("Copy for AI", "copy the build anchor to the clipboard");
+        JButton copy = Ui.primaryButton("Copy details", "Copy the build note to the clipboard");
         copy.addActionListener(e -> {
             Toolkit.getDefaultToolkit().getSystemClipboard()
                     .setContents(new StringSelection(prompt()), null);

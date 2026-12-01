@@ -362,7 +362,7 @@ public final class Export {
     /** Save items to a file chosen in a dialog, with an option to base64-encode. */
     public static void saveItemsDialog(Component parent, List<opensuite.core.LogEntry> entries) {
         if (entries == null || entries.isEmpty()) {
-            JOptionPane.showMessageDialog(parent, "There are no items to save.", "save items", JOptionPane.INFORMATION_MESSAGE);
+            JOptionPane.showMessageDialog(parent, "There are no items to save.", "Save items", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
         JFileChooser fc = new JFileChooser();
@@ -377,11 +377,11 @@ public final class Export {
         try (PrintWriter w = new PrintWriter(f, StandardCharsets.UTF_8)) {
             w.print(itemsXml(entries, b64.isSelected()));
         } catch (Exception e) {
-            JOptionPane.showMessageDialog(parent, "save failed: " + e.getMessage(), "save items", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(parent, "Save failed: " + e.getMessage(), "Save items", JOptionPane.ERROR_MESSAGE);
             return;
         }
         JOptionPane.showMessageDialog(parent, "Save successful: " + f.getAbsolutePath(),
-                "save items", JOptionPane.INFORMATION_MESSAGE);
+                "Save items", JOptionPane.INFORMATION_MESSAGE);
     }
 
     public static void save(Component parent, String suggestedName, String content) {
@@ -392,7 +392,7 @@ public final class Export {
         try (PrintWriter w = new PrintWriter(fc.getSelectedFile(), StandardCharsets.UTF_8)) {
             w.print(content);
         } catch (Exception e) {
-            JOptionPane.showMessageDialog(parent, "export failed: " + e.getMessage(),
+            JOptionPane.showMessageDialog(parent, "Export failed: " + e.getMessage(),
                     "export", JOptionPane.ERROR_MESSAGE);
         }
     }

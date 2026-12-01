@@ -34,7 +34,7 @@ public final class AboutDialog {
         });
         panel.add(text, BorderLayout.CENTER);
 
-        JOptionPane.showMessageDialog(parent, panel, "about Open Suite", JOptionPane.PLAIN_MESSAGE);
+        JOptionPane.showMessageDialog(parent, panel, "About Open Suite", JOptionPane.PLAIN_MESSAGE);
     }
 
     private static String html() {

@@ -325,7 +325,7 @@ public class ComparerTool implements ToolModule {
 
     private void problem(String message) {
         if (ctx != null) ctx.alert(name(), message);
-        else JOptionPane.showMessageDialog(root, message, "comparer", JOptionPane.WARNING_MESSAGE);
+        else JOptionPane.showMessageDialog(root, message, "Comparer", JOptionPane.WARNING_MESSAGE);
     }
 
     /** A printable sketch of an item, enough to tell two of them apart. */

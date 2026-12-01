@@ -32,7 +32,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * Where the channel cannot be set up (no shell, no named pipes), the caller
  * starts the browser the plain way and new tabs keep the browser's own page.
  */
-final class NewTabPage {
+public final class NewTabPage {
 
     private NewTabPage() {}
 
@@ -97,11 +97,84 @@ final class NewTabPage {
         catch (IOException ignored) { }
     }
 
+    /** The channel to the browser that is open now, for the one other thing asked of it: reading a site's storage. */
+    private static final class Live {
+        OutputStream to;
+        final AtomicInteger ids = new AtomicInteger();
+        final Map<String, String> pages = new ConcurrentHashMap<>();                       // page id -> address
+        final Map<Integer, java.util.concurrent.CompletableFuture<JsonValue>> asked = new ConcurrentHashMap<>();
+    }
+    private static volatile Live live;
+
+    /**
+     * What the built-in browser holds in its storage for a site, where a
+     * single-page application keeps its login: names prefixed "local:" or
+     * "session:". Empty when the browser is not open, has no page of that site
+     * open, or does not answer. Only read; nothing in the browser is changed.
+     */
+    public static Map<String, String> storageOf(String site) {
+        Map<String, String> out = new java.util.LinkedHashMap<>();
+        Live l = live;
+        if (l == null || site == null) return out;
+        String page = null;
+        for (Map.Entry<String, String> e : l.pages.entrySet())
+            if (e.getValue().equals(site) || e.getValue().startsWith(site + "/")) { page = e.getKey(); break; }
+        if (page == null) return out;
+        try {
+            JsonValue attached = ask(l, null, "Target.attachToTarget", "{\"targetId\":\"" + Cdp.jsonEscape(page) + "\",\"flatten\":true}");
+            String session = attached == null ? null : text(attached.get("sessionId"));
+            if (session == null) return out;
+            try {
+                JsonValue got = ask(l, session, "Runtime.evaluate", "{\"returnByValue\":true,\"expression\":\""
+                        + Cdp.jsonEscape("JSON.stringify({l:Object.assign({},localStorage),s:Object.assign({},sessionStorage)})") + "\"}");
+                JsonValue result = got == null ? null : got.get("result");
+                String json = result == null ? null : text(result.get("value"));
+                if (json != null) readStorage(json, out);
+            } finally {
+                write(l.to, "{\"id\":" + l.ids.incrementAndGet() + ",\"method\":\"Target.detachFromTarget\",\"params\":{\"sessionId\":\""
+                        + Cdp.jsonEscape(session) + "\"}}");
+            }
+        } catch (Exception e) {
+            Debug.log("reading browser storage: " + e);
+        }
+        return out;
+    }
+
+    /** Read the browser's answer into names prefixed by which storage they came from. */
+    public static void readStorage(String json, Map<String, String> out) {
+        JsonValue v = JsonValue.parse(json);
+        if (v == null || !v.isObject()) return;
+        for (String[] part : new String[][]{{"l", "local:"}, {"s", "session:"}}) {
+            JsonValue o = v.get(part[0]);
+            if (o == null || !o.isObject()) continue;
+            for (String k : o.keys()) {
+                String val = text(o.get(k));
+                if (val != null) out.put(part[1] + k, val);
+            }
+        }
+    }
+
+    private static JsonValue ask(Live l, String session, String method, String params) throws Exception {
+        int n = l.ids.incrementAndGet();
+        java.util.concurrent.CompletableFuture<JsonValue> f = new java.util.concurrent.CompletableFuture<>();
+        l.asked.put(n, f);
+        try {
+            write(l.to, "{\"id\":" + n + (session == null ? "" : ",\"sessionId\":\"" + Cdp.jsonEscape(session) + "\"")
+                    + ",\"method\":\"" + method + "\",\"params\":" + params + "}");
+            return f.get(3, java.util.concurrent.TimeUnit.SECONDS);
+        } finally {
+            l.asked.remove(n);
+        }
+    }
+
     private static void serve(Process browser, File in, File out, Path dir, String startPage) {
+        Live mine = new Live();
         // The shell opens the pipes in this order, each open waiting for its other end.
         try (OutputStream to = new FileOutputStream(in); InputStream from = new FileInputStream(out)) {
             tidy(dir);   // both ends are open: the names are no longer needed
-            AtomicInteger ids = new AtomicInteger();
+            mine.to = to;
+            live = mine;
+            AtomicInteger ids = mine.ids;
             Map<Integer, String> attaching = new ConcurrentHashMap<>();
             java.util.Set<String> sent = ConcurrentHashMap.newKeySet();
             write(to, "{\"id\":" + ids.incrementAndGet() + ",\"method\":\"Target.setDiscoverTargets\",\"params\":{\"discover\":true}}");
@@ -117,6 +190,7 @@ final class NewTabPage {
         } catch (IOException e) {
             // The browser closed: the channel goes with it.
         } finally {
+            if (live == mine) live = null;
             tidy(dir);
         }
     }
@@ -128,12 +202,19 @@ final class NewTabPage {
         JsonValue method = m.get("method");
         if (method != null && method.isString()) {
             String name = method.asString();
-            if (!name.equals("Target.targetCreated") && !name.equals("Target.targetInfoChanged")) return;
             JsonValue params = m.get("params");
+            Live l = live;
+            if (name.equals("Target.targetDestroyed")) {
+                String gone = params == null ? null : text(params.get("targetId"));
+                if (l != null && gone != null) l.pages.remove(gone);
+                return;
+            }
+            if (!name.equals("Target.targetCreated") && !name.equals("Target.targetInfoChanged")) return;
             JsonValue info = params == null ? null : params.get("targetInfo");
             if (info == null) return;
             String type = text(info.get("type")), url = text(info.get("url")), id = text(info.get("targetId"));
             if (id == null || !"page".equals(type)) return;
+            if (l != null && url != null) l.pages.put(id, url);
             if (!isNewTab(url)) { sent.remove(id); return; }    // the tab has moved on: a later new-tab page in it counts again
             if (!sent.add(id)) return;
             int n = ids.incrementAndGet();
@@ -144,6 +225,9 @@ final class NewTabPage {
         }
         JsonValue idv = m.get("id");
         if (idv == null || !idv.isNumber()) return;
+        Live waiting = live;
+        java.util.concurrent.CompletableFuture<JsonValue> f = waiting == null ? null : waiting.asked.get(idv.asInt());
+        if (f != null) { f.complete(m.get("result")); return; }
         String target = attaching.remove(idv.asInt());
         if (target == null) return;
         JsonValue result = m.get("result");

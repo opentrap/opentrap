@@ -72,6 +72,8 @@ public final class LiveTaskDialog extends JDialog {
 
         content.add(buildDetails(editing), STEPS[0]);
         content.add(buildConfig(), STEPS[1]);
+        // A new live audit starts with no configuration chosen, as a new scan does: none is assumed.
+        if (editing == null) auditConfig.requireChoice();
         content.add(stepPanel("Resource pool", "Specify the resources the task may use.", pool), STEPS[2]);
 
         setLayout(new BorderLayout());
@@ -237,6 +239,11 @@ public final class LiveTaskDialog extends JDialog {
             if (scopeCustom.isSelected() && customScope.isEmpty()) {
                 selectStep(0);
                 JOptionPane.showMessageDialog(this, "Add at least one URL prefix to the custom scope.", getTitle(), JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            if (!typeCrawl.isSelected() && !auditConfig.chosen()) {
+                selectStep(1);
+                JOptionPane.showMessageDialog(this, "Select a scan configuration.", getTitle(), JOptionPane.WARNING_MESSAGE);
                 return;
             }
             saved = true;

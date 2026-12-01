@@ -1356,7 +1356,9 @@ public class DashboardTool implements ToolModule {
         eventsShown = shown;
         eventModel.setRowCount(0);
         java.text.SimpleDateFormat when = new java.text.SimpleDateFormat("HH:mm:ss d MMM yyyy");
-        for (ScanTask.Event e : lines) {
+        // Newest first, as the reference lists its events.
+        for (int i = lines.size() - 1; i >= 0; i--) {
+            ScanTask.Event e = lines.get(i);
             eventModel.addRow(new Object[]{when.format(new java.util.Date(e.at())), eventType(e.line()), "Task " + t.number, e.line()});
         }
         eventCards.show(eventArea, lines.isEmpty() ? "empty" : "table");
@@ -3040,6 +3042,9 @@ public class DashboardTool implements ToolModule {
         final boolean againIsolated = isolated; final String againKind = kind;
         // Scanning again starts from the login as it was set up, not as the first run left it.
         final opensuite.engine.ScanAuth againAuth = auth == null ? null : auth.copy();
+        // The login a single-page application keeps in browser storage goes to the crawl's browser.
+        if (auth != null) for (java.util.Map.Entry<String, java.util.Map<String, String>> held : auth.storage.entrySet())
+            opensuite.engine.CrawlWatch.seedStorage(held.getKey(), held.getValue());
         crawlScans.add(task);
         rerun.put(task, () -> startSpiderFor(againUrls, againAudit, againCfg, againThreads, againIsolated, againKind,
                 againAuth == null ? null : againAuth.copy(), custom));

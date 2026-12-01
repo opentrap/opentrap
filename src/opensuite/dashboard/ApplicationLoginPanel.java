@@ -942,6 +942,22 @@ public final class ApplicationLoginPanel extends JPanel {
             a.mode = ScanAuth.Mode.BROWSER;
             a.headers.addAll(ticked());
             a.follow = follow.isSelected();
+            // The session is the browser's: the scan names itself as that browser, unless the user
+            // has set a User-Agent of their own under Extra headers.
+            boolean own = false;
+            for (ScanAuth.Header h : a.extra) own |= h.name().equalsIgnoreCase("User-Agent");
+            if (!own) {
+                java.util.Set<String> at = new java.util.LinkedHashSet<>();
+                for (ScanAuth.Header h : a.headers) at.add(h.site());
+                String ua = ScanAuth.userAgent(ctx.store().all(), at);
+                if (ua != null) a.extra.add(new ScanAuth.Header("", "User-Agent", ua));
+            }
+            // A single-page application keeps its login in the browser's storage: taken from the
+            // built-in browser, where the user is signed in, for each site of the scan.
+            for (String site : sites()) {
+                java.util.Map<String, String> held = opensuite.proxy.NewTabPage.storageOf(site);
+                if (!held.isEmpty()) a.storage.put(site, held);
+            }
             for (Row r : rows) if (!r.use && r.cookie != null) a.dropCookies.add(r.header.site() + "\n" + r.cookie);
         } else if (useCredentials.isSelected() && selectedCredentials() != null) {
             LoginStore.Credentials c = selectedCredentials();

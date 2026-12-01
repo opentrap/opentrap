@@ -43,6 +43,16 @@ public final class ScanAuthTest {
                 Expect.isFalse(ScanAuth.isAuthHeader(n), n);
         });
 
+        Harness.test("the scan names itself as the browser the session was made in", () -> {
+            List<LogEntry> h = new ArrayList<>();
+            h.add(entry("proxy", app, "GET / HTTP/1.1\r\nHost: app.test\r\nUser-Agent: OldBrowser/1\r\nCookie: s=1\r\n\r\n"));
+            h.add(entry("proxy", app, "GET /a HTTP/1.1\r\nHost: app.test\r\nUser-Agent: NewBrowser/2\r\nCookie: s=2\r\n\r\n"));
+            h.add(entry("proxy", other, "GET / HTTP/1.1\r\nHost: elsewhere.test\r\nUser-Agent: Unrelated/9\r\n\r\n"));
+            h.add(entry("crawl", app, "GET /b HTTP/1.1\r\nHost: app.test\r\nUser-Agent: Scanner/0\r\n\r\n"));
+            Expect.equal(ScanAuth.userAgent(h, Set.of(app.url())), "NewBrowser/2", "the newest the browser sent to the site");
+            Expect.isTrue(ScanAuth.userAgent(h, Set.of(api.url())) == null, "none where the browser has not been");
+        });
+
         Harness.test("the newest session of each site is taken from the proxy history", () -> {
             List<LogEntry> h = new ArrayList<>();
             h.add(entry("proxy", app, "GET / HTTP/1.1\r\nHost: app.test\r\nCookie: session=old; theme=dark\r\n\r\n"));

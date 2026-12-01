@@ -135,6 +135,13 @@ public final class ScanAuth {
     }
 
     public Mode mode = Mode.NONE;
+    /**
+     * What the browser the session was made in holds in its storage for each
+     * site, names prefixed "local:" or "session:". A single-page application
+     * keeps its login there and not in a cookie, so the scan's own browser is
+     * given the same before it crawls.
+     */
+    public final Map<String, Map<String, String>> storage = new LinkedHashMap<>();
     /** The session's headers: ticked in the wizard, or returned by a login. */
     public final List<Header> headers = new ArrayList<>();
     /** Headers typed in by hand, sent as well whatever the mode. */
@@ -190,6 +197,7 @@ public final class ScanAuth {
         a.checks.addAll(checks); a.skipLogout = skipLogout; a.skipLoops = skipLoops; a.sessionMissing = sessionMissing; a.username = username; a.password = password;
         a.avoid.addAll(avoid); a.dropCookies.addAll(dropCookies); a.monitor = monitor; a.pauseOnLoss = pauseOnLoss;
         a.loginUrl = loginUrl; a.relogin = relogin;
+        for (Map.Entry<String, Map<String, String>> e : storage.entrySet()) a.storage.put(e.getKey(), new LinkedHashMap<>(e.getValue()));
         return a;
     }
 
@@ -242,6 +250,27 @@ public final class ScanAuth {
             absorb(site, req, found, cookies);
         }
         return gathered(found, cookies);
+    }
+
+    /**
+     * The User-Agent of the browser the session was made in: that of the
+     * newest request the proxy saw to one of the sites. An application that
+     * ties a session to the browser it began in ends it when the header
+     * changes, so a scan that borrows the session sends the same one.
+     */
+    public static String userAgent(List<LogEntry> history, Collection<String> sites) {
+        int looked = 0;
+        for (int i = history.size() - 1; i >= 0 && looked < LOOK_BACK; i--) {
+            LogEntry e = history.get(i);
+            if (!"proxy".equals(e.tool()) || e.service() == null || !sites.contains(e.service().url())) continue;
+            looked++;
+            try {
+                HttpMessage req = e.request();
+                String ua = req == null ? null : req.header("User-Agent");
+                if (ua != null && !ua.isBlank()) return ua.trim();
+            } catch (RuntimeException ignored) { }
+        }
+        return null;
     }
 
     /** The same, from the requests a browser made while the engine logged in with it, oldest first. */
