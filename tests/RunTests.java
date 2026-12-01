@@ -30,6 +30,7 @@ public final class RunTests {
         new opensuite.intruder.PayloadGeneratorsTest().run();
         new opensuite.intruder.IntruderOptionsTest().run();
         new opensuite.report.ExportTest().run();
+        new opensuite.report.ReportTest().run();
         new opensuite.discovery.DiscoveryTest().run();
         new opensuite.engagement.EngagementToolsTest().run();
         new opensuite.decoder.DecoderTransformsTest().run();

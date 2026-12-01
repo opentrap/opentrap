@@ -27,18 +27,15 @@ import java.util.TimeZone;
  */
 public final class Export {
 
-    /** Prompt for HTML or XML and save {@code issues} as a report named {@code baseName}. */
+    /** Open the report wizard on {@code issues}; the file it suggests is named {@code baseName}. */
     public static void reportDialog(Component parent, List<Issue> issues, String baseName) {
         if (issues == null || issues.isEmpty()) {
             JOptionPane.showMessageDialog(parent, "There are no findings to export.",
                     "export report", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
-        Object[] options = {"HTML", "XML", "Cancel"};
-        int choice = JOptionPane.showOptionDialog(parent, "Export the findings as:", "export report",
-                JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, options, options[0]);
-        if (choice == 0) save(parent, baseName + ".html", issuesHtml(issues));
-        else if (choice == 1) save(parent, baseName + ".xml", issuesXml(issues));
+        java.awt.Window w = parent == null ? null : parent instanceof java.awt.Window pw ? pw : javax.swing.SwingUtilities.getWindowAncestor(parent);
+        new ReportWizard(w instanceof java.awt.Frame f ? f : null, issues, baseName).setVisible(true);
     }
 
     private Export() {}
