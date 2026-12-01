@@ -277,9 +277,9 @@ public final class ZapScanner {
     }
 
     /**
-     * Hand the suite's target scope to the engine as a context, rebuilt from
-     * the current rules, so the crawl and the audit are bound by the same
-     * includes and excludes as every other tool. Returns the context id.
+     * Hand the scan's own scope to the engine as a context, so the crawl and
+     * the audit are bound to the scan's sites whatever the project's scope
+     * is. Returns the context id.
      * Fails rather than falling back: a scan that cannot be bound to the
      * scope must not run unbounded.
      */
@@ -289,7 +289,9 @@ public final class ZapScanner {
         if (id == null || id.isBlank()) throw new Exception("the engine did not create the scope context");
         int inc = 0, exc = 0;
         java.util.List<String> included = new ArrayList<>(), excluded = new ArrayList<>();
-        for (opensuite.core.Scope.Rule r : ctx.scope().include()) {
+        opensuite.core.Scope scope = scopeOf(seeds);
+        for (opensuite.core.Scope.Rule r : scope.include()) {
+            if (!r.enabled) continue;
             String re = r.urlRegex();
             if (re != null) { api.includeInContext(SCOPE_CONTEXT, re); included.add(re); inc++; }
         }
@@ -302,7 +304,8 @@ public final class ZapScanner {
                 }
             }
         }
-        for (opensuite.core.Scope.Rule r : ctx.scope().exclude()) {
+        for (opensuite.core.Scope.Rule r : scope.exclude()) {
+            if (!r.enabled) continue;
             String re = r.urlRegex();
             if (re != null) { api.excludeFromContext(SCOPE_CONTEXT, re); excluded.add(re); exc++; }
         }
@@ -812,6 +815,23 @@ public final class ZapScanner {
     /** The scan's thread setting, which sites crawled together share between them. */
     public void setCrawlThreads(int n) { crawlThreads = n; }
 
+    private opensuite.core.Scope scanScope;
+    /**
+     * The scan's own scope: its sites, with what the wizard's detailed scope
+     * adds or takes away. It binds the engine and decides which requests are
+     * the scan's. The project's scope plays no part: that is the user's.
+     */
+    public void setScanScope(opensuite.core.Scope scope) { scanScope = scope; }
+
+    /** The scope this scan runs in: the one it was given, or else its sites and no more. */
+    private opensuite.core.Scope scopeOf(java.util.List<Seed> seeds) {
+        if (scanScope == null) {
+            scanScope = new opensuite.core.Scope();
+            for (Seed seed : seeds) scanScope.includeSite(seed.service());
+        }
+        return scanScope;
+    }
+
     /** Short label for a job that may cover several targets. */
     private static String targetLabel(java.util.List<Seed> seeds) {
         if (seeds.isEmpty()) return "targets";
@@ -1246,17 +1266,83 @@ public final class ZapScanner {
         HttpService s = (target != null) ? HttpService.parse(target) : null;
         if (s == null) return false;
         HttpMessage req = requestOf(m);
-        // A scan is within scope, so nothing outside it is ever attributed to
-        // one. The JavaScript crawl drives a real browser, which makes its own
-        // background requests and loads each page's external resources; the
-        // engine records those too, and they are not the crawl.
-        if (!ctx.scope().isEmpty() && !ctx.scope().isInScope(s, req.path())) return false;
+        if (scanScope != null) {
+            // Nothing outside a scan's scope is attributed to it. The JavaScript crawl drives a real
+            // browser, though, which loads each page's outside resources and calls the services its
+            // scripts call: those are part of what the application talks to, and are kept for the
+            // site map as things seen. The browser's own background requests are not.
+            if (!scanScope.isInScope(s, req.path())) { seenElsewhere(m, s, req); return false; }
+        } else if (!ctx.scope().isEmpty() && !ctx.scope().isInScope(s, req.path())) {
+            // An audit of chosen requests has no scope of its own: the project's, where one is set.
+            return false;
+        }
         LogEntry e = new LogEntry(tool, s, req);
         HttpMessage res = responseOf(m);
         if (res != null) e.setResponse(res);
         ctx.store().add(e);
         if (toSiteMap) ctx.siteMapChanged(e);
         return true;
+    }
+
+    /** The sites outside the scan that a page of the scan was seen to call, and so may call others in turn. */
+    private final java.util.Set<String> calledSites = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /**
+     * True when a request to a site outside the scan was made on behalf of a
+     * page of the scan: its Referer or Origin names one of the scan's sites,
+     * or a site already known to be called by one (a script from one outside
+     * site that loads from another). A request with neither is the browser's
+     * own, such as an update check, and is nothing the application did.
+     */
+    static boolean calledByScan(String referer, String origin, java.util.function.Predicate<String> ofScan, java.util.Set<String> called) {
+        for (String from : new String[] {referer, origin}) {
+            if (from == null || from.isBlank()) continue;
+            HttpService f = HttpService.parse(from.trim());
+            if (f == null) continue;
+            if (ofScan.test(f.url()) || called.contains(f.url())) return true;
+        }
+        return false;
+    }
+
+    /** True for the answer the engine gives in a site's place when the crawl's browser asks for something outside the scan. */
+    static boolean refusedByEngine(HttpMessage res) {
+        if (res.statusCode() != 403) return false;
+        String body = res.bodyText();
+        return body != null && body.contains("Out of AJAX Spider scope");
+    }
+
+    /** The kinds of content that say nothing a tester reads and only swell a project: kept as a line, without the body. */
+    private static final java.util.regex.Pattern BULK = java.util.regex.Pattern.compile("(?i)^(image|font|video|audio)/.*");
+
+    /**
+     * Keep, for the site map, a request the crawl's browser made to a site
+     * outside the scan. It is listed as seen, under its own host, and is never
+     * tested: the audit is bound to the scan's scope.
+     */
+    private void seenElsewhere(JsonValue m, HttpService s, HttpMessage req) {
+        try {
+            if (!"crawl".equals(toolFor(ZapApi.str(m, "type"), "crawl"))) return;
+            final opensuite.core.Scope scope = scanScope;
+            if (!calledByScan(req.header("Referer"), req.header("Origin"), site -> {
+                    HttpService f = HttpService.parse(site);
+                    return f != null && scope.isInScope(f, "/");
+                }, calledSites)) return;
+            calledSites.add(s.url());
+            LogEntry e = new LogEntry("crawl", s, req);
+            HttpMessage res = responseOf(m);
+            // The engine keeps the crawl's browser inside the scan: a call to another site is answered by
+            // the engine itself with a refusal and never leaves this machine. That answer is not the
+            // site's, so the call is listed as seen and not requested.
+            if (res == null || refusedByEngine(res)) { ctx.siteMapSeen(e); return; }
+            if (res != null) {
+                String type = res.header("Content-Type");
+                if (type == null || !BULK.matcher(type.trim()).matches()) e.setResponse(res);
+            }
+            ctx.store().add(e);
+            ctx.siteMapChanged(e);
+        } catch (RuntimeException ignored) {
+            // A record that will not parse is not worth losing the import for.
+        }
     }
 
     /**

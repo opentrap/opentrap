@@ -2875,16 +2875,11 @@ public class DashboardTool implements ToolModule {
         NewScanWizard w = new NewScanWizard(ctx, ctx == null ? null : ctx.frame());
         w.setVisible(true);
         if (!w.started()) return;
-        // A custom scope drawn up in the wizard becomes the project scope for this scan.
+        // A scope drawn up in the wizard is this scan's alone: the project's scope is the user's to set.
         opensuite.core.Scope custom = w.customScope();
-        if (custom != null) {
-            for (opensuite.core.Scope.Rule r : custom.include()) ctx.scope().include().add(r);
-            for (opensuite.core.Scope.Rule r : custom.exclude()) ctx.scope().exclude().add(r);
-            ctx.scopeChanged();
-        }
         // One job for every URL listed: a single crawl task and audit task.
         startSpiderFor(w.targetUrls(), w.crawlAndAudit(), w.config(), w.threads(), w.isolated(), w.apiOnly() ? "API scan" : null,
-                w.login().auth());
+                w.login().auth(), custom);
     }
 
     private final java.util.List<opensuite.engine.ZapScanner.Item> pendingActive = new ArrayList<>(), pendingPassive = new ArrayList<>();
@@ -2953,12 +2948,12 @@ public class DashboardTool implements ToolModule {
      */
     private void startSpiderFor(java.util.List<String> urls, boolean thenAudit,
                                 opensuite.engine.ScanConfig cfg, int threads) {
-        startSpiderFor(urls, thenAudit, cfg, threads, false, null, null);
+        startSpiderFor(urls, thenAudit, cfg, threads, false, null, null, null);
     }
 
     private void startSpiderFor(java.util.List<String> urls, boolean thenAudit,
                                 opensuite.engine.ScanConfig cfg, int threads, boolean isolated, String kind,
-                                opensuite.engine.ScanAuth auth) {
+                                opensuite.engine.ScanAuth auth, opensuite.core.Scope custom) {
         opensuite.engine.ZapEngine ze = zapEngine();
         if (ze == null || !ze.available()) {
             JOptionPane.showMessageDialog(ctx.frame(),
@@ -2967,14 +2962,15 @@ public class DashboardTool implements ToolModule {
                     "Scan engine required", JOptionPane.WARNING_MESSAGE);
             return;
         }
-        // Parse every URL, add each site (not the whole host: its other ports stay out) to scope, and collect the seeds.
+        // Parse every URL and collect the seeds. Each site (not the whole host: its other ports stay out) goes
+        // into the scan's own scope. The project's scope is not touched: that is the user's to set.
+        final opensuite.core.Scope own = new opensuite.core.Scope();
         java.util.List<opensuite.engine.ZapScanner.Seed> seeds = new ArrayList<>();
         // An address given twice is scanned once.
         java.util.List<String> once = opensuite.core.SiteProgress.withoutRepeats(urls);
         int listed = 0;
         for (String u : urls) if (u != null && !u.isBlank()) listed++;
         final int repeats = listed - once.size();
-        boolean scopeGrew = false;
         for (String raw : once) {
             String url = raw.trim();
             if (url.isEmpty()) continue;
@@ -2992,15 +2988,15 @@ public class DashboardTool implements ToolModule {
                 if (u.getRawPath() != null && !u.getRawPath().isEmpty()) pathq = u.getRawPath();
             } catch (Exception ignored) {}
             String seedUrl = svc.url() + (pathq.startsWith("/") ? pathq : "/" + pathq);
-            if (!ctx.scope().isInScope(svc, pathq)) {
-                ctx.scope().includeSite(svc);
-                scopeGrew = true;
-            }
+            own.includeSite(svc);
             seeds.add(new opensuite.engine.ZapScanner.Seed(svc, seedUrl));
         }
-        // Said once for the scan, however many sites it added: what follows a change of scope is asked once.
-        if (scopeGrew) ctx.scopeChanged();
         if (seeds.isEmpty()) return;
+        // What the wizard's detailed scope adds to the sites or takes away from them.
+        if (custom != null) {
+            for (opensuite.core.Scope.Rule r : custom.include()) own.include().add(r);
+            for (opensuite.core.Scope.Rule r : custom.exclude()) own.exclude().add(r);
+        }
 
         // The card reads like the reference: what the job is, of what, and the
         // configuration it runs with, e.g. "Crawl and audit of host" over
@@ -3028,7 +3024,7 @@ public class DashboardTool implements ToolModule {
         final opensuite.engine.ScanAuth againAuth = auth == null ? null : auth.copy();
         crawlScans.add(task);
         rerun.put(task, () -> startSpiderFor(againUrls, againAudit, againCfg, againThreads, againIsolated, againKind,
-                againAuth == null ? null : againAuth.copy()));
+                againAuth == null ? null : againAuth.copy(), custom));
         task.log("Starting scan engine (first run can take ~30s)...");
         ctx.taskChanged(task);
         final java.util.List<opensuite.engine.ZapScanner.Seed> fseeds = seeds;
@@ -3060,6 +3056,7 @@ public class DashboardTool implements ToolModule {
                 zs.setSkipRules(guard.skipRules());
                 zs.setLoopCheck(guard.loopCheck());
                 zs.setCrawlThreads(threads);
+                zs.setScanScope(own);
                 zs.crawlAndAudit(fseeds, thenAudit, cfg, task);
             } catch (Exception ex) {
                 task.log("Scan engine error: " + ex.getMessage());

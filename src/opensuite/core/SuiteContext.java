@@ -33,6 +33,8 @@ public class SuiteContext {
 
     public interface SiteMapListener {
         void siteMapChanged(LogEntry e);
+        /** A request that was seen to be wanted and was not made: listed in the map as unrequested. */
+        default void siteMapSeen(LogEntry e) {}
         /** The whole history was replaced (a project was restored): rebuild once from {@code all}. */
         default void siteMapReloaded(List<LogEntry> all) {}
     }
@@ -271,6 +273,11 @@ public class SuiteContext {
 
     public void siteMapChanged(LogEntry e) {
         for (SiteMapListener l : siteMapListeners) l.siteMapChanged(e);
+    }
+
+    /** List in the site map a request that was seen to be wanted (a link, a call a page tried to make) and was not made. */
+    public void siteMapSeen(LogEntry e) {
+        for (SiteMapListener l : siteMapListeners) l.siteMapSeen(e);
     }
 
     /** Tell the site map listeners the history was replaced wholesale. */

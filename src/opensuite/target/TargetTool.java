@@ -51,6 +51,9 @@ public class TargetTool implements ToolModule {
                 pendingEntries.add(e);
                 SwingUtilities.invokeLater(() -> { if (!syncTimer.isRunning()) syncTimer.start(); });
             }
+            @Override public void siteMapSeen(LogEntry e) {
+                SwingUtilities.invokeLater(() -> { if (siteMap.addLinked(e)) syncTree(); });
+            }
             @Override public void siteMapReloaded(List<LogEntry> all) {
                 pendingEntries.clear();
                 SwingUtilities.invokeLater(() -> reloadSiteMap(all));
@@ -163,6 +166,29 @@ public class TargetTool implements ToolModule {
      * {@code report} is false when replaying a restored history, which should
      * rebuild the map without logging every link a second time.
      */
+    /** True when everything at or under a node was seen and not requested. */
+    private boolean onlySeen(SiteMap.Node n) {
+        List<LogEntry> all = n.entries();
+        if (all.isEmpty()) return false;
+        for (LogEntry e : all) if (!siteMap.isLinked(e)) return false;
+        return true;
+    }
+
+    /** List a link to another site in the map, under that site, as an item that was seen and never requested. */
+    private void linkElsewhere(String link) {
+        opensuite.core.HttpService other = opensuite.core.HttpService.parse(link);
+        if (other == null) return;
+        String path = LinkFinder.pathOn(other.url(), link);
+        if (path == null) path = "/";
+        int hash = path.indexOf('#');
+        if (hash >= 0) path = path.substring(0, hash);
+        if (path.isEmpty()) path = "/";
+        String hostHeader = other.host() + (other.defaultPort() ? "" : ":" + other.port());
+        siteMap.addLinked(new LogEntry("link", other, new opensuite.core.HttpMessage(
+                ("GET " + path + " HTTP/1.1\r\nHost: " + hostHeader + "\r\n\r\n")
+                        .getBytes(java.nio.charset.StandardCharsets.ISO_8859_1))));
+    }
+
     private void passiveCrawl(LogEntry e, boolean report) {
         if (!PassiveCrawl.enabled() || e.service() == null) return;
         try {
@@ -178,7 +204,12 @@ public class TargetTool implements ToolModule {
             String hostHeader = e.service().host() + (e.service().defaultPort() ? "" : ":" + e.service().port());
             for (String link : LinkFinder.links(e.url(), html)) {
                 String path = LinkFinder.pathOn(origin, link);
-                if (path == null) continue;   // another site: the crawl stays on this one
+                if (path == null) {
+                    // A link to another site. It is not followed, but it is listed under its own host, as
+                    // seen and not requested: what an application points at or depends on is part of the map.
+                    linkElsewhere(link);
+                    continue;
+                }
                 LogEntry item = new LogEntry("link", e.service(), new opensuite.core.HttpMessage(
                         ("GET " + path + " HTTP/1.1\r\nHost: " + hostHeader + "\r\n\r\n")
                                 .getBytes(java.nio.charset.StandardCharsets.ISO_8859_1)));
@@ -306,7 +337,8 @@ public class TargetTool implements ToolModule {
                         setIcon(crawlPathsView ? SiteIcons.page(muted) : under ? SiteIcons.folder(muted)
                                 : takes ? SiteIcons.parameters(muted) : SiteIcons.page(muted));
                     }
-                    boolean unrequested = n.entry != null && siteMap.isLinked(n.entry);
+                    // An item that was only seen, or a host or folder with nothing under it that was requested.
+                    boolean unrequested = n.entry != null ? siteMap.isLinked(n.entry) : onlySeen(n);
                     if (!sel) setForeground(muted || unrequested ? Theme.MUTED : Theme.TEXT);
                 }
                 return this;
