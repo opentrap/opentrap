@@ -24,6 +24,8 @@ public class LoggerTool implements ToolModule {
     private MessageEditor reqView, respView;
     private opensuite.ui.MessagePair pair;
     private String filter = "";
+    /** The view filter: what of the log is shown. Nothing is hidden until the user says so. */
+    private final opensuite.proxy.HistoryFilter viewFilter = opensuite.proxy.HistoryFilter.everything();
 
     @Override public String name() { return "logger"; }
 
@@ -81,6 +83,8 @@ public class LoggerTool implements ToolModule {
         JButton view = Ui.filterButton();
         view.setText(viewFilterLabel.getText());
         viewFilterLabel.addPropertyChangeListener("text", e -> view.setText(viewFilterLabel.getText()));
+        view.addActionListener(e -> new opensuite.proxy.FilterDialog(SwingUtilities.getWindowAncestor(view), "Logger view filter",
+                viewFilter, false, () -> model.reapply()).setVisible(true));
         JTextField search = Ui.searchField(22);
         search.setToolTipText("Show only entries containing this text");
         search.getDocument().addDocumentListener(new SimpleDoc(() -> { filter = search.getText(); model.reapply(); }));
@@ -145,6 +149,7 @@ public class LoggerTool implements ToolModule {
     }
 
     private boolean matches(LogEntry e) {
+        if (!viewFilter.test(e)) return false;
         if (filter == null || filter.isBlank()) return true;
         String f = filter.toLowerCase();
         return e.url().toLowerCase().contains(f)
@@ -186,8 +191,9 @@ public class LoggerTool implements ToolModule {
         /** Replace the contents from a restored history in one go. */
         void reload(List<LogEntry> entries) { all.clear(); all.addAll(entries); reapply(); }
         private void refreshFilterLabel() {
-            viewFilterLabel.setText(filter.isEmpty()
+            viewFilterLabel.setText(filter.isEmpty() && viewFilter.isEverything()
                     ? "View filter: Showing all items"
+                    : filter.isEmpty() ? "View filter: " + viewFilter.summary()
                     : "View filter: Showing " + shown.size() + " of " + all.size() + " items");
         }
         LogEntry at(int r) { return (r >= 0 && r < shown.size()) ? shown.get(r) : null; }

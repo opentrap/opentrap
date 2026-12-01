@@ -61,6 +61,9 @@ public class HistoryFilter implements Serializable {
     private transient String compiledFor;
     private transient boolean compiledCase;
 
+    /** A filter that hides nothing: the Logger's starting point. */
+    public static HistoryFilter everything() { return new HistoryFilter(); }
+
     /** The site map's starting filter: not-found items, stylesheets, images, binaries, 4xx and empty folders hidden. */
     public static HistoryFilter siteMapDefaults() {
         HistoryFilter f = new HistoryFilter();

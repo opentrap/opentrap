@@ -397,6 +397,21 @@ public class TargetTool implements ToolModule {
         split.setDividerSize(1);
         split.setDividerLocation(291 + 23 * Ui.fontGrowth());   // 337 at 13px, as measured
 
+        // A row of the contents table offers what its item offers in the tree.
+        itemsTable.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override public void mousePressed(java.awt.event.MouseEvent e) { pop(e); }
+            @Override public void mouseReleased(java.awt.event.MouseEvent e) { pop(e); }
+            private void pop(java.awt.event.MouseEvent e) {
+                if (!e.isPopupTrigger()) return;
+                int row = itemsTable.rowAtPoint(e.getPoint());
+                if (row < 0) return;
+                if (!itemsTable.isRowSelected(row)) itemsTable.setRowSelectionInterval(row, row);
+                LogEntry le = itemsModel.at(itemsTable.convertRowIndexToModel(row));
+                SiteMap.Node node = le == null ? null : nodeOf(siteMap.root(), le);
+                if (node != null) buildNodeMenu(node).show(itemsTable, e.getX(), e.getY());
+            }
+        });
+
         // The contents table's heading carries its layout menu, and with it the
         // choice of showing the issues pane beside the contents or not.
         itemsTable.getTableHeader().addMouseListener(new java.awt.event.MouseAdapter() {
@@ -831,7 +846,8 @@ public class TargetTool implements ToolModule {
 
     private JPopupMenu buildNodeMenu(SiteMap.Node node) {
         JPopupMenu menu = new JPopupMenu();
-        JMenuItem t = new JMenuItem(Ui.truncate(node.isHost ? node.service.url() : node.path, 60));
+        JMenuItem t = new JMenuItem(Ui.truncate(node.isHost ? node.service.url()
+                : node.entry != null && node.children.isEmpty() ? node.entry.url() : node.path, 60));
         t.setEnabled(false);
         menu.add(t);
         menu.addSeparator();
@@ -963,6 +979,16 @@ public class TargetTool implements ToolModule {
         menu.addSeparator();
         addItem(menu, "Site map documentation", () -> opensuite.ui.AboutDialog.open(opensuite.ui.Unbuilt.PROJECT_URL + "#readme"));
         return menu;
+    }
+
+    /** The deepest node that stands for exactly this item. */
+    private static SiteMap.Node nodeOf(SiteMap.Node from, LogEntry le) {
+        for (SiteMap.Node c : from.children.values()) {
+            SiteMap.Node deeper = nodeOf(c, le);
+            if (deeper != null) return deeper;
+            if (c.entry == le) return c;
+        }
+        return null;
     }
 
     /** Hand what was requested under a node to the scanner as one task: looked at only ({@code "passive"}) or audited. */
