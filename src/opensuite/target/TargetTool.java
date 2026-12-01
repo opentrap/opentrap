@@ -194,6 +194,7 @@ public class TargetTool implements ToolModule {
         try {
             opensuite.core.HttpMessage resp = e.response();
             if (resp == null) return;
+            report &= !secondary;
             if (report) PassiveCrawl.responseProcessed(e);
             String mime = e.mimeType();
             if (mime == null || !mime.toLowerCase(java.util.Locale.ROOT).contains("html")) return;
@@ -839,102 +840,174 @@ public class TargetTool implements ToolModule {
         boolean inScope = node.service != null
                 && ctx.scope().isInScope(node.service, node.isHost ? "/" : node.path);
         if (inScope) {
-            addItem(menu, "remove from scope", () -> {
+            addItem(menu, "Remove from scope", () -> {
                 ctx.scope().removeUrl(node.service, node.path, node.isHost);
                 ctx.scopeChanged();
             });
         } else {
-            addItem(menu, "add to scope", () -> {
+            addItem(menu, "Add to scope", () -> {
                 ctx.scope().includeUrl(node.service, node.path, node.isHost);
                 ctx.scopeChanged();
             });
         }
-        // Scan actions, as the reference lists after scope.
-        if (node.service != null && ctx.canScan()) {
+        menu.addSeparator();
+        final String word = node.isHost ? "host" : "branch";
+        final String url = node.service == null ? null
+                : node.isHost ? node.service.url() : node.service.url() + node.path;
+        // What was really requested at or under this node: only that is ever sent to a scan.
+        final java.util.List<LogEntry> ents = node.entries();
+        final java.util.List<LogEntry> requested = new java.util.ArrayList<>();
+        for (LogEntry e : ents) if (!siteMap.isLinked(e) && e.request() != null) requested.add(e);
+        final LogEntry le = node.entry;
+        final boolean single = le != null && node.children.isEmpty();
+
+        addItem(menu, "Expand branch", () -> expandBranch(node));
+        addItem(menu, "Expand requested items", () -> expandRequested(node));
+        menu.addSeparator();
+
+        if (node.service != null) {
+            final String host = node.service.host();
+            addItem(menu, "Report issues", () -> {
+                java.util.List<Issue> hostIssues = new java.util.ArrayList<>();
+                for (Issue i : ctx.issues()) if (i.host().equalsIgnoreCase(host)) hostIssues.add(i);
+                opensuite.report.Export.reportDialog(ctx.frame(), hostIssues, "opensuite-report-" + host);
+            });
+            addItem(menu, "Delete issues", () -> ctx.removeIssuesWhere(i -> i.host().equalsIgnoreCase(host)));
             menu.addSeparator();
-            final String url = node.isHost ? node.service.url() : node.service.url() + node.path;
-            addItem(menu, "actively scan this host", () -> ctx.launchScan(node.service.url(), true));
-            if (!node.isHost) addItem(menu, "actively scan this branch", () -> ctx.launchScan(url, true));
-            addItem(menu, "crawl this host", () -> ctx.launchScan(node.service.url(), false));
         }
 
-        LogEntry le = node.entry;
-        if (le != null) {
-            // This node is one request: the standard send-to tools flat, then the
-            // engagement tools in their own submenu, as the reference lays them out.
+        // Scan opens the scan window on this address; the two beneath it work on what is already in the map.
+        if (url != null && ctx.canScan()) {
+            addItem(menu, "Scan", () -> ctx.openScan(url));
+            JMenuItem passive = addItem(menu, single ? "Passively scan this item" : "Passively scan this " + word,
+                    () -> sendToScanner(requested, "passive"));
+            JMenuItem active = addItem(menu, single ? "Actively scan this item" : "Actively scan this " + word,
+                    () -> sendToScanner(requested, null));
+            passive.setEnabled(!requested.isEmpty());
+            active.setEnabled(!requested.isEmpty());
             menu.addSeparator();
+        }
+
+        if (single) {
+            // One request: the send-to tools, as the reference lists them for an item.
             for (String tool : ctx.sinkNames()) {
-                if (opensuite.ui.Engagement.isEngagement(tool)) continue;
+                if (opensuite.ui.Engagement.isEngagement(tool) || "scanner".equals(tool)) continue;
                 final String to = tool; final LogEntry e = le;
-                addItem(menu, "send to " + to, () -> ctx.sendTo(to, e.service(),
+                addItem(menu, "Send to " + Ui.sentence(to), () -> ctx.sendTo(to, e.service(),
                         e.request() == null ? null : e.request().copy(),
                         e.response() == null ? null : e.response().copy(), null));
             }
-            addEngagementSubmenu(menu, le, true);
-            menu.addSeparator();
             if (le.response() != null) {
-                addItem(menu, "open response in browser", () -> opensuite.ui.MessageActions.openResponseInBrowser(
+                addItem(menu, "Show response in browser", () -> opensuite.ui.MessageActions.openResponseInBrowser(
                         ctx.frame(), ctx, le.service(), le.request(), le.response()));
             }
-            addItem(menu, "copy URL", () -> opensuite.ui.MessageActions.clip(le.url()));
             if (le.request() != null) {
-                addItem(menu, "copy as curl command (bash)",
-                        () -> opensuite.ui.MessageActions.clip(opensuite.ui.MessageActions.curl(le.service(), le.request())));
-            }
-            if (le.response() != null) {
-                addItem(menu, "copy links in response",
-                        () -> opensuite.ui.MessageActions.clip(opensuite.ui.MessageActions.linksIn(le.response(), le.url())));
-            }
-            menu.addSeparator();
-            addItem(menu, "record an issue", () -> opensuite.ui.ManualIssue.record(ctx.frame(), ctx,
-                    le.service(), le.request(), le.response()));
-            if (le.request() != null) {
-                addItem(menu, "request in browser",
+                addItem(menu, "Request in browser",
                         () -> opensuite.ui.MessageActions.openRequestInBrowser(ctx.frame(), le.service(), le.request()));
             }
-            addItem(menu, "save item", () -> opensuite.report.Export.saveItemsDialog(ctx.frame(), java.util.List.of(le)));
-        } else {
-            // A host or folder is not one request, so it offers only the path-level
-            // engagement tools (content discovery, not a per-request CSRF PoC) and a
-            // way to copy the URLs and links it contains, mirroring the reference host menu.
-            java.util.List<LogEntry> ents = node.entries();
-            LogEntry rep = ents.isEmpty() ? null : ents.get(0);
-            if (rep != null) addEngagementSubmenu(menu, rep, false);
-            // Report and delete the findings for this host, as the reference offers.
-            if (node.service != null) {
-                final String host = node.service.host();
-                menu.addSeparator();
-                addItem(menu, "report issues", () -> {
-                    java.util.List<Issue> hostIssues = new java.util.ArrayList<>();
-                    for (Issue i : ctx.issues()) if (i.host().equalsIgnoreCase(host)) hostIssues.add(i);
-                    opensuite.report.Export.reportDialog(ctx.frame(), hostIssues, "opensuite-report-" + host);
-                });
-                addItem(menu, "delete issues", () -> ctx.removeIssuesWhere(i -> i.host().equalsIgnoreCase(host)));
-            }
-            menu.addSeparator();
-            addItem(menu, "expand branch", () -> expandBranch(node));
-            if (!ents.isEmpty()) {
-                addItem(menu, "copy URLs in this host", () -> {
-                    StringBuilder sb = new StringBuilder();
-                    for (LogEntry e : ents) sb.append(e.url()).append('\n');
-                    opensuite.ui.MessageActions.clip(sb.toString().trim());
-                });
-                addItem(menu, "copy links in this host", () -> {
-                    java.util.LinkedHashSet<String> links = new java.util.LinkedHashSet<>();
-                    for (LogEntry e : ents) if (e.response() != null) {
-                        String s = opensuite.ui.MessageActions.linksIn(e.response(), e.url());
-                        if (!s.isEmpty()) java.util.Collections.addAll(links, s.split("\n"));
-                    }
-                    opensuite.ui.MessageActions.clip(String.join("\n", links));
-                });
-            }
-            if (!ents.isEmpty()) {
-                menu.addSeparator();
-                addItem(menu, "save items", () -> opensuite.report.Export.saveItemsDialog(ctx.frame(), ents));
-            }
+            addItem(menu, "Record an issue", () -> opensuite.ui.ManualIssue.record(ctx.frame(), ctx,
+                    le.service(), le.request(), le.response()));
         }
+        LogEntry rep = le != null ? le : ents.isEmpty() ? null : ents.get(0);
+        addEngagementSubmenu(menu, rep, single);
+        menu.addSeparator();
+
+        addItem(menu, "Delete " + (single ? "item" : word), () -> deleteNode(node));
+        if (single) {
+            addItem(menu, "Copy URL", () -> opensuite.ui.MessageActions.clip(le.url()));
+            if (le.request() != null) {
+                addItem(menu, "Copy as curl command (bash)",
+                        () -> opensuite.ui.MessageActions.clip(opensuite.ui.MessageActions.curl(le.service(), le.request())));
+            }
+            JMenuItem links = addItem(menu, "Copy links",
+                    () -> opensuite.ui.MessageActions.clip(opensuite.ui.MessageActions.linksIn(le.response(), le.url())));
+            links.setEnabled(le.response() != null);
+            addItem(menu, "Save item", () -> opensuite.report.Export.saveItemsDialog(ctx.frame(), java.util.List.of(le)));
+        } else {
+            JMenuItem urls = addItem(menu, "Copy URLs in this " + word, () -> {
+                StringBuilder sb = new StringBuilder();
+                for (LogEntry e : ents) sb.append(e.url()).append('\n');
+                opensuite.ui.MessageActions.clip(sb.toString().trim());
+            });
+            JMenuItem links = addItem(menu, "Copy links in this " + word, () -> {
+                java.util.LinkedHashSet<String> found = new java.util.LinkedHashSet<>();
+                for (LogEntry e : ents) if (e.response() != null) {
+                    String t2 = opensuite.ui.MessageActions.linksIn(e.response(), e.url());
+                    if (!t2.isEmpty()) java.util.Collections.addAll(found, t2.split("\n"));
+                }
+                opensuite.ui.MessageActions.clip(String.join("\n", found));
+            });
+            JMenuItem save = addItem(menu, "Save items", () -> opensuite.report.Export.saveItemsDialog(ctx.frame(), requested));
+            urls.setEnabled(!ents.isEmpty());
+            links.setEnabled(!requested.isEmpty());
+            save.setEnabled(!requested.isEmpty());
+        }
+        menu.addSeparator();
+
+        addItem(menu, "Compare site maps", () -> CompareSiteMaps.open(ctx, siteMap));
+        menu.addSeparator();
+
+        // View: how the request and response below the table are laid out.
+        JMenu view = new JMenu("View");
+        view.setFont(Ui.PLAIN);
+        String[] modes = {"Left/right split", "Top/bottom split", "Tabs"};
+        for (int i = 0; i < modes.length; i++) {
+            final int mode = i;
+            JMenuItem mi = new JMenuItem(modes[i]);
+            mi.setFont(Ui.PLAIN);
+            mi.addActionListener(e -> { if (pair != null) pair.setMode(mode); });
+            view.add(mi);
+        }
+        menu.add(view);
+        addItem(menu, "Show new site map window", this::newWindow);
+        menu.addSeparator();
+        addItem(menu, "Site map documentation", () -> opensuite.ui.AboutDialog.open(opensuite.ui.Unbuilt.PROJECT_URL + "#readme"));
         return menu;
     }
+
+    /** Hand what was requested under a node to the scanner as one task: looked at only ({@code "passive"}) or audited. */
+    private void sendToScanner(java.util.List<LogEntry> requested, String how) {
+        for (LogEntry e : requested) ctx.sendTo("scanner", e.service(), e.request().copy(), null, how);
+    }
+
+    /** Take a host, branch or item out of the site map. The proxy history keeps its record. */
+    private void deleteNode(SiteMap.Node node) {
+        if (siteMap.remove(node)) rebuildTree();
+    }
+
+    /** Open the branch only as far as there is something that was requested. */
+    private void expandRequested(SiteMap.Node node) {
+        DefaultMutableTreeNode tn = treeNodes.get(node);
+        if (tn != null) expandRequested(new TreePath(tn.getPath()));
+    }
+
+    private boolean expandRequested(TreePath path) {
+        DefaultMutableTreeNode tn = (DefaultMutableTreeNode) path.getLastPathComponent();
+        SiteMap.Node n = (SiteMap.Node) tn.getUserObject();
+        boolean any = n.entry != null && !siteMap.isLinked(n.entry);
+        boolean under = false;
+        for (int i = 0; i < tn.getChildCount(); i++) under |= expandRequested(path.pathByAddingChild(tn.getChildAt(i)));
+        if (under) tree.expandPath(path);
+        return any || under;
+    }
+
+    /** A second site map in its own window, kept up to date like the first and filtered on its own. */
+    private void newWindow() {
+        TargetTool other = new TargetTool();
+        other.secondary = true;
+        other.init(ctx);
+        JFrame f = new JFrame("Site map");
+        f.setIconImages(opensuite.ui.AppIcon.images());
+        f.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
+        f.getContentPane().add(other.buildSiteMap());
+        other.reloadSiteMap(ctx.store().all());
+        f.setSize(1100, 700);
+        f.setLocationRelativeTo(ctx.frame());
+        f.setVisible(true);
+    }
+
+    /** True for a site map shown in its own window: it mirrors the first and reports nothing of its own. */
+    private boolean secondary;
 
     /** Expand the whole subtree under the node the context menu was raised on. */
     private void expandBranch(SiteMap.Node node) {
@@ -964,7 +1037,7 @@ public class TargetTool implements ToolModule {
             eng.add(tool);
         }
         if (eng.isEmpty()) return;
-        JMenu sub = new JMenu("engagement tools");
+        JMenu sub = new JMenu("Engagement tools");
         sub.setFont(Ui.PLAIN);
         for (String tool : eng) {
             final String to = tool; final LogEntry e = le;
@@ -978,11 +1051,12 @@ public class TargetTool implements ToolModule {
         menu.add(sub);
     }
 
-    private void addItem(JPopupMenu menu, String label, Runnable r) {
+    private JMenuItem addItem(JPopupMenu menu, String label, Runnable r) {
         JMenuItem mi = new JMenuItem(Ui.sentence(label));
         mi.setFont(Ui.PLAIN);
         mi.addActionListener(e -> r.run());
         menu.add(mi);
+        return mi;
     }
 
     private static class ItemsModel extends AbstractTableModel {

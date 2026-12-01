@@ -99,6 +99,7 @@ public final class RunTests {
         new opensuite.ui.FontSizingTest().run();
         new opensuite.ui.EditorSearchTest().run();
         new opensuite.target.IssueDefinitionsTest().run();
+        new opensuite.target.SiteMapDiffTest().run();
         new opensuite.intruder.AttackConfigTextTest().run();
         new opensuite.core.HttpClientOptionsTest().run();
         new opensuite.core.TrafficLogTest().run();

@@ -315,6 +315,32 @@ public final class StateIO {
     }
 
     /**
+     * Read the history out of a project file without opening it as the project:
+     * nothing in the running project changes. The store is handed to
+     * {@code keep} and must stay open for as long as the items are looked at,
+     * since their bodies are read from it when wanted.
+     */
+    public static List<LogEntry> readHistory(File file, java.util.function.Consumer<java.io.Closeable> keep) throws Exception {
+        if (!ProjectStore.looksLikeStore(file)) throw new IOException("Not an Open Suite project file.");
+        ProjectStore store = new ProjectStore(file.toPath(), 8L * 1024 * 1024);
+        keep.accept(store);
+        java.util.LinkedHashMap<Integer, LogEntry> byNumber = new java.util.LinkedHashMap<>();
+        store.scan((type, offset, data) -> {
+            try {
+                if (type == ProjectStore.ENTRY) {
+                    LogEntry le = LogEntry.fromIndex(data, store);
+                    byNumber.put(le.number(), le);
+                } else if (type == ProjectStore.TOMBSTONE) {
+                    byNumber.remove(((data[0] & 0xFF) << 24) | ((data[1] & 0xFF) << 16) | ((data[2] & 0xFF) << 8) | (data[3] & 0xFF));
+                }
+            } catch (Exception ex) {
+                Debug.error("skipping a project record at " + offset + " that could not be read", ex);
+            }
+        });
+        return new ArrayList<>(byNumber.values());
+    }
+
+    /**
      * Open a v7 single-file project: scan the record log to rebuild the history
      * index (reading only the small index records, seeking over the bodies) and
      * the latest session-state snapshot, then keep recording into the same file.

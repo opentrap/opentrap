@@ -112,6 +112,9 @@ public class NewScanWizard extends JDialog {
     }
 
     /** Every URL to scan: the list typed in, or the API's endpoints. */
+    /** Fill in the address the scan was asked for from elsewhere; the rest is still the user's to choose. */
+    public void startOn(String url) { urls.setText(url); }
+
     public java.util.List<String> targetUrls() {
         if (typeApiOnly.isSelected()) return apiDefinition.seedUrls();
         java.util.List<String> out = new java.util.ArrayList<>();

@@ -67,6 +67,37 @@ public class SiteMap {
 
     public Node root() { return root; }
 
+    /**
+     * Take a host, folder or item out of the map, with everything under it.
+     * The folders above it stay, without the items that went. Returns whether
+     * the node was in the map.
+     */
+    public synchronized boolean remove(Node target) {
+        List<Node> above = new ArrayList<>();
+        if (target == null || target == root || !path(root, target, above)) return false;
+        List<LogEntry> gone = target.entries();
+        if (target.entry != null) gone.add(target.entry);
+        above.get(above.size() - 1).children.values().remove(target);
+        for (Node a : above) {
+            for (LogEntry e : gone) {
+                a.entryMap.remove(key(e), e);
+                if (a.entry == e) a.entry = null;
+            }
+        }
+        for (LogEntry e : gone) linked.remove(e);
+        return true;
+    }
+
+    /** Fill {@code above} with the nodes from {@code from} down to the parent of {@code target}. */
+    private static boolean path(Node from, Node target, List<Node> above) {
+        above.add(from);
+        for (Node c : from.children.values()) {
+            if (c == target || path(c, target, above)) return true;
+        }
+        above.remove(above.size() - 1);
+        return false;
+    }
+
     public synchronized void add(LogEntry e) {
         if (e.service() == null || !e.hasRequest()) return;
         String hostKey = e.service().url();

@@ -254,6 +254,16 @@ public class SuiteContext {
         return true;
     }
 
+    private volatile java.util.function.Consumer<String> scanWindow;
+    /** The scan owner says how the new scan window is opened on an address. */
+    public void setScanWindow(java.util.function.Consumer<String> w) { this.scanWindow = w; }
+
+    /** Open the new scan window with {@code url} filled in; nothing starts until the user says so. */
+    public void openScan(String url) {
+        java.util.function.Consumer<String> w = scanWindow;
+        if (w != null) w.accept(url);
+    }
+
     /** True once a scan engine owner (the dashboard) has registered a launcher. */
     public boolean canScan() { return scanLauncher != null; }
 

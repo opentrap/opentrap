@@ -188,6 +188,7 @@ public class DashboardTool implements ToolModule {
         // Let a right-click in the site map or history start a scan through us.
         ctx.setScanLauncher((url, audit) ->
                 startSpiderFor(url, audit, opensuite.engine.ScanConfig.preset("Balanced"), 10));
+        ctx.setScanWindow(url -> SwingUtilities.invokeLater(() -> newScan(url)));
         // "Scan" on chosen requests: every item sent in one go becomes one audit task.
         ctx.registerSink("scanner", (svc, req, resp, cap) -> SwingUtilities.invokeLater(() -> {
             if (svc == null || req == null) return;
@@ -2870,9 +2871,12 @@ public class DashboardTool implements ToolModule {
 
     // ------------------------------------------------------------- actions
 
-    private void newScan() {
+    private void newScan() { newScan(null); }
+
+    private void newScan(String url) {
         // The scan wizard: scan type, URLs, configuration, login, resource pool.
         NewScanWizard w = new NewScanWizard(ctx, ctx == null ? null : ctx.frame());
+        if (url != null) w.startOn(url);
         w.setVisible(true);
         if (!w.started()) return;
         // A scope drawn up in the wizard is this scan's alone: the project's scope is the user's to set.
