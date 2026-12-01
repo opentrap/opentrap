@@ -2718,6 +2718,7 @@ public class DashboardTool implements ToolModule {
                             + t.requests() + (t.requests() == 1 ? " request" : " requests")
                     : one.host() + ": " + one.status().label() + ", " + one.locations() + (one.locations() == 1 ? " location" : " locations");
             crawlGraph.setActivity(stage, session, found, latest, t.sessionHeaders());
+            crawlGraph.setSites(siteTreeOf(t));
         } else {
             crawlGraph.clear();
         }
@@ -3016,7 +3017,9 @@ public class DashboardTool implements ToolModule {
         // The card reads like the reference: what the job is, of what, and the
         // configuration it runs with, e.g. "Crawl and audit of host" over
         // "Crawl and audit - Lightweight".
-        String first = seeds.get(0).service().host();
+        // The port is part of the name when it is not the usual one: two sites on one host are two things.
+        opensuite.core.HttpService firstSvc = seeds.get(0).service();
+        String first = firstSvc.host() + (firstSvc.defaultPort() ? "" : ":" + firstSvc.port());
         String what = kind != null ? kind : (thenAudit ? "Crawl and audit" : "Crawl");
         java.util.Set<String> distinct = new java.util.LinkedHashSet<>();
         for (opensuite.engine.ZapScanner.Seed sd : seeds) distinct.add(sd.service().url());
@@ -3089,6 +3092,31 @@ public class DashboardTool implements ToolModule {
     // --------------------------------------------------------- the sites of a scan
 
     /** Whether something at this service belongs to what the tabs show: every site, or the one chosen. */
+    static final int TREE_PATHS = 200, TREE_ROWS = 20000;
+
+    /** Each site of a scan, with how it stands, over the paths the crawl has found at it. */
+    private java.util.Map<String, List<String>> siteTreeOf(ScanTask t) {
+        java.util.Map<String, java.util.Set<String>> paths = new java.util.LinkedHashMap<>();
+        for (opensuite.core.SiteProgress.Site st : t.sites().all()) paths.put(st.site().toLowerCase(java.util.Locale.ROOT), new java.util.TreeSet<>());
+        int looked = 0;
+        for (int i = scanLogModel.getRowCount() - 1; i >= 0 && looked < TREE_ROWS; i--, looked++) {
+            LogEntry en = scanLogModel.at(i);
+            if (en == null || en.service() == null || !"crawl".equals(en.tool())
+                    || (en.time() != null && en.time().getTime() < t.startedAt())) continue;
+            java.util.Set<String> at = paths.get(en.service().url().toLowerCase(java.util.Locale.ROOT));
+            if (at == null || at.size() >= TREE_PATHS) continue;
+            String p = en.pathAndQuery();
+            int q = p == null ? -1 : p.indexOf('?');
+            if (p != null) at.add(q < 0 ? p : p.substring(0, q));
+        }
+        java.util.Map<String, List<String>> out = new java.util.LinkedHashMap<>();
+        for (opensuite.core.SiteProgress.Site st : t.sites().all()) {
+            java.util.Set<String> at = paths.get(st.site().toLowerCase(java.util.Locale.ROOT));
+            out.put(st.host() + "  (" + st.status().label() + ", " + at.size() + (at.size() == 1 ? " path)" : " paths)"), new ArrayList<>(at));
+        }
+        return out;
+    }
+
     private boolean atShownSite(HttpService svc) {
         return siteFilter == null || (svc != null && svc.url().equalsIgnoreCase(siteFilter));
     }

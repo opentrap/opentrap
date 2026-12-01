@@ -100,6 +100,7 @@ public class SiteMap {
 
     public synchronized void add(LogEntry e) {
         if (e.service() == null || !e.hasRequest()) return;
+        if (e.offSiteMap()) return;   // deleted by the user; the same address requested again is a new item and returns
         String hostKey = e.service().url();
         Node host = root.children.computeIfAbsent(hostKey, k -> {
             Node n = new Node(e.service().url(), true);

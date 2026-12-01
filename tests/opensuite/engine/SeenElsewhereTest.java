@@ -34,5 +34,16 @@ public final class SeenElsewhereTest {
             Expect.isTrue(ZapScanner.refusedByEngine(refused), "the engine answered in the site's place: listed as seen, not requested");
             Expect.isTrue(!ZapScanner.refusedByEngine(real), "a site's own 403 is a real answer");
         });
+
+        Harness.test("a page's own call is told from a link that was followed", () -> {
+            HttpMessage data = new HttpMessage(Bytes.bytes("GET /api/items HTTP/1.1\r\nHost: api.example\r\nAccept: */*\r\nOrigin: http://app.example\r\n\r\n"));
+            HttpMessage link = new HttpMessage(Bytes.bytes("GET /partner HTTP/1.1\r\nHost: other.example\r\nAccept: text/html,application/xhtml+xml\r\nUpgrade-Insecure-Requests: 1\r\n\r\n"));
+            HttpMessage marked = new HttpMessage(Bytes.bytes("GET /x HTTP/1.1\r\nHost: other.example\r\nAccept: */*\r\nSec-Fetch-Mode: navigate\r\n\r\n"));
+            HttpMessage write = new HttpMessage(Bytes.bytes("POST /api/items HTTP/1.1\r\nHost: api.example\r\nAccept: */*\r\nContent-Length: 0\r\n\r\n"));
+            Expect.isTrue(ZapScanner.isResourceCall(data), "data a page calls for is fetched once");
+            Expect.isTrue(!ZapScanner.isResourceCall(link), "a page the browser was sent to is not");
+            Expect.isTrue(!ZapScanner.isResourceCall(marked), "nor anything the browser marks as navigation");
+            Expect.isTrue(!ZapScanner.isResourceCall(write), "nor a call that changes something");
+        });
     }
 }

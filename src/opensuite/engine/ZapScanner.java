@@ -653,8 +653,9 @@ public final class ZapScanner {
                     if ("true".equals(ZapApi.str(s, "enabled"))) rules++;
                 task.setAuditItemsTotal(rules);
             } catch (Exception ignore) { /* leave at 0 if ZAP cannot report it */ }
-            // Apply the tier's audit settings once before starting.
-            try {
+            // Apply the tier's audit settings once before starting. One scan at a time: two scans
+            // writing the engine's rule settings at the same moment lose some of each other's writes.
+            try { synchronized (AUDIT_SETUP_LOCK) {
                 api.setAllAttackStrength(cfg.attackStrength());
                 api.setAllAlertThreshold(cfg.alertThreshold());
                 api.setInjectableParams(cfg.injectableMask());
@@ -664,7 +665,7 @@ public final class ZapScanner {
                 // The thread setting is the scan's: sites audited together share it.
                 if (several && crawlThreads > 0)
                     api.setActiveThreadPerHost(Math.max(2, crawlThreads / Math.min(total, AUDITS_AT_ONCE)));
-            } catch (Exception ignore) { /* use the engine defaults */ }
+            } } catch (Exception ignore) { /* use the engine defaults */ }
             task.log("Auditing with the ZAP active rules (" + cfg.name()
                     + ": strength " + cfg.attackStrength() + ", threshold " + cfg.alertThreshold() + ")...");
             ctx.taskChanged(task);
@@ -890,6 +891,22 @@ public final class ZapScanner {
             ctx.taskChanged(crawlTask);
             return;
         }
+        // The engine has one crawl browser: a second scan waits its turn rather than
+        // be refused, or have its crawl stopped when the first scan's ends.
+        boolean waited = false;
+        try {
+            while (!AJAX_TURN.tryLock(1, java.util.concurrent.TimeUnit.SECONDS)) {
+                if (crawlTask.cancelled()) return;
+                if (!waited) {
+                    waited = true;
+                    crawlTask.log("Waiting for another scan's browser crawl to finish");
+                    ctx.taskChanged(crawlTask);
+                }
+            }
+        } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
+            return;
+        }
         try {
             api.setAjaxBrowser("chrome-headless");
             api.setAjaxBrowsers(2);   // bound the headless-browser pool
@@ -965,6 +982,7 @@ public final class ZapScanner {
             // even if the crawl was interrupted or threw.
             try { api.ajaxSpiderStop(); } catch (Exception ignore) { }
             ScanGate.running(crawlTask.number, null);
+            AJAX_TURN.unlock();
         }
         ctx.taskChanged(crawlTask);
     }
@@ -1333,6 +1351,9 @@ public final class ZapScanner {
      * outside the scan. It is listed as seen, under its own host, and is never
      * tested: the audit is bound to the scan's scope.
      */
+    private static final Object AUDIT_SETUP_LOCK = new Object();
+    private static final java.util.concurrent.locks.ReentrantLock AJAX_TURN = new java.util.concurrent.locks.ReentrantLock(true);
+
     private void seenElsewhere(JsonValue m, HttpService s, HttpMessage req) {
         try {
             if (!"crawl".equals(toolFor(ZapApi.str(m, "type"), "crawl"))) return;
@@ -1347,7 +1368,16 @@ public final class ZapScanner {
             // The engine keeps the crawl's browser inside the scan: a call to another site is answered by
             // the engine itself with a refusal and never leaves this machine. That answer is not the
             // site's, so the call is listed as seen and not requested.
-            if (res == null || refusedByEngine(res)) { ctx.siteMapSeen(e); return; }
+            if (res == null || refusedByEngine(res)) {
+                ctx.siteMapSeen(e);
+                // What the page itself asked for (a script, a style, data from an API) is fetched once,
+                // as the page would have fetched it. A link the crawl followed out of the scan is not.
+                if (isResourceCall(req) && calledByScan(req.header("Referer"), req.header("Origin"), site -> {
+                        HttpService f = HttpService.parse(site);
+                        return f != null && scope.isInScope(f, "/");
+                    }, java.util.Set.of())) fetchOnce(s, req, e);   // asked for by a page of the scan itself, not by an outside page
+                return;
+            }
             if (res != null) {
                 String type = res.header("Content-Type");
                 if (type == null || !BULK.matcher(type.trim()).matches()) e.setResponse(res);
@@ -1357,6 +1387,50 @@ public final class ZapScanner {
         } catch (RuntimeException ignored) {
             // A record that will not parse is not worth losing the import for.
         }
+    }
+
+    /**
+     * True for a request a page makes on its own account: a script, a style,
+     * an image, or data it calls for. False for a navigation, which is the
+     * browser going to another page: the browser marks those, and asks for
+     * a document.
+     */
+    static boolean isResourceCall(HttpMessage req) {
+        if (req == null) return false;
+        String mode = req.header("Sec-Fetch-Mode"), dest = req.header("Sec-Fetch-Dest");
+        if (mode != null && mode.trim().equalsIgnoreCase("navigate")) return false;
+        if (dest != null && (dest.trim().equalsIgnoreCase("document") || dest.trim().toLowerCase(java.util.Locale.ROOT).contains("frame"))) return false;
+        if (req.header("Upgrade-Insecure-Requests") != null) return false;
+        String accept = req.header("Accept");
+        if (accept != null && accept.trim().toLowerCase(java.util.Locale.ROOT).startsWith("text/html")) return false;
+        String method = req.method();
+        // Only what reads: a page's call that changes something on another party's server is not repeated.
+        return "GET".equalsIgnoreCase(method) || "HEAD".equalsIgnoreCase(method) || "OPTIONS".equalsIgnoreCase(method);
+    }
+
+    private final java.util.Set<String> fetchedElsewhere = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static final int FETCH_ELSEWHERE_CAP = 300;
+
+    /** Fetch one outside resource a page asked for, once in this scan, and list it as requested. */
+    private void fetchOnce(HttpService s, HttpMessage req, LogEntry seen) {
+        if (fetchedElsewhere.size() >= FETCH_ELSEWHERE_CAP) return;
+        if (!fetchedElsewhere.add(req.method() + " " + s.url() + seen.pathAndQuery())) return;
+        Thread t = new Thread(() -> {
+            try {
+                opensuite.core.HttpClient.Options opt = new opensuite.core.HttpClient.Options();
+                opensuite.core.HttpClient.Result r = new opensuite.core.HttpClient().send(s, req.copy(), opt);
+                if (r == null || r.response == null) return;
+                LogEntry e = new LogEntry("crawl", s, req);
+                String type = r.response.header("Content-Type");
+                if (type == null || !BULK.matcher(type.trim()).matches()) e.setResponse(r.response);
+                ctx.store().add(e);
+                ctx.siteMapChanged(e);
+            } catch (RuntimeException ignored) {
+                // The other site did not answer: it stays listed as seen.
+            }
+        }, "opensuite-fetch-elsewhere");
+        t.setDaemon(true);
+        t.start();
     }
 
     /**

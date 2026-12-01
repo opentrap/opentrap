@@ -28,6 +28,10 @@ public final class CrawlGraph extends JPanel {
     private final JPanel faces = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
     private final JLabel stageValue = Ui.label(" "), sessionValue = Ui.label(" "), foundValue = Ui.label(" ");
     private final LatestModel latestModel = new LatestModel();
+    private final javax.swing.tree.DefaultMutableTreeNode siteRoot = new javax.swing.tree.DefaultMutableTreeNode("sites");
+    private final javax.swing.tree.DefaultTreeModel siteModel = new javax.swing.tree.DefaultTreeModel(siteRoot);
+    private final JTree siteTree = new JTree(siteModel);
+    private String sitesShown = "";
     private boolean hasActivity;     // the task on show is a scan with something to say
     private Boolean chosen;          // the face picked by hand: true the activity, false the browser; null, not picked
     private final PageView page = new PageView();
@@ -101,12 +105,28 @@ public final class CrawlGraph extends JPanel {
         JPanel activityTop = new JPanel(new BorderLayout(0, Ui.em(8)));
         activityTop.setOpaque(false);
         activityTop.add(facts, BorderLayout.NORTH);
-        activityTop.add(Ui.bold("Latest requests"), BorderLayout.SOUTH);
         JPanel activity = new JPanel(new BorderLayout(0, Ui.em(6)));
         activity.setOpaque(false);
         activity.setBorder(Ui.pad(12, PageView.PAD, 12, PageView.PAD));
         activity.add(activityTop, BorderLayout.NORTH);
-        activity.add(Ui.scroll(latest), BorderLayout.CENTER);
+        // On the left, each site of the scan with what the crawl has found at it so far.
+        siteTree.setRootVisible(false);
+        siteTree.setShowsRootHandles(true);
+        siteTree.setFont(Ui.PLAIN);
+        JPanel sitesSide = new JPanel(new BorderLayout(0, Ui.em(6)));
+        sitesSide.setOpaque(false);
+        sitesSide.add(Ui.bold("Sites"), BorderLayout.NORTH);
+        sitesSide.add(Ui.scroll(siteTree), BorderLayout.CENTER);
+        JPanel latestSide = new JPanel(new BorderLayout(0, Ui.em(6)));
+        latestSide.setOpaque(false);
+        latestSide.add(Ui.bold("Latest requests"), BorderLayout.NORTH);
+        latestSide.add(Ui.scroll(latest), BorderLayout.CENTER);
+        JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, sitesSide, latestSide);
+        split.setOpaque(false);
+        split.setBorder(null);
+        split.setResizeWeight(0.3);
+        split.setDividerLocation(Ui.em(300));
+        activity.add(split, BorderLayout.CENTER);
         body.add(activity, "activity");
 
         // The page view: two lines that never change height or place, then the picture.
@@ -418,6 +438,31 @@ public final class CrawlGraph extends JPanel {
         // The table is only told when its rows have changed, so it does not flicker.
         latestModel.set(latest, sessionHeaders);
         if (!hasActivity) { hasActivity = true; arrange(); }
+    }
+
+    /**
+     * The tree of sites: one line for each site of the scan, saying how it
+     * stands, with the paths found at it underneath. The map keeps the sites
+     * in the order they are scanned.
+     */
+    public void setSites(java.util.Map<String, List<String>> sites) {
+        String now = sites.toString();
+        if (now.equals(sitesShown)) return;      // nothing new: the tree is left alone and keeps its place
+        boolean first = sitesShown.isEmpty();
+        sitesShown = now;
+        java.util.Set<Integer> open = new java.util.HashSet<>();
+        for (int i = 0; i < siteRoot.getChildCount(); i++)
+            if (siteTree.isExpanded(new javax.swing.tree.TreePath(new Object[]{siteRoot, siteRoot.getChildAt(i)}))) open.add(i);
+        siteRoot.removeAllChildren();
+        for (java.util.Map.Entry<String, List<String>> e : sites.entrySet()) {
+            javax.swing.tree.DefaultMutableTreeNode site = new javax.swing.tree.DefaultMutableTreeNode(e.getKey());
+            for (String path : e.getValue()) site.add(new javax.swing.tree.DefaultMutableTreeNode(path));
+            siteRoot.add(site);
+        }
+        siteModel.reload();
+        for (int i = 0; i < siteRoot.getChildCount(); i++)
+            if (open.contains(i) || (first && sites.size() == 1))
+                siteTree.expandPath(new javax.swing.tree.TreePath(new Object[]{siteRoot, siteRoot.getChildAt(i)}));
     }
 
     /** The task on show is not a scan: there is nothing to say and no browser to show. */

@@ -690,6 +690,12 @@ public final class ZapApi {
             if (id != null) try { setActiveStrength(id, strength); }
             catch (Exception e) { Debug.log("strength for active rule " + id + ": " + e); }
         }
+        // Read back: a rule the engine left at another level is set once more.
+        for (JsonValue s : activeScanners()) {
+            String id = str(s, "id"), now = str(s, "attackStrength");
+            if (id != null && now != null && !now.equalsIgnoreCase(strength) && !"DEFAULT".equalsIgnoreCase(now))
+                try { setActiveStrength(id, strength); } catch (Exception e) { Debug.log("strength for active rule " + id + ": " + e); }
+        }
     }
 
     /** Set the alert threshold (OFF, LOW, MEDIUM, HIGH) on every active rule. */

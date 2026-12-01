@@ -242,6 +242,7 @@ public final class Issue implements java.io.Serializable {
      * actionable than a High/Tentative one.
      */
     public int rank() {
+        if (falsePositive) return 13;   // looked at and dismissed: after everything that is real
         return switch (severity) {
             case HIGH -> switch (confidence) {
                 case CERTAIN   -> 1;

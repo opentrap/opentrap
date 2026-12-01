@@ -54,6 +54,12 @@ public final class SiteMapDiffTest {
             Expect.equal(host.entries().size(), 2, "the two under the folder are gone");
             Expect.isTrue(!host.children.containsKey("a") && host.children.containsKey("b"), "its neighbour stays");
             Expect.isTrue(m.remove(host) && m.root().children.isEmpty(), "a host goes whole");
+            LogEntry old = item("GET", "/gone", 200, "g");
+            old.setOffSiteMap(true);
+            m.add(old);
+            Expect.isTrue(m.root().children.isEmpty(), "an item the user deleted stays out when the project is read again");
+            m.add(item("GET", "/gone", 200, "g"));
+            Expect.equal(m.root().children.size(), 1, "the same address requested afresh is a new item and returns");
         });
     }
 }

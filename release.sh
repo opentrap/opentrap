@@ -66,6 +66,8 @@ fi
 
 printf 'Main-Class: opensuite.ui.Main\nImplementation-Version: %s\n' "$TS" > /tmp/opensuite-manifest.txt
 OUT="dist/opensuite_${TS}.jar"
+# Each dated jar is about 150 MB: keep the three newest and drop the rest.
+ls -t dist/opensuite_*.jar 2>/dev/null | tail -n +3 | while read -r old; do rm -f "$old"; done
 jar cfm "$OUT" /tmp/opensuite-manifest.txt -C build .
 
 echo

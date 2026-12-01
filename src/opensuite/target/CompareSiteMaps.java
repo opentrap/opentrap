@@ -36,15 +36,46 @@ final class CompareSiteMaps {
         return out;
     }
 
+    static final int AGAIN_CAP = 1000;
+
+    /** A request as it would be sent by someone who is not signed in: its cookies and credentials taken off. */
+    static opensuite.core.HttpMessage withoutSession(opensuite.core.HttpMessage req) {
+        opensuite.core.HttpMessage m = req.copy();
+        m.removeHeader("Cookie");
+        m.removeHeader("Authorization");
+        return m;
+    }
+
+    /** Send each request of a map again without its session; the answers make the second map. */
+    static List<LogEntry> requestAgain(List<LogEntry> items) {
+        List<LogEntry> out = new ArrayList<>();
+        opensuite.core.HttpClient client = new opensuite.core.HttpClient();
+        int n = 0;
+        for (LogEntry e : items) {
+            if (e.request() == null || e.service() == null || n++ >= AGAIN_CAP) continue;
+            opensuite.core.HttpMessage req = withoutSession(e.request());
+            LogEntry made = new LogEntry("compare", e.service(), req);
+            try {
+                opensuite.core.HttpClient.Result r = client.send(e.service(), req, new opensuite.core.HttpClient.Options());
+                if (r != null && r.response != null) made.setResponse(r.response);
+            } catch (RuntimeException ignored) { /* no answer: the item shows without a response */ }
+            out.add(made);
+        }
+        return out;
+    }
+
     /** One page's choice of map: the one on screen, or the one in a project file. */
     private static final class Source {
         final JRadioButton current = Ui.radio("Use current site map", true);
         final JRadioButton fromFile = Ui.radio("Load from an Open Suite project file", false);
+        /** Only offered for the second map: the first map's requests sent again without the session they were made in. */
+        final JRadioButton again = Ui.radio("Request map 1 again without its session (no cookies, no Authorization header)", false);
+        boolean second;
         final JTextField file = Ui.field("");
         final JCheckBox inScope = Ui.check("Include in-scope items only", false);
 
         JComponent panel(Component parent) {
-            ButtonGroup g = new ButtonGroup(); g.add(current); g.add(fromFile);
+            ButtonGroup g = new ButtonGroup(); g.add(current); g.add(fromFile); g.add(again);
             JButton choose = Ui.button("Choose file...");
             choose.addActionListener(e -> {
                 JFileChooser fc = new JFileChooser();
@@ -58,6 +89,7 @@ final class CompareSiteMaps {
             row.setBorder(Ui.pad(0, 24, 0, 0));
             row.add(file, BorderLayout.CENTER);
             row.add(choose, BorderLayout.EAST);
+            if (second) return stack(current, fromFile, row, again, Box.createVerticalStrut(10), inScope);
             return stack(current, fromFile, row, Box.createVerticalStrut(10), inScope);
         }
 
@@ -115,6 +147,7 @@ final class CompareSiteMaps {
             super(ctx.frame(), "Compare site maps", true);
             setDefaultCloseOperation(DISPOSE_ON_CLOSE);
             Source one = new Source(), two = new Source();
+            two.second = true;
             JCheckBox method = Ui.check("HTTP method", true), query = Ui.check("Query string", true), host = Ui.check("Host", true);
             JCheckBox status = Ui.check("Status code", true), headers = Ui.check("Response headers", false),
                     body = Ui.check("Response body", true), space = Ui.check("Ignore differences in white space", true);
@@ -140,7 +173,27 @@ final class CompareSiteMaps {
                 o.compareBody = body.isSelected(); o.ignoreWhitespace = space.isSelected();
                 List<Closeable> keep = new ArrayList<>();
                 try {
-                    List<LogEntry> a = one.load(ctx, map, keep), b = two.load(ctx, map, keep);
+                    List<LogEntry> a = one.load(ctx, map, keep);
+                    if (two.again.isSelected()) {
+                        // Sent in the background: the result opens when the last answer is in.
+                        next.setEnabled(false); back.setEnabled(false);
+                        next.setText("Requesting...");
+                        new SwingWorker<List<LogEntry>, Void>() {
+                            @Override protected List<LogEntry> doInBackground() { return requestAgain(a); }
+                            @Override protected void done() {
+                                try {
+                                    List<LogEntry> b = get();
+                                    dispose();
+                                    new Result(ctx, SiteMapDiff.compare(a, b, o), keep).setVisible(true);
+                                } catch (Exception ex) {
+                                    for (Closeable c : keep) try { c.close(); } catch (Exception ignore) { }
+                                    dispose();
+                                }
+                            }
+                        }.execute();
+                        return;
+                    }
+                    List<LogEntry> b = two.load(ctx, map, keep);
                     dispose();
                     new Result(ctx, SiteMapDiff.compare(a, b, o), keep).setVisible(true);
                 } catch (Exception ex) {

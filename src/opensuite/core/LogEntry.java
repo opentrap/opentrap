@@ -34,6 +34,7 @@ public class LogEntry implements Serializable {
     private String remoteIp = "";
     private boolean edited;
     private String notes = "";
+    private boolean offSiteMap;   // deleted from the site map by the user; saved with the entry
     private String highlight = "";
     private long durationMillis = -1;
     private int listenerPort;
@@ -264,6 +265,9 @@ public class LogEntry implements Serializable {
     public void setRemoteIp(String s)      { this.remoteIp = s == null ? "" : s; }
     public void setEdited(boolean b)       { this.edited = b; }
     public void setNotes(String s)         { this.notes = s == null ? "" : s; }
+    /** Whether the user deleted this item from the site map. It stays in the history. */
+    public boolean offSiteMap()            { return offSiteMap; }
+    public void setOffSiteMap(boolean off) { this.offSiteMap = off; }
     public void setHighlight(String s)     { this.highlight = s == null ? "" : s; }
     public void setDurationMillis(long v)  { this.durationMillis = v; }
     /** The local port of the proxy listener the request arrived on; 0 when it did not come through one. */

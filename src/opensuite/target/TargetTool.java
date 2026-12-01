@@ -471,7 +471,7 @@ public class TargetTool implements ToolModule {
                 if (value instanceof DefaultMutableTreeNode n) {
                     Object o = n.getUserObject();
                     if (o instanceof IssueType it) sev = it.severity();
-                    else if (o instanceof Issue i) { sev = i.severity(); conf = i.confidence(); }
+                    else if (o instanceof Issue i) { sev = i.falsePositive() ? Issue.Severity.INFORMATION : i.severity(); conf = i.confidence(); }
                 }
                 setIcon(sev == null ? null : Ui.issueBadge(sev, conf));
                 return this;
@@ -568,7 +568,7 @@ public class TargetTool implements ToolModule {
             java.util.Collection<Issue> locs = typeEntry.getValue().values();
             // The group's colour is its most severe location; because the list is
             // rank-sorted the first location is the most severe.
-            Issue.Severity sev = locs.isEmpty()
+            Issue.Severity sev = locs.isEmpty() || locs.iterator().next().falsePositive()
                     ? Issue.Severity.INFORMATION : locs.iterator().next().severity();
             DefaultMutableTreeNode typeNode = new DefaultMutableTreeNode(
                     new IssueType(typeEntry.getKey(), locs.size(), sev));
@@ -912,7 +912,11 @@ public class TargetTool implements ToolModule {
         }
         addItem(menu, "Delete selected items", () -> {
             boolean any = false;
-            for (SiteMap.Node n : nodes) any |= siteMap.remove(n);
+            for (SiteMap.Node n : nodes) {
+                java.util.List<LogEntry> gone = n.entries();
+                if (n.entry != null) gone.add(n.entry);
+                if (siteMap.remove(n)) { any = true; forget(gone); }
+            }
             if (any) rebuildTree();
         });
         addItem(menu, "Copy URLs in selected items", () -> {
@@ -1078,7 +1082,20 @@ public class TargetTool implements ToolModule {
 
     /** Take a host, branch or item out of the site map. The proxy history keeps its record. */
     private void deleteNode(SiteMap.Node node) {
-        if (siteMap.remove(node)) rebuildTree();
+        java.util.List<LogEntry> gone = node.entries();
+        if (node.entry != null) gone.add(node.entry);
+        if (!siteMap.remove(node)) return;
+        forget(gone);
+        rebuildTree();
+    }
+
+    /** Mark deleted items so they stay out of the map when the project is opened again. */
+    private void forget(java.util.List<LogEntry> gone) {
+        for (LogEntry e : gone) {
+            if (e.offSiteMap()) continue;
+            e.setOffSiteMap(true);
+            if (!"link".equals(e.tool())) ctx.store().updated(e);
+        }
     }
 
     /** Open the branch only as far as there is something that was requested. */
@@ -1157,8 +1174,25 @@ public class TargetTool implements ToolModule {
         menu.add(sub);
     }
 
+    /** Our own small drawing for the menu items that have one in the reference; the rest carry none. */
+    private static Icon menuIcon(String label) {
+        final int z = 14;
+        final Color c = Theme.MUTED;
+        String l = label.toLowerCase(java.util.Locale.ROOT);
+        if (l.startsWith("add to scope")) return opensuite.ui.Glyphs.plus(z, c);
+        if (l.startsWith("remove from scope")) return opensuite.ui.Glyphs.cross(z, c);
+        if (l.equals("scan") || l.startsWith("actively scan")) return opensuite.ui.Glyphs.play(z, c);
+        if (l.startsWith("passively scan")) return opensuite.ui.Glyphs.search(z, c);
+        if (l.startsWith("delete")) return opensuite.ui.Glyphs.trash(z, c);
+        if (l.startsWith("copy")) return opensuite.ui.Glyphs.copy(z, c);
+        if (l.startsWith("save")) return opensuite.ui.Glyphs.export(z, c);
+        if (l.startsWith("report issues")) return opensuite.ui.Glyphs.section(z, c);
+        if (l.endsWith("documentation")) return opensuite.ui.Glyphs.book(z, c);
+        return null;
+    }
+
     private JMenuItem addItem(JPopupMenu menu, String label, Runnable r) {
-        JMenuItem mi = new JMenuItem(Ui.sentence(label));
+        JMenuItem mi = new JMenuItem(Ui.sentence(label), menuIcon(label));
         mi.setFont(Ui.PLAIN);
         mi.addActionListener(e -> r.run());
         menu.add(mi);
