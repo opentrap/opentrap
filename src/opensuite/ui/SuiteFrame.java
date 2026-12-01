@@ -778,12 +778,25 @@ public class SuiteFrame extends JFrame {
         repaint();
     }
 
+    /**
+     * Close the application: at once when nothing would be lost, and after a
+     * question when a scan is running or the project is in no file. The
+     * question is drawn inside this window ({@link ExitPrompt}), never as a
+     * window of its own, which a desktop may keep hidden underneath.
+     */
     private void confirmExit() {
-        int r = ctx.settings().getBool("suite.noConfirmClose", false) ? JOptionPane.YES_OPTION
-                : JOptionPane.showConfirmDialog(this,
-                "This will close all Open Suite windows. Are you sure you want to exit?",
-                "confirm", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE, null);
-        if (r == JOptionPane.YES_OPTION) {
+        boolean scanning = false;
+        for (opensuite.core.ScanTask t : ctx.tasks())
+            // A scan has sites of its own; the two live tasks, which never finish, have none.
+            if (t.sites().size() > 0 && t.state() != opensuite.core.ScanTask.State.FINISHED) scanning = true;
+        boolean unsaved = ctx.projectFile() == null && (!ctx.store().all().isEmpty() || !ctx.issues().isEmpty());
+        String risk = ExitPrompt.risk(scanning, unsaved);
+        if (risk.isEmpty() || ctx.settings().getBool("suite.noConfirmClose", false)) { exitNow(); return; }
+        ExitPrompt.ask(this, risk, this::exitNow);
+    }
+
+    private void exitNow() {
+        {
             // A session bound to a project file is written to it on the way out,
             // so nothing done since the last autosave is lost.
             java.io.File project = ctx.projectFile();
