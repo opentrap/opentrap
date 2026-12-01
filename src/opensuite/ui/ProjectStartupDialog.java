@@ -79,7 +79,6 @@ public final class ProjectStartupDialog extends JDialog {
         int y = 0;
 
         addSpan(body, header(), y++);
-        addSeparator(body, y++);
         addRow(body, temporary, null, y++);
         addSeparator(body, y++);
         addRow(body, newOnDisk, newFields(), y++);
@@ -92,7 +91,7 @@ public final class ProjectStartupDialog extends JDialog {
         // Open at the form's natural size so the whole thing is visible at once,
         // with no scroll bar. The dialog stays resizable if the user wants room.
         pack();
-        setSize(Math.max(780, getWidth()), getHeight());
+        setSize(Math.max(900, getWidth()), getHeight());
         setLocationRelativeTo(null);
 
         // pack() runs before the window manager adds its title bar, so on many
@@ -112,7 +111,7 @@ public final class ProjectStartupDialog extends JDialog {
                     Dimension pref = getContentPane().getPreferredSize();
                     Insets in = getInsets();
                     int top = in.top > 0 ? in.top : 34;
-                    int wantW = Math.max(780, pref.width + in.left + in.right);
+                    int wantW = Math.max(900, pref.width + in.left + in.right);
                     int wantH = pref.height + top + in.bottom + 6;
                     if (getWidth() < wantW || getHeight() < wantH) {
                         setSize(Math.max(getWidth(), wantW), Math.max(getHeight(), wantH));
@@ -141,14 +140,14 @@ public final class ProjectStartupDialog extends JDialog {
     private void addSpan(JPanel grid, JComponent comp, int y) {
         GridBagConstraints c = new GridBagConstraints();
         c.gridx = 0; c.gridy = y; c.gridwidth = 2; c.weightx = 1;
-        c.fill = GridBagConstraints.HORIZONTAL; c.insets = new Insets(0, 0, 4, 0);
+        c.fill = GridBagConstraints.HORIZONTAL; c.insets = new Insets(0, 0, 14, 0);
         grid.add(comp, c);
     }
 
     private void addSeparator(JPanel grid, int y) {
         GridBagConstraints c = new GridBagConstraints();
         c.gridx = 0; c.gridy = y; c.gridwidth = 2; c.weightx = 1;
-        c.fill = GridBagConstraints.HORIZONTAL; c.insets = new Insets(2, 0, 2, 0);
+        c.fill = GridBagConstraints.HORIZONTAL; c.insets = new Insets(8, 0, 8, 0);
         JSeparator s = new JSeparator();
         s.setForeground(Ui.GRID);
         grid.add(s, c);
@@ -180,24 +179,29 @@ public final class ProjectStartupDialog extends JDialog {
         welcome.setFont(Ui.PLAIN);
         leftSide.add(welcome);
         p.add(leftSide, BorderLayout.WEST);
-        JLabel logo = new JLabel("Open Suite", AppIcon.icon(32), SwingConstants.RIGHT);
-        logo.setFont(Ui.HEADING.deriveFont(18f));
-        logo.setForeground(Theme.ACCENT);
-        logo.setIconTextGap(8);
+        // The name set large at the right, as a wordmark: the mark, then the name in two tones.
+        JLabel logo = new JLabel("<html><span style='color:" + hex(Theme.TEXT) + "'>Open</span> <span style='color:"
+                + hex(Theme.ACCENT) + "'>Suite</span></html>", AppIcon.icon(52), SwingConstants.RIGHT);
+        logo.setFont(Ui.HEADING.deriveFont(Font.BOLD, 34f));
+        logo.setIconTextGap(10);
+        logo.setBorder(Ui.pad(4, 0, 10, 0));
+        JPanel top = new JPanel(new BorderLayout());
+        top.setOpaque(false);
+        top.add(leftSide, BorderLayout.NORTH);
+        p.remove(leftSide);
+        p.add(top, BorderLayout.WEST);
         p.add(logo, BorderLayout.EAST);
         return p;
     }
+
+    private static String hex(Color c) { return String.format("#%02x%02x%02x", c.getRed(), c.getGreen(), c.getBlue()); }
 
     private JComponent newFields() {
         JPanel p = new JPanel();
         p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
         p.setOpaque(false);
-        // The name is as wide as the file boxes below it: the space a button takes there is left empty here.
-        JPanel nameRow = new JPanel(new BorderLayout(8, 0));
-        nameRow.setOpaque(false);
-        nameRow.add(newName, BorderLayout.CENTER);
-        nameRow.add(Box.createRigidArea(chooseSize()), BorderLayout.EAST);
-        p.add(formRow("Name:", nameRow));
+        // The name runs the full width; the file box below it stops short for its button.
+        p.add(formRow("Name:", newName));
         p.add(Box.createVerticalStrut(6));
         p.add(formRow("File:", fileRow(newFile)));
         return p;
@@ -208,45 +212,64 @@ public final class ProjectStartupDialog extends JDialog {
         p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
         p.setOpaque(false);
 
-        // Recent-projects table: Name, File, Last Accessed. Clicking a row fills
-        // the File field and selects this option. Shown only when there are
-        // recents, so first launch stays compact.
-        if (!recents.isEmpty()) {
-            String[] cols = {"Name", "File", "Last Accessed"};
-            DefaultTableModel model = new DefaultTableModel(cols, 0) {
-                @Override public boolean isCellEditable(int r, int c) { return false; }
-            };
-            SimpleDateFormat fmt = new SimpleDateFormat("MMM d, yyyy");
-            for (RecentProjects.Entry e : recents) {
-                model.addRow(new Object[]{e.name(), e.file().getAbsolutePath(), fmt.format(e.lastAccessed())});
-            }
-            recentsTable.setModel(model);
-            recentsTable.setFont(Ui.PLAIN);
-            recentsTable.getTableHeader().setReorderingAllowed(false);
-            recentsTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-            recentsTable.getColumnModel().getColumn(0).setPreferredWidth(140);
-            recentsTable.getColumnModel().getColumn(1).setPreferredWidth(360);
-            recentsTable.getColumnModel().getColumn(2).setPreferredWidth(120);
-            recentsTable.getSelectionModel().addListSelectionListener(ev -> {
-                if (ev.getValueIsAdjusting()) return;
-                int row = recentsTable.getSelectedRow();
-                if (row >= 0) {
-                    openFile.setText((String) model.getValueAt(row, 1));
-                    openExisting.setSelected(true);
-                }
-            });
-            JScrollPane sp = new JScrollPane(recentsTable);
-            sp.setPreferredSize(new Dimension(620, 150));
-            sp.setMaximumSize(new Dimension(Integer.MAX_VALUE, 150));
-            sp.setAlignmentX(Component.LEFT_ALIGNMENT);
-            p.add(sp);
-            p.add(Box.createVerticalStrut(8));
+        // Recent-projects table: Name, File, Last Accessed, newest first. Clicking a
+        // row fills the File field and selects this option. Always shown, empty on a
+        // first launch.
+        String[] cols = {"Name", "File", "Last Accessed"};
+        DefaultTableModel model = new DefaultTableModel(cols, 0) {
+            @Override public boolean isCellEditable(int r, int c) { return false; }
+            @Override public Class<?> getColumnClass(int c) { return c == 2 ? java.util.Date.class : String.class; }
+        };
+        for (RecentProjects.Entry e : recents) {
+            model.addRow(new Object[]{e.name(), e.file().getAbsolutePath(), new java.util.Date(e.lastAccessed())});
         }
+        recentsTable.setModel(model);
+        Ui.styleTable(recentsTable);
+        Ui.leftAlign(recentsTable);
+        recentsTable.setFont(Ui.PLAIN);
+        recentsTable.setShowGrid(false);
+        recentsTable.setAutoResizeMode(JTable.AUTO_RESIZE_SUBSEQUENT_COLUMNS);   // the columns fill the table: nothing to scroll sideways
+        recentsTable.setFillsViewportHeight(true);
+        recentsTable.getTableHeader().setReorderingAllowed(false);
+        recentsTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        recentsTable.getColumnModel().getColumn(0).setPreferredWidth(130);
+        recentsTable.getColumnModel().getColumn(1).setPreferredWidth(330);
+        recentsTable.getColumnModel().getColumn(2).setPreferredWidth(130);
+        // The day alone, in the short form of the machine's own language: 2/12/2026.
+        final SimpleDateFormat fmt = shortDate();
+        recentsTable.getColumnModel().getColumn(2).setCellRenderer(new javax.swing.table.DefaultTableCellRenderer() {
+            @Override protected void setValue(Object v) { setText(v instanceof java.util.Date d ? fmt.format(d) : ""); }
+        });
+        recentsTable.setAutoCreateRowSorter(true);
+        recentsTable.getRowSorter().setSortKeys(List.of(new RowSorter.SortKey(2, SortOrder.DESCENDING)));
+        recentsTable.getSelectionModel().addListSelectionListener(ev -> {
+            if (ev.getValueIsAdjusting()) return;
+            int row = recentsTable.getSelectedRow();
+            if (row >= 0) {
+                openFile.setText((String) model.getValueAt(recentsTable.convertRowIndexToModel(row), 1));
+                openExisting.setSelected(true);
+            }
+        });
+        JScrollPane sp = new JScrollPane(recentsTable);
+        sp.setPreferredSize(new Dimension(590, 210));
+        sp.setMaximumSize(new Dimension(Integer.MAX_VALUE, 210));
+        // The table starts where the boxes start: the labels hang to its left.
+        JPanel tableRow = new JPanel(new BorderLayout());
+        tableRow.setOpaque(false);
+        tableRow.setBorder(Ui.pad(0, LABEL_W + 8, 0, 0));
+        tableRow.add(sp, BorderLayout.CENTER);
+        tableRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        tableRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 210));
+        p.add(tableRow);
+        p.add(Box.createVerticalStrut(8));
         p.add(formRow("File:", fileRow(openFile)));
 
         // Checkboxes, indented so they line up under the field, not the label.
-        trust.setFont(Ui.PLAIN); trust.setOpaque(false); trust.setEnabled(false);
+        trust.setFont(Ui.PLAIN); trust.setOpaque(false);
         pause.setFont(Ui.PLAIN); pause.setOpaque(false);
+        // Both belong to opening a file: greyed until that option is the one chosen.
+        openExisting.addItemListener(e -> enableChecks());
+        enableChecks();
         trust.setAlignmentX(Component.LEFT_ALIGNMENT);
         pause.setAlignmentX(Component.LEFT_ALIGNMENT);
         JPanel checks = new JPanel();
@@ -260,31 +283,43 @@ public final class ProjectStartupDialog extends JDialog {
         return p;
     }
 
-    /** One size for both Choose buttons, so the boxes beside them are one width too. */
-    private static Dimension chooseSize() {
-        Dimension a = Ui.button("Choose folder...").getPreferredSize(), b = Ui.button("Choose file...").getPreferredSize();
-        return new Dimension(Math.max(a.width, b.width), Math.max(a.height, b.height));
+    private boolean trustEditable;
+
+    private void enableChecks() {
+        pause.setEnabled(openExisting.isSelected());
+        trust.setEnabled(openExisting.isSelected() && trustEditable);
+    }
+
+    /** The short date of the machine's language with the year in full. */
+    static SimpleDateFormat shortDate() {
+        java.text.DateFormat d = java.text.DateFormat.getDateInstance(java.text.DateFormat.SHORT);
+        if (d instanceof SimpleDateFormat f) {
+            String pat = f.toPattern();
+            if (!pat.contains("yyyy")) pat = pat.replaceAll("y+", "yyyy");
+            return new SimpleDateFormat(pat);
+        }
+        return new SimpleDateFormat("d/M/yyyy");
     }
 
     private JComponent fileRow(JTextField field) {
         boolean isNew = field == newFile;
-        JButton choose = Ui.button(isNew ? "Choose folder..." : "Choose file...");
-        choose.setPreferredSize(chooseSize());
+        JButton choose = Ui.button("Choose file...");
         choose.addActionListener(e -> {
             JFileChooser fc = new JFileChooser();
             if (isNew) {
-                // Pick a folder; the file name comes from the project Name, so the
-                // user never has to type a filename and the name is always kept.
-                fc.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
-                fc.setDialogTitle("Choose a folder for the new project");
-                // Start in the current project directory, or the home directory.
+                // Pick where the project file goes and what it is called; the Name follows it.
+                fc.setDialogTitle("Choose a file for the new project");
                 String cur = newFile.getText().trim();
-                File start = cur.isEmpty() ? new File(System.getProperty("user.home"))
-                                           : new File(cur).getParentFile();
-                if (start != null && start.isDirectory()) fc.setCurrentDirectory(start);
-                if (fc.showDialog(this, "Select folder") == JFileChooser.APPROVE_OPTION) {
-                    newOnDisk.setSelected(true);   // fills a default name if none yet
-                    newFile.setText(new File(fc.getSelectedFile(), projectFileName()).getAbsolutePath());
+                File start = cur.isEmpty() ? new File(System.getProperty("user.home"), defaultProjectName()) : new File(cur);
+                if (start.getParentFile() != null && start.getParentFile().isDirectory()) {
+                    fc.setCurrentDirectory(start.getParentFile());
+                    fc.setSelectedFile(start);
+                }
+                if (fc.showSaveDialog(this) == JFileChooser.APPROVE_OPTION) {
+                    File f = fc.getSelectedFile();
+                    if (!f.getName().contains(".")) f = new File(f.getParentFile(), f.getName() + ".osuite");
+                    newOnDisk.setSelected(true);
+                    newFile.setText(f.getAbsolutePath());
                 }
             } else {
                 if (fc.showDialog(this, "Select") == JFileChooser.APPROVE_OPTION) {
@@ -375,7 +410,8 @@ public final class ProjectStartupDialog extends JDialog {
         Ui.sameSize(cancel, next);
         JPanel bar = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 8));
         // The buttons end where the boxes above them end.
-        bar.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, Ui.GRID), Ui.pad(0, 0, 0, 14)));
+        bar.setBackground(Theme.BG);
+        bar.setBorder(Ui.pad(0, 0, 4, 14));
         bar.add(cancel); bar.add(next);
         return bar;
     }
@@ -431,7 +467,8 @@ public final class ProjectStartupDialog extends JDialog {
      */
     public void applyDefaults(boolean pauseByDefault, boolean alwaysTrust) {
         pause.setSelected(pauseByDefault);
-        trust.setEnabled(!alwaysTrust);
+        trustEditable = !alwaysTrust;
         trust.setSelected(alwaysTrust);
+        enableChecks();
     }
 }
