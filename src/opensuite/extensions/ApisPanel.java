@@ -298,7 +298,7 @@ public final class ApisPanel extends JPanel {
                 /** Force an inner tab bar even with a single tab. */
                 default boolean alwaysTabbed() { return false; }
 
-                /** Where "send to" messages for this tool go, or null for none. Registered under name(). */
+                /** Where "send to" messages for this tool go, or null for none. Read when an extension is loaded from a jar; a tool built into the suite calls ctx.registerSink in init. */
                 default SuiteContext.MessageSink sink() { return null; }
 
                 /** Called once after every tool is registered and the context is live. */

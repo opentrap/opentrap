@@ -162,6 +162,23 @@ the application's process, the engine's process tree, every other descendant pro
 held in memory (`tmpfs`). It reads proportional set size from `/proc`, so it is whole
 on Linux only; elsewhere it falls back to the heap and the tooltip says so.
 
+**An extension loaded at run time runs on a thread of its own.** A jar added under
+Extensions > Installed is read, without being loaded, to find the one class that
+implements `opensuite.core.ToolModule`. `extensions/ExtensionLoader` then gives it a
+class loader of its own, which tries its own jar and the library folder before the
+suite and takes `java.*` and `opensuite.*` from the suite, and a single thread,
+`opensuite-ext-<name>`, and calls every method of it there. The shell and the context
+never hold the extension's object, only `GuardedModule`. A listener an extension
+registers is kept as a stand-in that offers each event to that thread from a queue of
+256, so an extension cannot hold a suite thread; a listener that runs for five seconds
+has the extension marked unresponsive, with new events paused until it is removed or
+resumed. An extension's saved state is checked against the project file's list of
+allowed classes when it is saved, since one class off that list keeps a project from
+opening. The list of extensions is `~/.opensuite/extensions.tsv`. Remove unregisters
+what the extension registered, interrupts its thread, waits five seconds and closes
+its loader; a thread that will not stop is left running, with its loader kept, until
+the suite restarts.
+
 **Buttons in a row are one size.** `Ui.sameSize` sizes a row of buttons alike, and
 `Theme` sets every `JOptionPane` window to the same padding, with its buttons one
 size at the right and the confirming answer last. Use these and do not size buttons

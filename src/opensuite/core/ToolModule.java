@@ -40,11 +40,12 @@ public interface ToolModule {
 
     /**
      * Where messages sent to this tool from a "send to" menu go, or null for
-     * none. The shell registers it under {@link #name()} when the tool is
-     * loaded and takes it down when the tool leaves. A tool may instead call
-     * {@code ctx.registerSink} in {@link #init} for a destination under
-     * another name; what it registers that way is its own to remove in
-     * {@link #shutdown()}.
+     * none. It is read when the tool is loaded at run time, from a jar, and
+     * the loader registers it under {@link #name()} and takes it down when
+     * the tool leaves. A tool built into the suite is not asked: it calls
+     * {@code ctx.registerSink} in {@link #init} instead, as a tool may for a
+     * destination under another name; what it registers that way is its own
+     * to remove in {@link #shutdown()}.
      */
     default SuiteContext.MessageSink sink() { return null; }
 

@@ -51,7 +51,7 @@ naming, comment density and idioms. Do not reformat unrelated code.
 Tests live under `tests/` rather than `src/`, so they are never packed into the
 shipped jar. Any change with logic to it should come with test cases.
 
-Requirements: Java 17 or newer (built and tested on Java 25). BouncyCastle and a
+Requirements: Java 25, the version `tools/versions` pins and CI tests. BouncyCastle and a
 Brotli decoder are vendored under `lib/`; the ZAP scan engine and the Chromium
 browser are fetched on demand by `./fetch-zap.sh` and `./fetch-browser.sh`. See
 `DEPENDENCIES.md` for how
@@ -86,7 +86,8 @@ Open Suite is a shell that hosts independent tools around one shared context.
   list, scan tasks, and the collaborator. Tools talk through it, not to each other.
 - **Each tool is a `ToolModule` that contributes a tab.** The shell calls
   `init(ctx)` once, then `tabs()` to build its UI; tools are listed in
-  `Bootstrap.registerTools` in tab order.
+  `Bootstrap.registerTools` in tab order. An extension loaded from a jar
+  contributes its tab the same way after the window is built, through `ToolHost`.
 - **Traffic flows one way.** The proxy captures an exchange into `ctx.store()`;
   the store notifies listeners; the site map, logger and dashboard update from it.
 - **Scanning is delegated to the engine** (`opensuite.engine`), which crawls and
@@ -127,10 +128,49 @@ Register it in `src/opensuite/ui/Bootstrap.java`:
 frame.register(new opensuite.hello.HelloTool());
 ```
 
-Then `./build.sh && ./run.sh`, and a "hello" tab appears. That is the whole
-extension model. To receive requests from other tools' "send to" menus, call
-`ctx.registerSink("hello", ...)` in `init`; everything else shared (traffic,
-scope, issues) is on `SuiteContext`.
+Then `./build.sh && ./run.sh`, and a "hello" tab appears. To receive requests
+from other tools' "send to" menus, call `ctx.registerSink("hello", ...)` in
+`init`; everything else shared (traffic, scope, issues) is on `SuiteContext`.
+
+## Load an extension from a jar
+
+An extension is the same contract in a jar of its own, in a package outside
+`opensuite`. Put the class in a jar and add the jar under
+Extensions > Installed (Add). Its entry point is the one class that implements
+`opensuite.core.ToolModule` and has a public constructor with no arguments; if
+a jar has several, name the one to run in
+`META-INF/services/opensuite.core.ToolModule`. Its tab joins the strip, its
+menus join the menu bar, and a `sink()` it declares appears in the "send to"
+menus. The same class as above, with `public class HelloExtension` in a
+package of its own, is a complete extension.
+
+An extension runs differently from a built-in tool in one way: none of its
+methods is called on the event thread. It gets a thread of its own,
+`opensuite-ext-<name>`, and every call into it, and every event the suite
+raises for it, is made there, one at a time. So `tabs()` and `menus()` build
+their components before anything is on screen, and anything that has to
+happen on the event thread is the extension's to post there with
+`SwingUtilities.invokeLater`. A listener it registers with the suite is never
+called on the thread that raised the event: events wait in a queue of 256, and
+a listener that runs for more than five seconds has the extension marked
+unresponsive, with new events paused until it is removed or resumed.
+
+Three more rules for an extension:
+
+- A saved state (`saveState()`) may hold only the JDK's value and collection
+  types and the suite's own classes. One that holds a class of the
+  extension's own is left out when the project is saved, and the extension's
+  Errors say so.
+- Register what you need in `init`, and remove it in `shutdown()`: every
+  `add...Listener` has a `remove...Listener`, and `registerSink` has
+  `unregisterSink`.
+- The list of extensions is kept in `~/.opensuite/extensions.tsv`, and they
+  load again at startup when "Automatically reload extensions on startup" and
+  the row's Auto-reload box are both ticked.
+
+A library an extension needs can go in its jar, or in the folder under
+Settings > Extensions > Java environment, which is on every extension's class
+path. An extension's own copy of a library is used before the suite's.
 
 ## Good first areas
 
