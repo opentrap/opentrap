@@ -115,6 +115,7 @@ public final class ExtensionLoaderTest {
         Harness.test("a listener an extension registers is never kept raw, wherever it registers from", () -> caseNeverRaw());
         Harness.test("Remove shuts the extension down, takes it off the suite and closes its loader", () -> caseRemove());
         Harness.test("unloaded and loaded again, the extension gets a new loader and a new thread", () -> caseReload());
+        Harness.test("a file that is not a complete jar is said so, by name and size, each time it is tried", () -> caseNotAJar());
         Harness.test("a jar with no entry point is listed and nothing is installed", () -> caseNoEntryPoint());
         Harness.test("a name already taken is refused", () -> caseNameTaken());
         Harness.test("a listener that sleeps does not delay the suite's thread", () -> caseSleepingListener());
@@ -229,6 +230,30 @@ public final class ExtensionLoaderTest {
             Expect.isTrue(x.thread != firstThread, "a new thread");
             Expect.isFalse(firstThread.isAlive(), "the old thread ended");
             Expect.equal(rig.host.added.size(), 2, "the shell was asked for it twice");
+        } finally { rig.close(); }
+    }
+
+    private void caseNotAJar() {
+        Rig rig = new Rig(SHORT);
+        try {
+            File empty = Files.createTempFile("opensuite-ext-empty", ".jar").toFile();
+            rig.files.add(empty.toPath().toAbsolutePath().toFile());
+            rig.files.add(empty);
+            Files.write(empty.toPath(), new byte[0]);
+            LoadedExtension x = rig.add(empty);
+            Expect.equal(x.status, "Failed: not a complete jar", "status for an empty file");
+            Expect.isTrue(x.errors.toString().contains(empty.getName() + " is 0 bytes"), "its Errors name the file and its size: " + x.errors);
+            Expect.isNull(x.loader, "no class loader was made");
+            // Trying again, as ticking Loaded does: a cut-short file this time, and one more line in Errors.
+            byte[] cut = new byte[6];
+            System.arraycopy("PK\003\004\000\000".getBytes(StandardCharsets.ISO_8859_1), 0, cut, 0, 6);
+            Files.write(empty.toPath(), cut);
+            rig.loader.setLoaded(x, true);
+            await("the second attempt", () -> x.errors.toString().contains(" is 6 bytes"));
+            Expect.equal(x.status, "Failed: not a complete jar", "status for a cut-short file");
+            Expect.isTrue(x.errors.toString().split("\n").length == 2, "each attempt leaves one line: " + x.errors);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
         } finally { rig.close(); }
     }
 

@@ -245,7 +245,15 @@ public final class ExtensionLoader {
         }
         Entry entry;
         try (JarFile jar = new JarFile(x.file)) { entry = findEntryPoint(jar); }
-        catch (IOException e) { fail(x, "Failed: " + e, "The jar could not be read: " + e); return; }
+        catch (java.util.zip.ZipException e) {
+            // No end to the zip: empty, cut short in copying, or turned into text on the way here.
+            fail(x, "Failed: not a complete jar", x.file.getName() + " is " + x.file.length() + " bytes and is not a complete jar ("
+                    + e.getMessage() + "). It may be empty, cut short in copying, or not a jar at all.");
+            return;
+        } catch (IOException e) {
+            fail(x, "Failed: " + e, x.file.getName() + " could not be read: " + e);
+            return;
+        }
         if (entry.name() == null) { fail(x, "No entry point", entry.problem()); return; }
 
         ExtensionClassLoader loader = new ExtensionClassLoader(classPath(x));
