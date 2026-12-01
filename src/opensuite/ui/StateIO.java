@@ -176,8 +176,15 @@ public final class StateIO {
             if (live != null && sameFile(live.path().toFile(), file)) {
                 // Bound v7 project: the entries are already appended as they were
                 // recorded; a save is just the small mutable session state plus fsync.
-                live.append(ProjectStore.SNAPSHOT, sessionStateBytes(ctx, o));
+                live.appendSnapshot(sessionStateBytes(ctx, o));
                 live.sync();
+                // Every changed snapshot leaves the one before it as dead space. Once that is a good part of
+                // the file, write the file out afresh, as is done when a bloated project is opened.
+                long dead = live.deadSnapshotBytes();
+                if (dead > 8L * 1024 * 1024 && dead > live.size() / 4) {
+                    try { bindNew(ctx, file, o); }
+                    catch (IOException e) { Debug.error("could not compact the project file", e); }
+                }
                 return;
             }
             File tmp = new File(file.getParentFile(), file.getName() + ".saving");

@@ -216,7 +216,7 @@ public final class ZapEngine {
         int port = freePort();
         imported.set(0);   // a fresh engine process starts with an empty history
         apiKey = Long.toHexString(new java.security.SecureRandom().nextLong());
-        Path home = this.home = Files.createTempDirectory("opensuite-zap-");
+        Path home = this.home = workFolder();
 
         List<String> cmd = new ArrayList<>(List.of(
                 javaBin(), "-jar", jar, "-daemon",
@@ -427,6 +427,26 @@ public final class ZapEngine {
     }
 
     /** Best-effort recursive delete, for the engine's temp home. */
+    /**
+     * The engine's working folder for this run. It goes beside the engine
+     * under the user's own folder, not in the system temporary folder, which
+     * on many machines is kept in memory: a long scan's session database would
+     * otherwise eat RAM. A temporary files location chosen in Settings is
+     * honoured, and it is the fallback if the user's folder cannot be written.
+     */
+    static Path workFolder() throws IOException {
+        if (!"custom".equals(System.getProperty("opensuite.tempMode", ""))) {
+            try {
+                Path base = Path.of(System.getProperty("user.home"), ".opensuite", "engine", "work");
+                Files.createDirectories(base);
+                return Files.createTempDirectory(base, "run-");
+            } catch (IOException | RuntimeException e) {
+                Debug.log("engine working folder: cannot use the user's folder, using the temporary folder: " + e);
+            }
+        }
+        return Files.createTempDirectory("opensuite-zap-");
+    }
+
     private static void deleteTree(Path root) {
         try (java.util.stream.Stream<Path> walk = Files.walk(root)) {
             walk.sorted(java.util.Comparator.reverseOrder()).forEach(p -> {

@@ -21,6 +21,7 @@ public final class RunTests {
         new opensuite.core.ScopeUrlRegexTest().run();
         new opensuite.core.MessageStoreCapTest().run();
         new opensuite.core.ProjectStoreTest().run();
+        new opensuite.core.ProjectStoreCompressionTest().run();
         new opensuite.core.ProjectObjectFilterTest().run();
         new opensuite.core.MessageStoreDiskTest().run();
         new opensuite.core.WebSocketStoreTest().run();
@@ -112,6 +113,7 @@ public final class RunTests {
         new opensuite.core.ClassificationsTest().run();
         new opensuite.ui.RowSelectionTest().run();
         new opensuite.ui.ExitPromptTest().run();
+        new opensuite.ui.EvidenceMarkTest().run();
 
         System.exit(Harness.report());
     }

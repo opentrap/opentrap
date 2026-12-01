@@ -941,14 +941,9 @@ public class MessageEditor extends JPanel {
         searchField.setText("");
         highlightMatches(0);
         JTextComponent a = activeText();
-        String text = a.getText();
-        int first = -1;
-        for (String t : marks) {
-            int at = text.indexOf(t);
-            if (at >= 0 && (first < 0 || at < first)) first = at;
-        }
-        if (first >= 0) {
-            final int pos = first;
+        List<int[]> found = markSpans(a);
+        if (!found.isEmpty()) {
+            final int pos = found.get(0)[0];
             SwingUtilities.invokeLater(() -> {
                 try {
                     java.awt.geom.Rectangle2D r = a.modelToView2D(pos);
@@ -963,20 +958,47 @@ public class MessageEditor extends JPanel {
         }
     }
 
-    private void paintMarks(JTextComponent a, Highlighter h) {
-        if (marks.isEmpty()) return;
+    /**
+     * A pattern that finds a piece of text as it stands and also as the Pretty
+     * view lays it out: white space may differ, and may appear between tags.
+     */
+    static java.util.regex.Pattern loose(String mark) {
+        StringBuilder p = new StringBuilder();
+        boolean gap = false;
+        for (int i = 0; i < mark.length(); i++) {
+            char c = mark.charAt(i);
+            if (Character.isWhitespace(c)) { if (!gap) { p.append("\\s*"); gap = true; } continue; }
+            if (c == '<' && !gap && i > 0) p.append("\\s*");
+            p.append(java.util.regex.Pattern.quote(String.valueOf(c)));
+            gap = false;
+            if (c == '>' && i < mark.length() - 1) { p.append("\\s*"); gap = true; }
+        }
+        return java.util.regex.Pattern.compile(p.toString());
+    }
+
+    /** Where the marks fall in a view's text, in order. */
+    private List<int[]> markSpans(JTextComponent a) {
+        List<int[]> out = new ArrayList<>();
+        if (marks.isEmpty()) return out;
         String text;
         try { text = a.getDocument().getText(0, a.getDocument().getLength()); }
-        catch (BadLocationException e) { return; }
+        catch (BadLocationException e) { return out; }
         for (String t : marks) {
-            int from = 0, n = 0;
-            while (n++ < 200) {
-                int at = text.indexOf(t, from);
-                if (at < 0) break;
-                try { h.addHighlight(at, at + t.length(), new DefaultHighlighter.DefaultHighlightPainter(MARK)); }
-                catch (BadLocationException ignored) { }
-                from = at + t.length();
-            }
+            if (t.length() > 4000) continue;
+            try {
+                java.util.regex.Matcher m = loose(t).matcher(text);
+                int n = 0;
+                while (m.find() && n++ < 200) if (m.end() > m.start()) out.add(new int[]{m.start(), m.end()});
+            } catch (RuntimeException | StackOverflowError ignored) { }
+        }
+        out.sort(java.util.Comparator.comparingInt(x -> x[0]));
+        return out;
+    }
+
+    private void paintMarks(JTextComponent a, Highlighter h) {
+        for (int[] span : markSpans(a)) {
+            try { h.addHighlight(span[0], span[1], new DefaultHighlighter.DefaultHighlightPainter(MARK)); }
+            catch (BadLocationException ignored) { }
         }
     }
 
@@ -1226,6 +1248,7 @@ public class MessageEditor extends JPanel {
         if (a == prettyPane) applySyntax();
         updating = false;
         refreshViews();
+        if (!marks.isEmpty()) highlightMatches(0);   // the marks follow the message into whichever view is shown
     }
 
     private void refreshViews() {

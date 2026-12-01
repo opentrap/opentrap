@@ -51,6 +51,66 @@ public final class ProjectStore implements Closeable {
     public static final byte SNAPSHOT = 3;
     public static final byte TOMBSTONE = 4;
     public static final byte WS = 5;
+    /** A body or a snapshot stored deflated. Written when that is smaller; read back as the plain kind. */
+    static final byte BODY_Z = 6;
+    static final byte SNAPSHOT_Z = 7;
+
+    // How much of the file is snapshots, and how much of that is the latest one: the rest is dead space.
+    private long snapshotBytes, lastSnapshotBytes;
+    private byte[] lastSnapshotHash;
+
+    /** Bytes taken by snapshots that a later one has replaced. */
+    public long deadSnapshotBytes() { synchronized (lock) { return snapshotBytes - lastSnapshotBytes; } }
+    /** The size of the file as written so far. */
+    public long size() { synchronized (lock) { return end; } }
+
+    static byte[] deflate(byte[] data) {
+        java.util.zip.Deflater d = new java.util.zip.Deflater(java.util.zip.Deflater.BEST_SPEED);
+        try {
+            d.setInput(data);
+            d.finish();
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream(Math.max(64, data.length / 3));
+            byte[] buf = new byte[8192];
+            while (!d.finished()) out.write(buf, 0, d.deflate(buf));
+            return out.toByteArray();
+        } finally { d.end(); }
+    }
+
+    static byte[] inflate(byte[] data) throws IOException {
+        java.util.zip.Inflater in = new java.util.zip.Inflater();
+        try {
+            in.setInput(data);
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream(data.length * 3);
+            byte[] buf = new byte[8192];
+            while (!in.finished()) {
+                int n = in.inflate(buf);
+                if (n == 0 && (in.needsInput() || in.needsDictionary())) throw new IOException("corrupt compressed record");
+                out.write(buf, 0, n);
+            }
+            return out.toByteArray();
+        } catch (java.util.zip.DataFormatException e) {
+            throw new IOException("corrupt compressed record", e);
+        } finally { in.end(); }
+    }
+
+    private static byte[] hash(byte[] data) {
+        try { return java.security.MessageDigest.getInstance("SHA-256").digest(data); }
+        catch (java.security.NoSuchAlgorithmException e) { return null; }
+    }
+
+    /**
+     * Append a snapshot unless it is the same as the last one written, which
+     * most are while nothing but traffic is changing. Returns whether it was written.
+     */
+    public boolean appendSnapshot(byte[] data) throws IOException {
+        byte[] h = hash(data);
+        synchronized (lock) {
+            if (h != null && lastSnapshotHash != null && java.util.Arrays.equals(h, lastSnapshotHash)) return false;
+        }
+        append(SNAPSHOT, data);
+        synchronized (lock) { lastSnapshotHash = h; }
+        return true;
+    }
 
     private static final int MAGIC = 0x4F545231;   // "OTR1"
     private static final int VERSION = 1;
@@ -109,6 +169,12 @@ public final class ProjectStore implements Closeable {
     /** Append a record of {@code type} carrying {@code data}; return its offset. */
     public long append(byte type, byte[] data) throws IOException {
         if (data == null) data = new byte[0];
+        final byte[] plain = data;
+        // Bodies and snapshots are text for the most part: stored deflated when that is smaller.
+        if ((type == BODY || type == SNAPSHOT) && data.length >= 256) {
+            byte[] z = deflate(data);
+            if (z.length < data.length * 9 / 10) { data = z; type = type == BODY ? BODY_Z : SNAPSHOT_Z; }
+        }
         int plen = 1 + data.length;
         long off;
         synchronized (lock) {
@@ -124,7 +190,8 @@ public final class ProjectStore implements Closeable {
         rec.position(0);
         writeFully(rec, off);
         dirty = true;
-        if (type == BODY) synchronized (lock) { cachePut(off, data); }
+        if (type == BODY || type == BODY_Z) synchronized (lock) { cachePut(off, plain); }
+        if (type == SNAPSHOT || type == SNAPSHOT_Z) synchronized (lock) { snapshotBytes += FRAME + plen; lastSnapshotBytes = FRAME + plen; }
         return off;
     }
 
@@ -154,12 +221,14 @@ public final class ProjectStore implements Closeable {
         CRC32 c = new CRC32();
         c.update(payload, 0, plen);
         if ((int) c.getValue() != crc) throw new IOException("corrupt record (bad checksum) at " + off);
-        if (expectType != 0 && payload[0] != expectType) {
+        boolean packed = payload[0] == BODY_Z || payload[0] == SNAPSHOT_Z;
+        byte kind = payload[0] == BODY_Z ? BODY : payload[0] == SNAPSHOT_Z ? SNAPSHOT : payload[0];
+        if (expectType != 0 && kind != expectType) {
             throw new IOException("record at " + off + " is type " + payload[0] + ", expected " + expectType);
         }
         byte[] data = new byte[plen - 1];
         System.arraycopy(payload, 1, data, 0, plen - 1);
-        return data;
+        return packed ? inflate(data) : data;
     }
 
     /**
@@ -182,7 +251,7 @@ public final class ProjectStore implements Closeable {
             ByteBuffer tb = ByteBuffer.allocate(1);
             readFully(tb, pos + FRAME);
             byte type = tb.get(0);
-            if (type == BODY) {
+            if (type == BODY || type == BODY_Z) {
                 if (v != null) v.record(BODY, pos, null);   // skip the payload, just note it
             } else {
                 ByteBuffer p = ByteBuffer.allocate(plen);
@@ -191,9 +260,13 @@ public final class ProjectStore implements Closeable {
                 CRC32 c = new CRC32();
                 c.update(payload, 0, plen);
                 if ((int) c.getValue() != crc) break;       // corrupt tail
+                if (type == SNAPSHOT || type == SNAPSHOT_Z) synchronized (lock) { snapshotBytes += FRAME + plen; lastSnapshotBytes = FRAME + plen; }
                 if (v != null) {
                     byte[] data = new byte[plen - 1];
                     System.arraycopy(payload, 1, data, 0, plen - 1);
+                    if (type == SNAPSHOT_Z) {
+                        try { data = inflate(data); type = SNAPSHOT; } catch (IOException bad) { break; }
+                    }
                     v.record(type, pos, data);
                 }
             }

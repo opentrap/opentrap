@@ -36,7 +36,10 @@ public final class Launch {
                 Path p = Path.of(dir);
                 try {
                     Files.createDirectories(p);
-                    if (Files.isDirectory(p) && Files.isWritable(p)) System.setProperty("java.io.tmpdir", p.toAbsolutePath().toString());
+                    if (Files.isDirectory(p) && Files.isWritable(p)) {
+                        System.setProperty("java.io.tmpdir", p.toAbsolutePath().toString());
+                        System.setProperty("opensuite.tempMode", "custom");   // the engine then works there too
+                    }
                     else Debug.log("temporary files location is not a writable folder, using the default: " + dir);
                 } catch (IOException | RuntimeException e) {
                     Debug.log("temporary files location cannot be used, using the default: " + dir + " (" + e.getMessage() + ")");
