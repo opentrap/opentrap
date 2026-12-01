@@ -254,7 +254,7 @@ public class SuiteContext {
     private final List<java.util.function.Consumer<String>> sendListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
     /** Be told the tool name whenever something is sent to a tool, so the shell can badge its tab. */
     public void addSendListener(java.util.function.Consumer<String> l) {
-        sendListeners.add(ExtensionCaller.admit(sendListeners, (Class<java.util.function.Consumer<String>>) (Class<?>) java.util.function.Consumer.class, l));
+        sendListeners.add(ExtensionCaller.admit(sendListeners, java.util.function.Consumer.class, l));
     }
     /** Stop being told what is sent; a tool that leaves takes its listener with it. */
     public void removeSendListener(java.util.function.Consumer<String> l) { ExtensionCaller.withdraw(sendListeners, l); }

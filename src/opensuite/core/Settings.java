@@ -79,8 +79,7 @@ public class Settings implements Serializable {
     }
 
     /** Be told the key whenever a value is set, on the thread that set it. A listener registered by an extension is not kept raw: a stand-in is kept that offers each key to the extension's own thread. */
-    @SuppressWarnings("unchecked")
-    public void addListener(Consumer<String> l) { listeners().add(ExtensionCaller.admit(listeners(), (Class<Consumer<String>>) (Class<?>) Consumer.class, l)); }
+    public void addListener(Consumer<String> l) { listeners().add(ExtensionCaller.admit(listeners(), Consumer.class, l)); }
 
     /** Stop being told. A listener registered by a short-lived component must
      *  be removed when that component goes, or Settings retains it forever. */
