@@ -190,7 +190,9 @@ public final class ReportWizard extends JDialog {
         o.html = asHtml.isSelected();
         o.base64 = base64.isSelected();
         o.background = background.isSelected();
-        o.remediation = remediation.isSelected() || remediationDetail.isSelected();
+        // "Remediation detail" is advice written for one finding. No check here produces any, so
+        // the box adds nothing on its own: it does not stand in for the general remediation text.
+        o.remediation = remediation.isSelected();
         o.references = references.isSelected();
         o.detail = detail.isSelected();
         o.classifications = classifications.isSelected();

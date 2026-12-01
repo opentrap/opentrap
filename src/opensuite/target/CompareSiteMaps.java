@@ -52,7 +52,8 @@ final class CompareSiteMaps {
         opensuite.core.HttpClient client = new opensuite.core.HttpClient();
         int n = 0;
         for (LogEntry e : items) {
-            if (e.request() == null || e.service() == null || n++ >= AGAIN_CAP) continue;
+            // Only what was really requested before: an item that was only seen is not contacted now.
+            if (e.request() == null || e.service() == null || e.response() == null || n++ >= AGAIN_CAP) continue;
             opensuite.core.HttpMessage req = withoutSession(e.request());
             LogEntry made = new LogEntry("compare", e.service(), req);
             try {

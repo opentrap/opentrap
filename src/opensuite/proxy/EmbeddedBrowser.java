@@ -307,7 +307,9 @@ public final class EmbeddedBrowser {
             final java.io.File said = java.io.File.createTempFile("opensuite-browser", ".log");
             said.deleteOnExit();
             final long began = System.currentTimeMillis();
-            final Process started = new ProcessBuilder(cmd)
+            // With its private channel where that can be set up, so new tabs show the start page too.
+            Process viaChannel = NewTabPage.start(cmd, said, "http://opensuite/");
+            final Process started = viaChannel != null ? viaChannel : new ProcessBuilder(cmd)
                     .redirectOutput(ProcessBuilder.Redirect.DISCARD)
                     .redirectError(said)
                     .start();

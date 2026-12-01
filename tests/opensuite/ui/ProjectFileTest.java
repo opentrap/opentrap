@@ -164,6 +164,36 @@ public final class ProjectFileTest {
             } catch (Exception e) { throw new RuntimeException(e); }
         });
 
+        Harness.test("another project's history is read for a comparison, and a site map deletion is kept", () -> {
+            try {
+                SuiteContext ctx = new SuiteContext();
+                File f = tmp();
+                StateIO.bindNew(ctx, f, StateIO.SaveOptions.fromSettings(ctx));
+                LogEntry a = entry("/same", 300), b = entry("/changed", 300), c = entry("/gone", 300);
+                ctx.store().add(a); ctx.store().add(b); ctx.store().add(c);
+                c.setOffSiteMap(true);
+                ctx.store().updated(c);
+                StateIO.save(ctx, f);
+                ctx.store().closeStore();
+
+                List<java.io.Closeable> keep = new ArrayList<>();
+                List<LogEntry> other = StateIO.readHistory(f, keep::add);
+                Expect.equal(other.size(), 3, "the other project's items are read");
+                Expect.isTrue(other.get(0).response().raw().length > 300, "with their bodies, from the file");
+                LogEntry gone = null;
+                for (LogEntry e : other) if (e.pathAndQuery().equals("/gone")) gone = e;
+                Expect.isTrue(gone != null && gone.offSiteMap(), "an item deleted from the site map is still marked so");
+
+                // Measured against a current map where one answer differs and one item is missing.
+                LogEntry same = entry("/same", 300), changed = entry("/changed", 900);
+                opensuite.target.SiteMapDiff.Options o = new opensuite.target.SiteMapDiff.Options();
+                int[] n = opensuite.target.SiteMapDiff.counts(opensuite.target.SiteMapDiff.compare(List.of(same, changed), other, o));
+                Expect.isTrue(n[opensuite.target.SiteMapDiff.State.MODIFIED.ordinal()] == 1, "one item differs");
+                Expect.isTrue(n[opensuite.target.SiteMapDiff.State.ADDED.ordinal()] == 1, "one item is only in the file");
+                for (java.io.Closeable k : keep) k.close();
+            } catch (Exception e) { throw new RuntimeException(e); }
+        });
+
         Harness.test("an update and a remove survive a reopen", () -> {
             try {
                 SuiteContext ctx = new SuiteContext();
