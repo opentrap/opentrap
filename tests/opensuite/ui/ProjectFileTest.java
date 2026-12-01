@@ -55,6 +55,7 @@ public final class ProjectFileTest {
     private static File tmp() throws Exception {
         File f = Files.createTempFile("opensuite-projfile", ".osuite").toFile();
         f.delete();   // bindNew/open create it fresh
+        f.deleteOnExit();   // and the test run leaves nothing behind
         return f;
     }
 

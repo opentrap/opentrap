@@ -66,6 +66,9 @@ public final class TlsPassThroughTest {
 
     private static void relay() throws Exception {
         Path caDir = Files.createTempDirectory("opensuite-pt-ca");
+        // Removed when the test run ends: the folder last, after the file it will hold.
+        caDir.toFile().deleteOnExit();
+        caDir.resolve("ca.p12").toFile().deleteOnExit();
         // Stands in for a TLS server: it echoes whatever bytes arrive, so the
         // client only gets its own bytes back if nothing terminated the tunnel.
         try (ServerSocket echo = new ServerSocket(0, 5, InetAddress.getLoopbackAddress())) {
