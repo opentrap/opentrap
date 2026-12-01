@@ -273,8 +273,8 @@ public final class ExtensionLoader {
         x.impact = measureImpact(x.file);
         x.say("Loaded " + x.entryClass + " as " + x.name + " (" + thread.threadName() + ").");
         onEventThread(x, "put on screen", () -> {
+            // The shell enters the module in the context, as it does for a built-in tool.
             host.toolAdded(module);
-            ctx.registerTool(module);
             x.status = LOADED;
             x.note = "";
             x.loaded = true;
@@ -314,8 +314,8 @@ public final class ExtensionLoader {
     private void detach(LoadedExtension x) {
         GuardedModule module = x.module;
         if (module != null) {
+            // The shell takes the module out of the context as it takes it off screen.
             onEventThread(x, "taken off screen", () -> host.toolRemoved(module));
-            ctx.unregisterTool(module);
             x.module = null;
         }
         if (x.sinkUnder != null) { ctx.unregisterSink(x.sinkUnder); x.sinkUnder = null; }

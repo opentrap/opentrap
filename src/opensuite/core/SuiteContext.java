@@ -182,10 +182,15 @@ public class SuiteContext {
     public String browserBinary()     { return browserBinary; }
     public void setBrowserBinary(String b) { this.browserBinary = b == null ? "" : b; }
 
-    public void registerTool(ToolModule t) { tools.add(t); }
+    /** Enter a tool in the suite. A tool entered twice is entered once. */
+    public void registerTool(ToolModule t) {
+        if (!tools.contains(t)) tools.add(t);
+    }
 
     /** Take a tool away: one loaded at run time, when it is removed. It gets no more saved-state questions and no restore. */
-    public void unregisterTool(ToolModule t) { tools.remove(t); }
+    public void unregisterTool(ToolModule t) {
+        while (tools.remove(t)) { }
+    }
 
     /**
      * Keep a tool's saved state until the tool registers, for a tool that was not

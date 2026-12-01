@@ -35,6 +35,16 @@ public final class SuiteContextRegistryTest {
     public void run() {
         Harness.suite("suite context registry");
 
+        Harness.test("a tool entered twice is entered once, and taking it away takes every copy", () -> {
+            SuiteContext ctx = new SuiteContext();
+            ToolModule a = tool("a");
+            ctx.registerTool(a);
+            ctx.registerTool(a);
+            Expect.equal(ctx.tools().size(), 1, "entered once");
+            ctx.unregisterTool(a);
+            Expect.isTrue(ctx.tools().isEmpty(), "nothing left to ask for a saved state, so nothing of it is held");
+        });
+
         Harness.test("a tool can be taken away", () -> {
             SuiteContext ctx = new SuiteContext();
             ToolModule a = tool("a"), b = tool("b");

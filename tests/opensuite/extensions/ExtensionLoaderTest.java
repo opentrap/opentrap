@@ -56,23 +56,36 @@ public final class ExtensionLoaderTest {
     private static final ExtensionLoader.Timeouts PATIENT = new ExtensionLoader.Timeouts(
             Duration.ofMillis(300), Duration.ofMillis(300), Duration.ofMillis(300), Duration.ofMillis(300), Duration.ofSeconds(60), Duration.ofMillis(300));
 
-    /** Stands in for the window, and checks it is only ever asked on the event thread. */
+    /** Stands in for the window, as SuiteFrame does: it enters a tool in the context as it puts it up and takes it out as it takes it down, and it checks it is only ever asked on the event thread. */
     private static final class RecordingHost implements ToolHost {
+        final SuiteContext ctx;
         final List<ToolModule> added = new CopyOnWriteArrayList<>();
         final List<ToolModule> removed = new CopyOnWriteArrayList<>();
         volatile boolean offEventThread;
-        @Override public void toolAdded(ToolModule m) { if (!SwingUtilities.isEventDispatchThread()) offEventThread = true; added.add(m); }
-        @Override public void toolRemoved(ToolModule m) { if (!SwingUtilities.isEventDispatchThread()) offEventThread = true; removed.add(m); }
+        RecordingHost(SuiteContext ctx) { this.ctx = ctx; }
+        @Override public void toolAdded(ToolModule m) {
+            if (!SwingUtilities.isEventDispatchThread()) offEventThread = true;
+            ctx.registerTool(m);
+            added.add(m);
+        }
+        @Override public void toolRemoved(ToolModule m) {
+            if (!SwingUtilities.isEventDispatchThread()) offEventThread = true;
+            ctx.unregisterTool(m);
+            removed.add(m);
+        }
     }
 
     /** A loader over a context of its own, with the files and threads of one case. */
     private static final class Rig {
         final SuiteContext ctx = new SuiteContext();
-        final RecordingHost host = new RecordingHost();
+        final RecordingHost host;
         final ExtensionLoader loader;
         final List<File> files = new ArrayList<>();
 
-        Rig(ExtensionLoader.Timeouts timeouts) { loader = new ExtensionLoader(ctx, host, timeouts); }
+        Rig(ExtensionLoader.Timeouts timeouts) {
+            host = new RecordingHost(ctx);
+            loader = new ExtensionLoader(ctx, host, timeouts);
+        }
 
         LoadedExtension add(File jar) {
             LoadedExtension x = loader.add("Java", jar, true);

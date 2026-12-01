@@ -336,10 +336,10 @@ public class SuiteFrame extends JFrame implements ToolHost {
     }
 
     /**
-     * A tool that arrives after the window is built: it joins the modules, so
-     * it is saved, restored and shut down with the others, and gets its tab and
-     * menus as a built-in tool does. Rebuilding the menus also lists it under
-     * View. Must be called on the event thread.
+     * A tool that arrives after the window is built: the shell enters it among
+     * the modules, so it is saved, restored and shut down with the others,
+     * and gives it its tab and menus as a built-in tool does. Rebuilding the
+     * menus also lists it under View. Must be called on the event thread.
      */
     @Override public void toolAdded(ToolModule m) {
         requireBuiltOnEventThread("toolAdded");
