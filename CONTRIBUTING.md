@@ -51,6 +51,15 @@ naming, comment density and idioms. Do not reformat unrelated code.
 Tests live under `tests/` rather than `src/`, so they are never packed into the
 shipped jar. Any change with logic to it should come with test cases.
 
+A passing run still prints some lines that begin with `ERROR`, most with a stack
+trace, to standard error. They are not failures. They are the suite's own
+`Debug.error` calls, printed by cases that deliberately make something go wrong
+and check that it is dealt with: a corrupt setting, a project record holding a
+class it may not, an extension that throws or hangs or saves a state a project
+file cannot hold. A failure is a `FAIL` line and a non-zero exit code, and the
+last line of the run counts them. An `ERROR` line that no case provokes on
+purpose is worth a look.
+
 Requirements: Java 25, the version `tools/versions` pins and CI tests. BouncyCastle and a
 Brotli decoder are vendored under `lib/`; the ZAP scan engine and the Chromium
 browser are fetched on demand by `./fetch-zap.sh` and `./fetch-browser.sh`. See

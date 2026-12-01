@@ -28,6 +28,10 @@ re-run the matching fetch script.
 ./test.sh       # run the test suite
 ```
 
+A passing test run still prints some `ERROR` lines to standard error, from
+cases that deliberately make something go wrong; they are not failures.
+CONTRIBUTING.md says which they are.
+
 ## Roadmap
 
 `ROADMAP.md` is generated, never edited by hand. Its single source is the registry
