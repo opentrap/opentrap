@@ -111,11 +111,30 @@ Categories=Development;Network;Security;
 Terminal=false
 DESK
 
+# The small program at the head of every AppImage. appimagetool would fetch it
+# afresh on each run, unpinned, and a build fails whenever that fetch does. It
+# is fetched once instead, checked against the sha256 in tools/versions, and
+# kept beside appimagetool, so a release always carries the same known bytes.
+AIR="$HOME/.cache/opensuite/appimage-runtime-x86_64-${APPIMAGE_RUNTIME_SHA256:0:16}"
+if [ ! -s "$AIR" ]; then
+    echo ">> fetching the AppImage runtime"
+    mkdir -p "$(dirname "$AIR")"
+    curl -fsSL -o "$AIR" "https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64"
+fi
+got="$(sha256sum "$AIR" | cut -d' ' -f1)"
+if [ "$got" != "$APPIMAGE_RUNTIME_SHA256" ]; then
+    echo "AppImage runtime sha256 mismatch:" >&2
+    echo "  expected $APPIMAGE_RUNTIME_SHA256 (update the pin in tools/versions?)" >&2
+    echo "  got      $got" >&2
+    rm -f "$AIR"
+    exit 1
+fi
+
 echo ">> packing the AppImage"
 # Packed beside the old file and then moved over it in one step, so a copy of
 # the old one that is running keeps the file it was started from.
 rm -f dist/.opensuite-x86_64.appimage.new
-ARCH=x86_64 "$AIT" --appimage-extract-and-run AppDir dist/.opensuite-x86_64.appimage.new
+ARCH=x86_64 "$AIT" --appimage-extract-and-run --runtime-file "$AIR" AppDir dist/.opensuite-x86_64.appimage.new
 mv -f dist/.opensuite-x86_64.appimage.new dist/opensuite-x86_64.appimage
 
 echo
