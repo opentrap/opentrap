@@ -868,6 +868,15 @@ public final class ZapScanner {
             + " sandbox\" under Settings > Tools > Browser.";
     private boolean warnedNoBrowser;
 
+    /** The browser crawl could not run: said on the task, in its log and in the event log. */
+    private void browserCrawlFailed(ScanTask crawlTask, String why) {
+        String full = "The browser crawl did not run, so pages built by JavaScript were not crawled: " + why;
+        crawlTask.setCaution("browser crawl did not run", full);
+        crawlTask.log(full);
+        ctx.alert("scanner", "Scan " + crawlTask.number + ": " + full);
+        ctx.taskChanged(crawlTask);
+    }
+
     /** A browser crawl with no time limit ends when it has found nothing new for this long. */
     static final long AJAX_IDLE_MS = 10 * 60_000L;
 
@@ -882,7 +891,16 @@ public final class ZapScanner {
         // browser cannot start: say so, rather than crawl nothing in silence.
         boolean noSandbox = ctx.settings().getBool(opensuite.proxy.BrowserFlags.NO_SANDBOX, false);
         try { api.setBrowserSandboxOff(noSandbox); } catch (Exception ignore) { }
+        // The browser is part of the scan. Without it the scan is not the scan
+        // that was asked for, and the task says so where it cannot be missed.
+        String chrome = opensuite.proxy.EmbeddedBrowser.findBinary(), driver = opensuite.proxy.EmbeddedBrowser.findDriver();
+        if (chrome == null || driver == null) {
+            browserCrawlFailed(crawlTask, "Open Suite's browser is not installed.");
+            return;
+        }
+        try { api.setBrowserPaths(chrome, driver); } catch (Exception ignore) { /* the engine was told when it started */ }
         if (!noSandbox && !opensuite.proxy.EmbeddedBrowser.sandboxWorks()) {
+            crawlTask.setCaution("browser crawl did not run", NO_BROWSER);
             crawlTask.log(NO_BROWSER);
             if (!warnedNoBrowser) {
                 warnedNoBrowser = true;
@@ -975,8 +993,7 @@ public final class ZapScanner {
         } catch (Exception e) {
             // Add-on missing, no browser/driver, or the engine refused: carry on
             // with whatever the traditional spider found.
-            crawlTask.log("AJAX crawl unavailable (" + e.getMessage()
-                    + "); using traditional crawl results only");
+            browserCrawlFailed(crawlTask, String.valueOf(e.getMessage()));
         } finally {
             // Always stop the AJAX spider so ZAP releases its headless browsers,
             // even if the crawl was interrupted or threw.

@@ -351,6 +351,15 @@ public final class ZapApi {
 
     // ------------------------------------------------- AJAX spider (JavaScript)
 
+    /**
+     * Tell the engine where the browser and its driver are. The engine is also
+     * told when it starts, but a browser fetched after that is known only here.
+     */
+    public void setBrowserPaths(String chrome, String driver) throws Exception {
+        if (chrome != null) call("selenium", "action", "setOptionChromeBinaryPath", p("String", chrome));
+        if (driver != null) call("selenium", "action", "setOptionChromeDriverPath", p("String", driver));
+    }
+
     /** Pick the browser the AJAX spider drives, e.g. "chrome-headless". */
     public void setAjaxBrowser(String browserId) throws Exception {
         call("ajaxSpider", "action", "setOptionBrowserId", p("String", browserId));

@@ -69,6 +69,24 @@ rm -rf AppDir
 mkdir -p AppDir/usr
 cp -a build/appimage/OpenSuite/. AppDir/usr/
 cp src/opensuite/ui/icons/opensuite_256.png AppDir/opensuite.png
+
+# The browser is part of the product: a scan crawls with it, logins are recorded
+# in it, and Open browser starts it. It travels inside the AppImage, with the
+# driver that steers it, so all of that works on first start and without a
+# network. Open Suite looks for browser/ beside the folder its jar is in.
+if [ ! -x browser/chrome-linux/chrome ] || [ ! -x browser/chromedriver ]; then
+    echo "browser/ is missing or incomplete. Run ./fetch-browser.sh first." >&2
+    exit 1
+fi
+echo ">> adding the browser"
+mkdir -p AppDir/usr/lib/browser
+cp -a browser/chrome-linux AppDir/usr/lib/browser/
+cp -a browser/chromedriver AppDir/usr/lib/browser/
+# The snapshot's programs carry their debugging tables, a third of their size
+# and of no use at run time.
+if command -v strip >/dev/null 2>&1; then
+    strip --strip-unneeded AppDir/usr/lib/browser/chrome-linux/chrome AppDir/usr/lib/browser/chromedriver 2>/dev/null || true
+fi
 # The launcher picks a HiDPI scale with a quick headless probe and sets it before
 # the real JVM starts. This matters inside an AppImage: the in-app relaunch the
 # plain jar uses to apply the scale would tear down the AppImage mount and kill

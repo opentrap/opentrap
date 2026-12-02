@@ -32,9 +32,37 @@ public final class BrowserSetup {
 
     private static void fetchThenOpen(Component parent, SuiteContext ctx, ProxyServer server) {
         Window owner = parent instanceof Window w ? w : SwingUtilities.getWindowAncestor(parent);
-        int go = JOptionPane.showOptionDialog(owner,
-                "Open Suite's browser is not installed.\nDownload it now? The download is about 250 MB and is required only once.",
-                "Open browser", JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null,
+        fetchThen(owner, ctx, "Open browser",
+                "Open Suite's browser is not installed.\nDownload it now? The download is about 250 MB and is required only once.", () -> {
+            String err = EmbeddedBrowser.launch(server, "http://opensuite/", ctx.settings().getBool(BrowserFlags.RELAX_KEY, true));
+            if (err != null) JOptionPane.showMessageDialog(owner, err, "Open browser", JOptionPane.WARNING_MESSAGE);
+        });
+    }
+
+    /**
+     * A scan drives the browser: it crawls the pages JavaScript builds. Where
+     * the browser is missing the scan does not start weaker without it; the
+     * browser is fetched first, and the scan starts when it is there.
+     *
+     * @return true when the browser is there and the scan can start now
+     */
+    public static boolean readyOrFetch(Window owner, SuiteContext ctx, Runnable startScan) {
+        if (EmbeddedBrowser.readyForScans()) return true;
+        if (!BrowserInstaller.supported()) {
+            JOptionPane.showMessageDialog(owner, "The scan needs Open Suite's browser, which supports 64-bit Linux only.",
+                    "New scan", JOptionPane.WARNING_MESSAGE);
+            return false;
+        }
+        fetchThen(owner, ctx, "New scan",
+                "The scan needs Open Suite's browser, which is not installed.\nDownload it now? The download is about 250 MB and is required only once.",
+                startScan);
+        return false;
+    }
+
+    /** Ask, fetch the browser with its progress shown, then carry on with {@code then}. */
+    private static void fetchThen(Window owner, SuiteContext ctx, String title, String question, Runnable then) {
+        int go = JOptionPane.showOptionDialog(owner, question,
+                title, JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null,
                 new Object[]{ "Download", "Cancel" }, "Download");
         if (go != 0) return;
 
@@ -86,13 +114,12 @@ public final class BrowserSetup {
                 if (cancelled.get()) return;
                 if (result != null) {
                     JOptionPane.showMessageDialog(owner, "The browser could not be downloaded: " + result,
-                            "Open browser", JOptionPane.WARNING_MESSAGE);
+                            title, JOptionPane.WARNING_MESSAGE);
                     return;
                 }
                 ctx.setBrowserBinary(EmbeddedBrowser.findBinary());
                 ctx.alert("proxy", "downloaded Open Suite's browser");
-                String err = EmbeddedBrowser.launch(server, "http://opensuite/", ctx.settings().getBool(BrowserFlags.RELAX_KEY, true));
-                if (err != null) JOptionPane.showMessageDialog(owner, err, "Open browser", JOptionPane.WARNING_MESSAGE);
+                then.run();
             });
         }, "browser-download");
         t.setDaemon(true);

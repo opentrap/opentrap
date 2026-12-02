@@ -124,6 +124,15 @@ public class ScanTask {
     /** Why a paused task is paused when it was not the user who paused it, or empty. */
     public String note()          { return note; }
     public void setNote(String n) { this.note = n == null ? "" : n; }
+    private volatile String caution = "", cautionDetail = "";
+    /** A part of the scan that did not run, in a few words for the task's card, or empty. */
+    public String caution()       { return caution; }
+    /** The same in full: what did not run and why. */
+    public String cautionDetail() { return cautionDetail; }
+    public void setCaution(String shortly, String inFull) {
+        this.caution = shortly == null ? "" : shortly;
+        this.cautionDetail = inFull == null ? "" : inFull;
+    }
     public boolean cancelled()    { return cancelled; }
     public void cancel()          { this.cancelled = true; }
 

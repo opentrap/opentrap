@@ -2261,6 +2261,14 @@ public class DashboardTool implements ToolModule {
                             + "<font color='#C0392B'>" + escapeHtml(among[1]) + "</font></html>");
                 }
                 st.setToolTipText(task.note().isEmpty() ? null : task.note());
+                // A part of the scan that did not run is said in red, whatever else the card says.
+                if (!task.caution().isEmpty()) {
+                    String lead = st.getText().startsWith("<html>") ? st.getText().replace("<html>", "").replace("</html>", "")
+                            : escapeHtml(st.getText());
+                    st.setText("<html>" + lead + (lead.isEmpty() ? "" : ", ") + "<font color='#C0392B'>" + escapeHtml(task.caution()) + "</font></html>");
+                    st.setForeground(Theme.TEXT);
+                    st.setToolTipText(task.cautionDetail());
+                }
                 stateRow.add(st);
             }
 
@@ -2972,6 +2980,9 @@ public class DashboardTool implements ToolModule {
     private void startSpiderFor(java.util.List<String> urls, boolean thenAudit,
                                 opensuite.engine.ScanConfig cfg, int threads, boolean isolated, String kind,
                                 opensuite.engine.ScanAuth auth, opensuite.core.Scope custom) {
+        // A scan that crawls with the browser does not start without it.
+        if (cfg != null && cfg.ajaxSpider() && !opensuite.proxy.BrowserSetup.readyOrFetch(ctx.frame(), ctx,
+                () -> startSpiderFor(urls, thenAudit, cfg, threads, isolated, kind, auth, custom))) return;
         opensuite.engine.ZapEngine ze = zapEngine();
         if (ze == null || !ze.available()) {
             JOptionPane.showMessageDialog(ctx.frame(),

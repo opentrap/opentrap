@@ -148,6 +148,9 @@ public final class EmbeddedBrowser {
     /** True if a Chromium-family browser can be found. */
     public static boolean available() { return findBinary() != null; }
 
+    /** A scan's browser crawl needs both the browser and the driver that steers it. */
+    public static boolean readyForScans() { return findBinary() != null && findDriver() != null; }
+
     private static volatile Boolean sandboxWorks;
 
     /**
