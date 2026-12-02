@@ -152,10 +152,22 @@ public class FileChooser extends JFileChooser {
         JLabel glass = new JLabel(Glyphs.search(14, Theme.MUTED));
         filterSide.add(glass); filterSide.add(narrow);
 
+        // The suite's own mark, over the places column, so the window is plainly Open Suite's.
+        String ink = String.format("#%06x", Theme.TEXT.getRGB() & 0xFFFFFF), orange = String.format("#%06x", Theme.ACCENT.getRGB() & 0xFFFFFF);
+        JLabel brand = new JLabel("<html><span style='color:" + ink + "'>Open</span> <span style='color:" + orange + "'>Suite</span></html>",
+                AppIcon.icon(22), SwingConstants.LEFT);
+        brand.setFont(Ui.BOLD.deriveFont(Ui.BOLD.getSize2D() + 3f));
+        brand.setIconTextGap(7);
+        brand.setPreferredSize(new Dimension(158, 28));
+        JPanel lead = new JPanel(new BorderLayout());
+        lead.setOpaque(false);
+        lead.add(brand, BorderLayout.WEST);
+        lead.add(tools, BorderLayout.CENTER);
+
         JPanel top = new JPanel(new BorderLayout(8, 0));
         top.setOpaque(false);
         top.setBorder(Ui.pad(10, 12, 10, 12));
-        top.add(tools, BorderLayout.WEST);
+        top.add(lead, BorderLayout.WEST);
         top.add(crumbScroll, BorderLayout.CENTER);
         top.add(filterSide, BorderLayout.EAST);
 
@@ -201,9 +213,25 @@ public class FileChooser extends JFileChooser {
                 relist();
             }
         });
+        // Two presses on the same row within the desktop's double-click time
+        // open it. Counted here from the presses themselves: a click event is
+        // not sent at all when the pointer moves between press and release,
+        // which a hand on a fine screen does, so the folder would not open.
         table.addMouseListener(new MouseAdapter() {
-            @Override public void mouseClicked(MouseEvent e) {
-                if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)) openRow();
+            private long lastPress;
+            private int lastRow = -1;
+            @Override public void mousePressed(MouseEvent e) {
+                if (!SwingUtilities.isLeftMouseButton(e)) return;
+                int row = table.rowAtPoint(e.getPoint());
+                Object set = Toolkit.getDefaultToolkit().getDesktopProperty("awt.multiClickInterval");
+                long within = Math.max(500, set instanceof Integer i ? i : 500);
+                boolean second = row >= 0 && row == lastRow && e.getWhen() - lastPress <= within;
+                lastRow = second ? -1 : row;
+                lastPress = e.getWhen();
+                if (!second) return;
+                table.setRowSelectionInterval(row, row);
+                e.consume();
+                SwingUtilities.invokeLater(FileChooser.this::openRow);
             }
         });
         table.getInputMap(JComponent.WHEN_FOCUSED).put(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), "open-row");
