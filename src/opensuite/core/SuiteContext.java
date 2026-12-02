@@ -114,13 +114,21 @@ public class SuiteContext {
             new java.util.concurrent.ConcurrentHashMap<>();
     private final List<ScanTask> tasks = new ArrayList<>();
 
-    private final Map<String, MessageSink> sinks = new LinkedHashMap<>();
+    // Read from the thread that saves a project while the window thread may be
+    // changing it, so access is synchronized and sinkNames() copies.
+    private final Map<String, MessageSink> sinks = java.util.Collections.synchronizedMap(new LinkedHashMap<>());
     private final List<AlertListener> alertListeners = new CopyOnWriteArrayList<>();
     private final List<ScopeListener> scopeListeners = new CopyOnWriteArrayList<>();
     private final List<SiteMapListener> siteMapListeners = new CopyOnWriteArrayList<>();
     private final List<IssueListener> issueListeners = new CopyOnWriteArrayList<>();
     private final List<TaskListener> taskListeners = new CopyOnWriteArrayList<>();
-    private final List<ToolModule> tools = new ArrayList<>();
+    // The autosave and restore threads walk this list while a tool loaded at run
+    // time may be registered or removed from another thread.
+    private final List<ToolModule> tools = new CopyOnWriteArrayList<>();
+    // State saved for a tool that was not registered when its project was opened
+    // (an extension that loads later), by tool name, until the tool registers.
+    private final java.util.concurrent.ConcurrentHashMap<String, java.io.Serializable> heldToolStates =
+            new java.util.concurrent.ConcurrentHashMap<>();
 
     // Live passive scanning: the proxy consults this to route in-scope traffic
     // through the scan engine. Null = no live scanning.
@@ -183,12 +191,49 @@ public class SuiteContext {
     public String browserBinary()     { return browserBinary; }
     public void setBrowserBinary(String b) { this.browserBinary = b == null ? "" : b; }
 
-    public void registerTool(ToolModule t) { tools.add(t); }
+    /** Enter a tool in the suite. A tool entered twice is entered once. */
+    public void registerTool(ToolModule t) {
+        if (!tools.contains(t)) tools.add(t);
+    }
+
+    /** Take a tool away: one loaded at run time, when it is removed. It gets no more saved-state questions and no restore. */
+    public void unregisterTool(ToolModule t) {
+        while (tools.remove(t)) { }
+    }
+
+    /**
+     * Keep a tool's saved state until the tool registers, for a tool that was not
+     * loaded when its project was opened. Nothing is kept for a null name or state.
+     */
+    public void holdToolState(String toolName, java.io.Serializable state) {
+        if (toolName != null && state != null) heldToolStates.put(toolName, state);
+    }
+
+    /** The state held for {@code toolName}, and forget it; null when none is held. */
+    public java.io.Serializable takeHeldToolState(String toolName) {
+        return toolName == null ? null : heldToolStates.remove(toolName);
+    }
 
     // ---- routing between tools ----
 
-    /** Register a destination for "send to <name>". */
-    public void registerSink(String toolName, MessageSink sink) { sinks.put(toolName, sink); }
+    /**
+     * Register a destination for "send to <name>". One registered by an
+     * extension is not kept raw: a stand-in is kept that offers each message
+     * to the extension's own thread.
+     */
+    public void registerSink(String toolName, MessageSink sink) {
+        ExtensionRunner r = ExtensionCaller.calling();
+        if (r == null) {
+            sinks.put(toolName, sink);
+            return;
+        }
+        MessageSink standIn = r.sink(sink);
+        r.onUnload(() -> { synchronized (sinks) { sinks.remove(toolName, standIn); } });
+        sinks.put(toolName, standIn);
+    }
+
+    /** Take the destination for "send to <name>" away: it leaves the Send to menus at once, and sends to it do nothing. */
+    public void unregisterSink(String toolName) { sinks.remove(toolName); }
 
     public boolean hasSink(String toolName) { return sinks.containsKey(toolName); }
 
@@ -203,7 +248,8 @@ public class SuiteContext {
      * left out: it is reached through the menus' own Scan entries.
      */
     public List<String> sinkNames() {
-        List<String> out = new ArrayList<>(sinks.keySet());
+        List<String> out;
+        synchronized (sinks) { out = new ArrayList<>(sinks.keySet()); }
         out.remove("scanner");
         return out;
     }
@@ -216,7 +262,11 @@ public class SuiteContext {
 
     private final List<java.util.function.Consumer<String>> sendListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
     /** Be told the tool name whenever something is sent to a tool, so the shell can badge its tab. */
-    public void addSendListener(java.util.function.Consumer<String> l) { sendListeners.add(l); }
+    public void addSendListener(java.util.function.Consumer<String> l) {
+        sendListeners.add(ExtensionCaller.admit(sendListeners, java.util.function.Consumer.class, l));
+    }
+    /** Stop being told what is sent; a tool that leaves takes its listener with it. */
+    public void removeSendListener(java.util.function.Consumer<String> l) { ExtensionCaller.withdraw(sendListeners, l); }
 
     private final List<java.util.function.BiConsumer<String, Integer>> countListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
     /** Be told a tool's count of things not yet looked at, so the shell can show it on the tool's tab. */
@@ -302,7 +352,9 @@ public class SuiteContext {
         for (SiteMapListener l : siteMapListeners) l.siteMapReloaded(all);
     }
 
-    public void addSiteMapListener(SiteMapListener l) { siteMapListeners.add(l); }
+    public void addSiteMapListener(SiteMapListener l) { siteMapListeners.add(ExtensionCaller.admit(siteMapListeners, SiteMapListener.class, l)); }
+    /** Stop being told of site map changes; a tool that leaves takes its listener with it. */
+    public void removeSiteMapListener(SiteMapListener l) { ExtensionCaller.withdraw(siteMapListeners, l); }
 
     // ---- issues ----
 
@@ -380,7 +432,9 @@ public class SuiteContext {
         for (IssueListener l : issueListeners) l.issuesReloaded();
     }
 
-    public void addIssueListener(IssueListener l) { issueListeners.add(l); }
+    public void addIssueListener(IssueListener l) { issueListeners.add(ExtensionCaller.admit(issueListeners, IssueListener.class, l)); }
+    /** Stop being told of issues; a tool that leaves takes its listener with it. */
+    public void removeIssueListener(IssueListener l) { ExtensionCaller.withdraw(issueListeners, l); }
 
     // ---- scan tasks ----
 
@@ -426,7 +480,9 @@ public class SuiteContext {
         for (TaskListener l : taskListeners) l.taskChanged(t);
     }
 
-    public void addTaskListener(TaskListener l) { taskListeners.add(l); }
+    public void addTaskListener(TaskListener l) { taskListeners.add(ExtensionCaller.admit(taskListeners, TaskListener.class, l)); }
+    /** Stop being told of scan tasks; a tool that leaves takes its listener with it. */
+    public void removeTaskListener(TaskListener l) { ExtensionCaller.withdraw(taskListeners, l); }
 
     // ---- alerts ----
 
@@ -446,10 +502,14 @@ public class SuiteContext {
 
     public synchronized List<Alert> alerts() { return new ArrayList<>(alerts); }
     public synchronized void clearAlerts()   { alerts.clear(); }
-    public void addAlertListener(AlertListener l) { alertListeners.add(l); }
+    public void addAlertListener(AlertListener l) { alertListeners.add(ExtensionCaller.admit(alertListeners, AlertListener.class, l)); }
+    /** Stop being told of events; a tool that leaves takes its listener with it. */
+    public void removeAlertListener(AlertListener l) { ExtensionCaller.withdraw(alertListeners, l); }
 
     // ---- scope ----
 
     public void scopeChanged() { touch(); for (ScopeListener l : scopeListeners) l.scopeChanged(); }
-    public void addScopeListener(ScopeListener l) { scopeListeners.add(l); }
+    public void addScopeListener(ScopeListener l) { scopeListeners.add(ExtensionCaller.admit(scopeListeners, ScopeListener.class, l)); }
+    /** Stop being told of scope changes; a tool that leaves takes its listener with it. */
+    public void removeScopeListener(ScopeListener l) { ExtensionCaller.withdraw(scopeListeners, l); }
 }

@@ -14,7 +14,11 @@ import javax.swing.*;
  */
 public class ExtensionsTool implements ToolModule {
 
+    private final ExtensionLoader extensions;
     private SuiteContext ctx;
+
+    /** @param extensions the loader that runs the extensions listed under Installed, made by the shell so it outlives this tool's tab. */
+    public ExtensionsTool(ExtensionLoader extensions) { this.extensions = extensions; }
 
     @Override public String name() { return "extensions"; }
 
@@ -30,7 +34,7 @@ public class ExtensionsTool implements ToolModule {
                 : SettingsDialog.launcher(ctx, "Extensions", "Extensions settings",
                         "Startup and load behaviour for extensions, and the Java, Python and Ruby runtimes they use, are configured under Settings > Extensions.");
         return new Tab[]{
-                new Tab("Installed", new InstalledPanel()),
+                new Tab("Installed", new InstalledPanel(extensions)),
                 new Tab("Store", new StorePanel()),
                 new Tab("APIs", new ApisPanel(ctx == null ? null : ctx.settings())),
                 new Tab("Custom scan checks", new ScriptLibraryPanel(

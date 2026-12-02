@@ -8,7 +8,13 @@ import java.nio.file.Path;
 public final class Bootstrap {
     private Bootstrap() {}
 
-    public static void registerTools(SuiteContext ctx, SuiteFrame frame, Path home) throws Exception {
+    /** Registers every tool with the suite shell, in tab order, and returns the loader that runs extensions loaded at run time. */
+    public static opensuite.extensions.ExtensionLoader registerTools(SuiteContext ctx, SuiteFrame frame, Path home) throws Exception {
+        // Extensions loaded at run time come and go after the window is built; their loader is made here so it lives as long as the shell,
+        // and keeps its list under the home folder so the extensions load again next time.
+        opensuite.extensions.ExtensionLoader extensions =
+                new opensuite.extensions.ExtensionLoader(ctx, frame, home.resolve("extensions.tsv"));
+
         // Top-level tabs, one per tool. WebSockets lives
         // under Proxy; session handling is a window from the menu; CSRF PoC and
         // content discovery are right-click engagement tools (registered below).
@@ -24,10 +30,11 @@ public final class Bootstrap {
         frame.register(new opensuite.comparer.ComparerTool());
         frame.register(new opensuite.logger.LoggerTool());
         frame.register(new opensuite.organizer.OrganizerTool());
-        frame.register(new opensuite.extensions.ExtensionsTool());
+        frame.register(new opensuite.extensions.ExtensionsTool(extensions));
         frame.register(new opensuite.discover.DiscoverTool());
 
         registerEngagementActions(ctx);
+        return extensions;
     }
 
     /**

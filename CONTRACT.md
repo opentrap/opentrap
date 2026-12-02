@@ -3,20 +3,23 @@
 Source root `src` in the repository root. Compile check, from the repository
 root: `javac -d build -cp "lib/*:build" $(find src -name '*.java')`
 
-Java 17 or newer (built and tested on Java 25), Swing. No external deps except
-BouncyCastle (already used by the proxy only).
+Java 25, the version `tools/versions` pins. Swing. No external deps beyond the
+BouncyCastle and Brotli jars vendored under `lib/`.
 
 ## Implement this
 
 ```java
 package opensuite.core;
 public interface ToolModule {
-    String name();                       // lower-case tab caption
+    String name();                       // lower-case tab caption; read once when an extension loads
     ToolModule.Tab[] tabs();             // one entry = no inner tab bar
     default JMenu[] menus() { return null; }
     default boolean alwaysTabbed() { return false; }
+    default SuiteContext.MessageSink sink() { return null; }   // "send to <name>" for an extension; see below
     default void init(SuiteContext ctx) {}
     default void shutdown() {}
+    default java.io.Serializable saveState() { return null; }   // saved with the project, under name()
+    default void restoreState(java.io.Serializable state) {}
     record Tab(String title, javax.swing.JComponent component) {}
 }
 ```
@@ -27,17 +30,62 @@ public interface ToolModule {
 MessageStore store();        Scope scope();       Settings settings();
 Frame frame();               void setFrame(Frame f);
 void registerSink(String toolName, MessageSink sink);   // enables "send to <toolName>"
+void unregisterSink(String toolName);
 List<String> sinkNames();    boolean hasSink(String n);
 void sendTo(String tool, HttpService svc, HttpMessage req, HttpMessage resp, String caption);
 LogEntry record(String tool, HttpService svc, HttpMessage req);  // adds to history
-void siteMapChanged(LogEntry e);   void addSiteMapListener(SiteMapListener l);
+void siteMapChanged(LogEntry e);   void addSiteMapListener(SiteMapListener l);   void removeSiteMapListener(SiteMapListener l);
 void alert(String tool, String message);   List<Alert> alerts();
-void scopeChanged();         void addScopeListener(ScopeListener l);
+void scopeChanged();         void addScopeListener(ScopeListener l);   void removeScopeListener(ScopeListener l);
 
-interface MessageSink { void receive(HttpService svc, HttpMessage req, HttpMessage resp, String caption); }
+interface MessageSink { void receive(HttpService svc, HttpMessage req, HttpMessage resp, String caption);
+                        /** True for a tool that takes one item per send (the comparer). */ default boolean singleItem() { return false; } }
 interface SiteMapListener { void siteMapChanged(LogEntry e); }
 interface ScopeListener { void scopeChanged(); }
 ```
+
+Every `add...Listener` (`addIssueListener`, `addTaskListener`, `addAlertListener`,
+`addSendListener`, and `MessageStore.addListener`, `WebSocketStore.addListener`,
+`Settings.addListener`) has a `remove...Listener` beside it.
+
+## Loaded at run time
+
+A jar added under Extensions > Installed runs the same contract, with one more
+rule: none of its methods is called on the event thread. It gets a thread of
+its own, `opensuite-ext-<name>`, and every call into it, and every event the
+suite raises for it, is made there, one at a time.
+
+- The entry point is the one class that implements `ToolModule` with a public
+  constructor with no arguments; of several, `META-INF/services/opensuite.core.ToolModule`
+  names the one to run. Its package is outside `opensuite`.
+- `tabs()` and `menus()` build their components before anything is on screen.
+  Anything that has to happen on the event thread is posted there with
+  `SwingUtilities.invokeLater`.
+- `sink()` is read once, on the extension's thread, and registered under
+  `name()`. A tool built into the suite calls `ctx.registerSink` in `init`
+  instead.
+- A listener the extension registers is never called on the thread that raised
+  the event: a stand-in offers each event to the extension's thread from a
+  queue of 256, and returns at once. A full queue drops the event and says so
+  in the event log. A listener that runs for more than five seconds has the
+  extension marked unresponsive and new events paused, until it is removed or
+  resumed.
+- `init` and `restoreState` may take ten seconds, `saveState` two, `shutdown`
+  five. Past them the extension is disabled, the state is left out, or the
+  wait simply ends.
+- `saveState()` may hold only the JDK's value and collection types and the
+  suite's own classes. It is checked when it is saved, and one that holds a
+  class of the extension's own is left out.
+- The extension has a class loader of its own, which tries its own jar and the
+  library folder before the suite; `java.*` and `opensuite.*` always come from
+  the suite.
+- Remove unregisters what the extension registered, interrupts its thread,
+  waits five seconds and closes its loader. A thread that will not stop is
+  left running, with its loader kept, until the suite restarts; its row stays
+  to say so until the thread has ended.
+- The list of extensions is `~/.opensuite/extensions.tsv`; they load again at
+  startup when "Automatically reload extensions on startup" and the row's
+  Auto-reload box are both ticked.
 
 ## opensuite.core.HttpMessage
 
@@ -128,5 +176,6 @@ OptionsPage.indent(component, px);
 - No `System.exit`, no static mutable singletons, no printing to stdout.
 - Long work goes on a background thread; touch Swing only via `SwingUtilities.invokeLater`.
 - Register a sink in `init` if your tool can receive messages: `ctx.registerSink("decoder", (svc,req,resp,cap) -> {...})`.
+- Remove in `shutdown()` every listener and sink you registered: `ctx.removeIssueListener(l)`, `ctx.unregisterSink(name)`, and so on. A listener must return promptly; hand long work to a thread of your own.
 - British spelling in user-visible text. Lower-case tab and control labels, as the original used.
 - Lay out cleanly and align. Whenever a panel has more than one labelled input, build it with `Ui.form("label:", field, "label:", field, ...)` so the labels are right-aligned in one column and every field shares a left edge. For a filter or search strip use `Ui.filterBar(...)` so the controls share one height. Do not hand-place labelled fields with FlowLayout or padded-string labels; they never line up. Neat alignment is a requirement, not a nicety.

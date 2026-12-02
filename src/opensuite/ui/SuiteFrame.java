@@ -13,7 +13,7 @@ import java.util.List;
  * The suite shell. It knows nothing about any individual tool: it asks each
  * registered module for a name, its tabs and its menus, and renders those.
  */
-public class SuiteFrame extends JFrame {
+public class SuiteFrame extends JFrame implements ToolHost {
 
     private final SuiteContext ctx;
     /** Width reserved at the right of the tab row for the tool icons. */
@@ -45,6 +45,8 @@ public class SuiteFrame extends JFrame {
     };
     private final JMenuBar menuBar = new JMenuBar();
     private final List<ToolModule> modules = new ArrayList<>();
+    /** Set once {@link #buildUi()} has run, after which tools come and go through {@link #toolAdded} and {@link #toolRemoved}. */
+    private boolean built;
     private final JLabel statusLabel = new JLabel(" ");
     private final JLabel memoryLabel = new JLabel();
     private final MemoryMeter memoryMeter = new MemoryMeter();
@@ -319,7 +321,7 @@ public class SuiteFrame extends JFrame {
         SwingUtilities.invokeLater(() -> statusLabel.setText(s == null ? " " : s));
     }
 
-    /** Register a tool. Call before {@link #buildUi()}. */
+    /** Register a tool. Call before {@link #buildUi()}; after it, {@link #toolAdded}. */
     public void register(ToolModule m) {
         modules.add(m);
         ctx.registerTool(m);
@@ -329,35 +331,7 @@ public class SuiteFrame extends JFrame {
     public void buildUi() {
         for (ToolModule m : modules) m.init(ctx);
 
-        for (ToolModule m : modules) {
-            ToolModule.Tab[] mt = m.tabs();
-            if ("scanner".equals(m.name())) {
-                // Scan checks live under Settings in the reference layout, not on the tab strip.
-                final ToolModule.Tab[] st = mt;
-                SettingsDialog.register("Scanner", () -> {
-                    JTabbedPane inner = new JTabbedPane();
-                    inner.setFont(Ui.PLAIN);
-                    for (ToolModule.Tab t : st) inner.addTab(capitalise(t.title()), t.component());
-                    SettingsDialog.wireLaunchers(inner);
-                    return inner;
-                });
-                continue;
-            }
-            JComponent comp;
-            if (mt.length == 1 && !m.alwaysTabbed()) {
-                comp = mt[0].component();
-            } else {
-                JTabbedPane inner = new JTabbedPane();
-                inner.setFont(Ui.PLAIN);
-                inner.setFocusable(false);
-                for (ToolModule.Tab t : mt) inner.addTab(t.title(), t.component());
-                // A settings sub-tab opens the Settings window rather than
-                // showing a page with a button on it.
-                SettingsDialog.wireLaunchers(inner);
-                comp = inner;
-            }
-            tabs.addTab(m.name(), comp);
-        }
+        for (ToolModule m : modules) installTab(m);
 
         // The event log and the issue list slide open at the bottom of the window
         // from the status bar links, as in the reference; neither is a tab.
@@ -372,6 +346,71 @@ public class SuiteFrame extends JFrame {
         // A count of what has not been looked at yet, as in "Collaborator (3)": it stays, on
         // whichever tab the user is, until each item has been looked at.
         ctx.addCountListener((tool, n) -> SwingUtilities.invokeLater(() -> countTool(tool, n)));
+        built = true;
+    }
+
+    /**
+     * A tool that arrives after the window is built: the shell enters it among
+     * the modules, so it is saved, restored and shut down with the others,
+     * and gives it its tab and menus as a built-in tool does. Rebuilding the
+     * menus also lists it under View. Must be called on the event thread.
+     */
+    @Override public void toolAdded(ToolModule m) {
+        requireBuiltOnEventThread("toolAdded");
+        modules.add(m);
+        ctx.registerTool(m);
+        installTab(m);
+        buildMenus();
+        menuBar.revalidate();
+        menuBar.repaint();
+    }
+
+    /** A tool that leaves before the window closes: its tab and menus go, and it is neither saved, restored nor shut down any more. */
+    @Override public void toolRemoved(ToolModule m) {
+        requireBuiltOnEventThread("toolRemoved");
+        int i = indexOfTool(m.name());
+        if (i >= 0) tabs.remove(i);
+        modules.remove(m);
+        ctx.unregisterTool(m);
+        buildMenus();
+        menuBar.revalidate();
+        menuBar.repaint();
+    }
+
+    private void requireBuiltOnEventThread(String call) {
+        if (!built) throw new IllegalStateException(call + " before buildUi(); use register while the window is still being built");
+        if (!SwingUtilities.isEventDispatchThread()) throw new IllegalStateException(call + " must be called on the event thread");
+    }
+
+    /** Give one tool its tab: the scanner's go under Settings, one tab alone needs no inner tab bar, and the rest get one. */
+    private void installTab(ToolModule m) {
+        ToolModule.Tab[] mt = m.tabs();
+        if ("scanner".equals(m.name())) {
+            // Scan checks live under Settings in the reference layout, not on the tab strip.
+            final ToolModule.Tab[] st = mt;
+            SettingsDialog.register("Scanner", () -> {
+                JTabbedPane inner = new JTabbedPane();
+                inner.setFont(Ui.PLAIN);
+                for (ToolModule.Tab t : st) inner.addTab(capitalise(t.title()), t.component());
+                SettingsDialog.wireLaunchers(inner);
+                return inner;
+            });
+            return;
+        }
+        JComponent comp;
+        if (mt.length == 1 && !m.alwaysTabbed()) {
+            comp = mt[0].component();
+        } else {
+            JTabbedPane inner = new JTabbedPane();
+            inner.setFont(Ui.PLAIN);
+            inner.setFocusable(false);
+            for (ToolModule.Tab t : mt) inner.addTab(t.title(), t.component());
+            // A settings sub-tab opens the Settings window rather than
+            // showing a page with a button on it.
+            SettingsDialog.wireLaunchers(inner);
+            comp = inner;
+        }
+        tabs.addTab(m.name(), comp);
     }
 
     private void buildMenus() {
@@ -825,10 +864,12 @@ public class SuiteFrame extends JFrame {
             }
             for (ToolModule m : modules) {
                 try { m.shutdown(); }
-                catch (Exception e) {
+                catch (Throwable e) {
                     // Exit continues regardless, but a tool that failed to shut
-                    // down (a listener still bound, a socket left open) is
-                    // worth a trace rather than silence.
+                    // down (a listener still bound, a socket left open, or an
+                    // Error out of its own code) is worth a trace rather than
+                    // silence, and must not keep the tools after it from
+                    // shutting down or hold the window open.
                     Debug.error("tool '" + m.name() + "' failed to shut down", e);
                 }
             }

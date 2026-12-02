@@ -7,6 +7,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
+import java.io.Serializable;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.ParameterizedType;
@@ -140,5 +141,45 @@ public final class ProjectObjectFilterTest {
                 Expect.isTrue(refused, "refused under its old name as under its new one");
             } catch (Exception ex) { throw new RuntimeException(ex); }
         });
+
+        Harness.test("a tool's saved state is copied as the file would hold it, and one the file could not hold is refused", () -> {
+            try {
+                Expect.isNull(ProjectObjectFilter.copyForSnapshot(null), "nothing for null");
+                Expect.equal(ProjectObjectFilter.copyForSnapshot("plain"), "plain", "a string");
+                ArrayList<String> list = new ArrayList<>(List.of("a", "b"));
+                List<?> copy = (List<?>) ProjectObjectFilter.copyForSnapshot(list);
+                Expect.isTrue(copy != list && copy.equals(list), "a copy, not the original");
+                Expect.isTrue(java.util.Arrays.equals(new String[] { "x" }, (String[]) ProjectObjectFilter.copyForSnapshot(new String[] { "x" })),
+                        "an array of strings");
+                Expect.isTrue(java.util.Arrays.equals(new byte[] { 1, 2, 3 }, (byte[]) ProjectObjectFilter.copyForSnapshot(new byte[] { 1, 2, 3 })),
+                        "an array of bytes");
+
+                boolean refused = false;
+                String named = "";
+                try { ProjectObjectFilter.copyForSnapshot(new Foreign("of the tool's own")); }
+                catch (java.io.InvalidClassException e) { refused = true; named = e.classname; }
+                Expect.isTrue(refused, "a class of the tool's own is refused");
+                Expect.equal(named, Foreign.class.getName(), "and the refusal names it");
+
+                Object deep = "bottom";
+                for (int i = 0; i < 40; i++) deep = new ArrayList<>(List.of(deep));
+                boolean tooDeep = false;
+                try { ProjectObjectFilter.copyForSnapshot((Serializable) deep); }
+                catch (java.io.IOException e) { tooDeep = true; }
+                Expect.isTrue(tooDeep, "a state nested deeper than the file allows is refused");
+
+                boolean tooBig = false;
+                try { ProjectObjectFilter.copyForSnapshot(new byte[(int) ProjectObjectFilter.TOOL_STATE_MAX_BYTES + 1]); }
+                catch (java.io.IOException e) { tooBig = true; }
+                Expect.isTrue(tooBig, "a state over the limit is refused");
+            } catch (Exception ex) { throw new RuntimeException(ex); }
+        });
+    }
+
+    /** A class of the test's own, standing for a class of an extension's. */
+    static final class Foreign implements Serializable {
+        private static final long serialVersionUID = 1L;
+        final String what;
+        Foreign(String what) { this.what = what; }
     }
 }

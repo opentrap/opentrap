@@ -298,6 +298,9 @@ public final class ApisPanel extends JPanel {
                 /** Force an inner tab bar even with a single tab. */
                 default boolean alwaysTabbed() { return false; }
 
+                /** Where "send to" messages for this tool go, or null for none. Read when an extension is loaded from a jar; a tool built into the suite calls ctx.registerSink in init. */
+                default SuiteContext.MessageSink sink() { return null; }
+
                 /** Called once after every tool is registered and the context is live. */
                 default void init(SuiteContext ctx) {}
 
@@ -326,8 +329,9 @@ public final class ApisPanel extends JPanel {
                 java.awt.Frame frame();          // the main window
                 java.io.File projectFile();      // null for a temporary project
 
-                // "Send to <tool>": register a sink to receive items from other tools.
+                // "Send to <tool>": declare a sink with sink(), or register one under another name to receive items from other tools.
                 void registerSink(String toolName, MessageSink sink);
+                void unregisterSink(String toolName);
                 boolean hasSink(String toolName);
                 java.util.List<String> sinkNames();
                 void sendTo(String tool, HttpService svc, HttpMessage req, HttpMessage resp, String caption);

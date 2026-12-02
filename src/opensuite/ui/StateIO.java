@@ -483,19 +483,33 @@ public final class StateIO {
      */
     static final String[] OVERRIDABLE = { "auth.", "upstream.", "socks.", "tls.client.", "oast." };
 
-    /** The settings a project file carries: everything, less the overridable blocks whose switch is off. */
+    /**
+     * Settings that name files on this computer, and so never travel in a
+     * project file: where extensions are loaded from and what they are run
+     * with. A project file that could set these could have the next start run
+     * a jar of its choosing.
+     */
+    static final String[] NEVER_IN_A_PROJECT = { "ext." };
+
+    /** The settings a project file carries: everything, less the overridable blocks whose switch is off and the settings that stay with the computer. */
     static java.util.Map<String, String> projectSettings(java.util.Map<String, String> all) {
         java.util.Map<String, String> out = new java.util.LinkedHashMap<>();
         if (all == null) return out;
         for (java.util.Map.Entry<String, String> e : all.entrySet()) {
             String k = e.getKey();
-            boolean dropped = false;
-            if (k != null) for (String prefix : OVERRIDABLE) {
+            boolean dropped = staysHere(k);
+            if (!dropped && k != null) for (String prefix : OVERRIDABLE) {
                 if (k.startsWith(prefix) && !"true".equals(all.get(prefix + "overrideProject"))) { dropped = true; break; }
             }
             if (!dropped) out.put(k, e.getValue());
         }
         return out;
+    }
+
+    private static boolean staysHere(String key) {
+        if (key == null) return false;
+        for (String prefix : NEVER_IN_A_PROJECT) if (key.startsWith(prefix)) return true;
+        return false;
     }
 
     private static final class ProjectOptionsKeys {
@@ -551,15 +565,30 @@ public final class StateIO {
         if (organizer != null) ctx.organizer().restore(organizer);
         if (issues != null) ctx.restoreIssues(issues);
         if (tasks != null) ctx.restoreTasks(tasks);
-        if (toolStates != null) {
-            for (opensuite.core.ToolModule t : ctx.tools()) {
-                java.io.Serializable s = toolStates.get(t.name());
-                if (s != null) {
-                    try { t.restoreState(s); }
-                    catch (Exception ex) {
-                        Debug.error("tool '" + t.name() + "' failed to restore its saved state", ex);
-                    }
-                }
+        restoreToolStates(ctx, toolStates);
+    }
+
+    /**
+     * Give every tool the state the file saved for it. One whose tool is not
+     * registered, an extension that is not loaded yet or is not installed
+     * here, is kept by the context until the tool registers rather than
+     * dropped.
+     */
+    private static void restoreToolStates(SuiteContext ctx, java.util.Map<String, java.io.Serializable> toolStates) {
+        if (toolStates == null) return;
+        java.util.Map<String, ToolModule> byName = new java.util.HashMap<>();
+        for (ToolModule t : ctx.tools()) byName.putIfAbsent(t.name(), t);
+        for (java.util.Map.Entry<String, java.io.Serializable> saved : toolStates.entrySet()) {
+            ToolModule t = byName.get(saved.getKey());
+            if (t == null) {
+                ctx.holdToolState(saved.getKey(), saved.getValue());
+                continue;
+            }
+            try { t.restoreState(saved.getValue()); }
+            catch (Exception ex) {
+                // Name the tool: a panel that comes up empty after a project
+                // opens is otherwise mystifying.
+                Debug.error("tool '" + t.name() + "' failed to restore its saved state", ex);
             }
         }
     }
@@ -609,20 +638,7 @@ public final class StateIO {
             if (organizer != null) ctx.organizer().restore(organizer);
             if (savedIssues != null) ctx.restoreIssues(savedIssues);
             if (savedTasks != null) ctx.restoreTasks(savedTasks);
-            if (toolStates != null) {
-                for (opensuite.core.ToolModule t : ctx.tools()) {
-                    java.io.Serializable s = toolStates.get(t.name());
-                    if (s != null) {
-                        try { t.restoreState(s); }
-                        catch (Exception ex) {
-                            // Name the tool: a panel that comes up empty after a
-                            // project opens is otherwise mystifying.
-                            Debug.error("tool '" + t.name()
-                                    + "' failed to restore its saved state", ex);
-                        }
-                    }
-                }
-            }
+            restoreToolStates(ctx, toolStates);
             int max = 0;
             List<LogEntry> all = ctx.store().all();
             for (LogEntry le : all) max = Math.max(max, le.number());

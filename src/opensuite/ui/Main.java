@@ -136,9 +136,11 @@ public class Main {
                         Debug.log("interface stalls this session:\n" + EdtWatchdog.summary())));
             }
             Debug.log("registering tools");
-            Bootstrap.registerTools(ctx, frame, home);
+            opensuite.extensions.ExtensionLoader extensions = Bootstrap.registerTools(ctx, frame, home);
             Debug.log("building UI (frame.buildUi)");
             frame.buildUi();
+            // The extensions listed under Installed load again, each on a thread of its own; their tabs join the strip as each is ready.
+            extensions.reloadOnStartup();
 
             // Size to the scaled ideal, but never larger than the screen's work
             // area, so the window always fits even on a small laptop display.

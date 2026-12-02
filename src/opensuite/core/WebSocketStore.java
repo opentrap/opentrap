@@ -185,8 +185,9 @@ public final class WebSocketStore {
         for (Listener l : listeners) l.reloaded(copy);
     }
 
-    public void addListener(Listener l)    { listeners.add(l); }
-    public void removeListener(Listener l) { listeners.remove(l); }
+    /** Be told of frames. A listener registered by an extension is not kept raw: a stand-in is kept that offers each event to the extension's own thread. */
+    public void addListener(Listener l)    { listeners.add(ExtensionCaller.admit(listeners, Listener.class, l)); }
+    public void removeListener(Listener l) { ExtensionCaller.withdraw(listeners, l); }
 
     /**
      * The single writer that moves frame payloads to the project file off the

@@ -7,37 +7,28 @@ import opensuite.ui.Ui;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
-import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Extensions > Installed: the loaded extensions table with Add / Remove / Up /
  * Down, and Details / Output / Errors for the selected one. Add opens the
  * {@link LoadExtensionDialog}; a loaded entry records its type, file and
- * status. Loading runs the extension's declared entry point when it is a jar
- * on the classpath that implements {@code opensuite.core.ToolModule}; anything
- * else is listed with its status so the user can see what happened.
+ * status. The panel shows what the {@link ExtensionLoader} holds and owns
+ * nothing of its own: loading an extension runs its declared entry point, on a
+ * thread of the extension's own, and adds the tabs and menus it declares.
  */
 public final class InstalledPanel extends JPanel {
 
-    /** One loaded extension. */
-    static final class Loaded {
-        boolean enabled = true;
-        boolean autoReload;
-        final String type, name;
-        final File file;
-        String status = "Loaded";
-        /** A rough measure of what the extension costs to run, 0-100. */
-        int impact;
-        final StringBuilder output = new StringBuilder();
-        final StringBuilder errors = new StringBuilder();
-        Loaded(String type, String name, File file) { this.type = type; this.name = name; this.file = file; }
-    }
+    private static final String[] COLUMNS = {"Loaded", "Type", "Name", "System impact", "Auto-reload"};
 
-    private final List<Loaded> items = new ArrayList<>();
-    private final DefaultTableModel model = new DefaultTableModel(
-            new Object[]{"Loaded", "Type", "Name", "System impact", "Auto-reload"}, 0) {
+    private final ExtensionLoader loader;
+    /** The entries the table's rows show, in row order; replaced whenever the loader's list changes. */
+    private List<LoadedExtension> rows = new ArrayList<>();
+    private boolean syncing;
+
+    private final DefaultTableModel model = new DefaultTableModel(COLUMNS, 0) {
         @Override public Class<?> getColumnClass(int c) {
             return (c == 0 || c == 4) ? Boolean.class : c == 3 ? Integer.class : String.class;
         }
@@ -49,9 +40,12 @@ public final class InstalledPanel extends JPanel {
     };
     private final JTextArea output = console();
     private final JTextArea errors = console();
+    private final JCheckBox loadedBox = Ui.check("Extension loaded", false);
+    private final JButton resume = Ui.button("Resume", "Start sending events to this extension again");
 
-    public InstalledPanel() {
+    public InstalledPanel(ExtensionLoader loader) {
         super(new BorderLayout());
+        this.loader = loader;
         setOpaque(true);
         setBackground(Theme.BG);
 
@@ -60,17 +54,16 @@ public final class InstalledPanel extends JPanel {
         JButton up = Ui.button("Up");
         JButton down = Ui.button("Down");
         // Nothing to remove or move until a row is picked, as in the reference.
-        Runnable picked = () -> { boolean on = table.getSelectedRow() >= 0; remove.setEnabled(on); up.setEnabled(on); down.setEnabled(on); };
+        Runnable picked = () -> { boolean on = selected() != null; remove.setEnabled(on); up.setEnabled(on); down.setEnabled(on);
+            LoadedExtension x = selected(); resume.setEnabled(x != null && x.unresponsive && x.module != null); };
         add.addActionListener(e -> {
             LoadExtensionDialog.Result r = LoadExtensionDialog.show(this);
-            if (r != null) load(r);
+            if (r != null) select(loader.add(r.type(), r.file(), true));
         });
-        remove.addActionListener(e -> {
-            int r = table.getSelectedRow();
-            if (r >= 0) { items.remove(r); model.removeRow(r); showSelected(); updateTotalImpact(); }
-        });
-        up.addActionListener(e -> move(-1));
-        down.addActionListener(e -> move(1));
+        remove.addActionListener(e -> { LoadedExtension x = selected(); if (x != null) loader.remove(x); });
+        up.addActionListener(e -> { LoadedExtension x = selected(); if (x != null) loader.move(x, -1); });
+        down.addActionListener(e -> { LoadedExtension x = selected(); if (x != null) loader.move(x, 1); });
+        resume.addActionListener(e -> { LoadedExtension x = selected(); if (x != null) loader.resume(x); });
 
         Ui.styleTable(table);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
@@ -84,13 +77,37 @@ public final class InstalledPanel extends JPanel {
         table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
         table.putClientProperty(Ui.KEEP_WIDTHS, Boolean.TRUE);
         table.getColumnModel().getColumn(3).setCellRenderer(new MeterRenderer());
-        model.addTableModelListener(e -> {
-            int r = e.getFirstRow();
-            if (r < 0 || r >= items.size()) return;
-            if (e.getColumn() == 0) { items.get(r).enabled = Boolean.TRUE.equals(model.getValueAt(r, 0)); updateTotalImpact(); }
-            if (e.getColumn() == 4) items.get(r).autoReload = Boolean.TRUE.equals(model.getValueAt(r, 4));
+        // An extension the watchdog has marked shows so in the table itself, not only in its details.
+        table.getColumnModel().getColumn(2).setCellRenderer(new javax.swing.table.DefaultTableCellRenderer() {
+            @Override public Component getTableCellRendererComponent(JTable t, Object v, boolean sel, boolean focus, int r, int c) {
+                Component cell = super.getTableCellRendererComponent(t, v, sel, focus, r, c);
+                int row = table.convertRowIndexToModel(r);
+                LoadedExtension x = row >= 0 && row < rows.size() ? rows.get(row) : null;
+                if (x != null && x.unresponsive) {
+                    setText(v + " (unresponsive)");
+                    setForeground(Ui.SEV_HIGH);
+                    setToolTipText(x.module != null
+                            ? "It is unresponsive: new events to it are paused. Remove it, or resume it from Details."
+                            : "It is unresponsive, and " + Character.toLowerCase(x.status.charAt(0)) + x.status.substring(1) + ".");
+                } else {
+                    setForeground(sel ? Theme.TEXT : Theme.MUTED);
+                    setToolTipText(null);
+                }
+                return cell;
+            }
         });
-        table.getSelectionModel().addListSelectionListener(e -> { if (!e.getValueIsAdjusting()) showSelected(); picked.run(); });
+        model.addTableModelListener(e -> {
+            if (syncing) return;
+            int r = e.getFirstRow();
+            if (r < 0 || r >= rows.size()) return;
+            // The loader changes the row, and the table is then brought back into step with it.
+            syncing = true;
+            try {
+                if (e.getColumn() == 0) loader.setLoaded(rows.get(r), Boolean.TRUE.equals(model.getValueAt(r, 0)));
+                if (e.getColumn() == 4) loader.setAutoReload(rows.get(r), Boolean.TRUE.equals(model.getValueAt(r, 4)));
+            } finally { syncing = false; }
+        });
+        table.getSelectionModel().addListSelectionListener(e -> { if (!e.getValueIsAdjusting()) { showSelected(); picked.run(); } });
         picked.run();
 
         // The heading with the help mark at the far right, then the one-line
@@ -126,7 +143,7 @@ public final class InstalledPanel extends JPanel {
         headRow.setPreferredSize(new Dimension(10, Ui.fontGrowth() > 0 ? 22 : 21));
         JPanel blurbRow = new JPanel(new BorderLayout());
         blurbRow.setOpaque(false);
-        blurb.setBorder(Ui.pad(0, 0, 9, 0));
+        blurbRow.setBorder(Ui.pad(0, 0, 9, 0));
         blurbRow.add(blurb, BorderLayout.CENTER);
         blurbRow.add(find, BorderLayout.EAST);
         Ui.sized(blurbRow, 10);
@@ -153,23 +170,29 @@ public final class InstalledPanel extends JPanel {
         centre.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER), Ui.pad(big ? 11 : 10, 15, 17, 15)));
 
+        add(top(buildImpactStrip(), centre), BorderLayout.NORTH);
+
         // Details: whether the chosen extension is loaded, then what is known about it.
-        loadedBox.setEnabled(false);
         loadedBox.setBorder(null);
         loadedBox.setOpaque(false);
         loadedBox.addActionListener(e -> {
-            int r = table.getSelectedRow();
-            if (r >= 0) model.setValueAt(loadedBox.isSelected(), table.convertRowIndexToModel(r), 0);
+            LoadedExtension x = selected();
+            if (x != null) loader.setLoaded(x, loadedBox.isSelected());
         });
         JButton loadedHelp = Ui.helpButton("Extension loaded",
                 "Clear the checkbox to disable the extension without removing it from the list; select it to load the extension again.");
         loadedHelp.setIcon(Glyphs.help(Ui.fontGrowth() > 0 ? 22 : 21, Theme.TEXT));
         loadedHelp.setBorder(Ui.fontGrowth() > 0 ? Ui.pad(0, 0, 0, 1) : null);
+        resume.setEnabled(false);
+        JPanel east = new JPanel(new BorderLayout(8, 0));
+        east.setOpaque(false);
+        east.add(resume, BorderLayout.WEST);
+        east.add(loadedHelp, BorderLayout.EAST);
         JPanel loadedRow = new JPanel(new BorderLayout());
         loadedRow.setOpaque(false);
         loadedRow.setBorder(big ? Ui.pad(11, 2, 11, 0) : Ui.pad(10, 2, 10, 0));
         loadedRow.add(loadedBox, BorderLayout.WEST);
-        loadedRow.add(loadedHelp, BorderLayout.EAST);
+        loadedRow.add(east, BorderLayout.EAST);
         loadedRow.setPreferredSize(new Dimension(10, big ? 44 : 41));
 
         JTable dt = new JTable(details);
@@ -194,16 +217,19 @@ public final class InstalledPanel extends JPanel {
         detail.addTab("Output", padded(Ui.scroll(output)));
         detail.addTab("Errors", padded(Ui.scroll(errors)));
 
-        JPanel top = new JPanel(new BorderLayout());
-        top.setOpaque(false);
-        top.add(buildImpactStrip(), BorderLayout.NORTH);
-        top.add(centre, BorderLayout.CENTER);
-        add(top, BorderLayout.NORTH);
         add(detail, BorderLayout.CENTER);
         updateTotalImpact();
+        loader.addListener(this::changed);
+        sync();
     }
 
-    private final JCheckBox loadedBox = Ui.check("Extension loaded", false);
+    private static JPanel top(JComponent north, JComponent centre) {
+        JPanel top = new JPanel(new BorderLayout());
+        top.setOpaque(false);
+        top.add(north, BorderLayout.NORTH);
+        top.add(centre, BorderLayout.CENTER);
+        return top;
+    }
 
     private static JComponent padded(JComponent c) {
         JPanel p = new JPanel(new BorderLayout());
@@ -289,30 +315,12 @@ public final class InstalledPanel extends JPanel {
     private void updateTotalImpact() {
         if (totalImpactBar == null) return;
         int total = 0;
-        for (Loaded l : items) if (l.enabled) total += l.impact;
+        for (LoadedExtension x : rows) if (x.loaded) total += x.impact;
         total = Math.min(100, total);
         totalImpactBar.value = total;
         totalImpactBar.fill = total < 25 ? Theme.CONTROL : total < 60 ? Ui.SEV_MEDIUM : Ui.SEV_HIGH;
         totalImpactBar.repaint();
         totalImpactWord.setText(total == 0 ? "None" : impactLabel(total));
-    }
-
-    /**
-     * A rough system-impact score from the extension's own size: a bigger jar
-     * with more classes loads more code and costs more to run. It is a measure
-     * of the file, not a prediction about behaviour, which is why it is called
-     * an estimate everywhere it is shown.
-     */
-    private static int measureImpact(File jar) {
-        if (jar == null || !jar.isFile()) return 0;
-        long kb = jar.length() / 1024;
-        int classes = 0;
-        try (java.util.jar.JarFile jf = new java.util.jar.JarFile(jar)) {
-            java.util.Enumeration<java.util.jar.JarEntry> en = jf.entries();
-            while (en.hasMoreElements()) if (en.nextElement().getName().endsWith(".class")) classes++;
-        } catch (Exception ignored) { }
-        int score = (int) Math.min(60, kb / 40) + Math.min(40, classes / 10);
-        return Math.max(1, Math.min(100, score));
     }
 
     private static String impactLabel(int score) {
@@ -352,82 +360,75 @@ public final class InstalledPanel extends JPanel {
         return a;
     }
 
-    private void load(LoadExtensionDialog.Result r) {
-        Loaded l = new Loaded(r.type(), r.file().getName(), r.file());
-        if (!r.file().isFile()) {
-            l.status = "File not found";
-            l.errors.append("No such file: ").append(r.file()).append('\n');
-        } else if ("Java".equals(r.type())) {
-            l.status = loadJar(l, r.file());
-        } else {
-            l.status = r.type() + " extensions need a " + r.type() + " runtime; set its location under Settings > Extensions";
-            l.errors.append(l.status).append('\n');
-        }
-        l.impact = measureImpact(r.file());
-        items.add(l);
-        model.addRow(new Object[]{l.enabled, l.type, l.name, l.impact, l.autoReload});
-        updateTotalImpact();
-        table.setRowSelectionInterval(items.size() - 1, items.size() - 1);
+    // ---- showing the loader's list ----
+
+    private LoadedExtension selected() {
+        int r = table.getSelectedRow();
+        if (r < 0) return null;
+        int m = table.convertRowIndexToModel(r);
+        return m >= 0 && m < rows.size() ? rows.get(m) : null;
     }
 
-    /** Try the jar: find the first class implementing ToolModule and instantiate it. */
-    private static String loadJar(Loaded l, File jar) {
-        try (java.util.jar.JarFile jf = new java.util.jar.JarFile(jar)) {
-            java.net.URLClassLoader cl = new java.net.URLClassLoader(new java.net.URL[]{jar.toURI().toURL()},
-                    InstalledPanel.class.getClassLoader());
-            java.util.Enumeration<java.util.jar.JarEntry> en = jf.entries();
-            while (en.hasMoreElements()) {
-                String n = en.nextElement().getName();
-                if (!n.endsWith(".class") || n.contains("$")) continue;
-                String cn = n.substring(0, n.length() - 6).replace('/', '.');
-                try {
-                    Class<?> c = Class.forName(cn, false, cl);
-                    if (opensuite.core.ToolModule.class.isAssignableFrom(c) && !c.isInterface()) {
-                        Object inst = c.getDeclaredConstructor().newInstance();
-                        l.output.append("Loaded ").append(cn).append(" as a tool module (")
-                                .append(((opensuite.core.ToolModule) inst).name()).append(")\n");
-                        return "Loaded";
-                    }
-                } catch (Throwable t) {
-                    l.errors.append(cn).append(": ").append(t).append('\n');
+    private void select(LoadedExtension x) {
+        int r = viewRow(x);
+        if (r >= 0) table.setRowSelectionInterval(r, r);
+    }
+
+    private int viewRow(LoadedExtension x) {
+        for (int m = 0; m < rows.size(); m++) if (rows.get(m) == x) return table.convertRowIndexToView(m);
+        return -1;
+    }
+
+    /** The loader says something changed: bring the table back into step with its list, keeping the selection, and show the selected row. */
+    private void changed() {
+        LoadedExtension was = selected();
+        sync();
+        if (was != null && rows.contains(was)) select(was);
+        showSelected();
+    }
+
+    private void sync() {
+        syncing = true;
+        try {
+            List<LoadedExtension> now = loader.items();
+            boolean same = now.size() == rows.size();
+            if (same) for (int i = 0; i < now.size(); i++) if (now.get(i) != rows.get(i)) { same = false; break; }
+            if (!same) {
+                model.setRowCount(0);
+                rows = now;
+                for (LoadedExtension x : rows) model.addRow(values(x));
+            } else {
+                for (int i = 0; i < rows.size(); i++) {
+                    Object[] v = values(rows.get(i));
+                    for (int c = 0; c < v.length; c++) if (!Objects.equals(model.getValueAt(i, c), v[c])) model.setValueAt(v[c], i, c);
                 }
             }
-            l.output.append("No class in the jar implements opensuite.core.ToolModule.\n");
-            return "No entry point";
-        } catch (Exception e) {
-            l.errors.append(e).append('\n');
-            return "Failed: " + e.getMessage();
-        }
+        } finally { syncing = false; }
+        updateTotalImpact();
     }
 
-    private void move(int delta) {
-        int r = table.getSelectedRow();
-        int to = r + delta;
-        if (r < 0 || to < 0 || to >= items.size()) return;
-        Loaded l = items.remove(r);
-        items.add(to, l);
-        model.moveRow(r, r, to);
-        table.setRowSelectionInterval(to, to);
+    private static Object[] values(LoadedExtension x) {
+        return new Object[]{ x.loaded, x.type, x.name, x.impact, x.autoReload };
     }
 
     private void showSelected() {
         details.setRowCount(0);
         output.setText("");
         errors.setText("");
-        int r = table.getSelectedRow();
-        loadedBox.setEnabled(r >= 0 && r < items.size());
-        loadedBox.setSelected(false);
-        if (r < 0 || r >= items.size()) return;
-        Loaded l = items.get(r);
-        loadedBox.setSelected(l.enabled);
-        details.addRow(new Object[]{"Name", l.name});
-        details.addRow(new Object[]{"Type", l.type});
-        details.addRow(new Object[]{"File", l.file.getAbsolutePath()});
-        details.addRow(new Object[]{"Status", l.status});
-        details.addRow(new Object[]{"Enabled", l.enabled ? "Yes" : "No"});
-        details.addRow(new Object[]{"System impact", impactLabel(l.impact) + " (" + l.impact + " of 100)"});
-        details.addRow(new Object[]{"Auto-reload", l.autoReload ? "Yes" : "No"});
-        output.setText(l.output.toString());
-        errors.setText(l.errors.toString());
+        LoadedExtension x = selected();
+        loadedBox.setEnabled(x != null);
+        resume.setEnabled(x != null && x.unresponsive && x.module != null);
+        loadedBox.setSelected(x != null && x.loaded);
+        if (x == null) return;
+        details.addRow(new Object[]{"Name", x.name});
+        details.addRow(new Object[]{"Type", x.type});
+        details.addRow(new Object[]{"File", x.file.getAbsolutePath()});
+        details.addRow(new Object[]{"Status", x.status});
+        if (!x.note.isEmpty()) details.addRow(new Object[]{"Why", x.note});
+        details.addRow(new Object[]{"Loaded", x.loaded ? "Yes" : "No"});
+        details.addRow(new Object[]{"System impact", impactLabel(x.impact) + " (" + x.impact + " of 100)"});
+        details.addRow(new Object[]{"Auto-reload", x.autoReload ? "Yes" : "No"});
+        output.setText(x.output.toString());
+        errors.setText(x.errors.toString());
     }
 }

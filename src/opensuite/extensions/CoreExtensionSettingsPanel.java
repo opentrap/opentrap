@@ -15,7 +15,7 @@ import java.awt.*;
 public final class CoreExtensionSettingsPanel extends OptionsPage {
 
     public CoreExtensionSettingsPanel(Settings s) {
-        JCheckBox reload = bind(s, "ext.reloadOnStartup", true, "Automatically reload extensions on startup");
+        JCheckBox reload = bind(s, ExtensionLoader.RELOAD_ON_STARTUP, true, "Automatically reload extensions on startup");
         JCheckBox update = bind(s, "ext.updateOnStartup", true, "Automatically update installed extensions on startup");
         section("Startup behavior",
                 Ui.note("Use these settings to control how Open Suite handles extensions on startup."),
@@ -30,7 +30,7 @@ public final class CoreExtensionSettingsPanel extends OptionsPage {
         // every two parts, so the empty gap that closes a section adds the 5px the reference leaves there.
         section("Java environment",
                 Ui.note("Use this setting to configure the environment that should be used to execute extensions that are written in Java."),
-                captioned("Folder for loading library JAR files (optional):", pathRow(s, "ext.javaLibs", true, 709)), Sections.gap(0));
+                captioned("Folder for loading library JAR files (optional):", pathRow(s, ExtensionLoader.JAVA_LIBS, true, 709)), Sections.gap(0));
 
         section("Python environment",
                 Ui.note("Use these settings to configure the environment that should be used to execute extensions that are written in Python. "

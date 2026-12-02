@@ -115,6 +115,8 @@ public final class RunTests {
         new opensuite.ui.RowSelectionTest().run();
         new opensuite.ui.ExitPromptTest().run();
         new opensuite.ui.EvidenceMarkTest().run();
+        new opensuite.core.SuiteContextRegistryTest().run();
+        new opensuite.extensions.ExtensionLoaderTest().run();
 
         System.exit(Harness.report());
     }
