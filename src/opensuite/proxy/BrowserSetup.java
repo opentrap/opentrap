@@ -39,6 +39,7 @@ public final class BrowserSetup {
         if (go != 0) return;
 
         JDialog d = new JDialog(owner, "Downloading browser", Dialog.ModalityType.MODELESS);
+        d.setIconImages(opensuite.ui.AppIcon.images());   // its own, set before it is shown
         JLabel step = Ui.label("Starting");
         JProgressBar bar = new JProgressBar(0, 1000);
         bar.setPreferredSize(new Dimension(360, 8));

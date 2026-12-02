@@ -749,5 +749,12 @@ public final class Theme {
                 dlg.validate();
             });
         }, AWTEvent.WINDOW_EVENT_MASK);
+        // Every window of the application carries its icon. One opened without
+        // any would show the desktop's own placeholder in its title bar.
+        Toolkit.getDefaultToolkit().addAWTEventListener(ev -> {
+            if (ev.getID() != java.awt.event.WindowEvent.WINDOW_OPENED) return;
+            if (!(ev.getSource() instanceof Window w) || !(w instanceof Frame || w instanceof Dialog)) return;
+            if (w.getIconImages().isEmpty()) w.setIconImages(AppIcon.images());
+        }, AWTEvent.WINDOW_EVENT_MASK);
     }
 }
