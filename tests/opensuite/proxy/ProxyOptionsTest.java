@@ -36,6 +36,33 @@ public final class ProxyOptionsTest {
     public void run() {
         Harness.suite("proxy options");
 
+        Harness.test("a listener whose port is taken at start moves to the next free port", () -> {
+            try (java.net.ServerSocket held = new java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1"))) {
+                ProxyServer server = server();
+                server.listeners().clear();
+                ProxyListener l = new ProxyListener(held.getLocalPort());
+                server.listeners().add(l);
+                server.startAll();
+                try {
+                    Expect.isTrue(l.running, "the listener is running");
+                    Expect.isTrue(l.port > held.getLocalPort() && l.port <= held.getLocalPort() + 50, "on a port just above the taken one, was " + l.port);
+                } finally { server.stopAll(); }
+            } catch (java.io.IOException e) { throw new RuntimeException(e); }
+        });
+
+        Harness.test("a listener whose port is free at start keeps it", () -> {
+            int port;
+            try (java.net.ServerSocket probe = new java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1"))) { port = probe.getLocalPort(); }
+            catch (java.io.IOException e) { throw new RuntimeException(e); }
+            ProxyServer server = server();
+            server.listeners().clear();
+            ProxyListener l = new ProxyListener(port);
+            server.listeners().add(l);
+            server.startAll();
+            try { Expect.isTrue(l.running && l.port == port, "kept port " + port + ", was " + l.port); }
+            finally { server.stopAll(); }
+        });
+
         Harness.test("a kept-alive proxy connection goes on as Connection: keep-alive", () -> {
             HttpMessage m = new HttpMessage(("GET http://example.test/ HTTP/1.1\r\nHost: example.test\r\n"
                     + "Proxy-Connection: Keep-Alive\r\nProxy-Authorization: Basic eDp5\r\nAccept: */*\r\n\r\n")

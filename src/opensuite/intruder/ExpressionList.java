@@ -96,7 +96,7 @@ final class ExpressionList {
     }
 
     private void load() {
-        JFileChooser fc = new JFileChooser();
+        JFileChooser fc = new opensuite.ui.FileChooser();
         if (fc.showOpenDialog(panel) != JFileChooser.APPROVE_OPTION) return;
         try (BufferedReader r = new BufferedReader(new FileReader(fc.getSelectedFile()))) {
             String line;

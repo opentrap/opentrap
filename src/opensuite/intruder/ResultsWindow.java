@@ -420,7 +420,7 @@ public class ResultsWindow extends JFrame {
 
     /** Write every response the attack kept to one file, each under a line that names its request. */
     private void saveResponses() {
-        JFileChooser fc = new JFileChooser();
+        JFileChooser fc = new opensuite.ui.FileChooser();
         fc.setDialogTitle("Save server responses");
         if (fc.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
         try (java.io.OutputStream out = new java.io.BufferedOutputStream(new java.io.FileOutputStream(fc.getSelectedFile()))) {
@@ -442,7 +442,7 @@ public class ResultsWindow extends JFrame {
 
     /** Write the attack's type, payloads, resource pool and settings to a file. */
     private void saveConfiguration() {
-        JFileChooser fc = new JFileChooser();
+        JFileChooser fc = new opensuite.ui.FileChooser();
         fc.setDialogTitle("Save attack configuration");
         if (fc.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
         java.util.Properties props = new java.util.Properties();
@@ -629,7 +629,7 @@ public class ResultsWindow extends JFrame {
     }
 
     private void exportCsv() {
-        JFileChooser fc = new JFileChooser();
+        JFileChooser fc = new opensuite.ui.FileChooser();
         fc.setDialogTitle("Export results to CSV");
         if (fc.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
         try (java.io.PrintWriter w = new java.io.PrintWriter(fc.getSelectedFile(), java.nio.charset.StandardCharsets.UTF_8)) {
@@ -662,7 +662,7 @@ public class ResultsWindow extends JFrame {
 
     /** Save this attack to a file that Intruder > Open saved attack reads back. */
     private boolean saveAttack() {
-        JFileChooser fc = new JFileChooser();
+        JFileChooser fc = new opensuite.ui.FileChooser();
         fc.setDialogTitle("save attack");
         fc.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("Saved attack (*." + AttackFile.EXTENSION + ")", AttackFile.EXTENSION));
         if (fc.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return false;
@@ -682,7 +682,7 @@ public class ResultsWindow extends JFrame {
 
     /** Ask for a saved attack file and show it in a results window of its own. */
     public static void openSaved(SuiteContext ctx, Component parent) {
-        JFileChooser fc = new JFileChooser();
+        JFileChooser fc = new opensuite.ui.FileChooser();
         fc.setDialogTitle("Open saved attack");
         // Attacks kept with the project are in the folder beside its file.
         if (ctx != null && ctx.projectFile() != null && attackFolder(ctx.projectFile()).isDirectory()) {

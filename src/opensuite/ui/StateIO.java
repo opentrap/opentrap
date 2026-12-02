@@ -37,7 +37,7 @@ public final class StateIO {
     }
 
     public static void saveDialog(SuiteContext ctx, java.awt.Component parent) {
-        JFileChooser fc = new JFileChooser();
+        JFileChooser fc = new opensuite.ui.FileChooser();
         fc.setDialogTitle("save state");
         // Reuse the project file this session is bound to; otherwise pre-fill a
         // timestamped name (like the startup "new project" option does), so a
@@ -62,7 +62,7 @@ public final class StateIO {
     }
 
     public static void restoreDialog(SuiteContext ctx, java.awt.Component parent) {
-        JFileChooser fc = new JFileChooser();
+        JFileChooser fc = new opensuite.ui.FileChooser();
         fc.setDialogTitle("restore state");
         if (fc.showOpenDialog(parent) != JFileChooser.APPROVE_OPTION) return;
         final File file = fc.getSelectedFile();

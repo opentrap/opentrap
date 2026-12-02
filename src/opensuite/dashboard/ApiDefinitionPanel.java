@@ -86,7 +86,7 @@ public final class ApiDefinitionPanel extends JPanel {
         add(col, Box.createVerticalStrut(8));
         JButton pick = Ui.button("Upload file", "Choose a definition file");
         pick.addActionListener(e -> {
-            JFileChooser fc = new JFileChooser();
+            JFileChooser fc = new opensuite.ui.FileChooser();
             if (fc.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) loadFile(fc.getSelectedFile());
         });
         add(col, pick);

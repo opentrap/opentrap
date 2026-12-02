@@ -79,7 +79,7 @@ final class CompareSiteMaps {
             ButtonGroup g = new ButtonGroup(); g.add(current); g.add(fromFile); g.add(again);
             JButton choose = Ui.button("Choose file...");
             choose.addActionListener(e -> {
-                JFileChooser fc = new JFileChooser();
+                JFileChooser fc = new opensuite.ui.FileChooser();
                 if (fc.showOpenDialog(parent) == JFileChooser.APPROVE_OPTION) {
                     file.setText(fc.getSelectedFile().getAbsolutePath());
                     fromFile.setSelected(true);

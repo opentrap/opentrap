@@ -307,7 +307,7 @@ public final class ScriptLibraryPanel extends JPanel {
     private void exportSelected() {
         Script s = selected();
         if (s == null) return;
-        JFileChooser fc = new JFileChooser();
+        JFileChooser fc = new opensuite.ui.FileChooser();
         fc.setSelectedFile(new java.io.File(s.file().getFileName().toString()));
         if (fc.showSaveDialog(this) == JFileChooser.APPROVE_OPTION) {
             try { Files.copy(s.file(), fc.getSelectedFile().toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING); }
@@ -325,7 +325,7 @@ public final class ScriptLibraryPanel extends JPanel {
     }
 
     private void importScript() {
-        JFileChooser fc = new JFileChooser();
+        JFileChooser fc = new opensuite.ui.FileChooser();
         if (fc.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
         Path src = fc.getSelectedFile().toPath();
         Function f = only == null ? Function.FILTER : only;

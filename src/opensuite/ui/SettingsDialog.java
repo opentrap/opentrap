@@ -686,7 +686,7 @@ public final class SettingsDialog {
     }
 
     private static void save(Window d, SuiteContext ctx, String kind) {
-        JFileChooser fc = new JFileChooser();
+        JFileChooser fc = new opensuite.ui.FileChooser();
         fc.setSelectedFile(new java.io.File("opensuite-" + kind + "-settings.properties"));
         if (fc.showSaveDialog(d) != JFileChooser.APPROVE_OPTION) return;
         java.util.Properties p = new java.util.Properties();
@@ -696,7 +696,7 @@ public final class SettingsDialog {
     }
 
     private static void load(Window d, SuiteContext ctx) {
-        JFileChooser fc = new JFileChooser();
+        JFileChooser fc = new opensuite.ui.FileChooser();
         if (fc.showOpenDialog(d) != JFileChooser.APPROVE_OPTION) return;
         java.util.Properties p = new java.util.Properties();
         try (var r = java.nio.file.Files.newBufferedReader(fc.getSelectedFile().toPath())) { p.load(r); }

@@ -182,8 +182,46 @@ public class ProxyServer {
 
     // ---------------- lifecycle ----------------
 
+    /**
+     * Starts every listener that is switched on, as the suite opens. A
+     * listener whose port something else already holds moves to the next
+     * free port by itself and says so, so the proxy is working from the
+     * start instead of waiting for the user to pick another port.
+     */
     public void startAll() {
-        for (ProxyListener l : listeners) if (l.running) start(l);
+        for (ProxyListener l : listeners) {
+            if (!l.running) continue;
+            if (!sockets.containsKey(l.port) && !free(l, l.port)) {
+                int wanted = l.port;
+                int next = nextFree(l);
+                if (next > 0) {
+                    l.port = next;
+                    ctx.alert("proxy", "port " + wanted + " is in use by another service, so the proxy listener moved to port " + next);
+                }
+            }
+            start(l);
+        }
+    }
+
+    /** The first port above the listener's own that nothing holds, or -1 when the next fifty are all taken. */
+    private int nextFree(ProxyListener l) {
+        for (int p = l.port + 1; p <= Math.min(65535, l.port + 50); p++) {
+            boolean ours = false;
+            for (ProxyListener o : listeners) if (o != l && o.port == p) ours = true;
+            if (!ours && !sockets.containsKey(p) && free(l, p)) return p;
+        }
+        return -1;
+    }
+
+    /** Whether the listener's address can be taken on this port right now. */
+    private static boolean free(ProxyListener l, int port) {
+        try (ServerSocket probe = l.bind == ProxyListener.Bind.ALL
+                ? new ServerSocket(port, 1)
+                : new ServerSocket(port, 1, InetAddress.getByName(l.bindHost()))) {
+            return true;
+        } catch (IOException e) {
+            return false;
+        }
     }
 
     /** Starts the listener; false when its port or address could not be taken. */

@@ -208,7 +208,7 @@ public class ScopeEditor extends JPanel {
                 }
             });
             load.addActionListener(e -> {
-                JFileChooser fc = new JFileChooser();
+                JFileChooser fc = new opensuite.ui.FileChooser();
                 fc.setDialogTitle("Load URLs");
                 if (fc.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
                 int n = 0;

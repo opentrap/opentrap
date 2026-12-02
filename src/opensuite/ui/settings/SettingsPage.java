@@ -156,7 +156,7 @@ public class SettingsPage extends OptionsPage {
         if (width > 0) Ui.sized(f, width);   // a field grows in proportion to the font
         JButton pick = Ui.button(buttonText);
         pick.addActionListener(e -> {
-            JFileChooser fc = new JFileChooser(f.getText().isBlank() ? System.getProperty("user.home") : f.getText());
+            JFileChooser fc = new opensuite.ui.FileChooser(f.getText().isBlank() ? System.getProperty("user.home") : f.getText());
             if (folder) fc.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
             if (fc.showOpenDialog(f) == JFileChooser.APPROVE_OPTION) f.setText(fc.getSelectedFile().getAbsolutePath());
         });

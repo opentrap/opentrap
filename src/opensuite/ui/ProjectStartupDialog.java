@@ -305,7 +305,7 @@ public final class ProjectStartupDialog extends JDialog {
         boolean isNew = field == newFile;
         JButton choose = Ui.button("Choose file...");
         choose.addActionListener(e -> {
-            JFileChooser fc = new JFileChooser();
+            JFileChooser fc = new opensuite.ui.FileChooser();
             if (isNew) {
                 // Pick where the project file goes and what it is called; the Name follows it.
                 fc.setDialogTitle("Choose a file for the new project");

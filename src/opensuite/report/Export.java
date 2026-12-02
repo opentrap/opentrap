@@ -365,7 +365,7 @@ public final class Export {
             JOptionPane.showMessageDialog(parent, "There are no items to save.", "Save items", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
-        JFileChooser fc = new JFileChooser();
+        JFileChooser fc = new opensuite.ui.FileChooser();
         fc.setDialogTitle("save items");
         fc.setSelectedFile(new File("items.xml"));
         JCheckBox b64 = new JCheckBox("Base64-encode requests and responses");
@@ -385,7 +385,7 @@ public final class Export {
     }
 
     public static void save(Component parent, String suggestedName, String content) {
-        JFileChooser fc = new JFileChooser();
+        JFileChooser fc = new opensuite.ui.FileChooser();
         fc.setDialogTitle("export");
         fc.setSelectedFile(new java.io.File(suggestedName));
         if (fc.showSaveDialog(parent) != JFileChooser.APPROVE_OPTION) return;

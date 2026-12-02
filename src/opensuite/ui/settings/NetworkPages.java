@@ -112,7 +112,7 @@ public final class NetworkPages {
             catch (Exception ignored) { }
         });
         load.addActionListener(e -> {
-            JFileChooser fc = new JFileChooser();
+            JFileChooser fc = new opensuite.ui.FileChooser();
             if (fc.showOpenDialog(list) != JFileChooser.APPROVE_OPTION) return;
             try { addAll.accept(java.nio.file.Files.readString(fc.getSelectedFile().toPath())); }
             catch (Exception ex) { JOptionPane.showMessageDialog(list, "The file could not be read: " + ex.getMessage(), "Load", JOptionPane.ERROR_MESSAGE); }
@@ -215,7 +215,7 @@ public final class NetworkPages {
                 serverCerts);
         KeyedTable caCerts = new KeyedTable(s, "tls.ca.rows", new String[]{"Name", "File"}, 150, "Add", "Remove").hide("File").size(360, 150);
         caCerts.adder(() -> {
-            JFileChooser fc = new JFileChooser();
+            JFileChooser fc = new opensuite.ui.FileChooser();
             fc.setDialogTitle("CA certificate (PEM or DER)");
             if (fc.showOpenDialog(caCerts) != JFileChooser.APPROVE_OPTION) return null;
             java.io.File f = fc.getSelectedFile();
@@ -293,7 +293,7 @@ public final class NetworkPages {
         password.setFont(Ui.PLAIN);
         JButton pick = Ui.button("Select file ...");
         pick.addActionListener(e -> {
-            JFileChooser fc = new JFileChooser();
+            JFileChooser fc = new opensuite.ui.FileChooser();
             fc.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("PKCS#12 (*.p12, *.pfx)", "p12", "pfx"));
             if (fc.showOpenDialog(pick) == JFileChooser.APPROVE_OPTION) file.setText(fc.getSelectedFile().getAbsolutePath());
         });

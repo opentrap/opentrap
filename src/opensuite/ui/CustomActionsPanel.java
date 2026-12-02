@@ -108,7 +108,7 @@ public final class CustomActionsPanel extends JPanel {
     }
 
     private void load() {
-        JFileChooser fc = new JFileChooser();
+        JFileChooser fc = new opensuite.ui.FileChooser();
         if (fc.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
         try {
             Files.createDirectories(dir());

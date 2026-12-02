@@ -81,7 +81,7 @@ public class ClickjackWindow extends JFrame {
     }
 
     private void save() {
-        JFileChooser fc = new JFileChooser();
+        JFileChooser fc = new opensuite.ui.FileChooser();
         fc.setSelectedFile(new java.io.File("clickjack-poc.html"));
         if (fc.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
         try (java.io.PrintWriter w = new java.io.PrintWriter(fc.getSelectedFile(), java.nio.charset.StandardCharsets.UTF_8)) {

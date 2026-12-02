@@ -87,7 +87,7 @@ public class DiscoveryWindow extends JFrame {
     }
 
     private void loadWordlist() {
-        JFileChooser fc = new JFileChooser();
+        JFileChooser fc = new opensuite.ui.FileChooser();
         if (fc.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
         try { words.setText(java.nio.file.Files.readString(fc.getSelectedFile().toPath())); }
         catch (Exception ex) { JOptionPane.showMessageDialog(this, "Could not read file: " + ex.getMessage()); }

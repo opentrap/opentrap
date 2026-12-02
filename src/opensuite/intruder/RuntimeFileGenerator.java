@@ -26,7 +26,7 @@ class RuntimeFileGenerator extends AbstractGenerator {
     }
 
     private void choose() {
-        JFileChooser fc = new JFileChooser();
+        JFileChooser fc = new opensuite.ui.FileChooser();
         if (fc.showOpenDialog(panel) != JFileChooser.APPROVE_OPTION) return;
         pathField.setText(fc.getSelectedFile().getAbsolutePath());
         countLines();

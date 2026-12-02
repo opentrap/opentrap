@@ -389,7 +389,7 @@ public class IntruderTool implements ToolModule {
     private void saveConfigToFile() {
         AttackTab t = current();
         if (t == null) return;
-        JFileChooser fc = new JFileChooser();
+        JFileChooser fc = new opensuite.ui.FileChooser();
         fc.setSelectedFile(new java.io.File("intruder-attack-config.properties"));
         if (fc.showSaveDialog(ctx.frame()) != JFileChooser.APPROVE_OPTION) return;
         try { java.nio.file.Files.writeString(fc.getSelectedFile().toPath(), configText(t.config())); }
@@ -399,7 +399,7 @@ public class IntruderTool implements ToolModule {
     private void loadConfigFromFile() {
         AttackTab t = current();
         if (t == null) return;
-        JFileChooser fc = new JFileChooser();
+        JFileChooser fc = new opensuite.ui.FileChooser();
         if (fc.showOpenDialog(ctx.frame()) != JFileChooser.APPROVE_OPTION) return;
         try {
             java.util.Map<String, String> m = configFrom(java.nio.file.Files.readString(fc.getSelectedFile().toPath()));
@@ -447,7 +447,7 @@ public class IntruderTool implements ToolModule {
                 "Configure predefined payload lists", JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, options, options[2]);
         if (pick == 0) { s.set(IntruderSettingsPanel.LISTS, "builtin"); return; }
         if (pick != 1) return;
-        JFileChooser fc = new JFileChooser(dir.isBlank() ? null : new java.io.File(dir));
+        JFileChooser fc = new opensuite.ui.FileChooser(dir.isBlank() ? null : new java.io.File(dir));
         fc.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
         if (fc.showOpenDialog(ctx.frame()) != JFileChooser.APPROVE_OPTION) return;
         s.set(IntruderSettingsPanel.LISTS_DIR, fc.getSelectedFile().getAbsolutePath());

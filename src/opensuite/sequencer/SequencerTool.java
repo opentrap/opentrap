@@ -403,7 +403,7 @@ public class SequencerTool implements ToolModule {
     }
 
     private void loadFromFile() {
-        JFileChooser fc = new JFileChooser();
+        JFileChooser fc = new opensuite.ui.FileChooser();
         fc.setDialogTitle("load tokens");
         if (fc.showOpenDialog(ctx == null ? null : ctx.frame()) != JFileChooser.APPROVE_OPTION) return;
         List<String> loaded = new ArrayList<>();

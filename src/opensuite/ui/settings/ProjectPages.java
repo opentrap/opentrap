@@ -266,7 +266,7 @@ public final class ProjectPages {
         tip.run();
         box.addActionListener(e -> {
             if (!box.isSelected()) { s.set(key, "false"); tip.run(); return; }
-            JFileChooser fc = new JFileChooser();
+            JFileChooser fc = new opensuite.ui.FileChooser();
             fc.setDialogTitle("Select a log file");
             String before = s.get(fileKey, "");
             if (!before.isBlank()) fc.setSelectedFile(new java.io.File(before));

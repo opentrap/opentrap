@@ -32,7 +32,7 @@ final class CertificateActions {
         try {
             if (pick == 0 || pick == 1) {
                 boolean der = pick == 0;
-                JFileChooser fc = new JFileChooser();
+                JFileChooser fc = new opensuite.ui.FileChooser();
                 fc.setSelectedFile(new File(der ? "opensuite-ca.der" : "opensuite-ca.pem"));
                 if (fc.showSaveDialog(parent) != JFileChooser.APPROVE_OPTION) return;
                 Path out = fc.getSelectedFile().toPath();
@@ -42,7 +42,7 @@ final class CertificateActions {
                 JOptionPane.showMessageDialog(parent, "Written to " + out,
                         "Export CA certificate", JOptionPane.INFORMATION_MESSAGE);
             } else {
-                JFileChooser fc = new JFileChooser();
+                JFileChooser fc = new opensuite.ui.FileChooser();
                 fc.setDialogTitle("Choose a CA store (ca.p12)");
                 if (fc.showOpenDialog(parent) != JFileChooser.APPROVE_OPTION) return;
                 Path in = fc.getSelectedFile().toPath();

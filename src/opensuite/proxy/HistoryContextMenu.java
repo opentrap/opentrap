@@ -274,7 +274,7 @@ public class HistoryContextMenu {
     }
 
     private void saveItem(LogEntry e) {
-        JFileChooser fc = new JFileChooser();
+        JFileChooser fc = new opensuite.ui.FileChooser();
         fc.setSelectedFile(new java.io.File("item-" + e.number() + ".txt"));
         if (fc.showSaveDialog(table) != JFileChooser.APPROVE_OPTION) return;
         try (java.io.FileOutputStream out = new java.io.FileOutputStream(fc.getSelectedFile())) {

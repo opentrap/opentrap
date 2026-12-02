@@ -267,7 +267,7 @@ public class ComparerTool implements ToolModule {
     }
 
     private void load() {
-        JFileChooser chooser = new JFileChooser();
+        JFileChooser chooser = new opensuite.ui.FileChooser();
         chooser.setDialogTitle("load file");
         if (chooser.showOpenDialog(root) != JFileChooser.APPROVE_OPTION) return;
         try {

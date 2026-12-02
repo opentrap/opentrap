@@ -30,7 +30,7 @@ public final class LoadExtensionDialog {
         JTextField file = Ui.field("");
         JButton pick = Ui.button("Select file ...");
         pick.addActionListener(e -> {
-            JFileChooser fc = new JFileChooser(file.getText().isBlank() ? System.getProperty("user.home") : file.getText());
+            JFileChooser fc = new opensuite.ui.FileChooser(file.getText().isBlank() ? System.getProperty("user.home") : file.getText());
             if (fc.showOpenDialog(d) == JFileChooser.APPROVE_OPTION) file.setText(fc.getSelectedFile().getAbsolutePath());
         });
 
@@ -44,7 +44,7 @@ public final class LoadExtensionDialog {
         outFile.setEnabled(false); pickOut.setEnabled(false);
         toFile.addItemListener(e -> { outFile.setEnabled(toFile.isSelected()); pickOut.setEnabled(toFile.isSelected()); });
         pickOut.addActionListener(e -> {
-            JFileChooser fc = new JFileChooser();
+            JFileChooser fc = new opensuite.ui.FileChooser();
             if (fc.showSaveDialog(d) == JFileChooser.APPROVE_OPTION) outFile.setText(fc.getSelectedFile().getAbsolutePath());
         });
 

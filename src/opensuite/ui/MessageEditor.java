@@ -2263,7 +2263,7 @@ public class MessageEditor extends JPanel {
 
     /** Save the selection, or the whole message when nothing is selected, to a file. */
     private void copyToFile() {
-        JFileChooser fc = new JFileChooser();
+        JFileChooser fc = new opensuite.ui.FileChooser();
         fc.setDialogTitle("Copy to file");
         if (fc.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
         String sel = activeText().getSelectedText();
@@ -2277,7 +2277,7 @@ public class MessageEditor extends JPanel {
 
     /** Replace the selection (or insert at the caret) with a file's contents. */
     private void pasteFromFile() {
-        JFileChooser fc = new JFileChooser();
+        JFileChooser fc = new opensuite.ui.FileChooser();
         fc.setDialogTitle("Paste from file");
         if (fc.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
         try {

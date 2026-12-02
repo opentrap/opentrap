@@ -75,7 +75,7 @@ final class ListenerDialog {
         certPass.setFont(Ui.PLAIN);
         JButton pick = Ui.button("Select file ...", "Choose a PKCS#12 file");
         pick.addActionListener(e -> {
-            JFileChooser fc = new JFileChooser();
+            JFileChooser fc = new opensuite.ui.FileChooser();
             if (fc.showOpenDialog(pick) == JFileChooser.APPROVE_OPTION) {
                 certFile.setText(fc.getSelectedFile().getAbsolutePath());
             }

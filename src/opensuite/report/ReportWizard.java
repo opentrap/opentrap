@@ -156,7 +156,7 @@ public final class ReportWizard extends JDialog {
     private JComponent structurePanel() {
         JButton choose = Ui.button("Select file...");
         choose.addActionListener(e -> {
-            JFileChooser fc = new JFileChooser();
+            JFileChooser fc = new opensuite.ui.FileChooser();
             fc.setSelectedFile(new File(file.getText().isBlank() ? baseName + (asHtml.isSelected() ? ".html" : ".xml") : file.getText()));
             if (fc.showSaveDialog(this) == JFileChooser.APPROVE_OPTION) file.setText(fc.getSelectedFile().getAbsolutePath());
         });

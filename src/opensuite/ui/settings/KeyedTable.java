@@ -79,7 +79,7 @@ public final class KeyedTable extends JPanel {
                     } catch (Exception ignore) { }
                 });
                 case "Load ..." -> btn.addActionListener(e -> {
-                    JFileChooser fc = new JFileChooser();
+                    JFileChooser fc = new opensuite.ui.FileChooser();
                     if (fc.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
                     try {
                         for (String line : java.nio.file.Files.readAllLines(fc.getSelectedFile().toPath())) {
