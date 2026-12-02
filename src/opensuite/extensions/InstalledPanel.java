@@ -58,7 +58,11 @@ public final class InstalledPanel extends JPanel {
             LoadedExtension x = selected(); resume.setEnabled(x != null && x.unresponsive && x.module != null); };
         add.addActionListener(e -> {
             LoadExtensionDialog.Result r = LoadExtensionDialog.show(this);
-            if (r != null) select(loader.add(r.type(), r.file(), true));
+            if (r == null) return;
+            // An extension is a program: it runs with everything Open Suite can
+            // reach. That is said, and agreed to, before a jar is loaded.
+            if (!trusted(r.file())) return;
+            select(loader.add(r.type(), r.file(), true));
         });
         remove.addActionListener(e -> { LoadedExtension x = selected(); if (x != null) loader.remove(x); });
         up.addActionListener(e -> { LoadedExtension x = selected(); if (x != null) loader.move(x, -1); });
@@ -221,6 +225,18 @@ public final class InstalledPanel extends JPanel {
         updateTotalImpact();
         loader.addListener(this::changed);
         sync();
+    }
+
+    /** Ask before a jar is loaded: its code runs with the same access as Open Suite itself. */
+    private boolean trusted(java.io.File jar) {
+        int go = JOptionPane.showOptionDialog(SwingUtilities.getWindowAncestor(this),
+                "An extension runs with the same access as Open Suite itself: your files,\n"
+                + "your network and everything in this project. It also loads again each\n"
+                + "time Open Suite starts, while its Auto-reload box is ticked.\n\n"
+                + "Load " + jar.getName() + " only if you trust where it came from.",
+                "Load extension", JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null,
+                new Object[]{ "Load", "Cancel" }, "Cancel");
+        return go == 0;
     }
 
     private static JPanel top(JComponent north, JComponent centre) {
