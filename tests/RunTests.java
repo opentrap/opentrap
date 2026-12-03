@@ -13,6 +13,7 @@ public final class RunTests {
         System.out.println();
 
         new opensuite.core.ParameterParsingTest().run();
+        new opensuite.core.SettingsTest().run();
         new opensuite.core.HttpModeTest().run();
         new opensuite.core.UpstreamProxyTest().run();
         new opensuite.core.ScanTaskEventsTest().run();
