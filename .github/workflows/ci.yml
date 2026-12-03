@@ -19,7 +19,12 @@ permissions:
 
 jobs:
   build-and-test:
-    runs-on: ubuntu-latest
+    # Linux, and Apple Silicon macOS, where the suite is also released.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
 
@@ -35,4 +40,10 @@ jobs:
       # headless, so the runner's bundled Xvfb stands one in. Without it those
       # cases throw HeadlessException and the job is red though the code is fine.
       - name: Test
+        if: runner.os == 'Linux'
         run: xvfb-run -a ./test.sh
+
+      # The macOS runner has a desktop session, so Swing needs no stand-in.
+      - name: Test (macOS)
+        if: runner.os == 'macOS'
+        run: ./test.sh

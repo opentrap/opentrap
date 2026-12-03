@@ -23,7 +23,10 @@ if [ -x "$DIR/jdk/bin/javac" ]; then
     export PATH="$DIR/jdk/bin:$PATH"
 fi
 
-TS="$(date -u +%Y%m%d-%H%M%S)"
+# OPENSUITE_BUILD names the build instead, so a package made later for a
+# published release (the macOS app) carries that release's own identifier.
+TS="${OPENSUITE_BUILD:-$(date -u +%Y%m%d-%H%M%S)}"
+[[ "$TS" =~ ^[0-9]{8}-[0-9]{6}$ ]] || { echo "OPENSUITE_BUILD must look like 20261019-085441, not $TS" >&2; exit 1; }
 echo "Release build $TS (UTC)"
 
 # Start from an empty build/ so nothing left by an earlier build or by the

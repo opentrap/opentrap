@@ -228,6 +228,9 @@ public final class ZapEngine {
                 "-silent",
                 "-dir", home.toString()));
 
+        // On a Mac the engine's JVM would otherwise appear in the Dock and the app switcher as "ZAP".
+        if (opensuite.core.Os.MAC) cmd.add(1, "-Dapple.awt.UIElement=true");
+
         // Point ZAP's Selenium/AJAX-spider at the Chromium and chromedriver we
         // bundle (or the ones on the system), and drive it headless. When either
         // is missing the AJAX crawl simply does not run; the traditional spider

@@ -47,7 +47,7 @@ java -cp build opensuite.ui.Unbuilt ROADMAP.md
 Commit the regenerated file with the change, so the repository and the interface
 never disagree about what is open.
 
-## Release (the AppImage is the only published artefact)
+## Release (the AppImage, and the macOS disk image built from it by CI)
 
 ```
 ./package-appimage.sh    # builds the release jar, then the AppImage -> dist/opensuite-x86_64.appimage
@@ -70,6 +70,33 @@ Test the AppImage by hand, then publish:
   permanent link
   `https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-x86_64.appimage`
   resolves to the new tag.
+
+### The macOS app
+
+Publishing a release starts the **macOS app** workflow
+(`.github/workflows/macos-app.yml`) on an Apple Silicon runner. It fetches the
+pinned JDK, engine and browser, runs `./package-macos.sh` with
+`OPENSUITE_BUILD` set to the release tag (so the app carries the same build
+identifier as the AppImage), runs `tools/smoke-test-macos.sh` against the app
+(proxy over HTTP and HTTPS, a REST-started scan that must find a reflected XSS
+through the browser crawl, and no engine or browser left running once the app
+is killed), and uploads `opensuite-macos-arm64.dmg` to the release, about fifteen
+minutes after `publish.sh`. Run the workflow by hand to get the image as an
+artifact without a release.
+
+To build it locally on an Apple Silicon Mac:
+
+```
+./fetch-zap.sh && ./fetch-browser.sh   # the Mac builds of the engine add-ons and Chromium
+./package-macos.sh                       # -> dist/opensuite-macos-arm64.dmg
+tools/smoke-test-macos.sh                # optional; turns on the REST API in your settings
+```
+
+The app is signed ad hoc, not with an Apple Developer ID, and is not notarised:
+users allow the first start under System Settings > Privacy & Security > Open
+Anyway. The Mac pins its own Chromium revision (`CHROMIUM_REVISION_MAC_ARM` in
+`tools/versions`), because snapshots are not built for every revision on every
+platform; bump it with the nearest `Mac_Arm` build to the Linux revision.
 
 ## Critical: AppImage portability (glibc)
 
@@ -245,9 +272,10 @@ box, and it is the release tag.
 
 ## Known limitations and scope
 
-- **Linux x86_64 only.** The release is a single x86_64 Linux AppImage; there are no
-  Windows, macOS or ARM builds. The code is portable Java, but the packaging, the
-  bundled runtime and the AppImage target are x86_64 Linux.
+- **Linux x86_64 and Apple Silicon macOS only.** The release is an x86_64 Linux
+  AppImage and an arm64 macOS disk image; there are no Windows, Intel Mac or Linux
+  ARM builds. The code is portable Java, but the packaging, the bundled runtime and
+  the browser are pinned per platform.
 - **The AppImage requires glibc 2.17 or newer** (see above), which covers
   mainstream distributions from roughly 2014 onward.
 - **The testing browser is part of the release**, inside the AppImage. On systems
