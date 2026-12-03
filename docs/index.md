@@ -10,7 +10,6 @@ title: Open Suite
     <p class="lead">Capture, inspect, replay and tamper with the traffic between a browser and a web application, then crawl and audit it for real vulnerabilities. One self-contained download, no licence gate, powered by the OWASP ZAP engine.</p>
     <div class="cta">
       <a class="btn btn-primary" href="https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-x86_64.appimage">&#8681;&nbsp; Download for Linux</a>
-      <a class="btn btn-primary" href="https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-macos-arm64.dmg">&#8681;&nbsp; Download for Mac (Apple Silicon)</a>
       <a class="btn btn-ghost" href="https://github.com/scottsturrock/open-suite/releases/latest">Go straight to releases</a>
     </div>
   </div>
@@ -77,8 +76,6 @@ title: Open Suite
     <p>and run it:</p>
     <pre><code>./opensuite-x86_64.appimage</code></pre>
     <p>You can also double-click the downloaded file in your file manager.</p>
-    <p style="text-align:center;margin:32px 0 24px"><a class="btn btn-primary" href="https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-macos-arm64.dmg">&#8681;&nbsp; Download for Mac (Apple Silicon)</a></p>
-    <p>On a Mac with Apple Silicon (macOS 12 or later), open the disk image and drag <b>Open Suite</b> to Applications. The app is not notarised by Apple, so the first start is refused once: open <b>System Settings &gt; Privacy &amp; Security</b>, click <b>Open Anyway</b> beside the note about Open Suite, and confirm. It starts normally from then on.</p>
   </div>
 </div></section>
 

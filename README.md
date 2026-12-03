@@ -230,24 +230,9 @@ chmod +x opensuite-x86_64.appimage
 ```
 
 The download is complete: the Java runtime, the scan engine and the testing
-browser are inside the file and set themselves up on first use. Every Linux release is
+browser are inside the file and set themselves up on first use. Every release is
 this one AppImage, so nothing ships with parts missing and nothing is fetched
 later.
-
-### macOS (Apple Silicon)
-
-**[Download the latest Mac disk image](https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-macos-arm64.dmg)**
-(macOS 12 or later, Apple Silicon). Open it and drag **Open Suite** to
-Applications. Like the AppImage it carries its own Java runtime, the scan
-engine and the browser.
-
-The app is signed but not notarised by Apple, so macOS refuses the first start
-once. Open **System Settings > Privacy & Security**, click **Open Anyway** beside
-the note about Open Suite, and confirm; it starts normally from then on.
-
-On a Mac, Cmd does what Ctrl does in every shortcut, and the menus sit in the
-window under the system title bar (Settings > User interface > Display can merge
-them into Open Suite's own title bar instead).
 
 The fastest way to test a target is the built-in browser: on the **Proxy** tab
 click **open browser**. It launches a bundled Chromium in an isolated profile,
@@ -269,8 +254,8 @@ to install it for all users instead.
 Releasing is a maintainer job, described in
 [MAINTAINING.md](MAINTAINING.md): `./release.sh` builds the self-contained
 release jar, `./package-appimage.sh` packs the AppImage that is published, and
-`./package-macos.sh` builds the Mac disk image (on an Apple Silicon Mac; a
-release builds it on GitHub's Mac runners automatically).
+`./package-macos.sh` builds the Mac disk image (on an Apple Silicon Mac, or by
+hand with the macOS app workflow).
 
 The only compiled-in dependencies are BouncyCastle (the proxy CA) and a Brotli
 decoder. The scan engine, testing browser and a portable JDK are fetched on

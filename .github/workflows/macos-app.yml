@@ -1,22 +1,17 @@
-# Build the Apple Silicon macOS app, test it end to end, and attach the disk
-# image to the release.
+# Build the Apple Silicon macOS app, test it end to end, and keep the disk
+# image as a workflow artifact.
 #
-# A published release (publish.sh) triggers it: the image is built from the
-# release's tag and carries the same build identifier, and is uploaded beside
-# the AppImage as opensuite-macos-arm64.dmg, so
-#   https://github.com/<owner>/open-suite/releases/latest/download/opensuite-macos-arm64.dmg
-# always serves the newest one. Run by hand, it only keeps the image as a
-# workflow artifact. The app is signed ad hoc, not notarised.
+# Run by hand only. It never touches a release: every released file is tested
+# by hand and uploaded by the maintainer. The app is signed ad hoc, not
+# notarised.
 
 name: macOS app
 
 on:
-  release:
-    types: [published]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   dmg:
@@ -24,15 +19,11 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.release.tag_name || github.ref }}
 
       - name: Fetch the pinned JDK, scan engine and browser
         run: ./fetch-jdk.sh && ./fetch-zap.sh && ./fetch-browser.sh
 
       - name: Package OpenSuite.app and the disk image
-        env:
-          OPENSUITE_BUILD: ${{ github.event.release.tag_name }}
         run: ./package-macos.sh
 
       - name: Test the app end to end
@@ -44,8 +35,3 @@ jobs:
           path: dist/opensuite-macos-arm64.dmg
           retention-days: 14
 
-      - name: Attach to the release
-        if: github.event_name == 'release'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ github.event.release.tag_name }}" dist/opensuite-macos-arm64.dmg --clobber --repo "${{ github.repository }}"

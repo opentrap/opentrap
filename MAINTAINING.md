@@ -47,7 +47,7 @@ java -cp build opensuite.ui.Unbuilt ROADMAP.md
 Commit the regenerated file with the change, so the repository and the interface
 never disagree about what is open.
 
-## Release (the AppImage, and the macOS disk image built from it by CI)
+## Release (the AppImage is the only published artefact)
 
 ```
 ./package-appimage.sh    # builds the release jar, then the AppImage -> dist/opensuite-x86_64.appimage
@@ -73,16 +73,16 @@ Test the AppImage by hand, then publish:
 
 ### The macOS app
 
-Publishing a release starts the **macOS app** workflow
-(`.github/workflows/macos-app.yml`) on an Apple Silicon runner. It fetches the
-pinned JDK, engine and browser, runs `./package-macos.sh` with
-`OPENSUITE_BUILD` set to the release tag (so the app carries the same build
-identifier as the AppImage), runs `tools/smoke-test-macos.sh` against the app
-(proxy over HTTP and HTTPS, a REST-started scan that must find a reflected XSS
-through the browser crawl, and no engine or browser left running once the app
-is killed), and uploads `opensuite-macos-arm64.dmg` to the release, about fifteen
-minutes after `publish.sh`. Run the workflow by hand to get the image as an
-artifact without a release.
+The Mac disk image is not part of a release yet. Build it locally (below) or
+run the **macOS app** workflow (`.github/workflows/macos-app.yml`) by hand on
+GitHub: on an Apple Silicon runner it fetches the pinned JDK, engine and
+browser, runs `./package-macos.sh`, runs `tools/smoke-test-macos.sh` against the
+app (proxy over HTTP and HTTPS, a REST-started scan that must find a reflected
+XSS through the browser crawl, and no engine or browser left running once the
+app is killed), and keeps `opensuite-macos-arm64.dmg` as a workflow artifact. It
+never uploads to a release; test the image by hand and attach it yourself. Set
+`OPENSUITE_BUILD` to the release tag when packaging, so the app carries the same
+build identifier as the AppImage.
 
 To build it locally on an Apple Silicon Mac:
 
@@ -273,9 +273,10 @@ box, and it is the release tag.
 ## Known limitations and scope
 
 - **Linux x86_64 and Apple Silicon macOS only.** The release is an x86_64 Linux
-  AppImage and an arm64 macOS disk image; there are no Windows, Intel Mac or Linux
-  ARM builds. The code is portable Java, but the packaging, the bundled runtime and
-  the browser are pinned per platform.
+  AppImage; an arm64 macOS disk image can be built (see above) but is not yet
+  published. There are no Windows, Intel Mac or Linux ARM builds. The code is
+  portable Java, but the packaging, the bundled runtime and the browser are
+  pinned per platform.
 - **The AppImage requires glibc 2.17 or newer** (see above), which covers
   mainstream distributions from roughly 2014 onward.
 - **The testing browser is part of the release**, inside the AppImage. On systems

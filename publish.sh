@@ -3,9 +3,8 @@
 #
 # Run this only after the AppImage in dist/ has been tested by hand.
 #
-# A release is published with one file, the AppImage, which carries the Java
-# runtime and the scan engine; the macOS disk image is built and attached by the
-# macOS app workflow once the release is published. Nothing is ever shipped with parts missing, so the jar
+# A release is exactly one file, the AppImage, which carries the Java runtime
+# and the scan engine. Nothing is ever shipped with parts missing, so the jar
 # is not published. The asset keeps a fixed name, so the permanent link
 #   https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-x86_64.appimage
 # always serves the newest release. The version is the release tag, and the
