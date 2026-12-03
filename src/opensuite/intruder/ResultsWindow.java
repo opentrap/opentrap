@@ -213,7 +213,7 @@ public class ResultsWindow extends JFrame {
         bar.add(liveMenu("Attack", this::attackItems));
         bar.add(liveMenu("Save", this::saveItems));
         getContentPane().setLayout(new BorderLayout());
-        if (ctx == null || ctx.settings().getBool("ui.mergeTitleBar", true)) opensuite.ui.TitleBar.install(this, bar);
+        if (ctx == null || ctx.settings().getBool("ui.mergeTitleBar", !opensuite.core.Os.MAC)) opensuite.ui.TitleBar.install(this, bar);
         else setJMenuBar(bar);
         getContentPane().add(body, BorderLayout.CENTER);
 

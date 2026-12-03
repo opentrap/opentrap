@@ -23,7 +23,10 @@ public final class EmbeddedBrowser {
         "/usr/bin/google-chrome",
         "/usr/bin/google-chrome-stable",
         "/usr/bin/brave-browser",
-        "/snap/bin/chromium"
+        "/snap/bin/chromium",
+        "/Applications/Chromium.app/Contents/MacOS/Chromium",
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser"
     };
 
     private static Process running;
@@ -34,6 +37,7 @@ public final class EmbeddedBrowser {
             File[] cands = {
                 new File(root, "browser/chrome-linux/chrome"),      // plain Chromium snapshot
                 new File(root, "browser/chrome-linux64/chrome"),    // Chrome for Testing layout
+                new File(root, "browser/chrome-mac/Chromium.app/Contents/MacOS/Chromium"),   // macOS snapshot
                 new File(root, "browser/chrome"),
             };
             for (File f : cands) if (f.canExecute()) return f;
@@ -112,7 +116,7 @@ public final class EmbeddedBrowser {
             for (File f : cands) if (f.canExecute()) return f.getAbsolutePath();
         }
         for (String c : new String[]{
-                "/usr/bin/chromedriver", "/usr/local/bin/chromedriver",
+                "/usr/bin/chromedriver", "/usr/local/bin/chromedriver", "/opt/homebrew/bin/chromedriver",
                 "/snap/bin/chromium.chromedriver"}) {
             if (new File(c).canExecute()) return c;
         }
@@ -140,7 +144,8 @@ public final class EmbeddedBrowser {
         for (File root : productDirs()) {
             if (root == null || !root.isDirectory() || root.equals(old)) continue;
             if (!new File(root, "dist").isDirectory() && !new File(root, "browser").isDirectory()) continue;
-            if (root.canWrite()) return new File(root, "browser");
+            // Never into a macOS app bundle: anything added there breaks its signature.
+            if (root.canWrite() && !root.getPath().contains(".app/")) return new File(root, "browser");
         }
         return new File(fetchedRoot(home), "browser");
     }
@@ -291,16 +296,21 @@ public final class EmbeddedBrowser {
         cmd.add("--disk-cache-size=1");
         cmd.addAll(BrowserFlags.forTesting(relaxSecurity));
         cmd.addAll(BrowserFlags.fromSettings(settings));
-        // Its own window class, which the desktop maps to Open Suite's own icon
-        // through the entry installed below, so the testing browser is never
-        // mistaken for the user's everyday one in the taskbar.
-        cmd.add("--class=" + BrowserDesktopEntry.WM_CLASS);
-        // Run as an X11 client even on a Wayland desktop (through XWayland):
-        // the browser's native Wayland path pushes its vendor icon straight to
-        // the compositor and does not reliably carry the class, so there would
-        // be nothing for the desktop entry or the icon property to attach to.
-        cmd.add("--ozone-platform=x11");
-        BrowserDesktopEntry.install();
+        if (opensuite.core.Os.MAC) {
+            // Its own profile asks for no Keychain access, so no password prompt appears on first start.
+            cmd.add("--use-mock-keychain");
+        } else {
+            // Its own window class, which the desktop maps to Open Suite's own icon
+            // through the entry installed below, so the testing browser is never
+            // mistaken for the user's everyday one in the taskbar.
+            cmd.add("--class=" + BrowserDesktopEntry.WM_CLASS);
+            // Run as an X11 client even on a Wayland desktop (through XWayland):
+            // the browser's native Wayland path pushes its vendor icon straight to
+            // the compositor and does not reliably carry the class, so there would
+            // be nothing for the desktop entry or the icon property to attach to.
+            cmd.add("--ozone-platform=x11");
+            BrowserDesktopEntry.install();
+        }
         cmd.add("--new-window");
         cmd.add(startUrl == null || startUrl.isBlank() ? "http://opensuite/" : startUrl);
 
@@ -317,7 +327,7 @@ public final class EmbeddedBrowser {
                     .redirectError(said)
                     .start();
             running = started;
-            BrowserWindowIcon.watch(running);
+            if (!opensuite.core.Os.MAC) BrowserWindowIcon.watch(running);
             started.onExit().thenRun(() -> {
                 String why = null;
                 if (System.currentTimeMillis() - began < EARLY_EXIT_MS) {

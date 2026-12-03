@@ -160,7 +160,7 @@ public final class SettingsDialog {
         // not modal, so the tools stay usable while it is open.
         final JFrame d = new JFrame("Settings");
         d.setIconImages(AppIcon.images());
-        boolean ownBar = ctx.settings().getBool("ui.mergeTitleBar", true);
+        boolean ownBar = ctx.settings().getBool("ui.mergeTitleBar", !opensuite.core.Os.MAC);
         if (ownBar) TitleBar.install(d);
         List<Page> pages = pages(ctx);
 

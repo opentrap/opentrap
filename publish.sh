@@ -45,7 +45,7 @@ gh release create "$TS" "$STAGE/opensuite-x86_64.appimage" \
 
 echo ">> verifying"
 for name in opensuite-x86_64.appimage; do
-    local_sum="$(sha256sum "$STAGE/$name" | cut -d' ' -f1)"
+    local_sum="$( { sha256sum "$STAGE/$name" 2>/dev/null || shasum -a 256 "$STAGE/$name"; } | cut -d' ' -f1)"
     remote_sum="$(gh release view "$TS" --repo "$REPO" --json assets \
         --jq ".assets[] | select(.name==\"$name\") | .digest" | sed 's/^sha256://')"
     target="$(curl -sI "https://github.com/$REPO/releases/latest/download/$name" \

@@ -124,6 +124,9 @@ public class SuiteFrame extends JFrame implements ToolHost {
                 ctx.wsStore().setCapBytes(opensuite.core.ProjectOptions.wsMemoryBytes(ctx.settings()));
         });
         setIconImages(AppIcon.images());
+        // The Dock shows no window icon, only the application's.
+        if (Taskbar.isTaskbarSupported() && Taskbar.getTaskbar().isSupported(Taskbar.Feature.ICON_IMAGE))
+            Taskbar.getTaskbar().setIconImage(AppIcon.images().stream().max(java.util.Comparator.comparingInt(java.awt.image.BufferedImage::getWidth)).orElseThrow());
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
         tabs.setFont(Ui.PLAIN);
         // One compact row, as in the reference: tabs keep their natural width and
@@ -143,12 +146,20 @@ public class SuiteFrame extends JFrame implements ToolHost {
         // The menu merges into the window's own title bar unless Settings >
         // Display says otherwise; then the desktop draws the title bar and the
         // menu sits in a strip of its own.
-        if (ctx.settings().getBool("ui.mergeTitleBar", true)) TitleBar.install(this, menuBar);
+        if (ctx.settings().getBool("ui.mergeTitleBar", !opensuite.core.Os.MAC)) TitleBar.install(this, menuBar);
         else setJMenuBar(menuBar);
 
         addWindowListener(new WindowAdapter() {
             @Override public void windowClosing(WindowEvent e) { confirmExit(); }
         });
+        // The macOS application menu: Quit (Cmd+Q) would otherwise end the
+        // process at once, without the save and the question a close gets.
+        if (Desktop.isDesktopSupported()) {
+            Desktop d = Desktop.getDesktop();
+            if (d.isSupported(Desktop.Action.APP_QUIT_HANDLER)) d.setQuitHandler((e, r) -> { r.cancelQuit(); confirmExit(); });
+            if (d.isSupported(Desktop.Action.APP_ABOUT)) d.setAboutHandler(e -> AboutDialog.show(this));
+            if (d.isSupported(Desktop.Action.APP_PREFERENCES)) d.setPreferencesHandler(e -> SettingsDialog.open(this, ctx));
+        }
 
         // A session bound to a project file is written back every 30 seconds
         // when something changed (in the background, atomically), so a crash
@@ -172,7 +183,7 @@ public class SuiteFrame extends JFrame implements ToolHost {
                 BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.BORDER), Ui.pad(0, 13, 0, 14)));
         // 40px in all, as the reference: a hairline, the strip, and the
         // window's own 1px edge beneath it when the title bar is merged.
-        p.setPreferredSize(new Dimension(10, ctx.settings().getBool("ui.mergeTitleBar", true) ? Ui.tall(39) : Ui.tall(40)));
+        p.setPreferredSize(new Dimension(10, ctx.settings().getBool("ui.mergeTitleBar", !opensuite.core.Os.MAC) ? Ui.tall(39) : Ui.tall(40)));
         statusLabel.setFont(Ui.PLAIN);
         memoryLabel.setFont(Ui.PLAIN);
         memoryLabel.setForeground(Theme.TEXT);
@@ -624,7 +635,7 @@ public class SuiteFrame extends JFrame implements ToolHost {
         // The order honours Settings > User interface > Display > Title bar actions; the gear is always last.
         java.util.Map<String, JButton> actions = new java.util.LinkedHashMap<>();
         actions.put("Open browser", iconButton(ToolIcons.browser(), "Open browser", this::launchBrowser));
-        JButton palette = iconButton(ToolIcons.console(), "Command palette (Ctrl+K)", null);
+        JButton palette = iconButton(ToolIcons.console(), "Command palette (" + (Os.MAC ? "Cmd" : "Ctrl") + "+K)", null);
         palette.addActionListener(e -> openPalette(palette));
         actions.put("Open command palette", palette);
         actions.put("Open search window", iconButton(ToolIcons.search(), "Search", () -> new SearchWindow(ctx).setVisible(true)));
@@ -633,9 +644,9 @@ public class SuiteFrame extends JFrame implements ToolHost {
         for (String n : names) if (actions.containsKey(n)) tools.add(actions.get(n));
         tools.add(iconButton(ToolIcons.gear(), "Settings", () -> SettingsDialog.open(this, ctx)));
         Hotkeys.install(ctx.settings(), this);
-        // Ctrl+K opens the palette from anywhere in the window.
+        // Ctrl+K (Cmd+K on a Mac) opens the palette from anywhere in the window.
         getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(
-                KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_K, java.awt.event.InputEvent.CTRL_DOWN_MASK), "opensuite.palette");
+                KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_K, java.awt.Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()), "opensuite.palette");
         getRootPane().getActionMap().put("opensuite.palette", new AbstractAction() {
             @Override public void actionPerformed(java.awt.event.ActionEvent e) { openPalette(palette); }
         });

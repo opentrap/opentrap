@@ -38,6 +38,8 @@ public class Main {
     public static volatile String[] launchArgs = new String[0];
 
     public static void main(String[] args) {
+        // The name in the macOS menu bar, before anything starts the toolkit.
+        if (opensuite.core.Os.MAC) System.setProperty("apple.awt.application.name", "Open Suite");
         // Settings kept under the product's former name come across before anything reads one.
         opensuite.core.Migration.run();
         // Headless probe: print the scale this display should use and exit. The
@@ -67,7 +69,16 @@ public class Main {
         // If a non-default interface scale is saved and this JVM has not had it
         // applied yet, relaunch with Java's real HiDPI scaling so the whole UI
         // scales uniformly (fonts, columns, borders), then exit.
-        if (!UiScale.applied()) {
+        // The macOS app's launcher cannot read Settings > Suite > Performance >
+        // Maximum memory usage, so a custom limit is applied by starting again with it.
+        int limitMb = opensuite.core.Launch.memoryFileMb();
+        if (opensuite.core.Os.MAC && !UiScale.applied() && limitMb > 0
+                && Math.abs(Runtime.getRuntime().maxMemory() / (1024 * 1024) - limitMb) > limitMb / 10
+                && UiScale.relaunchWith(UiScale.desired(), args)) {
+            Debug.log("relaunched with the memory limit; parent exiting");
+            return;
+        }
+        if (!UiScale.applied() && !opensuite.core.Os.MAC) {
             double want = UiScale.desired();
             Debug.log("scale not yet applied; desired=" + want);
             if (Math.abs(want - 1.0) > 0.001) {

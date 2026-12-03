@@ -16,7 +16,7 @@ rm -rf build && mkdir -p build dist
 # The engine's gate add-on is built from engine-addon/ whenever an engine is here to build it against.
 if ls engine/zap-*.jar >/dev/null 2>&1; then tools/build-gate.sh engine; fi
 echo "Compiling..."
-mapfile -t SRCS < <(find src -name '*.java')
+SRCS=(); while IFS= read -r f; do SRCS+=("$f"); done < <(find src -name '*.java')
 javac -d build -cp "lib/*:build" "${SRCS[@]}"
 echo "Copying resources..."
 mkdir -p build/opensuite/ui/icons

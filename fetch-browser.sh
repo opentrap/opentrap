@@ -15,8 +15,17 @@ DEST="$DIR/browser"
 mkdir -p "$DEST"
 source "$DIR/tools/versions"
 
-BASE="https://commondatastorage.googleapis.com/chromium-browser-snapshots/Linux_x64"
-REV="$CHROMIUM_REVISION"
+case "$(uname -s)-$(uname -m)" in
+    Linux-x86_64)
+        PLAT=Linux_x64; REV="$CHROMIUM_REVISION"; NAME=chrome-linux; DRV=chromedriver_linux64
+        CHROME_SHA="$CHROMIUM_CHROME_SHA256"; DRIVER_SHA="$CHROMIUM_DRIVER_SHA256"; BIN=chrome ;;
+    Darwin-arm64)
+        PLAT=Mac_Arm; REV="$CHROMIUM_REVISION_MAC_ARM"; NAME=chrome-mac; DRV=chromedriver_mac64
+        CHROME_SHA="$CHROMIUM_CHROME_SHA256_MAC_ARM"; DRIVER_SHA="$CHROMIUM_DRIVER_SHA256_MAC_ARM"
+        BIN=Chromium.app/Contents/MacOS/Chromium ;;
+    *) echo "No pinned Chromium for $(uname -s) $(uname -m)" >&2; exit 1 ;;
+esac
+BASE="https://commondatastorage.googleapis.com/chromium-browser-snapshots/$PLAT"
 # Downloads land in a scratch directory and only move into browser/ once
 # complete and verified, so an interrupted or tampered run never leaves a
 # half-extracted or unverified tree behind.
@@ -25,7 +34,7 @@ trap 'rm -rf "$TMP"' EXIT
 
 check() { # <file> <expected sha256>
     local got
-    got="$(sha256sum "$1" | cut -d' ' -f1)"
+    got="$( { sha256sum "$1" 2>/dev/null || shasum -a 256 "$1"; } | cut -d' ' -f1)"
     if [ "$got" != "$2" ]; then
         echo "sha256 mismatch for $1:" >&2
         echo "  expected $2 (update the pin in tools/versions?)" >&2
@@ -36,27 +45,28 @@ check() { # <file> <expected sha256>
 
 echo "Installing pinned Chromium snapshot $REV (edit tools/versions to change)..."
 echo "Downloading Chromium..."
-curl -fSL -o "$TMP/chrome.zip" "$BASE/$REV/chrome-linux.zip"
-check "$TMP/chrome.zip" "$CHROMIUM_CHROME_SHA256"
+curl -fSL -o "$TMP/chrome.zip" "$BASE/$REV/$NAME.zip"
+check "$TMP/chrome.zip" "$CHROME_SHA"
 echo "Extracting..."
+# unzip restores the symbolic links inside the macOS app bundle.
 unzip -q "$TMP/chrome.zip" -d "$TMP"
-rm -rf "$DEST/chrome-linux"
-mv -f "$TMP/chrome-linux" "$DEST/chrome-linux"
-chmod +x "$DEST/chrome-linux/chrome" 2>/dev/null || true
-echo "$REV" > "$DEST/chrome-linux/REVISION"
-echo "Bundled Chromium ready at $DEST/chrome-linux/chrome"
-"$DEST/chrome-linux/chrome" --version 2>/dev/null || true
+rm -rf "$DEST/chrome-linux" "$DEST/chrome-mac"
+mv -f "$TMP/$NAME" "$DEST/$NAME"
+chmod +x "$DEST/$NAME/$BIN" 2>/dev/null || true
+echo "$REV" > "$DEST/$NAME/REVISION"
+echo "Bundled Chromium ready at $DEST/$NAME/$BIN"
+"$DEST/$NAME/$BIN" --version 2>/dev/null || true
 
 # The matching chromedriver from the same snapshot, so ZAP's AJAX spider can
 # drive this exact Chromium headlessly. Versions must match, so it comes from
 # the same revision as the browser above.
 echo "Downloading matching chromedriver..."
-curl -fSL -o "$TMP/chromedriver.zip" "$BASE/$REV/chromedriver_linux64.zip"
-check "$TMP/chromedriver.zip" "$CHROMIUM_DRIVER_SHA256"
+curl -fSL -o "$TMP/chromedriver.zip" "$BASE/$REV/$DRV.zip"
+check "$TMP/chromedriver.zip" "$DRIVER_SHA"
 unzip -q "$TMP/chromedriver.zip" -d "$TMP"
 # Flatten to browser/chromedriver, where EmbeddedBrowser.findDriver looks first.
-rm -rf "$DEST/chromedriver" "$DEST/chromedriver_linux64"
-mv -f "$TMP/chromedriver_linux64/chromedriver" "$DEST/chromedriver"
+rm -rf "$DEST/chromedriver" "$DEST/$DRV"
+mv -f "$TMP/$DRV/chromedriver" "$DEST/chromedriver"
 chmod +x "$DEST/chromedriver" 2>/dev/null || true
 echo "Bundled chromedriver ready at $DEST/chromedriver"
 "$DEST/chromedriver" --version 2>/dev/null || true

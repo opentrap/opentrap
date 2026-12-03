@@ -28,6 +28,8 @@ row "zap-engine" "${ZAP_VERSION:-?}" "${ZAP_LATEST:-?}" "$(flag zap "${ZAP_VERSI
 # Chromium: the latest snapshot revision for Linux x64.
 CHROME_LATEST=$(curl -fsS --max-time 20 "https://commondatastorage.googleapis.com/chromium-browser-snapshots/Linux_x64/LAST_CHANGE" 2>/dev/null)
 row "chromium" "$CHROMIUM_REVISION" "${CHROME_LATEST:-?}" "$(flag chromium "$CHROMIUM_REVISION" "$CHROME_LATEST")"
+CHROME_MAC_LATEST=$(curl -fsS --max-time 20 "https://commondatastorage.googleapis.com/chromium-browser-snapshots/Mac_Arm/LAST_CHANGE" 2>/dev/null)
+row "chromium-mac" "$CHROMIUM_REVISION_MAC_ARM" "${CHROME_MAC_LATEST:-?}" "$(flag chromium "$CHROMIUM_REVISION_MAC_ARM" "$CHROME_MAC_LATEST")"
 
 # BouncyCastle: latest bcprov-jdk18on on Maven Central.
 BC_LATEST=$(curl -fsS --max-time 20 "https://search.maven.org/solrsearch/select?q=g:org.bouncycastle+AND+a:bcprov-jdk18on&rows=1&wt=json" 2>/dev/null \

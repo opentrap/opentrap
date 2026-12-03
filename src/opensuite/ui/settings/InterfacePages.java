@@ -281,8 +281,8 @@ public final class InterfacePages {
                 configure, dpiRow, factorIndented);
         p.block("Title bar appearance", SettingsPage.Kind.USER,
                 "Choose whether the top-level menu is merged with your system's title bar. Disable this to use your operating system's window styling. Restart for any changes to take effect.",
-                () -> s.setBool("ui.mergeTitleBar", true),
-                SettingsPage.check(s, "ui.mergeTitleBar", true, "Merge top-level menu with system title bar"));
+                () -> s.setBool("ui.mergeTitleBar", !opensuite.core.Os.MAC),
+                SettingsPage.check(s, "ui.mergeTitleBar", !opensuite.core.Os.MAC, "Merge top-level menu with system title bar"));
         JRadioButton[] zebra = SettingsPage.radios(s, "ui.zebra", "on", new String[]{"on", "off"}, "Zebra stripe", "No zebra stripe");
         TablePreview striped = new TablePreview(true, zebra[0]), plain = new TablePreview(false, zebra[1]);
         // Tables everywhere follow the choice at once.

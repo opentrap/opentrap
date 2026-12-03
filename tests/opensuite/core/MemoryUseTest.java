@@ -43,8 +43,8 @@ public final class MemoryUseTest {
             }
         } catch (java.io.IOException e) { throw new RuntimeException(e); } });
 
-        Harness.test("on Linux this process has a share and the machine has a size", () -> {
-            if (!Files.isReadable(Path.of("/proc/self/status"))) return;
+        Harness.test("on Linux and macOS this process has a share and the machine has a size", () -> {
+            if (!Files.isReadable(Path.of("/proc/self/status")) && !Os.MAC) return;
             MemoryUse.Reading r = MemoryUse.read();
             Expect.isTrue(r.whole(), "the whole figure is available");
             Expect.isTrue(r.app() > 10L * 1024 * 1024, "this process uses more than 10 MB");

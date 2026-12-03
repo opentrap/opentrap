@@ -21,12 +21,12 @@ echo "Compiling application..."
 # Start from an empty build/ like build.sh does, so classes left by a deleted
 # source or by the AppImage packaging cannot leak onto the test classpath.
 rm -rf build && mkdir -p build
-mapfile -t APP_SRCS < <(find src -name '*.java')
+APP_SRCS=(); while IFS= read -r f; do APP_SRCS+=("$f"); done < <(find src -name '*.java')
 javac -nowarn -d build -cp "lib/*:build" "${APP_SRCS[@]}"
 
 echo "Compiling tests..."
 rm -rf build-tests && mkdir -p build-tests
-mapfile -t TEST_SRCS < <(find tests -name '*.java')
+TEST_SRCS=(); while IFS= read -r f; do TEST_SRCS+=("$f"); done < <(find tests -name '*.java')
 # The engine add-on's own rules have no engine in them, so they are tested here against what Open Suite writes for them.
 TEST_SRCS+=("engine-addon/opensuite/gate/GateRules.java" "engine-addon/opensuite/gate/RuleSteps.java")
 javac -nowarn -d build-tests -cp "lib/*:build" "${TEST_SRCS[@]}"
@@ -35,7 +35,9 @@ echo "Running tests..."
 echo
 # Settings persist to java.util.prefs. The tests get a preferences root of
 # their own, thrown away afterwards, so nothing a test sets can reach the
-# preferences of the person running them.
+# preferences of the person running them. They are held in memory
+# (testkit/MemoryPreferences): macOS keeps preferences in a plist of its own,
+# which a preferences root folder would not move.
 PREFS="$(mktemp -d)"
 trap 'rm -rf "$PREFS"' EXIT
 # Sizes follow the desktop font. The tests pin the smallest size, so that a
@@ -43,4 +45,4 @@ trap 'rm -rf "$PREFS"' EXIT
 # Temporary files the tests make go under the same folder, so a run leaves
 # nothing behind in the system's temporary folder.
 mkdir -p "$PREFS/tmp"
-java -Djava.io.tmpdir="$PREFS/tmp" -Dopensuite.fontSize=11 -Dopensuite.test.inMemorySettings=true -Djava.util.prefs.userRoot="$PREFS" -Djava.util.prefs.systemRoot="$PREFS/system" -cp "lib/*:build:build-tests" RunTests
+java -Djava.io.tmpdir="$PREFS/tmp" -Dopensuite.fontSize=11 -Dopensuite.test.inMemorySettings=true -Djava.util.prefs.PreferencesFactory=opensuite.testkit.MemoryPreferences -cp "lib/*:build:build-tests" RunTests
