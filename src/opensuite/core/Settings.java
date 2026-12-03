@@ -12,6 +12,10 @@ import java.util.prefs.Preferences;
 public class Settings implements Serializable {
     private static final long serialVersionUID = 1L;
     private static final String NODE = "opensuite.v1";
+    // The macOS preferences backend ignores java.util.prefs.userRoot, so tests
+    // need an explicit process-local store rather than touching a user's settings.
+    private static final boolean TEST_STORE = Boolean.getBoolean("opensuite.test.inMemorySettings");
+    private static final Map<String, String> TEST_VALUES = TEST_STORE ? new java.util.concurrent.ConcurrentHashMap<>() : null;
 
     private final Map<String, String> values = new LinkedHashMap<>();
     private transient Preferences prefs;
@@ -20,12 +24,20 @@ public class Settings implements Serializable {
     private transient List<Consumer<String>> listeners = new CopyOnWriteArrayList<>();
 
     public Settings() {
-        try { prefs = Preferences.userRoot().node(NODE); } catch (Exception ignored) {}
+        if (!TEST_STORE) {
+            try { prefs = Preferences.userRoot().node(NODE); } catch (Exception ignored) {}
+        }
     }
+
+    static boolean usingTestStore() { return TEST_STORE; }
 
     public synchronized String get(String key, String def) {
         String v = values.get(key);
         if (v != null) return v;
+        if (TEST_STORE) {
+            v = TEST_VALUES.get(key);
+            if (v != null) { values.put(key, v); return v; }
+        }
         if (prefs != null) {
             try {
                 String p = prefs.get(key, null);
@@ -38,7 +50,8 @@ public class Settings implements Serializable {
     public void set(String key, String value) {
         synchronized (this) {
             values.put(key, value);
-            if (prefs != null) {
+            if (TEST_STORE) TEST_VALUES.put(key, value);
+            else if (prefs != null) {
                 try { prefs.put(key, value); } catch (Exception ignored) {}
             }
         }
@@ -49,7 +62,8 @@ public class Settings implements Serializable {
     public void remove(String key) {
         synchronized (this) {
             values.remove(key);
-            if (prefs != null) {
+            if (TEST_STORE) TEST_VALUES.remove(key);
+            else if (prefs != null) {
                 try { prefs.remove(key); } catch (Exception ignored) {}
             }
         }
@@ -59,7 +73,8 @@ public class Settings implements Serializable {
     /** Every key currently set, including those only in the preferences store. */
     public synchronized java.util.Set<String> keys() {
         java.util.Set<String> out = new java.util.LinkedHashSet<>(values.keySet());
-        if (prefs != null) { try { out.addAll(java.util.Arrays.asList(prefs.keys())); } catch (Exception ignored) {} }
+        if (TEST_STORE) out.addAll(TEST_VALUES.keySet());
+        else if (prefs != null) { try { out.addAll(java.util.Arrays.asList(prefs.keys())); } catch (Exception ignored) {} }
         return out;
     }
 

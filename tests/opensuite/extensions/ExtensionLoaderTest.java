@@ -210,7 +210,10 @@ public final class ExtensionLoaderTest {
             Expect.isTrue(rig.ctx.alerts().stream().anyMatch(a -> "hello".equals(a.tool) && a.message.contains("shutdown")),
                     "shutdown() was called first");
             // A closed loader lets go of its jar; that is what closing means for it, since a later lookup would open the file again.
-            await("the jar's handle being released", () -> openHandles(file) == 0);
+            // Linux exposes the descriptor count through /proc/self/fd. macOS has no
+            // equivalent procfs path, while loaderClosed above remains the portable
+            // proof that URLClassLoader.close() completed.
+            if (procFdAvailable()) await("the jar's handle being released", () -> openHandles(file) == 0);
         } finally { rig.close(); }
     }
 
@@ -731,10 +734,15 @@ public final class ExtensionLoaderTest {
         }
     }
 
+    /** Whether this runtime exposes process file descriptors through Linux procfs. */
+    private static boolean procFdAvailable() {
+        return Files.isDirectory(Path.of("/proc/self/fd"));
+    }
+
     /** How many of this process's open files are the given file, read from /proc as on Linux; -1 when that cannot be read here. */
     private static int openHandles(File file) {
         Path dir = Path.of("/proc/self/fd");
-        if (!Files.isDirectory(dir)) return -1;
+        if (!procFdAvailable()) return -1;
         int open = 0;
         try (java.nio.file.DirectoryStream<Path> fds = Files.newDirectoryStream(dir)) {
             for (Path fd : fds) {
