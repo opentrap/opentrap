@@ -48,11 +48,13 @@ class H(http.server.BaseHTTPRequestHandler):
         self.send_response(200); self.send_header('Content-Type', 'text/html'); self.end_headers()
         self.wfile.write(body.encode())
     def log_message(self, *a):
-        with open(sys.argv[1], 'a') as f: f.write(self.path + '\n')
+        with open(sys.argv[1], 'a') as f: f.write(getattr(self, 'path', '') + '\n')
 http.server.ThreadingHTTPServer(('127.0.0.1', 8765), H).serve_forever()
 EOF
 python3 "$WORK/target.py" "$WORK/target.log" &
 TARGET_PID=$!
+for _ in $(seq 1 60); do curl -fs -o /dev/null http://127.0.0.1:8765/ && break; sleep 1; done
+curl -fs -o /dev/null http://127.0.0.1:8765/ || fail "the test target did not start"
 
 cat > "$WORK/Prefs.java" <<'EOF'
 public class Prefs { public static void main(String[] a) throws Exception {
