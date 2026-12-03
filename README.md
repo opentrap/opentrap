@@ -168,7 +168,7 @@ and the report lists the findings site by site.
 - **Proxy-first by design** - intercept, replay and edit live traffic, with the whole toolset one click away.
 - **Detection that stands up** - crawl and audit with the proven OWASP ZAP engine, so the findings hold up.
 - **Everything in one window** - repeater, intruder, sequencer, decoder, comparer, collaborator and a full logger.
-- **One self-contained file** - every release is a single Linux AppImage with its own runtime and the scan engine built in; download it and run it.
+- **One self-contained file** - every release is a single Linux AppImage with its own runtime, the scan engine and the testing browser built in; download it and run it.
 - **Open and hackable** - AGPL v3.0: read it, change it, extend it, with no gate on its core capabilities.
 - **Guided from the start** - open or create a project at launch, then drive crawl-and-audit scans through a step-by-step wizard.
 - **Scans that stay logged in** - scan with your browser's session or a login of the scan's own, and mark text in a real response as the proof of being logged in; when it stops coming back the scan pauses, logs in again and resumes.
@@ -210,7 +210,7 @@ audited as you browse.
 ## Get started
 
 Download the one file and run it. There is nothing to install: the AppImage
-carries its own Java runtime and the scan engine inside it.
+carries its own Java runtime, the scan engine and the testing browser inside it.
 
 **[Download the latest AppImage](https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-x86_64.appimage)** - this link always points at the newest release.
 
@@ -229,11 +229,10 @@ chmod +x opensuite-x86_64.appimage
 ./opensuite-x86_64.appimage
 ```
 
-The download is complete: the Java runtime and the scan engine are inside the
-file and set themselves up on first use. Every release is this one AppImage, so
-nothing ships with parts missing.
-The optional testing browser is an in-app download, offered only when you want it,
-so the release stays small.
+The download is complete: the Java runtime, the scan engine and the testing
+browser are inside the file and set themselves up on first use. Every release is
+this one AppImage, so nothing ships with parts missing and nothing is fetched
+later.
 
 The fastest way to test a target is the built-in browser: on the **Proxy** tab
 click **open browser**. It launches a bundled Chromium in an isolated profile,

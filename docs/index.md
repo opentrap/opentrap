@@ -44,7 +44,7 @@ title: Open Suite
       <li><span class="ic">{% include check.html %}</span><span><b>Scan configurations that fit the job</b>Pick a tier from Lightweight to Deep, or build a Custom scan with full control over crawl depth, attack strength and which inputs are tested.</span></li>
       <li><span class="ic">{% include check.html %}</span><span><b>Scope that keeps the noise out</b>Add a host or path to scope from the site map and the proxy offers to stop recording everything else. Filters on the site map and the history hide out-of-scope, not-found and static content, and a scan crawls and attacks only what the scope covers.</span></li>
       <li><span class="ic">{% include check.html %}</span><span><b>Newest first, everywhere</b>Every history in the suite, from the proxy and the Logger to Intruder results and Collaborator interactions, lists the latest entry at the top.</span></li>
-      <li><span class="ic">{% include check.html %}</span><span><b>One self-contained file</b>Every release is a single Linux AppImage with its own runtime and the scan engine built in. Download it, run it, scan.</span></li>
+      <li><span class="ic">{% include check.html %}</span><span><b>One self-contained file</b>Every release is a single Linux AppImage with its own runtime, the scan engine and the testing browser built in. Download it, run it, scan.</span></li>
       <li><span class="ic">{% include check.html %}</span><span><b>Open and hackable</b>Licensed under the GNU AGPL v3.0, so it stays open, with no licence gate on its core capabilities.</span></li>
       <li><span class="ic">{% include check.html %}</span><span><b>Built in the open</b>A <a href="https://github.com/scottsturrock/open-suite/blob/main/ROADMAP.md">public roadmap</a> with a reference code for every unbuilt feature, mirrored inside the app, and every contribution merged with full credit. No AI features, by design.</span></li>
     </ul>
@@ -65,7 +65,7 @@ title: Open Suite
 <section class="pad soft" id="get-started"><div class="wrap">
   <div class="section-head">
     <h2>Get started</h2>
-    <p>One file. No Java to install, no parts missing: the runtime and the scan engine are inside it and set themselves up on first use.</p>
+    <p>One file. No Java to install, no parts missing: the runtime, the scan engine and the testing browser are inside it and set themselves up on first use.</p>
   </div>
   <div class="steps">
     <p style="text-align:center;margin-bottom:24px"><a class="btn btn-primary" href="https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-x86_64.appimage">&#8681;&nbsp; Download the latest AppImage</a></p>
@@ -75,7 +75,7 @@ title: Open Suite
     <pre><code>chmod +x opensuite-x86_64.appimage</code></pre>
     <p>and run it:</p>
     <pre><code>./opensuite-x86_64.appimage</code></pre>
-    <p>You can also double-click the downloaded file in your file manager. The optional testing browser is an in-app download, offered only when you want it, so the release stays small.</p>
+    <p>You can also double-click the downloaded file in your file manager.</p>
   </div>
 </div></section>
 

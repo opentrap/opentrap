@@ -13,7 +13,7 @@ Fetch them once:
 ```
 ./fetch-jdk.sh       # portable Temurin JDK into jdk/  (required for a portable AppImage)
 ./fetch-zap.sh       # OWASP ZAP scan engine into engine/
-./fetch-browser.sh   # optional: the testing browser into browser/
+./fetch-browser.sh   # the testing browser into browser/  (required to package the AppImage)
 ```
 
 Pinned versions live in `tools/versions`, the single source of truth; the fetch
@@ -123,10 +123,11 @@ entries, and traffic it only relayed for the proxy is skipped because the proxy
 recorded it already. The read position lives on the shared `ZapEngine`, so a
 second scan carries on from where the first stopped.
 
-**The testing browser is not bundled in the release.** It is large (~680 MB), so
-the release stays small. `opensuite.proxy.EmbeddedBrowser` uses a Chromium found in
-the product `browser/` folder (populated by `fetch-browser.sh`, or by the optional
-in-app download) or one already on the system `PATH`. It launches with an isolated
+**The testing browser is bundled in the release.** Scans that crawl with a
+browser need it, so `package-appimage.sh` refuses to build without it and packs
+it under `usr/lib/browser`. `opensuite.proxy.EmbeddedBrowser` uses the Chromium
+found in the product `browser/` folder (populated by `fetch-browser.sh`; a plain
+jar run without one offers an in-app download) or one already on the system `PATH`. It launches with an isolated
 profile under `~/.opensuite/browser`, pointed at the proxy
 (`--proxy-server=http://127.0.0.1:<port>`) and trusting the proxy CA, so TLS
 interception works with nothing to configure. It is launched with its own window
@@ -249,8 +250,9 @@ box, and it is the release tag.
   bundled runtime and the AppImage target are x86_64 Linux.
 - **The AppImage requires glibc 2.17 or newer** (see above), which covers
   mainstream distributions from roughly 2014 onward.
-- **The testing browser is a separate, optional download**, not part of the
-  release; without it Open Suite falls back to a system Chromium if one is installed.
+- **The testing browser is part of the release**, inside the AppImage. On systems
+  that restrict unprivileged user namespaces (recent Ubuntu), it starts only once
+  Settings > Tools > Browser > "Allow Open Suite's browser to run without a sandbox" is ticked.
 - **Local state lives in `~/.opensuite/`** (the extracted engine, the browser
   profile, saved settings). Deleting it returns the app to first-run behaviour.
 
