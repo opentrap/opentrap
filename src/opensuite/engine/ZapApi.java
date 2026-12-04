@@ -327,6 +327,11 @@ public final class ZapApi {
         call("ajaxSpider", "action", "setOptionLogoutAvoidance", p("Boolean", String.valueOf(on)));
     }
 
+    /** Read the WSDL at the address and request each operation it describes; they join the site's addresses. */
+    public void importWsdl(String url) throws Exception {
+        call("soap", "action", "importUrl", p("url", url));
+    }
+
     /** Where the crawler looks for addresses besides the links of a page: robots.txt, sitemap.xml and comments. */
     public void setSpiderSources(boolean robots, boolean sitemap, boolean comments) throws Exception {
         call("spider", "action", "setOptionParseRobotsTxt", p("Boolean", String.valueOf(robots)));

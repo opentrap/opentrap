@@ -498,6 +498,7 @@ public final class ZapScanner {
                     String cut = capped != null ? capped : timeLimitNote("Crawl", cfg.crawlDurationMin(), atLimit, now - c.lastNew);
                     if (cut != null) crawlTask.log(several ? label(c.seed) + ": " + cut : cut);
                     try { for (String u : api.spiderOutOfScope(id)) noteSkipped(u); } catch (Exception ignore) { /* the list is then shorter */ }
+                    readWsdls(site, crawlTask);
                     if (several && c.lastLoc <= 0) {
                         // Nothing came back from it at all: there is nothing to crawl further or to audit.
                         crawlTask.log("No page could be fetched from " + label(c.seed) + ": it is left out of the rest of the scan");
@@ -517,7 +518,8 @@ public final class ZapScanner {
                 lastLoc = loc;
             }
             ctx.taskChanged(crawlTask);
-            Thread.sleep(1000);
+            // A crawl with a limit on locations or requests is looked at more often, to stop nearer the limit.
+            Thread.sleep(cfg.more().maxLocations() > 0 || cfg.more().maxRequests() > 0 ? 200 : 1000);
         }
         ScanGate.running(crawlTask.number, null);
         drain("crawl", true, crawlTask);
@@ -811,6 +813,40 @@ public final class ZapScanner {
         api.setUserAgent(o.userAgent());
         api.setTimeoutSecs(o.auditTimeoutSecs());
         api.setSkippedParams(o.skips());
+    }
+
+    /**
+     * Whether the address asks a service for its WSDL the usual way: {@code ?wsdl} or {@code ?singleWsdl}.
+     * The engine's crawler knows a WSDL only by an address ending in {@code .wsdl}, and reads those itself.
+     */
+    public static boolean asksForWsdl(String url) {
+        int q = url == null ? -1 : url.indexOf('?');
+        if (q < 0) return false;
+        String query = url.substring(q + 1);
+        int hash = query.indexOf('#');
+        if (hash >= 0) query = query.substring(0, hash);
+        for (String part : query.split("&")) {
+            String name = part.contains("=") ? part.substring(0, part.indexOf('=')) : part;
+            if (name.equalsIgnoreCase("wsdl") || name.equalsIgnoreCase("singleWsdl")) return part.indexOf('=') < 0 || part.endsWith("=");
+        }
+        return false;
+    }
+
+    /** After a site's crawl: each WSDL it found by such an address is read, and its operations requested. */
+    private void readWsdls(String site, ScanTask task) {
+        java.util.List<String> found;
+        try { found = api.urls(site); } catch (Exception e) { return; }
+        int read = 0;
+        for (String u : found) {
+            if (!asksForWsdl(u) || task.cancelled() || read >= 20) continue;
+            try {
+                api.importWsdl(u);
+                read++;
+                task.log("Read the service description at " + u + " and requested its operations");
+            } catch (Exception e) {
+                task.log("The service description at " + u + " could not be read: " + e.getMessage());
+            }
+        }
     }
 
     /** What to say when a crawl has reached a limit of its configuration, or null while it is inside them. */

@@ -28,6 +28,13 @@ function Cleanup {
 function Fail($what) {
     Write-Host "FAIL: $what"
     if (Test-Path "$Work\app.log") { Write-Host "--- the app's own output"; Get-Content "$Work\app.log" -ErrorAction SilentlyContinue }
+    # What the scan said of itself, what the target was asked for, and what the engine logged about its browser.
+    Write-Host "--- the scan"; & curl.exe -s "http://127.0.0.1:1337/v0.1/scan/1" 2>$null | Out-Host
+    if (Test-Path "$Work\target.log") { Write-Host "--- requests the target received"; Get-Content "$Work\target.log" -ErrorAction SilentlyContinue | Sort-Object -Unique | Select-Object -First 40 }
+    Get-ChildItem "$env:USERPROFILE\.opensuite\engine\work\run-*\zap.log" -ErrorAction SilentlyContinue | ForEach-Object {
+        Write-Host "--- the engine on its browser crawl ($($_.FullName))"
+        Select-String -Path $_.FullName -Pattern 'ajax|selenium|webdriver|chrom|browser| WARN | ERROR ' | Select-Object -Last 60 | ForEach-Object { $_.Line }
+    }
     Write-Host "--- listening ports"; netstat -ano | Select-String LISTENING | Out-Host
     Cleanup
     exit 1

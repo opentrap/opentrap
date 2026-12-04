@@ -20,7 +20,17 @@ cleanup() {
     rm -rf "$WORK"
 }
 trap cleanup EXIT
-fail() { echo "FAIL: $*" >&2; exit 1; }
+# On a failure: what the scan said of itself, what the target was asked for, and what the engine logged about its browser.
+report() {
+    echo "--- the scan"; curl -s "http://127.0.0.1:1337/v0.1/scan/1" 2>/dev/null || true; echo
+    [ -f "$WORK/target.log" ] && { echo "--- requests the target received"; sort -u "$WORK/target.log" | head -40; }
+    for log in "$HOME"/.opensuite/engine/work/run-*/zap.log; do
+        [ -f "$log" ] || continue
+        echo "--- the engine on its browser crawl ($log)"
+        grep -iE 'ajax|selenium|webdriver|chrom|browser| WARN | ERROR ' "$log" | tail -60 || true
+    done
+}
+fail() { echo "FAIL: $*" >&2; report >&2 || true; exit 1; }
 ok() { echo "ok   $*"; }
 
 [ -x "$APP/Contents/MacOS/OpenSuite" ] || fail "no app at $APP"

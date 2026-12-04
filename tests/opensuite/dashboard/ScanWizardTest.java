@@ -142,6 +142,13 @@ public final class ScanWizardTest {
             Expect.isTrue(opensuite.engine.ZapScanner.crawlCap(lim, 100, 0).contains("100 unique locations"), "at the locations limit");
             Expect.isTrue(opensuite.engine.ZapScanner.crawlCap(lim, 5, 500).contains("500 requests"), "at the requests limit");
             Expect.isTrue(opensuite.engine.ZapScanner.crawlCap(opensuite.engine.ScanConfig.Options.DEFAULT, 99999, 99999) == null, "no limits set");
+
+            Expect.isTrue(opensuite.engine.ZapScanner.asksForWsdl("http://a.test/soap/calc?wsdl"), "the usual form");
+            Expect.isTrue(opensuite.engine.ZapScanner.asksForWsdl("http://a.test/Service.svc?singleWsdl"), "the single-file form");
+            Expect.isTrue(opensuite.engine.ZapScanner.asksForWsdl("http://a.test/s?x=1&WSDL"), "whatever its case, among other parameters");
+            Expect.isTrue(!opensuite.engine.ZapScanner.asksForWsdl("http://a.test/soap/calc?wsdl=c:/Windows/system.ini"), "not an attack on that parameter");
+            Expect.isTrue(!opensuite.engine.ZapScanner.asksForWsdl("http://a.test/soap/calc.wsdl"), "a file the engine reads itself");
+            Expect.isTrue(!opensuite.engine.ZapScanner.asksForWsdl("http://a.test/page?q=wsdl"), "a value is not a name");
         });
 
         check("the wizard itself can be constructed", () -> {
