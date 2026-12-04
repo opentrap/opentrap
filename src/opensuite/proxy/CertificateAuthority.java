@@ -130,8 +130,25 @@ public class CertificateAuthority {
                 StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING)) {
             ks.store(out, PASSWORD);
         }
-        try { Files.setPosixFilePermissions(storePath, PosixFilePermissions.fromString("rw-------")); }
-        catch (Exception ignored) {}
+        ownerOnly(storePath);
+    }
+
+    /** Leave a file readable and writable by its owner alone, in whichever way this system's files are protected. */
+    static void ownerOnly(Path file) {
+        try {
+            java.nio.file.attribute.AclFileAttributeView acl =
+                    Files.getFileAttributeView(file, java.nio.file.attribute.AclFileAttributeView.class);
+            if (Files.getFileAttributeView(file, java.nio.file.attribute.PosixFileAttributeView.class) != null) {
+                Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("rw-------"));
+            } else if (acl != null) {
+                // Windows: one entry, the owner with full access. Setting the list drops what the folder passed down.
+                acl.setAcl(java.util.List.of(java.nio.file.attribute.AclEntry.newBuilder()
+                        .setType(java.nio.file.attribute.AclEntryType.ALLOW)
+                        .setPrincipal(Files.getOwner(file))
+                        .setPermissions(java.util.EnumSet.allOf(java.nio.file.attribute.AclEntryPermission.class))
+                        .build()));
+            }
+        } catch (Exception ignored) {}
     }
 
     private void generateCa() throws Exception {

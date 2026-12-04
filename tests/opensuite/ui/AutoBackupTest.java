@@ -29,7 +29,7 @@ public final class AutoBackupTest {
 
         Harness.test("the backup sits beside the project with .bak added", () -> {
             File f = AutoBackup.fileFor(new File("/work/acme.osuite"));
-            Expect.isTrue(f.getPath().equals("/work/acme.osuite.bak"), f.getPath());
+            Expect.isTrue(f.equals(new File("/work/acme.osuite.bak")), f.getPath());
         });
     }
 }

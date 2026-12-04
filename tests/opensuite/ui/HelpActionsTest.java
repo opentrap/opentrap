@@ -37,8 +37,9 @@ public final class HelpActionsTest {
             } catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
             List<HelpActions.Check> all = HelpActions.browserHealth(bin.toString(), "/somewhere/driver", true, true);
             for (HelpActions.Check c : all) Expect.isTrue(c.ok(), c.name());
-            bin.toFile().setExecutable(false);
-            Expect.isFalse(HelpActions.browserHealth(bin.toString(), null, true, true).get(1).ok(), "found but not runnable");
+            // Windows has no runnable mark to take away: any file there counts as runnable.
+            if (bin.toFile().setExecutable(false) && !Files.isExecutable(bin))
+                Expect.isFalse(HelpActions.browserHealth(bin.toString(), null, true, true).get(1).ok(), "found but not runnable");
         });
 
         Harness.test("cleaning removes the folder and everything in it, and only that", () -> {

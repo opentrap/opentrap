@@ -47,7 +47,10 @@ public final class LaunchTest {
                 s.set(Launch.TEMP_MODE, "custom");
                 Expect.isTrue(dir.toString().equals(Launch.applyTempDir(s)) && Files.isDirectory(dir), "custom folder, created");
                 System.setProperty("java.io.tmpdir", before);
-                s.set(Launch.TEMP_DIR, "/proc/no-such-place/x");
+                // A folder cannot be made under a plain file, on any system.
+                Path blocker = temp("ot-temp").resolve("a-file");
+                try { Files.writeString(blocker, "x"); } catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
+                s.set(Launch.TEMP_DIR, blocker.resolve("x").toString());
                 Expect.isTrue(before.equals(Launch.applyTempDir(s)), "an unusable folder leaves the default");
             } finally { System.setProperty("java.io.tmpdir", before); s.remove(Launch.TEMP_DIR); s.remove(Launch.TEMP_MODE); }
         });

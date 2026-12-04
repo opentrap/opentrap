@@ -98,7 +98,8 @@ public final class BrowserInstallerTest {
                 Expect.isTrue(Files.isExecutable(out.resolve("app/chrome")), "the program runs");
                 Expect.isTrue(Files.isExecutable(out.resolve("app/run.sh")), "the script runs");
             }
-            Expect.isFalse(Files.isExecutable(out.resolve("app/data.pak")), "data is left as data");
+            // Windows has no runnable mark: every file there counts as runnable.
+            if (!opensuite.core.Os.WINDOWS) Expect.isFalse(Files.isExecutable(out.resolve("app/data.pak")), "data is left as data");
             Path bad = unchecked(() -> zip(dir, "bad.zip", "../escaped", "x".getBytes()));
             Expect.isTrue(failure(() -> BrowserInstaller.unzip(bad, dir.resolve("out2"), () -> false)) != null, "a path outside is refused");
             Expect.isFalse(Files.exists(dir.resolve("escaped")), "and nothing was written there");

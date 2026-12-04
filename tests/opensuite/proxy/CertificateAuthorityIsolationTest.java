@@ -73,11 +73,18 @@ public final class CertificateAuthorityIsolationTest {
             Path dir = Files.createTempDirectory("ca-perms");
             try {
                 CertificateAuthority ca = new CertificateAuthority(dir);
-                var perms = Files.getPosixFilePermissions(ca.storePath());
-                Expect.isFalse(perms.contains(java.nio.file.attribute.PosixFilePermission.GROUP_READ),
-                        "the CA key is readable by the group");
-                Expect.isFalse(perms.contains(java.nio.file.attribute.PosixFilePermission.OTHERS_READ),
-                        "the CA key is readable by everyone");
+                if (Files.getFileAttributeView(ca.storePath(), java.nio.file.attribute.PosixFileAttributeView.class) != null) {
+                    var perms = Files.getPosixFilePermissions(ca.storePath());
+                    Expect.isFalse(perms.contains(java.nio.file.attribute.PosixFilePermission.GROUP_READ),
+                            "the CA key is readable by the group");
+                    Expect.isFalse(perms.contains(java.nio.file.attribute.PosixFilePermission.OTHERS_READ),
+                            "the CA key is readable by everyone");
+                } else {
+                    // Windows: the access list names the owner and nobody else.
+                    var acl = Files.getFileAttributeView(ca.storePath(), java.nio.file.attribute.AclFileAttributeView.class).getAcl();
+                    Expect.equal(acl.size(), 1, "one entry in the access list");
+                    Expect.isTrue(acl.get(0).principal().equals(Files.getOwner(ca.storePath())), "and it is the owner");
+                }
             } finally { delete(dir); }
         });
 
