@@ -1,17 +1,25 @@
 # Build the Apple Silicon macOS app, test it end to end, and keep the disk
 # image as a workflow artifact.
 #
-# Run by hand only. It never touches a release: every released file is tested
-# by hand and uploaded by the maintainer. The app is signed ad hoc, not
-# notarised.
+# Run by hand only. Left as it is, it never touches a release. When the
+# maintainer names a release (a draft is fine) in the "release" box, the tested
+# file is also attached to that release, which saves moving it through the
+# maintainer's own machine. Nothing is attached if the test fails.
+# The app is signed ad hoc, not notarised.
 
 name: macOS app
 
 on:
   workflow_dispatch:
+    inputs:
+      release:
+        description: "Release tag to attach the file to (empty: keep it as a workflow artifact only)"
+        required: false
+        default: ""
 
+# Writing is needed only to attach the file to a release the maintainer named.
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   dmg:
@@ -37,3 +45,12 @@ jobs:
           path: dist/opensuite-macos-arm64.dmg
           retention-days: 14
 
+      - name: Attach to the release
+        if: inputs.release != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ inputs.release }}
+        run: |
+          gh release upload "$RELEASE" dist/opensuite-macos-arm64.dmg --repo "$GITHUB_REPOSITORY" --clobber
+          { sha256sum dist/opensuite-macos-arm64.dmg 2>/dev/null || shasum -a 256 dist/opensuite-macos-arm64.dmg; } | tee -a "$GITHUB_STEP_SUMMARY"
