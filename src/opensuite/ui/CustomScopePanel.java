@@ -56,7 +56,7 @@ public final class CustomScopePanel extends JPanel {
         add(links, BorderLayout.SOUTH);
     }
 
-    private static JComponent link(String text, Runnable action) {
+    static JComponent link(String text, Runnable action) {
         JLabel l = new JLabel("<html><u>" + text + "</u></html>");
         l.setFont(Ui.PLAIN);
         l.setForeground(new Color(0x1A, 0x5F, 0xB4));

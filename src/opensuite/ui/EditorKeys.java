@@ -2,6 +2,7 @@ package opensuite.ui;
 
 import javax.swing.*;
 import javax.swing.text.JTextComponent;
+import javax.swing.undo.CompoundEdit;
 import javax.swing.undo.UndoManager;
 import java.awt.Toolkit;
 import java.awt.event.ActionEvent;
@@ -21,13 +22,36 @@ public final class EditorKeys {
 
     private static final int MASK = Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
 
+    /** A component's undo history, and while set, the group its edits gather in instead. */
+    private static final String UNDO = "opensuite.undo", GROUP = "opensuite.undo.group";
+
+    /**
+     * Make the edits {@code change} makes to {@code c} one step in its undo
+     * history, so a single Ctrl+Z takes them all back.
+     */
+    public static void asOneEdit(JTextComponent c, Runnable change) {
+        CompoundEdit group = new CompoundEdit();
+        c.putClientProperty(GROUP, group);
+        try {
+            change.run();
+        } finally {
+            c.putClientProperty(GROUP, null);
+            group.end();
+            if (group.canUndo() && c.getClientProperty(UNDO) instanceof UndoManager undo) undo.addEdit(group);
+        }
+    }
+
     /** Install undo/redo (Ctrl+Z / Ctrl+Y) and delete-line (Ctrl+D) on an editable component. */
     public static void install(JTextComponent c) {
         if (!c.isEditable()) return;
 
         UndoManager undo = new UndoManager();
         undo.setLimit(500);
-        c.getDocument().addUndoableEditListener(undo);
+        c.getDocument().addUndoableEditListener(e -> {
+            if (c.getClientProperty(GROUP) instanceof CompoundEdit group) group.addEdit(e.getEdit());
+            else undo.addEdit(e.getEdit());
+        });
+        c.putClientProperty(UNDO, undo);
 
         InputMap im = c.getInputMap();
         ActionMap am = c.getActionMap();
