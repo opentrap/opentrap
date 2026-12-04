@@ -22,6 +22,15 @@ public final class PrettyPrintTest {
             Expect.isTrue(PrettyPrint.sourceLines("a\nb", "a\nc") == null, "text that differs in more than white space gets none");
         });
 
+        Harness.test("a very long line is broken for display only", () -> {
+            String raw = "abcdefghij";
+            Expect.equal(PrettyPrint.wrapLongLines(raw, 4), "abcd\nefgh\nij", "broken at the limit");
+            Expect.equal(PrettyPrint.wrapLongLines("ab\ncd", 4), "ab\ncd", "short lines stay");
+            int[] n = PrettyPrint.sourceLines(raw, PrettyPrint.wrapLongLines(raw, 4));
+            Expect.isTrue(n != null && n.length == 3, "an account of the display lines");
+            Expect.isTrue(n[0] == 1 && n[1] == 0 && n[2] == 0, "continuations carry no source number");
+        });
+
         Harness.test("JSON is indented one member per line with no space after the colon", () -> {
             String out = PrettyPrint.json("{\"a\": 1, \"b\": [true, null], \"c\": {\"d\": \"x\"}}");
             Expect.equal(out, "{\n  \"a\":1,\n  \"b\":[\n    true,\n    null\n  ],\n  \"c\":{\n    \"d\":\"x\"\n  }\n}", "nested layout");

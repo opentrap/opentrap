@@ -19,6 +19,30 @@ public final class PrettyPrint {
     /** Bodies above this size are shown as they arrived: formatting them is slow and nobody reads them whole. */
     static final int MAX_CHARS = 400_000;
 
+    /**
+     * Break lines longer than {@code max} into display lines. This is Pretty
+     * view formatting only: the message bytes are untouched, and Raw still
+     * shows them as they are. A minified body can be one line of hundreds of
+     * kilobytes, which Swing's paragraph views measure quadratically.
+     */
+    public static String wrapLongLines(String text, int max) {
+        if (text == null || max <= 0 || text.length() <= max) return text;
+        StringBuilder out = new StringBuilder(text.length() + text.length() / max + 16);
+        int chars = 0;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            out.append(c);
+            if (c == '\r' || c == '\n') { chars = 0; continue; }
+            if (++chars >= max) {
+                // Do not add a blank line before a line ending that is already there.
+                boolean ending = i + 1 < text.length() && (text.charAt(i + 1) == '\r' || text.charAt(i + 1) == '\n');
+                if (!ending) out.append('\n');
+                chars = 0;
+            }
+        }
+        return out.toString();
+    }
+
     private static final String INDENT = "  ";
 
     /** Reformat a whole message: the head is kept, the body is pretty-printed by content type. */
