@@ -584,11 +584,26 @@ public final class StateIO {
                 ctx.holdToolState(saved.getKey(), saved.getValue());
                 continue;
             }
-            try { t.restoreState(saved.getValue()); }
-            catch (Exception ex) {
-                // Name the tool: a panel that comes up empty after a project
-                // opens is otherwise mystifying.
-                Debug.error("tool '" + t.name() + "' failed to restore its saved state", ex);
+            // A tool puts its state back into its own components, so this is done
+            // on the event thread. A project is read on a thread of its own, and a
+            // tool filling a text box from there while the window laid itself out
+            // could leave each waiting for the other, with the window frozen on
+            // "Reading ...".
+            Runnable put = () -> {
+                try { t.restoreState(saved.getValue()); }
+                catch (Exception ex) {
+                    // Name the tool: a panel that comes up empty after a project
+                    // opens is otherwise mystifying.
+                    Debug.error("tool '" + t.name() + "' failed to restore its saved state", ex);
+                }
+            };
+            if (SwingUtilities.isEventDispatchThread()) put.run();
+            else {
+                try { SwingUtilities.invokeAndWait(put); }
+                catch (InterruptedException ex) { Thread.currentThread().interrupt(); return; }
+                catch (java.lang.reflect.InvocationTargetException ex) {
+                    Debug.error("tool '" + t.name() + "' failed to restore its saved state", ex.getCause());
+                }
             }
         }
     }
