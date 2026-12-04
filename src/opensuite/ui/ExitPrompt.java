@@ -33,9 +33,19 @@ final class ExitPrompt extends JPanel {
 
     /** Ask in {@code frame} whether to exit. A second request while one is showing changes nothing. */
     static void ask(JFrame frame, String risk, Runnable onExit) {
+        ask(frame, "Exit Open Suite?", risk, "Exit", "Close Open Suite", "Keep Open Suite open", onExit, null);
+    }
+
+    /**
+     * Ask a question of the same kind in any window: {@code onYes} runs when it is agreed to,
+     * {@code onNo} (which may be null) when it is not.
+     */
+    static void ask(RootPaneContainer frame, String heading, String risk, String yes, String yesTip, String noTip,
+                    Runnable onYes, Runnable onNo) {
+        Runnable onExit = onYes;
         JLayeredPane layers = frame.getLayeredPane();
         if (layers.getClientProperty(KEY) != null) return;
-        ExitPrompt p = new ExitPrompt(risk);
+        ExitPrompt p = new ExitPrompt(heading, risk, yes, yesTip, noTip);
         layers.putClientProperty(KEY, p);
         Runnable close = () -> {
             layers.remove(p);
@@ -43,9 +53,10 @@ final class ExitPrompt extends JPanel {
             layers.revalidate();
             layers.repaint();
         };
-        p.cancel.addActionListener(e -> close.run());
+        Runnable refuse = () -> { close.run(); if (onNo != null) onNo.run(); };
+        p.cancel.addActionListener(e -> refuse.run());
         p.exit.addActionListener(e -> { close.run(); onExit.run(); });
-        p.registerKeyboardAction(e -> close.run(), KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), WHEN_IN_FOCUSED_WINDOW);
+        p.registerKeyboardAction(e -> refuse.run(), KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), WHEN_IN_FOCUSED_WINDOW);
         p.setBounds(0, 0, layers.getWidth(), layers.getHeight());
         layers.add(p, JLayeredPane.MODAL_LAYER);
         // The panel covers the window whatever size it is taken to while the question stands.
@@ -60,11 +71,13 @@ final class ExitPrompt extends JPanel {
         p.cancel.requestFocusInWindow();
     }
 
-    private final JButton cancel = Ui.button("Cancel", "Keep Open Suite open");
-    private final JButton exit = Ui.button("Exit", "Close Open Suite");
+    private final JButton cancel;
+    private final JButton exit;
 
-    private ExitPrompt(String risk) {
+    private ExitPrompt(String heading, String risk, String yes, String yesTip, String noTip) {
         super(new GridBagLayout());
+        cancel = Ui.button("Cancel", noTip);
+        exit = Ui.button(yes, yesTip);
         setOpaque(false);
         // Nothing underneath takes a click or the pointer while the question stands.
         addMouseListener(new MouseAdapter() { });
@@ -72,7 +85,7 @@ final class ExitPrompt extends JPanel {
         addMouseWheelListener(e -> { });
         setFocusCycleRoot(true);
 
-        JLabel title = Ui.label("Exit Open Suite?");
+        JLabel title = Ui.label(heading);
         title.setFont(Ui.BOLD.deriveFont(Ui.BOLD.getSize2D() + 2f));
         JLabel what = Ui.label("<html><div style='width:" + Ui.em(300) + "px'>" + risk + "</div></html>");
         Theme.primary(exit);

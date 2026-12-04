@@ -68,6 +68,7 @@ public final class RunTests {
         new opensuite.ui.SendToComparerTest().run();
         new opensuite.ui.ThemePaletteTest().run();
         new opensuite.ui.RestartOptionsTest().run();
+        new opensuite.ui.RestartTest().run();
         new opensuite.ui.EditorKeysTest().run();
         new opensuite.ui.PrettyPrintTest().run();
         new opensuite.target.LinkFinderTest().run();

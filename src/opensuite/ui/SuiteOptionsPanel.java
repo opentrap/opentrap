@@ -36,11 +36,10 @@ public class SuiteOptionsPanel extends JPanel {
         scaleCombo.setSelectedItem(cur + "%");
         scaleCombo.addActionListener(e -> {
             String v = String.valueOf(scaleCombo.getSelectedItem()).replace("%", "");
-            try {
-                StateIO.saveBeforeRestart(ctx);
-                UiScale.changeTo(Double.parseDouble(v) / 100.0, Main.launchArgs);
-            }
-            catch (Exception ex) { Debug.log("scale change: " + ex); }
+            if (v.equals(String.valueOf(cur))) return;
+            Restart.ask(scaleCombo, ctx, "the new scale",
+                    () -> UiScale.changeTo(Double.parseDouble(v) / 100.0, Restart.arguments(ctx)),
+                    () -> scaleCombo.setSelectedItem(cur + "%"));
         });
         JTextArea scaleNote = Ui.note(
             "Scales the whole interface using real HiDPI rendering, so fonts, columns and "
@@ -56,9 +55,10 @@ public class SuiteOptionsPanel extends JPanel {
         themeCombo.addActionListener(e -> {
             boolean wantDark = "dark".equals(themeCombo.getSelectedItem());
             if (wantDark == Theme.dark) return;
-            ctx.settings().set("ui.theme", wantDark ? "dark" : "light");
-            StateIO.saveBeforeRestart(ctx);
-            if (UiScale.relaunchWith(UiScale.desired(), Main.launchArgs)) System.exit(0);
+            Restart.ask(themeCombo, ctx, "the " + (wantDark ? "dark" : "light") + " theme", () -> {
+                ctx.settings().set("ui.theme", wantDark ? "dark" : "light");
+                if (UiScale.relaunchWith(UiScale.desired(), Restart.arguments(ctx))) System.exit(0);
+            }, () -> themeCombo.setSelectedItem(Theme.dark ? "dark" : "light"));
         });
         JTextArea themeNote = Ui.note("Switches between the light and dark palette. "
                 + "Changing it restarts the app so every panel comes up in the new theme.");

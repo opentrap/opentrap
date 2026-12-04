@@ -104,6 +104,27 @@ public final class UiScale {
         return true;
     }
 
+    /**
+     * The arguments for the copy that takes over: those this process was given, with the
+     * application's own at their end replaced by the new ones, so that Java's options and the
+     * main class of a copy started by hand stay as they were. Windows tells a process none of
+     * its arguments, and a packaged launcher needs none but the application's.
+     */
+    static List<String> argumentsFor(String[] given, String[] launched, String[] wanted) {
+        List<String> out = new ArrayList<>(java.util.Arrays.asList(given));
+        if (given.length == 0) {   // none to be seen (Windows), or none given: the application's own are all there is
+            if (wanted != null) java.util.Collections.addAll(out, wanted);
+            return out;
+        }
+        String[] old = launched == null ? new String[0] : launched;
+        boolean tail = out.size() >= old.length
+                && out.subList(out.size() - old.length, out.size()).equals(java.util.Arrays.asList(old));
+        if (!tail) return out;   // not a command line this knows how to change: start it as it was started
+        out.subList(out.size() - old.length, out.size()).clear();
+        if (wanted != null) java.util.Collections.addAll(out, wanted);
+        return out;
+    }
+
     /** The options without the scale the start script put there, so that the next start chooses it afresh. */
     static String withoutOwnScale(String options) {
         if (options == null) return "";
@@ -132,7 +153,7 @@ public final class UiScale {
             }).orElse(false);
             if (info.command().isPresent() && !bareJava) {
                 cmd.add(info.command().get());
-                info.arguments().ifPresent(a -> java.util.Collections.addAll(cmd, a));
+                cmd.addAll(argumentsFor(info.arguments().orElse(new String[0]), Main.launchArgs, args));
             } else {
                 // Fallback for platforms that hide the command line: rebuild a
                 // java invocation from the classpath.
@@ -143,8 +164,6 @@ public final class UiScale {
                 cmd.add("opensuite.ui.Main");
                 if (args != null) java.util.Collections.addAll(cmd, args);
             }
-            // The packaged Windows launcher is handed the project it was opened with again.
-            if (opensuite.core.Os.WINDOWS && info.arguments().isEmpty() && !bareJava && args != null) java.util.Collections.addAll(cmd, args);
             ProcessBuilder pb = new ProcessBuilder(cmd).inheritIO();
             pb.environment().remove(LAUNCHER_MARK);
             // On a Mac the scale is applied to the font size instead (Theme.baseFontSize).

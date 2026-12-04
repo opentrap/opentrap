@@ -222,10 +222,12 @@ public final class InterfacePages {
         ButtonGroup g = new ButtonGroup(); g.add(light); g.add(dark);
         java.awt.event.ItemListener theme = e -> {
             boolean wantDark = dark.isSelected();
-            if (wantDark == Theme.dark) return;
-            s.set("ui.theme", wantDark ? "dark" : "light");
-            try { java.util.prefs.Preferences.userRoot().node("opensuite.v1").put("ui.theme", wantDark ? "dark" : "light"); } catch (Exception ignore) { }
-            if (opensuite.ui.UiScale.relaunchWith(opensuite.ui.UiScale.desired(), opensuite.ui.Main.launchArgs)) System.exit(0);
+            if (wantDark == Theme.dark || e.getStateChange() != java.awt.event.ItemEvent.SELECTED) return;
+            opensuite.ui.Restart.ask(dark, ctx, "the " + (wantDark ? "dark" : "light") + " theme", () -> {
+                s.set("ui.theme", wantDark ? "dark" : "light");
+                try { java.util.prefs.Preferences.userRoot().node("opensuite.v1").put("ui.theme", wantDark ? "dark" : "light"); } catch (Exception ignore) { }
+                if (opensuite.ui.UiScale.relaunchWith(opensuite.ui.UiScale.desired(), opensuite.ui.Restart.arguments(ctx))) System.exit(0);
+            }, () -> (Theme.dark ? dark : light).setSelected(true));
         };
         light.addItemListener(theme); dark.addItemListener(theme);
         Ui.sized(fontSize, 72);
@@ -267,9 +269,16 @@ public final class InterfacePages {
             if (systemDpi.isSelected()) opensuite.ui.UiScale.clearSaved();
             enable.run();
         });
+        boolean[] puttingBack = {false};
         factor.addActionListener(e -> {
-            if (!factor.isEnabled()) return;
-            try { opensuite.ui.UiScale.changeTo(Double.parseDouble(String.valueOf(factor.getSelectedItem())), opensuite.ui.Main.launchArgs); } catch (Exception ignore) { }
+            if (!factor.isEnabled() || puttingBack[0]) return;
+            double want;
+            try { want = Double.parseDouble(String.valueOf(factor.getSelectedItem())); } catch (Exception ignore) { return; }
+            double now = opensuite.ui.UiScale.desired();
+            if (Math.abs(want - now) < 0.001 && opensuite.ui.UiScale.hasSaved()) return;
+            opensuite.ui.Restart.ask(factor, ctx, "the new scale",
+                    () -> opensuite.ui.UiScale.changeTo(want, opensuite.ui.Restart.arguments(ctx)),
+                    () -> { puttingBack[0] = true; try { factor.setSelectedItem(String.valueOf(now)); } finally { puttingBack[0] = false; } });
         });
         JPanel factorRow = SettingsPage.line(22, factorLabel, 5, factor);
         JComponent dpiRow = OptionsPage.indent(systemDpi, 32), factorIndented = OptionsPage.indent(factorRow, 30);

@@ -815,8 +815,8 @@ public class SuiteFrame extends JFrame implements ToolHost {
 
     /** Apply a new scale: save the project first, then relaunch to apply it. */
     private void relaunchScaled(double scale) {
-        StateIO.saveBeforeRestart(ctx);
-        UiScale.changeTo(scale, Main.launchArgs);
+        if (Math.abs(UiScale.clamp(scale) - currentScale()) < 0.001) return;   // already that size: nothing to restart for
+        Restart.ask(this, ctx, "the new text size", () -> UiScale.changeTo(scale, Restart.arguments(ctx)), null);
     }
 
     /** A frame without the desktop's title bar must be told not to cover the desktop's panels. */
