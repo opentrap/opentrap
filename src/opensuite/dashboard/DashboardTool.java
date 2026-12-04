@@ -1858,10 +1858,9 @@ public class DashboardTool implements ToolModule {
      * rule starts ({@link opensuite.core.RuleProgress}) the rows are the
      * addresses the engine started a rule on, in the order it first did, and
      * each row says how many of the rules that apply to it have been run and
-     * how many of the task's findings are at it. For any other task, one
-     * restored from an older project for instance, the rows are the addresses
-     * audit requests were sent to and those two columns are empty: nothing
-     * is shown that is not known.
+     * how many of the task's findings are at it. A task that has audited
+     * nothing yet, one still crawling for instance, has no rows: what other
+     * tasks audited is never shown under it.
      *
      * <p>Requests, errors and times come from the audit requests sent to the
      * address itself.
@@ -1872,7 +1871,7 @@ public class DashboardTool implements ToolModule {
                 "Issues", "Requests", "Errors", "Parameters", "Start time", "End time", "Comment"};
         private final List<AuditItem> all = new ArrayList<>();       // every address audit traffic was seen for, in order
         private final java.util.Map<String, AuditItem> byKey = new java.util.HashMap<>();
-        private List<AuditItem> rows = all;
+        private List<AuditItem> rows = new ArrayList<>();            // the selected task's own addresses
         private final java.text.DateFormat fmt = new java.text.SimpleDateFormat("HH:mm:ss dd MMM yyyy");
         private ScanTask shown;
         private boolean byRules;
@@ -1898,16 +1897,12 @@ public class DashboardTool implements ToolModule {
 
         void add(LogEntry e) {
             if (!"audit".equals(e.tool())) return;
-            int before = all.size();
             AuditItem it = item(opensuite.core.RuleProgress.key(e.service().url() + e.request().path()));
             if (it.first == null) { it.first = e; it.start = e.time(); }
             it.requests++;
             if (!e.error().isEmpty()) it.errors++;
             it.end = e.time();
-            if (!byRules && all.size() > before) {
-                it.row = rows.size() - 1;
-                fireTableRowsInserted(it.row, it.row);
-            } else if (it.row >= 0 && it.row < rows.size() && rows.get(it.row) == it) {
+            if (it.row >= 0 && it.row < rows.size() && rows.get(it.row) == it) {
                 fireTableRowsUpdated(it.row, it.row);
             }
         }
@@ -1922,8 +1917,9 @@ public class DashboardTool implements ToolModule {
                 byRules = now;
                 listed = 0;
                 drawn = issuesDrawn = -1;
-                rows = now ? new ArrayList<>() : all;
-                if (!now) for (int i = 0; i < all.size(); i++) all.get(i).row = i;
+                // A task that has audited nothing yet (still crawling, say) has no rows:
+                // the addresses other tasks audited are theirs, not this one's.
+                rows = new ArrayList<>();
                 fireTableDataChanged();
             }
             if (byRules) {
