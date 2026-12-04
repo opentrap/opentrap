@@ -1,0 +1,37 @@
+# Build the Apple Silicon macOS app, test it end to end, and keep the disk
+# image as a workflow artifact.
+#
+# Run by hand only. It never touches a release: every released file is tested
+# by hand and uploaded by the maintainer. The app is signed ad hoc, not
+# notarised.
+
+name: macOS app
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dmg:
+    runs-on: macos-15   # Apple Silicon
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch the pinned JDK, scan engine and browser
+        run: ./fetch-jdk.sh && ./fetch-zap.sh && ./fetch-browser.sh
+
+      - name: Package OpenSuite.app and the disk image
+        run: ./package-macos.sh
+
+      - name: Test the app end to end
+        run: tools/smoke-test-macos.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: opensuite-macos-arm64
+          path: dist/opensuite-macos-arm64.dmg
+          retention-days: 14
+

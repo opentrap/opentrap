@@ -23,7 +23,10 @@ if [ -x "$DIR/jdk/bin/javac" ]; then
     export PATH="$DIR/jdk/bin:$PATH"
 fi
 
-TS="$(date -u +%Y%m%d-%H%M%S)"
+# OPENSUITE_BUILD names the build instead, so a package made later for a
+# published release (the macOS app) carries that release's own identifier.
+TS="${OPENSUITE_BUILD:-$(date -u +%Y%m%d-%H%M%S)}"
+[[ "$TS" =~ ^[0-9]{8}-[0-9]{6}$ ]] || { echo "OPENSUITE_BUILD must look like 20261019-085441, not $TS" >&2; exit 1; }
 echo "Release build $TS (UTC)"
 
 # Start from an empty build/ so nothing left by an earlier build or by the
@@ -57,7 +60,7 @@ if ls engine/zap-*.jar >/dev/null 2>&1; then
     printf '%s' "$ZV" > build/opensuite/engine/VERSION
     # What is in the engine, add-ons included: a copy unpacked from an earlier
     # build is replaced when this differs, even if the engine version is the same.
-    ( cd engine && ls zap-*.jar plugin/*.zap | sort | sha256sum | cut -c1-16 ) > build/opensuite/engine/CONTENTS
+    ( cd engine && ls zap-*.jar plugin/*.zap | sort | { sha256sum 2>/dev/null || shasum -a 256; } | cut -c1-16 ) > build/opensuite/engine/CONTENTS
     echo "  engine $ZV embedded ($(du -h build/opensuite/engine/engine.zip | cut -f1))"
 else
     echo "WARNING: no engine/ present. Run ./fetch-zap.sh first, or the release jar"

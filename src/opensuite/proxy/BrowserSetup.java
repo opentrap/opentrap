@@ -25,7 +25,7 @@ public final class BrowserSetup {
             fetchThenOpen(parent, ctx, server);
         } else {
             JOptionPane.showMessageDialog(parent, EmbeddedBrowser.NO_BROWSER.equals(err)
-                    ? "No Chromium-based browser was found, and the bundled browser supports 64-bit Linux only." : err,
+                    ? "No Chromium-based browser was found, and the bundled browser supports " + BrowserInstaller.PLATFORMS + " only." : err,
                     "Open browser", JOptionPane.WARNING_MESSAGE);
         }
     }
@@ -49,7 +49,7 @@ public final class BrowserSetup {
     public static boolean readyOrFetch(Window owner, SuiteContext ctx, Runnable startScan) {
         if (EmbeddedBrowser.readyForScans()) return true;
         if (!BrowserInstaller.supported()) {
-            JOptionPane.showMessageDialog(owner, "The scan needs Open Suite's browser, which supports 64-bit Linux only.",
+            JOptionPane.showMessageDialog(owner, "The scan needs Open Suite's browser, which supports " + BrowserInstaller.PLATFORMS + " only.",
                     "New scan", JOptionPane.WARNING_MESSAGE);
             return false;
         }

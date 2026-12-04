@@ -49,7 +49,7 @@ public class RowTree extends JTree {
                 Rectangle r = row < 0 ? null : getRowBounds(row);
                 // Left of the label is the handle's ground; leave that to the tree.
                 if (r == null || e.getY() < r.y || e.getY() >= r.y + r.height || e.getX() < r.x) return;
-                if (e.isControlDown()) addSelectionRow(row); else setSelectionRow(row);
+                if (e.isControlDown() || e.isMetaDown()) addSelectionRow(row); else setSelectionRow(row);
             }
         });
     }

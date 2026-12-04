@@ -49,6 +49,8 @@ public final class UiScale {
      * overrides this, so choosing a scale once makes the choice stick.
      */
     public static double detect() {
+        // macOS scales for the display itself (Retina), and takes no fractional scale from Java.
+        if (opensuite.core.Os.MAC) return 1.0;
         try {
             java.awt.GraphicsConfiguration gc = java.awt.GraphicsEnvironment
                     .getLocalGraphicsEnvironment().getDefaultScreenDevice()
@@ -122,8 +124,12 @@ public final class UiScale {
                 if (args != null) java.util.Collections.addAll(cmd, args);
             }
             ProcessBuilder pb = new ProcessBuilder(cmd).inheritIO();
-            String opts = (Math.abs(s - 1.0) > 0.001 ? "-Dsun.java2d.uiScale=" + s + " " : "")
+            // On a Mac the scale is applied to the font size instead (Theme.baseFontSize).
+            String opts = (Math.abs(s - 1.0) > 0.001 && !opensuite.core.Os.MAC ? "-Dsun.java2d.uiScale=" + s + " " : "")
                     + "-Dopensuite.scaled=" + s;
+            // The memory limit too, for a launcher that cannot read it itself (the macOS app).
+            int mb = opensuite.core.Launch.memoryFileMb();
+            if (mb > 0) opts += " -Xmx" + mb + "m";
             String prior = pb.environment().get("JAVA_TOOL_OPTIONS");
             pb.environment().put("JAVA_TOOL_OPTIONS",
                     (prior == null || prior.isBlank() ? "" : prior + " ") + opts);

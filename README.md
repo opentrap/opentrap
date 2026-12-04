@@ -253,7 +253,9 @@ to install it for all users instead.
 
 Releasing is a maintainer job, described in
 [MAINTAINING.md](MAINTAINING.md): `./release.sh` builds the self-contained
-release jar and `./package-appimage.sh` packs the AppImage that is published.
+release jar, `./package-appimage.sh` packs the AppImage that is published, and
+`./package-macos.sh` builds the Mac disk image (on an Apple Silicon Mac, or by
+hand with the macOS app workflow).
 
 The only compiled-in dependencies are BouncyCastle (the proxy CA) and a Brotli
 decoder. The scan engine, testing browser and a portable JDK are fetched on

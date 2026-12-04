@@ -9,6 +9,7 @@ import javax.swing.plaf.FontUIResource;
 import javax.swing.plaf.metal.DefaultMetalTheme;
 import javax.swing.plaf.metal.MetalLookAndFeel;
 import java.awt.*;
+import java.awt.event.InputEvent;
 
 /**
  * The suite's visual theme: a flat interface, light or dark, with one orange accent.
@@ -232,6 +233,12 @@ public final class Theme {
      * scale or theme change does).
      */
     public static int baseFontSize() {
+        int size = chosenFontSize();
+        // macOS takes no fractional interface scale from Java, so there the scale enlarges the text.
+        return opensuite.core.Os.MAC ? Math.max(9, Math.min(32, (int) Math.round(size * UiScale.desired()))) : size;
+    }
+
+    private static int chosenFontSize() {
         String flag = System.getProperty("opensuite.fontSize");
         try {
             String v = flag != null ? flag
@@ -314,10 +321,30 @@ public final class Theme {
         if (lcdContrast != null) g2.setRenderingHint(RenderingHints.KEY_TEXT_LCD_CONTRAST, lcdContrast);
     }
 
+    /**
+     * On a Mac, Command does whatever Control does in every field, list, table
+     * and tree: the look and feel binds copy, paste, select all and the rest to
+     * Control only. Control keeps its bindings.
+     */
+    static void commandKeys(UIDefaults d) {
+        for (Object k : new java.util.ArrayList<>(d.keySet())) {
+            if (!(k instanceof String key) || !key.endsWith("InputMap") || !(d.get(key) instanceof InputMap m) || m.keys() == null) continue;
+            for (KeyStroke ks : m.keys()) {
+                int mod = ks.getModifiers();
+                if (ks.getKeyCode() == java.awt.event.KeyEvent.VK_UNDEFINED || (mod & InputEvent.CTRL_DOWN_MASK) == 0
+                        || (mod & InputEvent.META_DOWN_MASK) != 0) continue;
+                // 0x2 is the old-style Control bit, which a keystroke reports alongside the new one.
+                KeyStroke cmd = KeyStroke.getKeyStroke(ks.getKeyCode(), (mod & ~(InputEvent.CTRL_DOWN_MASK | 0x2)) | InputEvent.META_DOWN_MASK, ks.isOnKeyRelease());
+                if (m.get(cmd) == null) m.put(cmd, m.get(ks));
+            }
+        }
+    }
+
     public static void install() {
         configure(darkPreferred());
         MetalLookAndFeel.setCurrentTheme(new Palette());
         try { UIManager.setLookAndFeel(new MetalLookAndFeel()); } catch (Exception ignored) {}
+        if (opensuite.core.Os.MAC) commandKeys(UIManager.getLookAndFeelDefaults());
         readTextSmoothing();
         UIManager.put(RenderingHints.KEY_TEXT_ANTIALIASING, textAa);
         if (lcdContrast != null) UIManager.put(RenderingHints.KEY_TEXT_LCD_CONTRAST, lcdContrast);

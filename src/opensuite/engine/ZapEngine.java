@@ -48,7 +48,8 @@ public final class ZapEngine {
               case $a in api.key=*) key=${a#api.key=};; esac
               prev=$a
             done
-            setsid "$@" &
+            # macOS has no setsid; job control gives the engine its own process group just the same.
+            if command -v setsid >/dev/null 2>&1; then setsid "$@" & else set -m; "$@" & set +m; fi
             zap=$!
             cat >/dev/null 2>&1
             # Open Suite is gone. Shut ZAP down the same clean way the app itself does
@@ -226,6 +227,9 @@ public final class ZapEngine {
                 "-config", "api.addrs.addr.regex=false",
                 "-silent",
                 "-dir", home.toString()));
+
+        // On a Mac the engine's JVM would otherwise appear in the Dock and the app switcher as "ZAP".
+        if (opensuite.core.Os.MAC) cmd.add(1, "-Dapple.awt.UIElement=true");
 
         // Point ZAP's Selenium/AJAX-spider at the Chromium and chromedriver we
         // bundle (or the ones on the system), and drive it headless. When either

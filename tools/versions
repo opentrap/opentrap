@@ -10,6 +10,11 @@ CHROMIUM_REVISION=1725220
 # refuses an archive that does not match.
 CHROMIUM_CHROME_SHA256=b33932ab6f6cfbc6b8c666cb6812ebd3090f3a39776d9444e3164ae7e0e07c17
 CHROMIUM_DRIVER_SHA256=7cd2d78d706d76fb62de981d0d8d7590bc039fdbac46847520cf4d41427aaec3
+# Apple Silicon macOS. Snapshots are not built for every revision on every
+# platform, so the Mac has its own pin: the nearest Mac_Arm build to the Linux one.
+CHROMIUM_REVISION_MAC_ARM=1725225
+CHROMIUM_CHROME_SHA256_MAC_ARM=1554022336d5c62833e6ec935f6479d3462d2cdca9d3ef6418c3bde550858e0c
+CHROMIUM_DRIVER_SHA256_MAC_ARM=7d4c4c73848c3d1b0548efbdc8e84e1da5553cc57ddc56707f7418c199e1c862
 BOUNCYCASTLE_VERSION=1.78.1
 BROTLI_DEC_VERSION=0.1.2
 
@@ -45,6 +50,8 @@ ZAP_ADDON_PSCANRULES_BETA_SHA256=a979f7cd5d8be10e0338b417e006ec1e2f6ec79101010d5
 # so every machine fetches the same bytes.
 JDK_VERSION=25.0.5+8
 JDK_SHA256=68982529869257d0ee6b824ec5aa270ff8b118bb438670da0b97ebdab178d7fb
+# The same release for Apple Silicon macOS (aarch64), used to build the .app.
+JDK_SHA256_MAC_ARM=36dc14d797aaff6d89aab302cd053fdba6207dfdcf772052fa7b023a94b0e857
 
 # appimagetool packs the release AppImage. Pinned by version and hash because
 # the packaging script executes it.

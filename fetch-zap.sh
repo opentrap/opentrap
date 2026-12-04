@@ -20,7 +20,7 @@ URL="https://github.com/zaproxy/zaproxy/releases/download/${TAG}/ZAP_${VER}_Core
 
 check() { # <file> <expected sha256>
     local got
-    got="$(sha256sum "$1" | cut -d' ' -f1)"
+    got="$( { sha256sum "$1" 2>/dev/null || shasum -a 256 "$1"; } | cut -d' ' -f1)"
     if [ "$got" != "$2" ]; then
         echo "sha256 mismatch for $1:" >&2
         echo "  expected $2 (update the pin in tools/versions?)" >&2

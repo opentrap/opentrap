@@ -61,6 +61,7 @@ public final class MemoryUse {
     }
 
     static Reading read() {
+        if (!java.nio.file.Files.isDirectory(Path.of("/proc"))) psSizes = ps();
         Runtime rt = Runtime.getRuntime();
         long heap = rt.totalMemory() - rt.freeMemory();
         ProcessHandle me = ProcessHandle.current();
@@ -93,7 +94,28 @@ public final class MemoryUse {
     static long share(long pid) {
         long pss = field(Path.of("/proc", String.valueOf(pid), "smaps_rollup"), "Pss:");
         if (pss >= 0) return pss;
-        return field(Path.of("/proc", String.valueOf(pid), "status"), "VmRSS:");
+        long rss = field(Path.of("/proc", String.valueOf(pid), "status"), "VmRSS:");
+        if (rss >= 0) return rss;
+        Long ps = psSizes.get(pid);
+        return ps == null ? -1 : ps;
+    }
+
+    /** Resident sizes from ps, where there is no /proc (macOS); taken once per reading. */
+    private static volatile java.util.Map<Long, Long> psSizes = java.util.Map.of();
+
+    static java.util.Map<Long, Long> ps() {
+        java.util.Map<Long, Long> out = new java.util.HashMap<>();
+        try {
+            Process p = new ProcessBuilder("ps", "-A", "-o", "pid=,rss=").redirectErrorStream(true).start();
+            for (String line : new String(p.getInputStream().readAllBytes()).split("\n")) {
+                String[] f = line.trim().split("\\s+");
+                if (f.length == 2) try { out.put(Long.parseLong(f[0]), Long.parseLong(f[1]) * 1024); } catch (NumberFormatException e) { /* a heading */ }
+            }
+            p.waitFor();
+        } catch (IOException | InterruptedException e) {
+            // no ps: the reading falls back to the heap alone
+        }
+        return out;
     }
 
     /** The value in kB of a line "Name:   1234 kB" of a /proc file, as bytes; -1 where there is none. */
@@ -135,6 +157,10 @@ public final class MemoryUse {
     static long[] machine() {
         Path info = Path.of("/proc/meminfo");
         long total = field(info, "MemTotal:"), free = field(info, "MemAvailable:");
+        if (total < 0 && java.lang.management.ManagementFactory.getOperatingSystemMXBean() instanceof com.sun.management.OperatingSystemMXBean os) {
+            total = os.getTotalMemorySize();
+            free = os.getFreeMemorySize();
+        }
         return new long[] {Math.max(0, total), Math.max(0, free)};
     }
 }

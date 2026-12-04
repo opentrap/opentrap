@@ -80,6 +80,17 @@ public final class Launch {
         return mb;
     }
 
+    /** The limit in the launchers' memory file in MB, or 0 when there is none. */
+    public static int memoryFileMb() {
+        try {
+            String v = Files.readString(Path.of(System.getProperty("user.home"), ".opensuite", MEMORY_FILE), StandardCharsets.US_ASCII).trim();
+            int mb = Integer.parseInt(v);
+            return mb >= 256 ? mb : 0;
+        } catch (IOException | RuntimeException e) {
+            return 0;
+        }
+    }
+
     // ---- the local performance log ----
 
     private static Thread logger;

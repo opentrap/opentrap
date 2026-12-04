@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+# End-to-end check of a built OpenSuite.app on a Mac, as the release workflow
+# runs it: the app starts with a new project, the proxy carries HTTP and HTTPS,
+# a scan through the REST API crawls with the browser and finds a reflected XSS
+# in a small local target, and when the app is killed the engine and every
+# browser it started go with it.
+#
+# It turns on the REST API (loopback, no key) in this user's settings, so it is
+# meant for a throwaway machine such as a CI runner. Usage:
+#   tools/smoke-test-macos.sh [path/to/OpenSuite.app]
+set -euo pipefail
+DIR="$(cd "$(dirname "$0")/.." && pwd)"
+APP="${1:-$DIR/build/mac/OpenSuite.app}"
+JAVA="$APP/Contents/runtime/Contents/Home/bin/java"
+WORK="$(mktemp -d)"
+APP_PID=""; TARGET_PID=""
+cleanup() {
+    [ -n "$APP_PID" ] && kill -9 "$APP_PID" 2>/dev/null || true
+    [ -n "$TARGET_PID" ] && kill "$TARGET_PID" 2>/dev/null || true
+    rm -rf "$WORK"
+}
+trap cleanup EXIT
+fail() { echo "FAIL: $*" >&2; exit 1; }
+ok() { echo "ok   $*"; }
+
+[ -x "$APP/Contents/MacOS/OpenSuite" ] || fail "no app at $APP"
+codesign --verify --deep --strict "$APP" && ok "signature verifies"
+"$APP/Contents/app/browser/chrome-mac/Chromium.app/Contents/MacOS/Chromium" --version | grep -q Chromium && ok "bundled browser runs"
+"$APP/Contents/app/browser/chromedriver" --version | grep -q ChromeDriver && ok "bundled driver runs"
+
+# A target with a reflected parameter and a link only JavaScript creates.
+cat > "$WORK/target.py" <<'EOF'
+import http.server, sys, urllib.parse
+class H(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        u = urllib.parse.urlparse(self.path)
+        q = urllib.parse.parse_qs(u.query).get('q', [''])[0]
+        if u.path == '/':
+            body = ('<html><body><a href="/search?q=hello">search</a><div id="x"></div>'
+                    '<script>var a=document.createElement("a");a.href="/js-only-page";a.textContent="js";'
+                    'document.getElementById("x").appendChild(a);</script></body></html>')
+        elif u.path == '/search':
+            body = '<html><body>Results for: ' + q + '</body></html>'
+        elif u.path == '/js-only-page':
+            body = '<html><body>reached by script</body></html>'
+        else:
+            self.send_response(404); self.end_headers(); return
+        self.send_response(200); self.send_header('Content-Type', 'text/html'); self.end_headers()
+        self.wfile.write(body.encode())
+    def log_message(self, *a):
+        with open(sys.argv[1], 'a') as f: f.write(getattr(self, 'path', '') + '\n')
+http.server.ThreadingHTTPServer(('127.0.0.1', 8765), H).serve_forever()
+EOF
+python3 "$WORK/target.py" "$WORK/target.log" &
+TARGET_PID=$!
+for _ in $(seq 1 60); do curl -fs -o /dev/null http://127.0.0.1:8765/ && break; sleep 1; done
+curl -fs -o /dev/null http://127.0.0.1:8765/ || fail "the test target did not start"
+
+cat > "$WORK/Prefs.java" <<'EOF'
+public class Prefs { public static void main(String[] a) throws Exception {
+    var p = java.util.prefs.Preferences.userRoot().node("opensuite.v1");
+    p.put("rest.running", "true"); p.put("rest.noKey", "true"); p.flush(); } }
+EOF
+"$JAVA" "$WORK/Prefs.java"
+
+# A project on the command line skips the startup dialog.
+"$APP/Contents/MacOS/OpenSuite" "$WORK/smoke.osuite" >"$WORK/app.log" 2>&1 &
+APP_PID=$!
+REST=http://127.0.0.1:1337/v0.1
+for _ in $(seq 1 90); do curl -fs "$REST/" >/dev/null 2>&1 && break; sleep 2; done
+curl -fs "$REST/" >/dev/null || { cat "$WORK/app.log"; fail "the app did not start its REST API"; }
+ok "app started (pid $APP_PID)"
+
+[ "$(curl -s -o /dev/null -w '%{http_code}' -x http://127.0.0.1:8080 http://127.0.0.1:8765/)" = 200 ] || fail "HTTP through the proxy"
+ok "HTTP through the proxy"
+curl -fs -x http://127.0.0.1:8080 http://opensuite/cert/der -o "$WORK/ca.der"
+openssl x509 -inform der -in "$WORK/ca.der" -out "$WORK/ca.pem"
+[ "$(curl -s -o /dev/null -w '%{http_code}' --cacert "$WORK/ca.pem" -x http://127.0.0.1:8080 https://example.com/)" = 200 ] \
+    || fail "HTTPS through the proxy, trusting its CA"
+ok "HTTPS through the proxy, trusting its CA"
+curl -fs "$REST/history?limit=50" | grep -q 'https://example.com/' || fail "history holds the HTTPS request"
+ok "history holds the requests"
+
+curl -fs -X POST "$REST/scan" -d '{"urls":["http://127.0.0.1:8765/"],"audit":true}' -o /dev/null
+status=""
+for _ in $(seq 1 120); do
+    status="$(curl -fs "$REST/scan/1" || true)"
+    case "$status" in *'"succeeded"'*|*'"failed"'*) break ;; esac
+    sleep 5
+done
+case "$status" in *'"succeeded"'*) ok "scan finished" ;; *) fail "scan did not finish: ${status:0:300}" ;; esac
+curl -fs "$REST/issues" | grep -q 'Cross Site Scripting' || fail "the reflected XSS was not reported"
+ok "reflected XSS found"
+grep -q '^/js-only-page' "$WORK/target.log" || fail "the browser crawl did not reach the page only script links to"
+ok "browser crawl reached the script-only page"
+
+ENGINE="$(pgrep -f "$HOME/.opensuite/engine/zap-" || true)"
+[ -n "$ENGINE" ] || fail "no engine process found"
+kill -9 "$APP_PID"; APP_PID=""
+for _ in $(seq 1 30); do
+    left="$(pgrep -f "$HOME/.opensuite/engine/zap-|OpenSuite.app/Contents/app/browser" || true)"
+    [ -z "$left" ] && break
+    sleep 1
+done
+[ -z "$left" ] || { ps -o pid,command -p $left; fail "processes outlived the app"; }
+ok "engine and browsers ended with the app"
+echo "smoke test passed"
