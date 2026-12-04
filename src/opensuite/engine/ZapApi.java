@@ -327,6 +327,62 @@ public final class ZapApi {
         call("ajaxSpider", "action", "setOptionLogoutAvoidance", p("Boolean", String.valueOf(on)));
     }
 
+    /** Where the crawler looks for addresses besides the links of a page: robots.txt, sitemap.xml and comments. */
+    public void setSpiderSources(boolean robots, boolean sitemap, boolean comments) throws Exception {
+        call("spider", "action", "setOptionParseRobotsTxt", p("Boolean", String.valueOf(robots)));
+        call("spider", "action", "setOptionParseSitemapXml", p("Boolean", String.valueOf(sitemap)));
+        call("spider", "action", "setOptionParseComments", p("Boolean", String.valueOf(comments)));
+    }
+
+    /** Whether the browser crawl clicks every element, or only the usual ones (links, buttons, inputs). */
+    public void setAjaxClickAll(boolean all) throws Exception {
+        call("ajaxSpider", "action", "setOptionClickDefaultElems", p("Boolean", String.valueOf(!all)));
+    }
+
+    private String ownAgent;      // the engine's User-Agent before a scan first changed it
+    private String browserAgent;  // the User-Agent argument its browsers were last given
+
+    /** The User-Agent of the engine's requests and of its browsers; empty puts back the engine's own. */
+    public synchronized void setUserAgent(String agent) throws Exception {
+        if (ownAgent == null) ownAgent = str(call("network", "view", "getDefaultUserAgent", null), "getDefaultUserAgent");
+        boolean custom = agent != null && !agent.isBlank();
+        call("network", "action", "setDefaultUserAgent", p("userAgent", custom ? agent.strip() : ownAgent == null ? "" : ownAgent));
+        String arg = custom ? "--user-agent=" + agent.strip() : null;
+        if (java.util.Objects.equals(arg, browserAgent)) return;
+        if (browserAgent != null) setBrowserArgument(browserAgent, false);
+        if (arg != null) setBrowserArgument(arg, true);
+        browserAgent = arg;
+    }
+
+    private int ownTimeout = -1;  // the engine's timeout before a scan first changed it
+
+    /** How long the engine waits on a connection, in seconds: 0 is for ever, and below 0 puts back the engine's own. */
+    public synchronized void setTimeoutSecs(int seconds) throws Exception {
+        if (ownTimeout < 0) ownTimeout = Math.max(0, intOf(call("network", "view", "getConnectionTimeout", null), "getConnectionTimeout"));
+        call("network", "action", "setConnectionTimeout", p("timeout", String.valueOf(seconds < 0 ? ownTimeout : seconds)));
+    }
+
+    private List<String[]> ownSkips;   // the engine's list of parameters left alone, before a scan first changed it
+
+    /** The parameters the audit sends no payload to; null puts back the engine's own list. */
+    public synchronized void setSkippedParams(List<ScanConfig.Skip> skips) throws Exception {
+        List<JsonValue> now = arr(call("ascan", "view", "excludedParams", null), "excludedParams");
+        if (ownSkips == null) {
+            ownSkips = new java.util.ArrayList<>();
+            for (JsonValue e : now) ownSkips.add(new String[]{str(e, "parameter"), str(e.get("type"), "id"), str(e, "url")});
+        }
+        for (int i = now.size() - 1; i >= 0; i--) call("ascan", "action", "removeExcludedParam", p("idx", String.valueOf(i)));
+        if (skips == null) {
+            for (String[] e : ownSkips) call("ascan", "action", "addExcludedParam", p("name", e[0], "type", e[1], "url", e[2] == null ? "*" : e[2]));
+            return;
+        }
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (ScanConfig.Skip s : skips) {
+            if (s.expression() == null || s.expression().isBlank() || !seen.add(s.typeId() + " " + s.regex())) continue;
+            call("ascan", "action", "addExcludedParam", p("name", s.regex(), "type", String.valueOf(s.typeId()), "url", "*"));
+        }
+    }
+
     /** Whether the crawler keeps cookies it is sent; off while a session's own cookies are forced. */
     public void setSpiderAcceptCookies(boolean on) throws Exception {
         call("spider", "action", "setOptionAcceptCookies", p("Boolean", String.valueOf(on)));

@@ -66,6 +66,23 @@ public final class ScanConfigStore {
         p.setProperty("rpcMask", String.valueOf(c.rpcMask()));
         p.setProperty("delayMs", String.valueOf(c.delayMs()));
         p.setProperty("scanDurationMin", String.valueOf(c.scanDurationMin()));
+        ScanConfig.Options o = c.more();
+        p.setProperty("robots", String.valueOf(o.robots()));
+        p.setProperty("sitemap", String.valueOf(o.sitemap()));
+        p.setProperty("hiddenLinks", String.valueOf(o.hiddenLinks()));
+        p.setProperty("clickAll", String.valueOf(o.clickAll()));
+        p.setProperty("userAgent", o.userAgent());
+        p.setProperty("crawlTimeoutSecs", String.valueOf(o.crawlTimeoutSecs()));
+        p.setProperty("auditTimeoutSecs", String.valueOf(o.auditTimeoutSecs()));
+        p.setProperty("maxLocations", String.valueOf(o.maxLocations()));
+        p.setProperty("maxRequests", String.valueOf(o.maxRequests()));
+        if (o.skips() != null) {
+            p.setProperty("skips", String.valueOf(o.skips().size()));
+            for (int i = 0; i < o.skips().size(); i++) {
+                ScanConfig.Skip s = o.skips().get(i);
+                p.setProperty("skip." + i, s.allTests() + "\t" + s.parameter() + "\t" + s.matchType() + "\t" + s.expression());
+            }
+        }
         try (OutputStream out = Files.newOutputStream(dir().resolve(fileName(name)))) {
             p.store(out, "Open Suite scan configuration");
         }
@@ -91,7 +108,25 @@ public final class ScanConfigStore {
                 num(p, "injectableMask", d.injectableMask()),
                 num(p, "rpcMask", d.rpcMask()),
                 num(p, "delayMs", d.delayMs()),
-                num(p, "scanDurationMin", d.scanDurationMin()));
+                num(p, "scanDurationMin", d.scanDurationMin()),
+                options(p));
+    }
+
+    private static ScanConfig.Options options(Properties p) {
+        ScanConfig.Options d = ScanConfig.Options.DEFAULT;
+        List<ScanConfig.Skip> skips = null;
+        if (p.getProperty("skips") != null) {
+            skips = new ArrayList<>();
+            for (int i = 0, n = num(p, "skips", 0); i < n; i++) {
+                String[] f = p.getProperty("skip." + i, "").split("\t", 4);
+                if (f.length == 4) skips.add(new ScanConfig.Skip(f[1], f[2], f[3], Boolean.parseBoolean(f[0])));
+            }
+        }
+        return new ScanConfig.Options(
+                bool(p, "robots", d.robots()), bool(p, "sitemap", d.sitemap()), bool(p, "hiddenLinks", d.hiddenLinks()),
+                bool(p, "clickAll", d.clickAll()), p.getProperty("userAgent", d.userAgent()),
+                num(p, "crawlTimeoutSecs", d.crawlTimeoutSecs()), num(p, "auditTimeoutSecs", d.auditTimeoutSecs()),
+                num(p, "maxLocations", d.maxLocations()), num(p, "maxRequests", d.maxRequests()), skips);
     }
 
     public static boolean delete(String name) {

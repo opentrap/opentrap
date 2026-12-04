@@ -556,7 +556,8 @@ public final class ScanConfigPanel extends JPanel {
     /** The settings Custom opens with: four steps deep, 150 minutes of crawling, normal speed and accuracy. */
     static ScanConfig customDefaults() {
         ScanConfig b = ScanConfig.preset("Balanced");
-        return new ScanConfig("Custom", 4, 150, true, true, 0, 10, 0, "MEDIUM", "MEDIUM", b.injectableMask(), b.rpcMask(), 0, 0);
+        return new ScanConfig("Custom", 4, 150, true, true, 0, 10, 0, "MEDIUM", "MEDIUM", b.injectableMask(), b.rpcMask(), 0, 0,
+                new ScanConfig.Options(true, true, true, true, "", -1, -1, 1500, 0, null));
     }
 
     /**
@@ -601,6 +602,43 @@ public final class ScanConfigPanel extends JPanel {
         rpcFormats = c.rpcMask();
         ipEntireBody.setSelected(rpcFormats != 0);
         put(maxScanMin, c.scanDurationMin(), true);
+        ScanConfig.Options o = c.more();
+        requestRobots.setSelected(o.robots());
+        requestSitemap.setSelected(o.sitemap());
+        hiddenLinks.setSelected(o.hiddenLinks());
+        clickAll.setSelected(o.clickAll());
+        customAgent.setSelected(!o.userAgent().isEmpty());
+        userAgent.setText(o.userAgent());
+        // The engine has one timeout: it stands in the second box, the wait for the whole request.
+        crawlConnectSecs.setText("");
+        crawlRequestSecs.setText(o.crawlTimeoutSecs() < 0 ? "" : String.valueOf(o.crawlTimeoutSecs()));
+        connectTimeout.setText("");
+        requestTimeout.setText(o.auditTimeoutSecs() < 0 ? "" : String.valueOf(o.auditTimeoutSecs()));
+        put(maxLocations, o.maxLocations(), true);
+        put(maxRequests, o.maxRequests(), true);
+        if (o.skips() != null) {
+            List<SkipRule> some = new ArrayList<>(), all = new ArrayList<>();
+            for (ScanConfig.Skip s : o.skips())
+                (s.allTests() ? all : some).add(new SkipRule(true, s.parameter(), "Name", s.matchType(), s.expression()));
+            skipInjection.setRules(some);
+            skipAll.setRules(all);
+        }
+    }
+
+    /** One timeout from two boxes: the longer of what is filled in, or -1 when both are empty. */
+    static int timeoutOf(JTextField connect, JTextField request) {
+        return Math.max(intOf(connect, -1), intOf(request, -1));
+    }
+
+    private ScanConfig.Options options() {
+        List<ScanConfig.Skip> skips = new ArrayList<>();
+        for (SkipRule r : skipInjection.rules()) if (r.enabled()) skips.add(new ScanConfig.Skip(r.parameter(), r.matchType(), r.expression(), false));
+        for (SkipRule r : skipAll.rules()) if (r.enabled()) skips.add(new ScanConfig.Skip(r.parameter(), r.matchType(), r.expression(), true));
+        return new ScanConfig.Options(
+                requestRobots.isSelected(), requestSitemap.isSelected(), hiddenLinks.isSelected(), clickAll.isSelected(),
+                customAgent.isSelected() ? userAgent.getText().strip() : "",
+                timeoutOf(crawlConnectSecs, crawlRequestSecs), timeoutOf(connectTimeout, requestTimeout),
+                intOf(maxLocations, 0), intOf(maxRequests, 0), skips);
     }
 
     /** The engine configuration the controls describe. */
@@ -620,7 +658,7 @@ public final class ScanConfigPanel extends JPanel {
         return new ScanConfig(name,
                 intOf(maxDepth, 0), intOf(maxCrawlMin, 0), submitForms.isSelected(),
                 dyn, intOf(jsDynamicSecs, 30) / 60, (Integer) ajaxDepth.getValue(), (Integer) ajaxStates.getValue(),
-                strength, threshold, inj, rpc, 0, intOf(maxScanMin, 0));
+                strength, threshold, inj, rpc, 0, intOf(maxScanMin, 0), options());
     }
 
     /** Live passive crawl choices, for the task description. */
@@ -765,6 +803,8 @@ public final class ScanConfigPanel extends JPanel {
                 if (c == 0) { SkipRule x = rules.get(r); rules.set(r, new SkipRule(Boolean.TRUE.equals(v), x.parameter(), x.item(), x.matchType(), x.expression())); }
             }
         };
+        List<SkipRule> rules() { return List.copyOf(rules); }
+        void setRules(List<SkipRule> to) { rules.clear(); rules.addAll(to); model.fireTableDataChanged(); }
         SkipTable(List<SkipRule> initial) {
             super(new BorderLayout(8, 0));
             setOpaque(false);
@@ -783,7 +823,7 @@ public final class ScanConfigPanel extends JPanel {
         }
         private SkipRule dialog(SkipRule editing) {
             JComboBox<String> param = Ui.combo(new String[]{"Any parameter", "URL parameter", "Body parameter", "Cookie", "HTTP header", "XML attribute", "JSON parameter"});
-            JComboBox<String> item = Ui.combo(new String[]{"Name", "Value"});
+            JComboBox<String> item = Ui.combo(new String[]{"Name"});
             JComboBox<String> match = Ui.combo(new String[]{"Is", "Matches regex"});
             JTextField expr = Ui.field(editing == null ? "" : editing.expression());
             if (editing != null) { param.setSelectedItem(editing.parameter()); item.setSelectedItem(editing.item()); match.setSelectedItem(editing.matchType()); }

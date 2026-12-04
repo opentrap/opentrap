@@ -29,8 +29,76 @@ public record ScanConfig(
         int injectableMask,      // where payloads are injected (see INJECT_* bits)
         int rpcMask,             // request-body content types tested (see RPC_* bits)
         int delayMs,             // throttle between active-scan requests (0 = fastest)
-        int scanDurationMin      // active-scan time backstop (0 = none; not a tier dial)
+        int scanDurationMin,     // active-scan time backstop (0 = none; not a tier dial)
+        Options more             // what a custom configuration can also set
 ) {
+
+    /** A configuration with the engine's usual behaviour for everything in {@link Options}. */
+    public ScanConfig(String name, int crawlDepth, int crawlDurationMin, boolean submitForms, boolean ajaxSpider,
+                      int ajaxMaxDurationMin, int ajaxMaxDepth, int ajaxMaxStates, String attackStrength, String alertThreshold,
+                      int injectableMask, int rpcMask, int delayMs, int scanDurationMin) {
+        this(name, crawlDepth, crawlDurationMin, submitForms, ajaxSpider, ajaxMaxDurationMin, ajaxMaxDepth, ajaxMaxStates,
+                attackStrength, alertThreshold, injectableMask, rpcMask, delayMs, scanDurationMin, Options.DEFAULT);
+    }
+
+    public ScanConfig {
+        if (more == null) more = Options.DEFAULT;
+    }
+
+    /** The same configuration with other options. */
+    public ScanConfig with(Options o) {
+        return new ScanConfig(name, crawlDepth, crawlDurationMin, submitForms, ajaxSpider, ajaxMaxDurationMin, ajaxMaxDepth, ajaxMaxStates,
+                attackStrength, alertThreshold, injectableMask, rpcMask, delayMs, scanDurationMin, o);
+    }
+
+    /**
+     * A parameter the audit leaves alone: where it is ("Cookie", "Body parameter", ...),
+     * how its name is matched ("Is" or "Matches regex") and the name or expression.
+     * {@code allTests} tells the two lists of the configuration page apart; the engine
+     * has one list, and sends no payload to a parameter on it.
+     */
+    public record Skip(String parameter, String matchType, String expression, boolean allTests) {
+        /** The engine's number for the place: -1 is anywhere. */
+        public int typeId() {
+            return switch (parameter == null ? "" : parameter) {
+                case "URL parameter" -> 1;
+                case "Body parameter" -> 2;
+                case "Cookie" -> 4;
+                case "HTTP header" -> 8;
+                case "JSON parameter" -> 37;
+                default -> -1;   // any parameter; the engine has no type of its own for an XML attribute
+            };
+        }
+        /** The name as the engine matches it: a whole-name expression, whatever the case. */
+        public String regex() {
+            String e = expression == null ? "" : expression.strip();
+            return "(?i)" + ("Matches regex".equals(matchType) ? e : java.util.regex.Pattern.quote(e));
+        }
+    }
+
+    /**
+     * The settings of a custom configuration beyond the tier dials.
+     * A timeout of -1 leaves the engine's own; 0 turns it off. A limit of 0 is no limit.
+     * An empty User-Agent leaves the engine's own. A null list of skipped parameters leaves the engine's own list.
+     */
+    public record Options(
+            boolean robots,          // read robots.txt for addresses
+            boolean sitemap,         // read sitemap.xml for addresses
+            boolean hiddenLinks,     // follow links found in comments
+            boolean clickAll,        // browser crawl: click every element, not only links, buttons and inputs
+            String userAgent,
+            int crawlTimeoutSecs,
+            int auditTimeoutSecs,
+            int maxLocations,        // stop a site's crawl at this many unique locations
+            int maxRequests,         // stop a site's crawl at this many requests
+            java.util.List<Skip> skips
+    ) {
+        public static final Options DEFAULT = new Options(true, true, true, false, "", -1, -1, 0, 0, null);
+        public Options {
+            if (userAgent == null) userAgent = "";
+            if (skips != null) skips = java.util.List.copyOf(skips);
+        }
+    }
 
     // Injection points (ZAP ScannerParam injectable bitmask).
     public static final int INJECT_QUERY   = 1;

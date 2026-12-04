@@ -200,6 +200,7 @@ public final class ZapScanner {
                     api.setInjectableRpc(cfg.rpcMask());
                     api.setActiveDelayMs(cfg.delayMs());
                     api.setActiveMaxScanDuration(cfg.scanDurationMin());
+                    applyAuditOptions(cfg);
                 } catch (Exception ignore) { /* use the engine defaults */ }
             }
             Map<String, Issue.Severity> seen = new HashMap<>();
@@ -358,6 +359,10 @@ public final class ZapScanner {
             api.setSpiderMaxDepth(cfg.crawlDepth());
             api.setSpiderMaxDuration(cfg.crawlDurationMin());
             api.setSpiderProcessForms(cfg.submitForms());
+            ScanConfig.Options o = cfg.more();
+            api.setSpiderSources(o.robots(), o.sitemap(), o.hiddenLinks());
+            api.setUserAgent(o.userAgent());
+            api.setTimeoutSecs(o.crawlTimeoutSecs());
         } catch (Exception ignore) { /* use the engine defaults */ }
 
         // Everything the engine does in this job stays inside the suite scope.
@@ -482,9 +487,15 @@ public final class ZapScanner {
                     stopQuietly(() -> api.spiderStop(id));
                     atLimit = true;
                 }
-                if (st >= 100 || atLimit) {
+                // The limits of a custom configuration: how many locations, and how many requests.
+                String capped = null;
+                if (st < 100 && !atLimit) {
+                    capped = crawlCap(cfg.more(), own, cfg.more().maxRequests() > 0 ? requestsTo(site) : 0);
+                    if (capped != null) stopQuietly(() -> api.spiderStop(id));
+                }
+                if (st >= 100 || atLimit || capped != null) {
                     c.over = true;
-                    String cut = timeLimitNote("Crawl", cfg.crawlDurationMin(), atLimit, now - c.lastNew);
+                    String cut = capped != null ? capped : timeLimitNote("Crawl", cfg.crawlDurationMin(), atLimit, now - c.lastNew);
                     if (cut != null) crawlTask.log(several ? label(c.seed) + ": " + cut : cut);
                     try { for (String u : api.spiderOutOfScope(id)) noteSkipped(u); } catch (Exception ignore) { /* the list is then shorter */ }
                     if (several && c.lastLoc <= 0) {
@@ -662,6 +673,7 @@ public final class ZapScanner {
                 api.setInjectableRpc(cfg.rpcMask());
                 api.setActiveDelayMs(cfg.delayMs());
                 api.setActiveMaxScanDuration(cfg.scanDurationMin());
+                applyAuditOptions(cfg);
                 // The thread setting is the scan's: sites audited together share it.
                 if (several && crawlThreads > 0)
                     api.setActiveThreadPerHost(Math.max(2, crawlThreads / Math.min(total, AUDITS_AT_ONCE)));
@@ -793,6 +805,27 @@ public final class ZapScanner {
     }
 
     /** A site as a line of the log names it: its host, with its port when that is not the usual one. */
+    /** The audit's own timeout, User-Agent and list of parameters to leave alone. */
+    private void applyAuditOptions(ScanConfig cfg) throws Exception {
+        ScanConfig.Options o = cfg.more();
+        api.setUserAgent(o.userAgent());
+        api.setTimeoutSecs(o.auditTimeoutSecs());
+        api.setSkippedParams(o.skips());
+    }
+
+    /** What to say when a crawl has reached a limit of its configuration, or null while it is inside them. */
+    public static String crawlCap(ScanConfig.Options o, int locations, int requests) {
+        if (o.maxLocations() > 0 && locations >= o.maxLocations())
+            return "Crawl stopped at its limit of " + o.maxLocations() + " unique locations";
+        if (o.maxRequests() > 0 && requests >= o.maxRequests())
+            return "Crawl stopped at its limit of " + o.maxRequests() + " requests";
+        return null;
+    }
+
+    private int requestsTo(String site) {
+        try { return api.messageCount(site); } catch (Exception e) { return 0; }
+    }
+
     private static String label(Seed seed) {
         String url = seed.service().url();
         int i = url.indexOf("://");
@@ -934,6 +967,8 @@ public final class ZapScanner {
                 api.setAjaxMaxDuration(cfg.ajaxMaxDurationMin() > 0 ? cfg.ajaxMaxDurationMin() + 1 : 0);
                 api.setAjaxMaxCrawlDepth(cfg.ajaxMaxDepth());
                 api.setAjaxMaxCrawlStates(cfg.ajaxMaxStates());
+                api.setAjaxClickAll(cfg.more().clickAll());
+                api.setUserAgent(cfg.more().userAgent());
             } catch (Exception ignore) { /* use the engine defaults */ }
             // A crawl that was just stopped (a deleted scan, a time limit) is still
             // closing its browsers, and the engine refuses another until it has.

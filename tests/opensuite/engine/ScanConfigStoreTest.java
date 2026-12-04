@@ -30,6 +30,16 @@ public final class ScanConfigStoreTest {
         catch (Exception e) { throw new RuntimeException(e); }
         System.setProperty("user.home", tmp.toString());
         try {
+            Harness.test("the options of a custom configuration are saved with it", () -> {
+                ScanConfig.Options o = new ScanConfig.Options(false, true, false, true, "Probe/1.0 (test)", 0, 45, 1500, 20000,
+                        java.util.List.of(new ScanConfig.Skip("Cookie", "Is", "asp.net_sessionid", false),
+                                new ScanConfig.Skip("XML attribute", "Matches regex", "xmlns.*", true)));
+                save("With options", ScanConfig.preset("Fast").with(o));
+                Expect.equal(load("With options").more(), o, "every option, and both lists of parameters");
+                save("Plain", ScanConfig.preset("Fast"));
+                Expect.equal(load("Plain").more(), ScanConfig.Options.DEFAULT, "a configuration without them keeps the engine's own");
+            });
+
             Harness.test("a saved configuration loads back with every value intact", () -> {
                 ScanConfig c = new ScanConfig("mine", 7, 15, false, true, 20, 4, 300,
                         "HIGH", "LOW", ScanConfig.INJECT_QUERY | ScanConfig.INJECT_COOKIE,

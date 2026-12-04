@@ -114,6 +114,36 @@ public final class ScanWizardTest {
             }
         });
 
+        check("the options of a custom configuration reach the engine's settings and survive saving", () -> {
+            ScanConfigPanel panel = new ScanConfigPanel(ScanConfigPanel.Mode.CRAWL_AND_AUDIT);
+            panel.apply(ScanConfigPanel.customDefaults());
+            opensuite.engine.ScanConfig.Options o = panel.config().more();
+            Expect.isTrue(o.robots() && o.sitemap() && o.hiddenLinks() && o.clickAll(), "the discovery boxes are ticked");
+            Expect.equal(o.maxLocations(), 1500, "locations limit");
+            Expect.equal(o.maxRequests(), 0, "an empty box is no limit");
+            Expect.equal(o.crawlTimeoutSecs(), -1, "an empty timeout leaves the engine's own");
+            Expect.equal(o.userAgent(), "", "no User-Agent of its own");
+            Expect.isTrue(o.skips() != null && !o.skips().isEmpty(), "the parameter lists are sent");
+            javax.swing.JTextField a = new javax.swing.JTextField(""), b = new javax.swing.JTextField("0");
+            Expect.equal(ScanConfigPanel.timeoutOf(a, b), 0, "0 turns the timeout off");
+            b.setText("45"); a.setText("10");
+            Expect.equal(ScanConfigPanel.timeoutOf(a, b), 45, "the longer of the two");
+
+            opensuite.engine.ScanConfig.Skip is = new opensuite.engine.ScanConfig.Skip("Cookie", "Is", "asp.net_sessionid", false);
+            Expect.equal(is.typeId(), 4, "a cookie");
+            Expect.isTrue(java.util.regex.Pattern.matches(is.regex(), "ASP.NET_SessionId"), "a plain name matches whatever its case");
+            Expect.isTrue(!java.util.regex.Pattern.matches(is.regex(), "aspXnet_sessionid"), "and its dot is a dot");
+            opensuite.engine.ScanConfig.Skip re = new opensuite.engine.ScanConfig.Skip("XML attribute", "Matches regex", "xmlns.*", true);
+            Expect.equal(re.typeId(), -1, "an XML attribute is matched anywhere");
+            Expect.isTrue(java.util.regex.Pattern.matches(re.regex(), "xmlns:soap"), "an expression matches");
+
+            opensuite.engine.ScanConfig.Options lim = new opensuite.engine.ScanConfig.Options(true, true, true, false, "", -1, -1, 100, 500, null);
+            Expect.isTrue(opensuite.engine.ZapScanner.crawlCap(lim, 99, 499) == null, "inside both limits");
+            Expect.isTrue(opensuite.engine.ZapScanner.crawlCap(lim, 100, 0).contains("100 unique locations"), "at the locations limit");
+            Expect.isTrue(opensuite.engine.ZapScanner.crawlCap(lim, 5, 500).contains("500 requests"), "at the requests limit");
+            Expect.isTrue(opensuite.engine.ZapScanner.crawlCap(opensuite.engine.ScanConfig.Options.DEFAULT, 99999, 99999) == null, "no limits set");
+        });
+
         check("the wizard itself can be constructed", () -> {
             SuiteContext ctx = new SuiteContext();
             NewScanWizard w = new NewScanWizard(ctx, null);
