@@ -16,6 +16,17 @@ public class RepeaterTool implements ToolModule {
 
     public RepeaterTool() {}
 
+    /** Each exchange as its request, a blank line, its response, and a line of equals signs between exchanges. */
+    static void writeHistory(java.util.List<byte[][]> exchanges, java.io.OutputStream out) throws java.io.IOException {
+        byte[] gap = "\n\n".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        byte[] rule = "======================================================\n".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        for (int i = 0; i < exchanges.size(); i++) {
+            if (i > 0) { out.write(gap); out.write(rule); }
+            out.write(exchanges.get(i)[0]);
+            if (exchanges.get(i)[1] != null) { out.write(gap); out.write(exchanges.get(i)[1]); }
+        }
+    }
+
     @Override public String name() { return "repeater"; }
 
     @Override public void init(SuiteContext ctx) {
@@ -293,6 +304,30 @@ public class RepeaterTool implements ToolModule {
             versionChip.setText(m == HttpMode.HTTP_2 || m == HttpMode.HTTP_2_IGNORE_ALPN ? "HTTP/2" : "HTTP/1");
         }
 
+        /** Take the target of a URL pasted as a request. */
+        private void useTarget(HttpService target) {
+            hostField.setText(target.host());
+            portField.setText(String.valueOf(target.port()));
+            sslBox.setSelected(target.secure());
+            refreshTarget();
+        }
+
+        /** Every request this tab has sent and the response to each, in order, to one file. */
+        private void saveEntireHistory() {
+            if (history.isEmpty()) {
+                JOptionPane.showMessageDialog(this, "This tab has not sent anything yet.", "Save entire history", JOptionPane.INFORMATION_MESSAGE);
+                return;
+            }
+            JFileChooser fc = new opensuite.ui.FileChooser();
+            fc.setDialogTitle("Save entire history");
+            if (fc.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
+            try (java.io.OutputStream out = java.nio.file.Files.newOutputStream(fc.getSelectedFile().toPath())) {
+                writeHistory(history.stream().map(h -> new byte[][]{h.request(), h.response() == null ? null : h.response().raw()}).toList(), out);
+            } catch (java.io.IOException ex) {
+                JOptionPane.showMessageDialog(this, "Could not write the file: " + ex.getMessage(), "Save entire history", JOptionPane.ERROR_MESSAGE);
+            }
+        }
+
         private void refreshTarget() {
             String host = hostField.getText().trim();
             String port = portField.getText().trim();
@@ -452,6 +487,12 @@ public class RepeaterTool implements ToolModule {
             super(new BorderLayout());
             reqEditor = new MessageEditor(ctx, MessageEditor.REQUEST, true);
             respEditor = new MessageEditor(ctx, MessageEditor.RESPONSE, false);
+            // The parts of the editor menu that are Repeater's own.
+            for (MessageEditor ed : new MessageEditor[]{reqEditor, respEditor}) {
+                ed.setToolDocs("Repeater");
+                ed.setHistorySaver(this::saveEntireHistory);
+            }
+            reqEditor.setTargetSetter(this::useTarget);
             reqEditor.setMessage(svc, req);
             // "Default to HTTP/2 if the server supports it": asked off the event thread, and
             // only applied while the tab is still on the protocol it opened with.

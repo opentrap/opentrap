@@ -37,6 +37,7 @@ public final class RunTests {
         new opensuite.engagement.EngagementToolsTest().run();
         new opensuite.decoder.DecoderTransformsTest().run();
         new opensuite.ui.MessageEditorJsonTest().run();
+        new opensuite.ui.EditorMenuTest().run();
         new opensuite.core.HttpMessageTitleTest().run();
         new opensuite.csrf.CsrfPocTest().run();
         new opensuite.sequencer.SequencerStatsTest().run();

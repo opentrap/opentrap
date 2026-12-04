@@ -329,6 +329,8 @@ public class MessageEditor extends JPanel {
 
         installPopup(prettyPane);
         installPopup(rawArea);
+        installEncodeAsYouType(prettyPane);
+        installEncodeAsYouType(rawArea);
 
         // Editor shortcuts the reference provides: undo/redo and delete-line.
         EditorKeys.install(rawArea);
@@ -2100,83 +2102,100 @@ public class MessageEditor extends JPanel {
         return shown.isRequest();
     }
 
-    /** Build the right-click action menu. */
+    /**
+     * Build the right-click menu. The items and their order are the
+     * reference's message editor menu; the tools only Open Suite sends to
+     * follow the reference's own, and what a view cannot do is left out.
+     */
     public JPopupMenu buildMenu() {
         JPopupMenu menu = new JPopupMenu();
         boolean haveRequest = (flags & REQUEST) != 0 || relatedRequest != null;
         boolean haveMessage = message != null && message.raw().length > 0;
+        boolean isRequest = haveMessage && message.isRequest();
+        HttpMessage req = !haveMessage ? relatedRequest : isRequest ? message : relatedRequest;
+        HttpMessage resp = haveMessage && !isRequest ? message : null;
+        int mask = Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
 
-        // "Send to <tool>" for the standard tools, with keyboard shortcuts.
+        // Scan.
+        if (ctx != null && service != null && req != null && ctx.hasSink("scanner")) {
+            addItem(menu, "Scan", null, e -> scan(req, resp, true));
+            addItem(menu, "Passive scan selected message", null, e -> scan(req, resp, false));
+            addItem(menu, "Active scan selected message", null, e -> scan(req, resp, true));
+            menu.addSeparator();
+        }
+
+        // Send to each tool, the reference's in its order, then the collaborator payload.
         boolean anySend = false;
-        for (String tool : ctx.sinkNames()) {
-            if (Engagement.isEngagement(tool)) continue; // engagement tools go in their submenu
-            final String t = tool;
-            JMenuItem mi = sendItem(t);
-            if (mi == null) continue;
-            KeyStroke ks = Hotkeys.keyStroke(Hotkeys.bindingOf(settings(), "Send to " + capitalise(t)));
-            if (ks != null) mi.setAccelerator(ks);
-            menu.add(mi);
+        if (ctx != null) {
+            List<String> sinks = ctx.sinkNames(), ordered = new ArrayList<>();
+            for (String t : List.of("intruder", "repeater", "sequencer", "comparer", "decoder", "organizer")) if (sinks.contains(t)) ordered.add(t);
+            for (String t : sinks) if (!ordered.contains(t) && !Engagement.isEngagement(t) && !t.equals("scanner")) ordered.add(t);
+            for (String t : ordered) {
+                JMenuItem mi = sendItem(t);
+                if (mi == null) continue;
+                mi.setText("Send to " + capitalise(t));
+                KeyStroke ks = Hotkeys.keyStroke(Hotkeys.bindingOf(settings(), "Send to " + capitalise(t)));
+                if (ks != null) mi.setAccelerator(ks);
+                menu.add(mi);
+                anySend = true;
+            }
+        }
+        if (editable && ctx != null) {
+            addItem(menu, "Insert Collaborator payload", null, e -> insertCollaboratorPayload());
             anySend = true;
         }
         if (anySend) menu.addSeparator();
 
+        if (ctx != null && service != null && haveMessage) {
+            JMenu record = sub("Record an issue");
+            addItem(record, "Create a new issue", null, e -> ManualIssue.record(this, ctx, service, req, resp));
+            menu.add(record);
+            menu.addSeparator();
+        }
+
+        boolean browser = false;
+        if (resp != null && service != null) {
+            addItem(menu, "Open response in browser", null, e -> openResponseInBrowser());
+            browser = true;
+        }
+        if (req != null && service != null) {
+            JMenu inBrowser = sub("Request in browser");
+            addItem(inBrowser, "In original session", null, e -> MessageActions.openRequestInBrowser(this, service, req));
+            addItem(inBrowser, "In current browser session", null, e -> MessageActions.openRequestInBrowser(this, service, req));
+            menu.add(inBrowser);
+            browser = true;
+        }
+        if (browser) menu.addSeparator();
+
         // Engagement tools submenu (CSRF PoC, content discovery, ...).
         List<String> eng = new ArrayList<>();
-        for (String tool : ctx.sinkNames()) if (Engagement.isEngagement(tool)) eng.add(tool);
+        if (ctx != null) for (String tool : ctx.sinkNames()) if (Engagement.isEngagement(tool)) eng.add(tool);
         if (!eng.isEmpty() && service != null && haveRequest) {
-            JMenu sub = new JMenu("Engagement tools");
-            sub.setFont(Ui.PLAIN);
+            JMenu sub = sub("Engagement tools");
             for (String t : eng) { JMenuItem mi = sendItem(t); if (mi != null) { mi.setText(Engagement.label(t)); sub.add(mi); } }
             menu.add(sub);
             menu.addSeparator();
         }
 
-        if (service != null && ctx != null && ctx.canScan()) {
-            addItem(menu, "Actively scan this host", null, e -> ctx.launchScan(service.url(), true));
-            menu.addSeparator();
-        }
-
-        if ((flags & REQUEST) != 0 && editable) {
-            addItem(menu, "Change request method", null, e -> toggleMethod());
-            addItem(menu, "Change body encoding", null, e -> toggleBodyEncoding());
-        }
-        if ((flags & RESPONSE) != 0 && service != null && haveMessage) {
-            addItem(menu, "Open response in browser", null, e -> openResponseInBrowser());
-            String base = service.url() + (relatedRequest != null ? relatedRequest.requestTarget()
-                    : message.isRequest() ? message.requestTarget() : "/");
-            addItem(menu, "Copy links in response", null, e -> clip(MessageActions.linksIn(message, base)));
-        }
-
-        addItem(menu, "Copy", KeyStroke.getKeyStroke(KeyEvent.VK_C, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()), e -> {
+        // Editing.
+        boolean editsRequest = (flags & REQUEST) != 0 && editable;
+        if (editsRequest) addItem(menu, "Change request method", null, e -> toggleMethod());
+        if (editable) addItem(menu, "Cut", KeyStroke.getKeyStroke(KeyEvent.VK_X, mask), e -> activeText().cut());
+        if (editsRequest) addItem(menu, "Paste host / URL as request", null, e -> pasteUrlAsRequest());
+        addItem(menu, "Copy", KeyStroke.getKeyStroke(KeyEvent.VK_C, mask), e -> {
             String sel = activeText().getSelectedText();
-            String text = (sel == null || sel.isEmpty()) ? activeText().getText() : sel;
-            clip(text);
+            clip(sel == null || sel.isEmpty() ? activeText().getText() : sel);
         });
+        if (haveMessage) addItem(menu, "Copy prettified", Hotkeys.keyStroke(Hotkeys.bindingOf(settings(), "Copy prettified")), e -> clip(prettified()));
+        addItem(menu, "Save selected text to file", null, e -> copyToFile());
         if (editable) {
-            int mask = Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
-            addItem(menu, "Cut", KeyStroke.getKeyStroke(KeyEvent.VK_X, mask), e -> activeText().cut());
             addItem(menu, "Paste", KeyStroke.getKeyStroke(KeyEvent.VK_V, mask), e -> activeText().paste());
-            addItem(menu, "Paste from file", null, e -> pasteFromFile());
-        }
-        addItem(menu, "Copy to file", null, e -> copyToFile());
-        if (service != null) {
-            addItem(menu, "Copy URL", null, e -> clip(service.url() + (message.isRequest() ? message.requestTarget() : "")));
-            if (message.isRequest()) addItem(menu, "Copy as curl command (bash)", null, e -> clip(asCurl()));
-        }
+            addItem(menu, "Paste text from file", null, e -> pasteFromFile());
+            JCheckBoxMenuItem asYouType = new JCheckBoxMenuItem("URL-encode as you type", urlEncodeAsYouType);
+            asYouType.setFont(Ui.PLAIN);
+            asYouType.addActionListener(e -> urlEncodeAsYouType = asYouType.isSelected());
+            menu.add(asYouType);
 
-        // Record an issue, open/add the request, as the reference request menu does.
-        if (ctx != null && service != null && haveMessage) {
-            HttpMessage req = message.isRequest() ? message : relatedRequest;
-            HttpMessage resp = message.isRequest() ? null : message;
-            menu.addSeparator();
-            addItem(menu, "Record an issue", null, e -> ManualIssue.record(this, ctx, service, req, resp));
-            if (req != null) {
-                addItem(menu, "Request in browser", null, e -> MessageActions.openRequestInBrowser(this, service, req));
-                addItem(menu, "Add to site map", null, e -> MessageActions.addToSiteMap(ctx, service, req, resp));
-            }
-        }
-        if (editable) {
-            menu.addSeparator();
             String sel = activeText().getSelectedText();
             JMenu convert = new JMenu("Convert selection");
             convert.setFont(Ui.PLAIN);
@@ -2216,12 +2235,136 @@ public class MessageEditor extends JPanel {
 
             menu.add(convert);
         }
+        if (editsRequest) {
+            JMenu encoding = sub("Change body encoding");
+            addItem(encoding, "Form URL-encoded", null, e -> changeBodyEncoding(opensuite.core.BodyEncoding.Kind.FORM));
+            addItem(encoding, "Multipart", null, e -> changeBodyEncoding(opensuite.core.BodyEncoding.Kind.MULTIPART));
+            addItem(encoding, "JSON", null, e -> changeBodyEncoding(opensuite.core.BodyEncoding.Kind.JSON));
+            menu.add(encoding);
+        }
+        menu.addSeparator();
+
+        // Saving and copying the item.
+        if (historySaver != null) addItem(menu, "Save entire history", null, e -> historySaver.run());
+        if (service != null && haveMessage) {
+            addItem(menu, "Copy URL", null, e -> clip(service.url() + (req != null ? req.requestTarget() : "")));
+            if (req != null) addItem(menu, "Copy as curl command (bash)", null, e -> clip(MessageActions.curl(service, req)));
+        }
+        if (resp != null && service != null) {
+            String base = service.url() + (req != null ? req.requestTarget() : "/");
+            addItem(menu, "Copy links in response", null, e -> clip(MessageActions.linksIn(resp, base)));
+        }
+        if (haveMessage) addItem(menu, "Save item", null, e -> saveItem(req, resp));
+        if (ctx != null && service != null && req != null) {
+            menu.addSeparator();
+            addItem(menu, "Add to site map", null, e -> MessageActions.addToSiteMap(ctx, service, req, resp));
+        }
+
+        menu.addSeparator();
+        addItem(menu, "Message editor documentation", null, e -> AboutDialog.open(Unbuilt.PROJECT_URL + "#readme"));
+        if (toolDocs != null) addItem(menu, toolDocs + " documentation", null, e -> AboutDialog.open(Unbuilt.PROJECT_URL + "#readme"));
 
         if (!providers.isEmpty()) {
             menu.addSeparator();
             for (ActionProvider p : providers) p.contribute(menu);
         }
         return menu;
+    }
+
+    // What the tool that owns this editor adds to the menu.
+    private Runnable historySaver;
+    private java.util.function.Consumer<HttpService> targetSetter;
+    private String toolDocs;
+    private boolean urlEncodeAsYouType;
+
+    /** "Save entire history" appears in the menu and runs this; for a tool that keeps a history of what it sent. */
+    public void setHistorySaver(Runnable saver) { this.historySaver = saver; }
+
+    /** Told the target of a URL pasted as a request, by a tool that has a target of its own to set. */
+    public void setTargetSetter(java.util.function.Consumer<HttpService> setter) { this.targetSetter = setter; }
+
+    /** The tool's own documentation item, "Repeater documentation" for "Repeater". */
+    public void setToolDocs(String toolName) { this.toolDocs = toolName; }
+
+    private void scan(HttpMessage req, HttpMessage resp, boolean active) {
+        ctx.sendTo("scanner", service, req.copy(), resp == null ? null : resp.copy(), active ? "active" : "passive");
+    }
+
+    /** Put a fresh collaborator address at the caret, in place of any selection. */
+    private void insertCollaboratorPayload() {
+        String host = ctx.collaborator().payloadHost();
+        if (host == null) {
+            JOptionPane.showMessageDialog(this, "The collaborator is not running. Start it in the Collaborator tab first.",
+                    "Insert Collaborator payload", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        activeText().replaceSelection(host);
+    }
+
+    /** The message as the Pretty view would lay it out. */
+    private String prettified() {
+        String text = textOf(message);
+        try { return PrettyPrint.message(text, message.contentType()); }
+        catch (RuntimeException | StackOverflowError e) { return text; }
+    }
+
+    /** Replace the request with a GET for the address on the clipboard, and set the target to its host. */
+    private void pasteUrlAsRequest() {
+        String text;
+        try { text = String.valueOf(Toolkit.getDefaultToolkit().getSystemClipboard().getData(java.awt.datatransfer.DataFlavor.stringFlavor)).strip(); }
+        catch (Exception e) { return; }
+        HttpMessage made = requestFor(text);
+        if (made == null) {
+            JOptionPane.showMessageDialog(this, "The clipboard does not hold a host or a URL.", "Paste host / URL as request", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        HttpService svc = HttpService.parse(text.contains("://") ? text : "http://" + text);
+        setMessage(svc, made);
+        if (targetSetter != null) targetSetter.accept(svc);
+        if (changeListener != null) changeListener.run();
+    }
+
+    /** A plain GET for a host or a URL, or null when the text is neither. */
+    static HttpMessage requestFor(String text) {
+        if (text == null || text.isBlank() || text.matches("(?s).*\\s.*")) return null;
+        String url = text.contains("://") ? text : "http://" + text;
+        java.net.URI u;
+        try { u = java.net.URI.create(url); } catch (IllegalArgumentException e) { return null; }
+        if (u.getHost() == null || u.getScheme() == null || !u.getScheme().matches("(?i)https?")) return null;
+        String path = u.getRawPath() == null || u.getRawPath().isEmpty() ? "/" : u.getRawPath();
+        if (u.getRawQuery() != null) path += "?" + u.getRawQuery();
+        boolean tls = u.getScheme().equalsIgnoreCase("https");
+        String host = u.getHost() + (u.getPort() < 0 || u.getPort() == (tls ? 443 : 80) ? "" : ":" + u.getPort());
+        return new HttpMessage(Bytes.bytes("GET " + path + " HTTP/1.1\r\nHost: " + host + "\r\n\r\n"));
+    }
+
+    /** Save the request and, when there is one, the response to a file. */
+    private void saveItem(HttpMessage req, HttpMessage resp) {
+        JFileChooser fc = new opensuite.ui.FileChooser();
+        fc.setDialogTitle("Save item");
+        if (fc.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        try (java.io.OutputStream out = java.nio.file.Files.newOutputStream(fc.getSelectedFile().toPath())) {
+            if (req != null) out.write(req.raw());
+            if (req != null && resp != null) out.write(Bytes.bytes("\n\n"));
+            if (resp != null) out.write(resp.raw());
+        } catch (java.io.IOException ex) {
+            JOptionPane.showMessageDialog(this, "Could not write the file: " + ex.getMessage(), "Save item", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    /** While "URL-encode as you type" is on, a typed character that has a special meaning in a URL goes in encoded. */
+    private void installEncodeAsYouType(JTextComponent c) {
+        c.addKeyListener(new java.awt.event.KeyAdapter() {
+            @Override public void keyTyped(KeyEvent e) {
+                char ch = e.getKeyChar();
+                if (!urlEncodeAsYouType || !c.isEditable() || ch < 0x20 || ch == 0x7f || ch == KeyEvent.CHAR_UNDEFINED
+                        || e.isControlDown() || e.isAltDown() || e.isMetaDown()) return;
+                String encoded = Convert.urlEncodeKey(String.valueOf(ch));
+                if (encoded.equals(String.valueOf(ch))) return;
+                e.consume();
+                c.replaceSelection(encoded);
+            }
+        });
     }
 
     private JMenuItem sendItem(String t) {
@@ -2329,9 +2472,9 @@ public class MessageEditor extends JPanel {
         if (changeListener != null) changeListener.run();
     }
 
-    /** Switch the body between URL-encoded and multipart form encoding. */
-    private void toggleBodyEncoding() {
-        if (!opensuite.core.BodyEncoding.toggle(message, opensuite.core.BodyEncoding.newBoundary())) return;
+    /** Convert the body to another encoding. */
+    private void changeBodyEncoding(opensuite.core.BodyEncoding.Kind to) {
+        if (!opensuite.core.BodyEncoding.convert(message, to, opensuite.core.BodyEncoding.newBoundary())) return;
         loadActiveFromMessage();
         refreshViews();
         if (changeListener != null) changeListener.run();
@@ -2340,28 +2483,28 @@ public class MessageEditor extends JPanel {
     /** Save the selection, or the whole message when nothing is selected, to a file. */
     private void copyToFile() {
         JFileChooser fc = new opensuite.ui.FileChooser();
-        fc.setDialogTitle("Copy to file");
+        fc.setDialogTitle("Save selected text to file");
         if (fc.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
         String sel = activeText().getSelectedText();
         byte[] data = sel == null || sel.isEmpty() ? bytes() : sel.getBytes(charsetOf(message));
         try { java.nio.file.Files.write(fc.getSelectedFile().toPath(), data); }
         catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Could not write the file: " + ex.getMessage(),
-                    "Copy to file", JOptionPane.ERROR_MESSAGE);
+                    "Save selected text to file", JOptionPane.ERROR_MESSAGE);
         }
     }
 
     /** Replace the selection (or insert at the caret) with a file's contents. */
     private void pasteFromFile() {
         JFileChooser fc = new opensuite.ui.FileChooser();
-        fc.setDialogTitle("Paste from file");
+        fc.setDialogTitle("Paste text from file");
         if (fc.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
         try {
             byte[] data = java.nio.file.Files.readAllBytes(fc.getSelectedFile().toPath());
             activeText().replaceSelection(new String(data, charsetOf(message)));
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Could not read the file: " + ex.getMessage(),
-                    "Paste from file", JOptionPane.ERROR_MESSAGE);
+                    "Paste text from file", JOptionPane.ERROR_MESSAGE);
         }
     }
 

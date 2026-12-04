@@ -55,6 +55,91 @@ public final class BodyEncoding {
         return true;
     }
 
+    /** What a request body can be converted to. */
+    public enum Kind { FORM, MULTIPART, JSON }
+
+    /** The encoding the body is in now, read from its Content-Type; a form when it says nothing else. */
+    public static Kind kindOf(HttpMessage req) {
+        if (isMultipart(req)) return Kind.MULTIPART;
+        String ct = req == null ? null : req.header("Content-Type");
+        return ct != null && ct.toLowerCase(java.util.Locale.ROOT).contains("json") ? Kind.JSON : Kind.FORM;
+    }
+
+    /**
+     * Convert the body to {@code target} in place, updating Content-Type and
+     * Content-Length. The body is read as names and values in the encoding it
+     * has now and written again in the other. A request with no body, one
+     * already in that encoding, or one whose body cannot be read is left
+     * alone. Returns true when the message changed.
+     */
+    public static boolean convert(HttpMessage req, Kind target, String boundary) {
+        if (req == null || !req.isRequest() || req.body().length == 0 || target == null) return false;
+        Kind from = kindOf(req);
+        if (from == target) return false;
+        List<String[]> fields;
+        switch (from) {
+            case MULTIPART -> fields = parseMultipart(req.bodyText(), boundaryOf(req.header("Content-Type")));
+            case JSON -> fields = parseJson(req.bodyText());
+            default -> {
+                fields = new ArrayList<>();
+                for (String pair : req.bodyText().split("&")) {
+                    if (pair.isEmpty()) continue;
+                    int eq = pair.indexOf('=');
+                    fields.add(new String[]{decode(eq < 0 ? pair : pair.substring(0, eq)), eq < 0 ? "" : decode(pair.substring(eq + 1))});
+                }
+            }
+        }
+        if (fields == null) return false;
+        StringBuilder sb = new StringBuilder();
+        switch (target) {
+            case FORM -> {
+                for (String[] f : fields) {
+                    if (sb.length() > 0) sb.append('&');
+                    sb.append(encode(f[0])).append('=').append(encode(f[1]));
+                }
+                req.setHeader("Content-Type", FORM);
+            }
+            case MULTIPART -> {
+                for (String[] f : fields) {
+                    sb.append("--").append(boundary).append("\r\n")
+                      .append("Content-Disposition: form-data; name=\"").append(f[0].replace("\"", "%22")).append("\"\r\n\r\n")
+                      .append(f[1]).append("\r\n");
+                }
+                sb.append("--").append(boundary).append("--\r\n");
+                req.setHeader("Content-Type", "multipart/form-data; boundary=" + boundary);
+            }
+            case JSON -> {
+                sb.append('{');
+                for (int i = 0; i < fields.size(); i++) {
+                    if (i > 0) sb.append(',');
+                    sb.append('"').append(opensuite.spider.Cdp.jsonEscape(fields.get(i)[0])).append("\":\"")
+                      .append(opensuite.spider.Cdp.jsonEscape(fields.get(i)[1])).append('"');
+                }
+                sb.append('}');
+                req.setHeader("Content-Type", "application/json");
+            }
+        }
+        req.setBody(Bytes.bytes(sb.toString()));
+        req.updateContentLength();
+        return true;
+    }
+
+    /** The top-level names and values of a JSON object, or null when the body is not one. */
+    static List<String[]> parseJson(String body) {
+        try {
+            opensuite.spider.Cdp.JsonValue v = opensuite.spider.Cdp.JsonValue.parse(body);
+            if (v == null || !v.isObject()) return null;
+            List<String[]> out = new ArrayList<>();
+            for (String k : v.keys()) {
+                String value = v.get(k).asString();
+                out.add(new String[]{k, value == null ? "" : value});
+            }
+            return out;
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
     /** A boundary unlikely to occur in a form value. */
     public static String newBoundary() {
         return "----OpenSuiteFormBoundary" + Long.toHexString(System.nanoTime());

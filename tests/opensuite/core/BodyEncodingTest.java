@@ -14,6 +14,26 @@ public final class BodyEncodingTest {
     public void run() {
         Harness.suite("body encoding");
 
+        Harness.test("a form body becomes JSON and comes back the same", () -> {
+            HttpMessage m = new HttpMessage(Bytes.bytes("POST /a HTTP/1.1\r\nHost: x\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 13\r\n\r\na=1&b=two+%26"));
+            Expect.isTrue(BodyEncoding.convert(m, BodyEncoding.Kind.JSON, "B"), "converted");
+            Expect.equal(m.bodyText(), "{\"a\":\"1\",\"b\":\"two &\"}", "json body");
+            Expect.equal(m.header("Content-Type"), "application/json", "type");
+            Expect.equal(m.header("Content-Length"), String.valueOf(m.body().length), "length");
+            Expect.isTrue(BodyEncoding.convert(m, BodyEncoding.Kind.FORM, "B"), "back");
+            Expect.equal(m.bodyText(), "a=1&b=two+%26", "form body");
+        });
+
+        Harness.test("JSON becomes multipart; the encoding it already has, or a body that cannot be read, changes nothing", () -> {
+            HttpMessage m = new HttpMessage(Bytes.bytes("POST /a HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\n\r\n{\"n\":5,\"s\":\"v\"}"));
+            Expect.isFalse(BodyEncoding.convert(m, BodyEncoding.Kind.JSON, "B"), "already JSON");
+            Expect.isTrue(BodyEncoding.convert(m, BodyEncoding.Kind.MULTIPART, "B"), "converted");
+            Expect.isTrue(m.bodyText().contains("name=\"n\"\r\n\r\n5\r\n") && m.bodyText().contains("name=\"s\"\r\n\r\nv\r\n"), "parts");
+            HttpMessage bad = new HttpMessage(Bytes.bytes("POST /a HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\n\r\n[1,2"));
+            Expect.isFalse(BodyEncoding.convert(bad, BodyEncoding.Kind.FORM, "B"), "unreadable JSON");
+            Expect.equal(bad.bodyText(), "[1,2", "left alone");
+        });
+
         Harness.test("a URL-encoded body becomes multipart with decoded values", () -> {
             HttpMessage m = post("application/x-www-form-urlencoded", "user=a+b&pw=%26x&flag");
             Expect.isTrue(BodyEncoding.toggle(m, "XB"), "changed");
