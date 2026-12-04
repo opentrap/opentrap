@@ -52,15 +52,27 @@ public class FlatComboBoxUI extends BasicComboBoxUI {
         return r;
     }
 
+    /** The chosen value of a disabled list is written in the disabled colour, on the disabled ground. */
+    @Override public void paintCurrentValue(Graphics g, Rectangle bounds, boolean hasFocus) {
+        if (comboBox.isEnabled()) { super.paintCurrentValue(g, bounds, hasFocus); return; }
+        @SuppressWarnings("unchecked")
+        ListCellRenderer<Object> r = (ListCellRenderer<Object>) comboBox.getRenderer();
+        Component c = r.getListCellRendererComponent(listBox, comboBox.getSelectedItem(), -1, false, false);
+        c.setFont(comboBox.getFont());
+        c.setForeground(Theme.DISABLED_TEXT);
+        c.setBackground(Theme.SURFACE);
+        currentValuePane.paintComponent(g, c, comboBox, bounds.x, bounds.y, bounds.width, bounds.height, c instanceof JPanel);
+    }
+
     @Override public void paintCurrentValueBackground(Graphics g, Rectangle bounds, boolean hasFocus) {
-        g.setColor(comboBox.isEnabled() ? Theme.FIELD_BG : Theme.CONTENT);
+        g.setColor(comboBox.isEnabled() ? Theme.FIELD_BG : Theme.SURFACE);
         g.fillRect(bounds.x, bounds.y, bounds.width, bounds.height);
     }
 
     @Override public void paint(Graphics g, JComponent c) {
         Graphics2D g2 = (Graphics2D) g.create();
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g2.setColor(c.isEnabled() ? Theme.FIELD_BG : Theme.CONTENT);
+        g2.setColor(c.isEnabled() ? Theme.FIELD_BG : Theme.SURFACE);
         g2.fillRoundRect(0, 0, c.getWidth(), c.getHeight(), Theme.RADIUS * 2, Theme.RADIUS * 2);
         g2.dispose();
         super.paint(g, c);
