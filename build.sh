@@ -28,8 +28,8 @@ cd build
 for j in ../lib/*.jar; do jar xf "$j"; done
 rm -rf META-INF/*.SF META-INF/*.DSA META-INF/*.RSA 2>/dev/null || true
 cd ..
-MANIFEST="$(mktemp)"
-trap 'rm -f "$MANIFEST"' EXIT
+MANIFEST="build/.manifest"
 echo "Main-Class: opensuite.ui.Main" > "$MANIFEST"
 jar cfm dist/opensuite.jar "$MANIFEST" -C build .
+rm -f "$MANIFEST"
 echo "Built dist/opensuite.jar ($(du -h dist/opensuite.jar | cut -f1))"
