@@ -56,7 +56,8 @@ jpackage --type app-image --name OpenSuite --app-version "$VERSION" \
     --input "$OUT/in" --main-jar "$JARNAME" --main-class opensuite.ui.Main \
     --icon icon/opensuite.ico --runtime-image "$OUT/runtime" \
     --java-options "-XX:MaxRAMPercentage=50" --java-options "-XX:+UseG1GC" \
-    --java-options "-XX:G1PeriodicGCInterval=300000" \
+    --java-options "-Xms64m" --java-options "-XX:MinHeapFreeRatio=10" --java-options "-XX:MaxHeapFreeRatio=30" \
+    --java-options "-XX:G1PeriodicGCInterval=15000" \
     --vendor "Open Suite" --description "Open Suite" \
     --dest "$OUT"
 APP="$OUT/OpenSuite"

@@ -65,7 +65,7 @@ echo ">> jpackage: OpenSuite.app"
 jpackage --type app-image --name OpenSuite --app-version "$VERSION" \
     --input "$OUT/in" --main-jar "$JARNAME" --main-class opensuite.ui.Main \
     --icon "$OUT/OpenSuite.icns" --runtime-image "$OUT/runtime" \
-    --java-options "-XX:MaxRAMPercentage=50 -XX:+UseG1GC -XX:G1PeriodicGCInterval=300000" \
+    --java-options "-XX:MaxRAMPercentage=50 -XX:+UseG1GC -Xms64m -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=30 -XX:G1PeriodicGCInterval=15000" \
     --mac-package-identifier io.github.scottsturrock.opensuite --mac-package-name "Open Suite" \
     --dest "$OUT"
 APP="$OUT/OpenSuite.app"

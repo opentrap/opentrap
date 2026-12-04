@@ -63,4 +63,5 @@ if [ -r "$HOME/.opensuite/memory-mb" ]; then
     MB="$(tr -cd '0-9' < "$HOME/.opensuite/memory-mb" | cut -c1-7)"
     if [ -n "$MB" ] && [ "$MB" -ge 256 ]; then MEMORY=("-Xmx${MB}m"); fi
 fi
-exec java "${MEMORY[@]}" -XX:+UseG1GC -XX:G1PeriodicGCInterval=300000 "${ARGS[@]}" -jar "$DIR/dist/opensuite.jar" "$@"
+export MALLOC_ARENA_MAX="${MALLOC_ARENA_MAX:-2}"
+exec java "${MEMORY[@]}" -XX:+UseG1GC -Xms64m -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=30 -XX:G1PeriodicGCInterval=15000 "${ARGS[@]}" -jar "$DIR/dist/opensuite.jar" "$@"

@@ -81,6 +81,29 @@ public final class ZapEngine {
     private Path home;              // the engine's scratch directory, ours to clean up
     private boolean hookInstalled;  // one shutdown hook per engine, not per start
 
+    /**
+     * The Java options the engine is started with. Left to itself Java sizes the
+     * engine for the machine, not for the work: on a large machine a few minutes
+     * of traffic took it to two gigabytes holding a tenth of that, and it kept
+     * them. These keep it near what it is using and give memory back when it is
+     * idle. The limit is the one the engine's own launcher uses, a quarter of the
+     * machine, but no more than four gigabytes.
+     * -Dopensuite.engine.java="..." replaces them, for trying others.
+     */
+    static List<String> javaOptions() {
+        String given = System.getProperty("opensuite.engine.java");
+        if (given != null && !given.isBlank()) return List.of(given.trim().split("\\s+"));
+        long machine = java.lang.management.ManagementFactory.getOperatingSystemMXBean() instanceof com.sun.management.OperatingSystemMXBean os
+                ? os.getTotalMemorySize() : 0;
+        return javaOptions(machine / (1024 * 1024));
+    }
+
+    static List<String> javaOptions(long machineMb) {
+        long limit = machineMb <= 0 ? 2048 : Math.max(512, Math.min(4096, machineMb / 4));
+        return List.of("-XX:+UseG1GC", "-Xms64m", "-Xmx" + limit + "m", "-XX:MaxNewSize=256m",
+                "-XX:MinHeapFreeRatio=10", "-XX:MaxHeapFreeRatio=30", "-XX:G1PeriodicGCInterval=15000");
+    }
+
     /** The engine's process while it is running, or -1. Started through a shell, so the engine is that shell's child. */
     private long pid() {
         Process p = proc;
@@ -219,8 +242,9 @@ public final class ZapEngine {
         apiKey = Long.toHexString(new java.security.SecureRandom().nextLong());
         Path home = this.home = workFolder();
 
-        List<String> cmd = new ArrayList<>(List.of(
-                javaBin(), "-jar", jar, "-daemon",
+        List<String> cmd = new ArrayList<>(List.of(javaBin()));
+        cmd.addAll(javaOptions());
+        cmd.addAll(List.of("-jar", jar, "-daemon",
                 "-host", "127.0.0.1", "-port", String.valueOf(port),
                 "-config", "api.key=" + apiKey,
                 "-config", "api.addrs.addr.name=127.0.0.1",
@@ -266,6 +290,8 @@ public final class ZapEngine {
         launch.addAll(cmd);
 
         ProcessBuilder pb = new ProcessBuilder(launch);
+        // The system's allocator keeps a pool of memory per thread unless told otherwise; the engine has many threads.
+        if (!opensuite.core.Os.WINDOWS && !opensuite.core.Os.MAC) pb.environment().putIfAbsent("MALLOC_ARENA_MAX", "2");
         pb.redirectInput(ProcessBuilder.Redirect.PIPE);    // the lifeline
         pb.redirectOutput(ProcessBuilder.Redirect.DISCARD);
         pb.redirectError(ProcessBuilder.Redirect.DISCARD);

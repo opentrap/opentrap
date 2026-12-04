@@ -11,6 +11,14 @@ public final class ScanGateTest {
     public void run() {
         Harness.suite("scan gate");
 
+        // The engine's memory limit follows the machine, as its own launcher does, within bounds.
+        Harness.test("the engine's memory limit is a quarter of the machine, between 512 MB and 4 GB", () -> {
+            Expect.isTrue(ZapEngine.javaOptions(8192).contains("-Xmx2048m"), "8 GB machine: 2 GB");
+            Expect.isTrue(ZapEngine.javaOptions(65536).contains("-Xmx4096m"), "64 GB machine: capped at 4 GB");
+            Expect.isTrue(ZapEngine.javaOptions(1024).contains("-Xmx512m"), "1 GB machine: 512 MB");
+            Expect.isTrue(ZapEngine.javaOptions(0).contains("-Xmx2048m"), "unknown machine: 2 GB");
+        });
+
         Harness.test("sites are written as host and port, the usual port filled in", () -> {
             Expect.equal(ScanGate.sitesValue(List.of("http://127.0.0.1:8394", "https://app.test", "http://api.test")),
                     "127.0.0.1:8394 app.test:443 api.test:80", "sites");

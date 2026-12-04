@@ -61,7 +61,7 @@ echo ">> jpackage: self-contained app image using that runtime"
 jpackage --type app-image --name OpenSuite \
     --input build/otin --main-jar "$JARNAME" --main-class opensuite.ui.Main \
     --icon src/opensuite/ui/icons/opensuite_256.png \
-    --runtime-image build/runtime --java-options "-XX:MaxRAMPercentage=50 -XX:+UseG1GC -XX:G1PeriodicGCInterval=300000" \
+    --runtime-image build/runtime --java-options "-XX:MaxRAMPercentage=50 -XX:+UseG1GC -Xms64m -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=30 -XX:G1PeriodicGCInterval=15000" \
     --dest build/appimage
 
 echo ">> assembling AppDir (with a scale-probing launcher)"
@@ -115,6 +115,8 @@ if [ -r "$HOME/.opensuite/memory-mb" ]; then
   MB="$(tr -cd '0-9' < "$HOME/.opensuite/memory-mb" | cut -c1-7)"
   if [ -n "$MB" ] && [ "$MB" -ge 256 ]; then export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:+$JAVA_TOOL_OPTIONS }-Xmx${MB}m"; fi
 fi
+# The system allocator otherwise keeps a pool of memory per thread, hundreds of megabytes never given back.
+export MALLOC_ARENA_MAX="${MALLOC_ARENA_MAX:-2}"
 exec "$HERE/usr/bin/OpenSuite" "$@"
 RUN
 chmod +x AppDir/AppRun
