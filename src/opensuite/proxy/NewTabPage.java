@@ -62,6 +62,7 @@ public final class NewTabPage {
      * done here, having started nothing.
      */
     static Process start(List<String> cmd, File errors, String startPage) {
+        if (opensuite.core.Os.WINDOWS) return startByPort(cmd, errors, startPage);
         if (!new File("/bin/sh").canExecute()) return null;
         Path dir = null;
         try {
@@ -92,6 +93,122 @@ public final class NewTabPage {
         }
     }
 
+    /**
+     * Windows has no named pipes a shell could hand the browser, so there the
+     * channel is the browser's own debugging socket: on this machine only, on a
+     * port the browser picks and writes into its profile folder.
+     */
+    private static Process startByPort(List<String> cmd, File errors, String startPage) {
+        String profile = null;
+        for (String a : cmd) if (a.startsWith("--user-data-dir=")) profile = a.substring("--user-data-dir=".length());
+        if (profile == null) return null;
+        Path portFile = Path.of(profile, "DevToolsActivePort");
+        try {
+            Files.deleteIfExists(portFile);
+            List<String> with = new ArrayList<>();
+            with.add(cmd.get(0));
+            with.add("--remote-debugging-port=0");
+            with.addAll(cmd.subList(1, cmd.size()));
+            Process started = new ProcessBuilder(with)
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                    .redirectError(errors)
+                    .start();
+            Thread t = new Thread(() -> serveByPort(started, portFile, startPage), "opensuite-new-tab");
+            t.setDaemon(true);
+            t.start();
+            return started;
+        } catch (IOException | RuntimeException e) {
+            Debug.log("new-tab channel not available: " + e);
+            return null;
+        }
+    }
+
+    private static void serveByPort(Process browser, Path portFile, String startPage) {
+        Live mine = new Live();
+        java.net.http.WebSocket ws = null;
+        try {
+            // The browser writes its port, then the path of its own socket, once it is listening.
+            List<String> lines = List.of();
+            for (int i = 0; i < 150 && browser.isAlive(); i++) {
+                try { lines = Files.readAllLines(portFile); } catch (IOException notYet) { lines = List.of(); }
+                if (lines.size() >= 2 && !lines.get(1).isBlank()) break;
+                Thread.sleep(200);
+            }
+            if (lines.size() < 2) { Debug.log("new-tab channel: the browser gave no debugging port"); return; }
+            java.util.concurrent.LinkedBlockingQueue<String> got = new java.util.concurrent.LinkedBlockingQueue<>();
+            final String END = new String("end");
+            java.net.http.WebSocket socket = java.net.http.HttpClient.newHttpClient().newWebSocketBuilder()
+                    .buildAsync(java.net.URI.create("ws://127.0.0.1:" + lines.get(0).trim() + lines.get(1).trim()),
+                            new java.net.http.WebSocket.Listener() {
+                                private final StringBuilder part = new StringBuilder();
+                                @Override public java.util.concurrent.CompletionStage<?> onText(java.net.http.WebSocket w, CharSequence data, boolean last) {
+                                    part.append(data);
+                                    if (last) { got.add(part.toString()); part.setLength(0); }
+                                    w.request(1);
+                                    return null;
+                                }
+                                @Override public java.util.concurrent.CompletionStage<?> onClose(java.net.http.WebSocket w, int code, String reason) { got.add(END); return null; }
+                                @Override public void onError(java.net.http.WebSocket w, Throwable error) { got.add(END); }
+                            })
+                    .get(10, java.util.concurrent.TimeUnit.SECONDS);
+            ws = socket;
+            // The same messages as over the pipes: each one ends with a zero byte on the way out.
+            OutputStream to = new OutputStream() {
+                private final ByteArrayOutputStream buf = new ByteArrayOutputStream();
+                @Override public synchronized void write(int b) throws IOException {
+                    if (b != 0) { buf.write(b); return; }
+                    String msg = buf.toString(StandardCharsets.UTF_8);
+                    buf.reset();
+                    try { socket.sendText(msg, true).get(5, java.util.concurrent.TimeUnit.SECONDS); }
+                    catch (Exception e) { throw new IOException(e); }
+                }
+            };
+            mine.to = to;
+            live = mine;
+            browser.onExit().thenRun(() -> got.add(END));
+            // The Windows browser now and then leaves the page it was started with unloaded:
+            // the address is in the bar and nothing was asked for. A page still without a
+            // title a few seconds in is sent to its address once, which loads it.
+            Thread nudge = new Thread(() -> {
+                try { Thread.sleep(3000); } catch (InterruptedException e) { return; }
+                for (Map.Entry<String, String> e : mine.pages.entrySet()) {
+                    String url = e.getValue();
+                    if (!url.startsWith("http") || !"".equals(mine.titles.get(e.getKey()))) continue;
+                    int n = mine.ids.incrementAndGet();
+                    mine.goTo.put(e.getKey(), url);
+                    mine.attaching.put(n, e.getKey());
+                    try {
+                        write(to, "{\"id\":" + n + ",\"method\":\"Target.attachToTarget\",\"params\":{\"targetId\":\""
+                                + Cdp.jsonEscape(e.getKey()) + "\",\"flatten\":true}}");
+                    } catch (IOException gone) { return; }
+                }
+            }, "opensuite-first-page");
+            nudge.setDaemon(true);
+            nudge.start();
+            pump(mine, to, () -> { try { String m = got.take(); return m == END ? null : m; } catch (InterruptedException e) { return null; } }, startPage);
+        } catch (Exception e) {
+            Debug.log("new-tab channel not available: " + e);
+        } finally {
+            if (live == mine) live = null;
+            if (ws != null) ws.abort();
+        }
+    }
+
+    /** Where the browser's messages come from, one at a time; null once it has closed. */
+    private interface Source { String next() throws IOException; }
+
+    /** Ask to be told of every page, then send each new tab to the start page until the browser closes. */
+    private static void pump(Live mine, OutputStream to, Source from, String startPage) throws IOException {
+        AtomicInteger ids = mine.ids;
+        Map<Integer, String> attaching = mine.attaching;
+        java.util.Set<String> sent = ConcurrentHashMap.newKeySet();
+        write(to, "{\"id\":" + ids.incrementAndGet() + ",\"method\":\"Target.setDiscoverTargets\",\"params\":{\"discover\":true}}");
+        for (String msg; (msg = from.next()) != null; ) {
+            try { handle(msg, to, ids, attaching, sent, startPage); }
+            catch (RuntimeException e) { Debug.log("new-tab channel: " + e); }
+        }
+    }
+
     private static void tidy(Path dir) {
         try { Files.deleteIfExists(dir.resolve("in")); Files.deleteIfExists(dir.resolve("out")); Files.deleteIfExists(dir); }
         catch (IOException ignored) { }
@@ -103,6 +220,9 @@ public final class NewTabPage {
         final AtomicInteger ids = new AtomicInteger();
         final Map<String, String> pages = new ConcurrentHashMap<>();                       // page id -> address
         final Map<Integer, java.util.concurrent.CompletableFuture<JsonValue>> asked = new ConcurrentHashMap<>();
+        final Map<String, String> titles = new ConcurrentHashMap<>();                      // page id -> title
+        final Map<Integer, String> attaching = new ConcurrentHashMap<>();                  // request -> page being attached to
+        final Map<String, String> goTo = new ConcurrentHashMap<>();                        // page id -> where to send it, if not the start page
     }
     private static volatile Live live;
 
@@ -174,19 +294,16 @@ public final class NewTabPage {
             tidy(dir);   // both ends are open: the names are no longer needed
             mine.to = to;
             live = mine;
-            AtomicInteger ids = mine.ids;
-            Map<Integer, String> attaching = new ConcurrentHashMap<>();
-            java.util.Set<String> sent = ConcurrentHashMap.newKeySet();
-            write(to, "{\"id\":" + ids.incrementAndGet() + ",\"method\":\"Target.setDiscoverTargets\",\"params\":{\"discover\":true}}");
             ByteArrayOutputStream buf = new ByteArrayOutputStream();
-            int b;
-            while ((b = from.read()) >= 0) {
-                if (b != 0) { buf.write(b); continue; }
-                String msg = buf.toString(StandardCharsets.UTF_8);
-                buf.reset();
-                try { handle(msg, to, ids, attaching, sent, startPage); }
-                catch (RuntimeException e) { Debug.log("new-tab channel: " + e); }
-            }
+            pump(mine, to, () -> {
+                for (int b; (b = from.read()) >= 0; ) {
+                    if (b != 0) { buf.write(b); continue; }
+                    String msg = buf.toString(StandardCharsets.UTF_8);
+                    buf.reset();
+                    return msg;
+                }
+                return null;
+            }, startPage);
         } catch (IOException e) {
             // The browser closed: the channel goes with it.
         } finally {
@@ -206,7 +323,7 @@ public final class NewTabPage {
             Live l = live;
             if (name.equals("Target.targetDestroyed")) {
                 String gone = params == null ? null : text(params.get("targetId"));
-                if (l != null && gone != null) l.pages.remove(gone);
+                if (l != null && gone != null) { l.pages.remove(gone); l.titles.remove(gone); }
                 return;
             }
             if (!name.equals("Target.targetCreated") && !name.equals("Target.targetInfoChanged")) return;
@@ -215,6 +332,7 @@ public final class NewTabPage {
             String type = text(info.get("type")), url = text(info.get("url")), id = text(info.get("targetId"));
             if (id == null || !"page".equals(type)) return;
             if (l != null && url != null) l.pages.put(id, url);
+            if (l != null) { String title = text(info.get("title")); l.titles.put(id, title == null ? "" : title); }
             if (!isNewTab(url)) { sent.remove(id); return; }    // the tab has moved on: a later new-tab page in it counts again
             if (!sent.add(id)) return;
             int n = ids.incrementAndGet();
@@ -233,8 +351,9 @@ public final class NewTabPage {
         JsonValue result = m.get("result");
         String session = result == null ? null : text(result.get("sessionId"));
         if (session == null) return;
+        String where = waiting == null ? null : waiting.goTo.remove(target);
         write(to, "{\"id\":" + ids.incrementAndGet() + ",\"sessionId\":\"" + Cdp.jsonEscape(session)
-                + "\",\"method\":\"Page.navigate\",\"params\":{\"url\":\"" + Cdp.jsonEscape(startPage) + "\"}}");
+                + "\",\"method\":\"Page.navigate\",\"params\":{\"url\":\"" + Cdp.jsonEscape(where != null ? where : startPage) + "\"}}");
         write(to, "{\"id\":" + ids.incrementAndGet() + ",\"method\":\"Target.detachFromTarget\",\"params\":{\"sessionId\":\""
                 + Cdp.jsonEscape(session) + "\"}}");
     }

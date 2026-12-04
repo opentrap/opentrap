@@ -69,10 +69,10 @@ public class Main {
         // If a non-default interface scale is saved and this JVM has not had it
         // applied yet, relaunch with Java's real HiDPI scaling so the whole UI
         // scales uniformly (fonts, columns, borders), then exit.
-        // The macOS app's launcher cannot read Settings > Suite > Performance >
+        // The macOS and Windows launchers cannot read Settings > Suite > Performance >
         // Maximum memory usage, so a custom limit is applied by starting again with it.
         int limitMb = opensuite.core.Launch.memoryFileMb();
-        if (opensuite.core.Os.MAC && !UiScale.applied() && limitMb > 0
+        if ((opensuite.core.Os.MAC || opensuite.core.Os.WINDOWS) && !UiScale.applied() && limitMb > 0
                 && Math.abs(Runtime.getRuntime().maxMemory() / (1024 * 1024) - limitMb) > limitMb / 10
                 && UiScale.relaunchWith(UiScale.desired(), args)) {
             Debug.log("relaunched with the memory limit; parent exiting");

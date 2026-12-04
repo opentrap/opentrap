@@ -257,8 +257,12 @@ public final class ZapEngine {
         // kernel closes that pipe, the watchdog wakes on EOF, and it kills ZAP and
         // every browser ZAP spawned. Each Open Suite instance watches only its own
         // engine, so running several instances at once is safe.
-        List<String> launch = new ArrayList<>(List.of(
-                "/bin/sh", "-c", WATCHDOG, "opensuite-engine-watchdog"));
+        // Windows has no shell for the watchdog script, so a small Java process
+        // (EngineGuardian) does the same job there.
+        List<String> launch = new ArrayList<>(opensuite.core.Os.WINDOWS
+                ? List.of(javaBin(), "-Xmx48m", "-Xss512k", "-cp", System.getProperty("java.class.path"),
+                        EngineGuardian.class.getName())
+                : List.of("/bin/sh", "-c", WATCHDOG, "opensuite-engine-watchdog"));
         launch.addAll(cmd);
 
         ProcessBuilder pb = new ProcessBuilder(launch);

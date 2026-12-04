@@ -23,8 +23,13 @@ case "$(uname -s)-$(uname -m)" in
         PLAT=Mac_Arm; REV="$CHROMIUM_REVISION_MAC_ARM"; NAME=chrome-mac; DRV=chromedriver_mac64
         CHROME_SHA="$CHROMIUM_CHROME_SHA256_MAC_ARM"; DRIVER_SHA="$CHROMIUM_DRIVER_SHA256_MAC_ARM"
         BIN=Chromium.app/Contents/MacOS/Chromium ;;
+    MINGW*-x86_64|MSYS*-x86_64)
+        PLAT=Win_x64; REV="$CHROMIUM_REVISION_WINDOWS"; NAME=chrome-win; DRV=chromedriver_win32
+        CHROME_SHA="$CHROMIUM_CHROME_SHA256_WINDOWS"; DRIVER_SHA="$CHROMIUM_DRIVER_SHA256_WINDOWS"; BIN=chrome.exe
+        DRVBIN=chromedriver.exe ;;
     *) echo "No pinned Chromium for $(uname -s) $(uname -m)" >&2; exit 1 ;;
 esac
+DRVBIN="${DRVBIN:-chromedriver}"
 BASE="https://commondatastorage.googleapis.com/chromium-browser-snapshots/$PLAT"
 # Downloads land in a scratch directory and only move into browser/ once
 # complete and verified, so an interrupted or tampered run never leaves a
@@ -50,7 +55,7 @@ check "$TMP/chrome.zip" "$CHROME_SHA"
 echo "Extracting..."
 # unzip restores the symbolic links inside the macOS app bundle.
 unzip -q "$TMP/chrome.zip" -d "$TMP"
-rm -rf "$DEST/chrome-linux" "$DEST/chrome-mac"
+rm -rf "$DEST/chrome-linux" "$DEST/chrome-mac" "$DEST/chrome-win"
 mv -f "$TMP/$NAME" "$DEST/$NAME"
 chmod +x "$DEST/$NAME/$BIN" 2>/dev/null || true
 echo "$REV" > "$DEST/$NAME/REVISION"
@@ -65,8 +70,8 @@ curl -fSL -o "$TMP/chromedriver.zip" "$BASE/$REV/$DRV.zip"
 check "$TMP/chromedriver.zip" "$DRIVER_SHA"
 unzip -q "$TMP/chromedriver.zip" -d "$TMP"
 # Flatten to browser/chromedriver, where EmbeddedBrowser.findDriver looks first.
-rm -rf "$DEST/chromedriver" "$DEST/$DRV"
-mv -f "$TMP/$DRV/chromedriver" "$DEST/chromedriver"
-chmod +x "$DEST/chromedriver" 2>/dev/null || true
-echo "Bundled chromedriver ready at $DEST/chromedriver"
-"$DEST/chromedriver" --version 2>/dev/null || true
+rm -rf "$DEST/chromedriver" "$DEST/chromedriver.exe" "$DEST/$DRV"
+mv -f "$TMP/$DRV/$DRVBIN" "$DEST/$DRVBIN"
+chmod +x "$DEST/$DRVBIN" 2>/dev/null || true
+echo "Bundled chromedriver ready at $DEST/$DRVBIN"
+"$DEST/$DRVBIN" --version 2>/dev/null || true

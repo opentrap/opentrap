@@ -17,19 +17,21 @@ if [ -x "$DIR/jdk/bin/javac" ]; then
     export PATH="$DIR/jdk/bin:$PATH"
 fi
 
+# Java's class path is joined with ";" on Windows (Git Bash there) and ":" elsewhere.
+case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) S=';' ;; *) S=':' ;; esac
 echo "Compiling application..."
 # Start from an empty build/ like build.sh does, so classes left by a deleted
 # source or by the AppImage packaging cannot leak onto the test classpath.
 rm -rf build && mkdir -p build
 APP_SRCS=(); while IFS= read -r f; do APP_SRCS+=("$f"); done < <(find src -name '*.java')
-javac -nowarn -d build -cp "lib/*:build" "${APP_SRCS[@]}"
+javac -nowarn -d build -cp "lib/*${S}build" "${APP_SRCS[@]}"
 
 echo "Compiling tests..."
 rm -rf build-tests && mkdir -p build-tests
 TEST_SRCS=(); while IFS= read -r f; do TEST_SRCS+=("$f"); done < <(find tests -name '*.java')
 # The engine add-on's own rules have no engine in them, so they are tested here against what Open Suite writes for them.
 TEST_SRCS+=("engine-addon/opensuite/gate/GateRules.java" "engine-addon/opensuite/gate/RuleSteps.java")
-javac -nowarn -d build-tests -cp "lib/*:build" "${TEST_SRCS[@]}"
+javac -nowarn -d build-tests -cp "lib/*${S}build" "${TEST_SRCS[@]}"
 
 echo "Running tests..."
 echo
@@ -45,4 +47,4 @@ trap 'rm -rf "$PREFS"' EXIT
 # Temporary files the tests make go under the same folder, so a run leaves
 # nothing behind in the system's temporary folder.
 mkdir -p "$PREFS/tmp"
-java -Djava.io.tmpdir="$PREFS/tmp" -Dopensuite.fontSize=11 -Dopensuite.test.inMemorySettings=true -Djava.util.prefs.PreferencesFactory=opensuite.testkit.MemoryPreferences -cp "lib/*:build:build-tests" RunTests
+java -Djava.io.tmpdir="$PREFS/tmp" -Dopensuite.fontSize=11 -Dopensuite.test.inMemorySettings=true -Djava.util.prefs.PreferencesFactory=opensuite.testkit.MemoryPreferences -cp "lib/*${S}build${S}build-tests" RunTests

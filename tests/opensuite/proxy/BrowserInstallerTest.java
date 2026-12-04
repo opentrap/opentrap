@@ -78,6 +78,9 @@ public final class BrowserInstallerTest {
             Expect.isTrue(v.contains("CHROMIUM_REVISION_MAC_ARM=" + BrowserInstaller.MAC_REVISION), "mac revision");
             Expect.isTrue(v.contains("CHROMIUM_CHROME_SHA256_MAC_ARM=" + BrowserInstaller.MAC_CHROME_SHA256), "mac browser checksum");
             Expect.isTrue(v.contains("CHROMIUM_DRIVER_SHA256_MAC_ARM=" + BrowserInstaller.MAC_DRIVER_SHA256), "mac driver checksum");
+            Expect.isTrue(v.contains("CHROMIUM_REVISION_WINDOWS=" + BrowserInstaller.WIN_REVISION), "windows revision");
+            Expect.isTrue(v.contains("CHROMIUM_CHROME_SHA256_WINDOWS=" + BrowserInstaller.WIN_CHROME_SHA256), "windows browser checksum");
+            Expect.isTrue(v.contains("CHROMIUM_DRIVER_SHA256_WINDOWS=" + BrowserInstaller.WIN_DRIVER_SHA256), "windows driver checksum");
         });
 
         Harness.test("a download that does not match its checksum is refused", () -> {

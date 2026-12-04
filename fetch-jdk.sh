@@ -28,9 +28,11 @@ FV="${JDK_VERSION//+/_}"
 case "$(uname -s)-$(uname -m)" in
     Linux-x86_64)  PLAT=x64_linux;    SHA="$JDK_SHA256" ;;
     Darwin-arm64)  PLAT=aarch64_mac;  SHA="$JDK_SHA256_MAC_ARM" ;;
+    MINGW*-x86_64|MSYS*-x86_64) PLAT=x64_windows; SHA="$JDK_SHA256_WINDOWS"; EXT=zip ;;
     *) echo "No pinned JDK for $(uname -s) $(uname -m)" >&2; exit 1 ;;
 esac
-URL="https://github.com/adoptium/temurin${MAJOR}-binaries/releases/download/jdk-${JDK_VERSION//+/%2B}/OpenJDK${MAJOR}U-jdk_${PLAT}_hotspot_${FV}.tar.gz"
+EXT="${EXT:-tar.gz}"
+URL="https://github.com/adoptium/temurin${MAJOR}-binaries/releases/download/jdk-${JDK_VERSION//+/%2B}/OpenJDK${MAJOR}U-jdk_${PLAT}_hotspot_${FV}.${EXT}"
 
 check() { # <file> <expected sha256>
     local got
@@ -52,9 +54,9 @@ fi
 echo ">> downloading Temurin JDK ${JDK_VERSION} (${PLAT})"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
-curl -fsSL -o "$TMP/jdk.tar.gz" "$URL"
-check "$TMP/jdk.tar.gz" "$SHA"
-tar -xzf "$TMP/jdk.tar.gz" -C "$TMP"
+curl -fsSL -o "$TMP/jdk.$EXT" "$URL"
+check "$TMP/jdk.$EXT" "$SHA"
+if [ "$EXT" = zip ]; then unzip -q "$TMP/jdk.zip" -d "$TMP"; else tar -xzf "$TMP/jdk.tar.gz" -C "$TMP"; fi
 SRC="$(find "$TMP" -maxdepth 1 -type d -name 'jdk-*' | head -1)"
 [ -n "$SRC" ] || { echo "could not find the extracted JDK directory" >&2; exit 1; }
 # The macOS JDK is a bundle; its usual JAVA_HOME layout is under Contents/Home.

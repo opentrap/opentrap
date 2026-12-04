@@ -17,7 +17,8 @@ SRC="$DIR/engine-addon"
 if [ -f "$OUT" ] && [ -z "$(find "$SRC" -newer "$OUT" -type f | head -1)" ]; then exit 0; fi
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 # The engine's own libraries sit beside its jar; the add-on is compiled against both.
-"$JAVAC" --release 17 -nowarn -d "$tmp" -cp "$ZAP:$DEST/lib/*" $(find "$SRC" -name '*.java')
+case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) S=';' ;; *) S=':' ;; esac
+"$JAVAC" --release 17 -nowarn -d "$tmp" -cp "$ZAP${S}$DEST/lib/*" $(find "$SRC" -name '*.java')
 sed "s/@VERSION@/${OPENSUITE_GATE_VERSION}/" "$SRC/ZapAddOn.xml" > "$tmp/ZapAddOn.xml"
 rm -f "$DEST"/plugin/opensuitegate-*.zap
 "$JAR" cfM "$OUT" -C "$tmp" .

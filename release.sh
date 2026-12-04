@@ -35,8 +35,10 @@ echo "Release build $TS (UTC)"
 rm -rf build
 mkdir -p build dist
 
+# Java's class path is joined with ";" on Windows (Git Bash there) and ":" elsewhere.
+case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) S=';' ;; *) S=':' ;; esac
 echo "Compiling..."
-javac -d build -cp "lib/*:build" $(find src -name '*.java')
+javac -d build -cp "lib/*${S}build" $(find src -name '*.java')
 
 echo "Copying resources..."
 mkdir -p build/opensuite/ui/icons

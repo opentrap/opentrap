@@ -34,6 +34,10 @@ public final class BrowserInstaller {
     static final String MAC_REVISION = "1725225";
     static final String MAC_CHROME_SHA256 = "1554022336d5c62833e6ec935f6479d3462d2cdca9d3ef6418c3bde550858e0c";
     static final String MAC_DRIVER_SHA256 = "7d4c4c73848c3d1b0548efbdc8e84e1da5553cc57ddc56707f7418c199e1c862";
+    /** The 64-bit Windows build, likewise the nearest revision that was built for it. */
+    static final String WIN_REVISION = "1725210";
+    static final String WIN_CHROME_SHA256 = "50d73f42706ff545305613f5c08600c2918ffed443ba3276dca60ff5691f6a9f";
+    static final String WIN_DRIVER_SHA256 = "7efb01bf3352b5fd59a88a980cfd8cdf6ec94c95c9e20ba2ff28536e2022005d";
     private static final String SNAPSHOTS = "https://commondatastorage.googleapis.com/chromium-browser-snapshots/";
 
     /** One platform's snapshot: where it is, what it is called, and its checksums. */
@@ -43,17 +47,21 @@ public final class BrowserInstaller {
     static final Build MAC = new Build("Mac_Arm", MAC_REVISION, "chrome-mac", MAC_CHROME_SHA256, "chromedriver_mac64", MAC_DRIVER_SHA256,
             "Chromium.app/Contents/MacOS/Chromium");
 
+    static final Build WINDOWS = new Build("Win_x64", WIN_REVISION, "chrome-win", WIN_CHROME_SHA256, "chromedriver_win32", WIN_DRIVER_SHA256,
+            "chrome.exe");
+
     /** The build for this machine, or null where there is none. */
     static Build build() {
         String os = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT);
         String arch = System.getProperty("os.arch", "").toLowerCase(java.util.Locale.ROOT);
         if (os.contains("linux") && (arch.equals("amd64") || arch.equals("x86_64"))) return LINUX;
         if (os.startsWith("mac") && arch.equals("aarch64")) return MAC;
+        if (os.startsWith("windows") && (arch.equals("amd64") || arch.equals("x86_64"))) return WINDOWS;
         return null;
     }
 
     /** Where the pinned build runs, for messages. */
-    public static final String PLATFORMS = "64-bit Linux and Apple Silicon Macs";
+    public static final String PLATFORMS = "64-bit Linux, 64-bit Windows and Apple Silicon Macs";
 
     private BrowserInstaller() {}
 
@@ -86,8 +94,9 @@ public final class BrowserInstaller {
             Path dest = browserDir.toPath().resolve(b.name());
             deleteTree(dest);
             Files.move(chrome, dest, StandardCopyOption.ATOMIC_MOVE);
-            Path driver = out.resolve(b.driverName()).resolve("chromedriver");
-            if (Files.isRegularFile(driver)) Files.move(driver, browserDir.toPath().resolve("chromedriver"), StandardCopyOption.REPLACE_EXISTING);
+            String driverFile = b == WINDOWS ? "chromedriver.exe" : "chromedriver";
+            Path driver = out.resolve(b.driverName()).resolve(driverFile);
+            if (Files.isRegularFile(driver)) Files.move(driver, browserDir.toPath().resolve(driverFile), StandardCopyOption.REPLACE_EXISTING);
         } finally {
             deleteTree(tmp);
         }

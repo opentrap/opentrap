@@ -105,6 +105,23 @@ public final class MemoryUse {
 
     static java.util.Map<Long, Long> ps() {
         java.util.Map<Long, Long> out = new java.util.HashMap<>();
+        if (Os.WINDOWS) {
+            // "name","pid","session","number","12,345 K": the size's separators follow the system's language.
+            try {
+                Process p = new ProcessBuilder("tasklist", "/fo", "csv", "/nh").redirectErrorStream(true).start();
+                p.getOutputStream().close();
+                for (String line : new String(p.getInputStream().readAllBytes()).split("\n")) {
+                    String[] f = line.trim().split("\",\"");
+                    if (f.length < 5) continue;
+                    String kb = f[4].replaceAll("[^0-9]", "");
+                    try { if (!kb.isEmpty()) out.put(Long.parseLong(f[1].trim()), Long.parseLong(kb) * 1024); } catch (NumberFormatException e) { /* not a process line */ }
+                }
+                p.waitFor();
+            } catch (IOException | InterruptedException e) {
+                // no tasklist: the reading falls back to the heap alone
+            }
+            return out;
+        }
         try {
             Process p = new ProcessBuilder("ps", "-A", "-o", "pid=,rss=").redirectErrorStream(true).start();
             for (String line : new String(p.getInputStream().readAllBytes()).split("\n")) {

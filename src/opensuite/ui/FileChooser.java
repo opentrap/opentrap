@@ -380,7 +380,7 @@ public class FileChooser extends JFileChooser {
         for (int i = 0; i < chain.size(); i++) {
             File f = chain.get(i);
             boolean last = i == chain.size() - 1;
-            String text = f.getName().isEmpty() ? "/" : f.getName();
+            String text = f.getName().isEmpty() ? rootName(f) : f.getName();
             JButton b = new JButton(text);
             b.setFont(last ? Ui.BOLD : Ui.PLAIN);
             b.setForeground(last ? Theme.TEXT : Theme.MUTED);
@@ -412,7 +412,7 @@ public class FileChooser extends JFileChooser {
         File[] all = folder.listFiles();
         rows.clear();
         if (all != null) for (File f : all) {
-            if (!showHidden && f.isHidden()) continue;
+            if (!showHidden && hidden(f)) continue;
             boolean dir = f.isDirectory();
             if (!dir && foldersOnly) continue;
             if (!dir && filter != null && !filter.accept(f)) continue;
@@ -522,8 +522,32 @@ public class FileChooser extends JFileChooser {
         }
         File last = lastFolder;
         if (last != null && last.isDirectory() && !out.contains(last)) out.add(last);
-        out.add(new File("/"));
+        // The whole file system: one root, or on Windows each drive.
+        File[] roots = File.listRoots();
+        if (roots != null) for (File r : roots) if (!out.contains(r)) out.add(r);
         return out;
+    }
+
+    /** What a root is called: "/" where there is one, a drive's letter ("C:") on Windows. */
+    static String rootName(File root) {
+        String p = root.getPath();
+        return p.length() > 1 && (p.endsWith("\\") || p.endsWith("/")) ? p.substring(0, p.length() - 1) : p;
+    }
+
+    /**
+     * Whether a file is kept out of sight. On Windows that includes what the
+     * system marks as its own, such as the old-name links in a home folder,
+     * which are read without being followed since they cannot be opened.
+     */
+    static boolean hidden(File f) {
+        if (opensuite.core.Os.WINDOWS) {
+            try {
+                java.nio.file.attribute.DosFileAttributes a = java.nio.file.Files.readAttributes(f.toPath(),
+                        java.nio.file.attribute.DosFileAttributes.class, java.nio.file.LinkOption.NOFOLLOW_LINKS);
+                return a.isHidden() || a.isSystem();
+            } catch (java.io.IOException | RuntimeException e) { /* fall through to the plain answer */ }
+        }
+        return f.isHidden();
     }
 
     private static String sizeOf(long bytes) {
@@ -614,8 +638,9 @@ public class FileChooser extends JFileChooser {
             super.getListCellRendererComponent(l, v, i, sel, false);
             File f = (File) v;
             File home = new File(System.getProperty("user.home"));
-            setText(f.equals(home) ? "Home" : f.getPath().equals("/") ? "File system" : f.getName());
-            setIcon(new Mark(f.equals(home) ? Mark.HOME : f.getPath().equals("/") ? Mark.DISK : Mark.FOLDER));
+            boolean root = f.getParentFile() == null;
+            setText(f.equals(home) ? "Home" : root ? (f.getPath().equals("/") ? "File system" : rootName(f)) : f.getName());
+            setIcon(new Mark(f.equals(home) ? Mark.HOME : root ? Mark.DISK : Mark.FOLDER));
             setIconTextGap(8);
             setBorder(Ui.pad(0, 12, 0, 8));
             setToolTipText(f.getPath());

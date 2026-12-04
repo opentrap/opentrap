@@ -29,6 +29,8 @@ row "zap-engine" "${ZAP_VERSION:-?}" "${ZAP_LATEST:-?}" "$(flag zap "${ZAP_VERSI
 CHROME_LATEST=$(curl -fsS --max-time 20 "https://commondatastorage.googleapis.com/chromium-browser-snapshots/Linux_x64/LAST_CHANGE" 2>/dev/null)
 row "chromium" "$CHROMIUM_REVISION" "${CHROME_LATEST:-?}" "$(flag chromium "$CHROMIUM_REVISION" "$CHROME_LATEST")"
 CHROME_MAC_LATEST=$(curl -fsS --max-time 20 "https://commondatastorage.googleapis.com/chromium-browser-snapshots/Mac_Arm/LAST_CHANGE" 2>/dev/null)
+CHROME_WIN_LATEST=$(curl -fsS --max-time 20 "https://commondatastorage.googleapis.com/chromium-browser-snapshots/Win_x64/LAST_CHANGE" 2>/dev/null)
+row "chromium-windows" "$CHROMIUM_REVISION_WINDOWS" "${CHROME_WIN_LATEST:-?}" "$(flag chromium "$CHROMIUM_REVISION_WINDOWS" "$CHROME_WIN_LATEST")"
 row "chromium-mac" "$CHROMIUM_REVISION_MAC_ARM" "${CHROME_MAC_LATEST:-?}" "$(flag chromium "$CHROMIUM_REVISION_MAC_ARM" "$CHROME_MAC_LATEST")"
 
 # BouncyCastle: latest bcprov-jdk18on on Maven Central.

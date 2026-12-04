@@ -15,9 +15,11 @@ fi
 rm -rf build && mkdir -p build dist
 # The engine's gate add-on is built from engine-addon/ whenever an engine is here to build it against.
 if ls engine/zap-*.jar >/dev/null 2>&1; then tools/build-gate.sh engine; fi
+# Java's class path is joined with ";" on Windows (Git Bash there) and ":" elsewhere.
+case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) S=';' ;; *) S=':' ;; esac
 echo "Compiling..."
 SRCS=(); while IFS= read -r f; do SRCS+=("$f"); done < <(find src -name '*.java')
-javac -d build -cp "lib/*:build" "${SRCS[@]}"
+javac -d build -cp "lib/*${S}build" "${SRCS[@]}"
 echo "Copying resources..."
 mkdir -p build/opensuite/ui/icons
 cp src/opensuite/ui/icons/*.png build/opensuite/ui/icons/ 2>/dev/null || true
