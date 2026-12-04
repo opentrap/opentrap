@@ -250,8 +250,9 @@ public class AttackEngine {
 
         switch (type) {
             case SNIPER -> {
-                List<String> set = payloadsPerSet.get(0);
+                // One list for every position, or a list for each where the payloads depend on the position.
                 for (int p = 0; p < positions && out.size() < MAX_REQUESTS; p++) {
+                    List<String> set = payloadsPerSet.get(payloadsPerSet.size() == positions ? p : 0);
                     for (String payload : set) {
                         if (out.size() >= MAX_REQUESTS) break;
                         String[] values = new String[positions];

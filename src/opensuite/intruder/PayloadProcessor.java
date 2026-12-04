@@ -29,18 +29,22 @@ public class PayloadProcessor extends JPanel {
             "do not modify", "to lower case", "to upper case", "to Propername", "to ProperName"
     };
 
-    /** What a rule does. The label is what the table shows. */
+    /** What a rule does, in the order the reference lists them. The label is what the list and the table show. */
     enum Kind {
-        CASE("Change case"),
-        MATCH_REPLACE("Match/replace"),
         PREFIX("Add prefix"),
         SUFFIX("Add suffix"),
+        MATCH_REPLACE("Match/replace"),
+        SUBSTRING("Substring"),
+        REVERSE_SUBSTRING("Reverse substring"),
+        CASE("Modify case"),
+        ENCODE("Encode"),
+        DECODE("Decode"),
+        HASH("Hash"),
+        RAW("Add raw payload"),
         SKIP("Skip if matches regex"),
-        URL_ENCODE_ALL("URL-encode all characters"),
-        URL_DECODE("URL-decode"),
-        BASE64_ENCODE("Base64-encode"),
-        BASE64_DECODE("Base64-decode"),
-        HASH("Hash");
+        EXTENSION("Invoke extension"),
+        BASE("Replace placeholder with base value"),
+        COLLABORATOR("Replace placeholder with collaborator payload");
 
         final String label;
         Kind(String label) { this.label = label; }
@@ -51,22 +55,29 @@ public class PayloadProcessor extends JPanel {
     static final class Rule {
         boolean enabled = true;
         Kind kind;
-        String a = "";          // regex, prefix, suffix, hash algorithm, or case option
+        String a = "";          // prefix, suffix, regex, placeholder, or the option chosen from the rule's list
         String b = "";          // replacement
-        boolean all = true;     // replace every match rather than the first
+        int from, length;       // substring
+        boolean location = true;   // a collaborator payload with its server's address, not its identifier alone
 
         Rule(Kind kind) { this.kind = kind; }
 
         /** How the rule reads in the table. */
         String describe() {
             return switch (kind) {
-                case CASE          -> "Change case: " + a;
-                case MATCH_REPLACE -> "Match/replace: \"" + a + "\" -> \"" + b + "\"";
-                case PREFIX        -> "Add prefix: " + a;
-                case SUFFIX        -> "Add suffix: " + a;
-                case SKIP          -> "Skip if matches: " + a;
-                case HASH          -> "Hash: " + a;
-                default            -> kind.label;
+                case PREFIX            -> "Add prefix: " + a;
+                case SUFFIX            -> "Add suffix: " + a;
+                case MATCH_REPLACE     -> "Match [" + a + "] replace with [" + b + "]";
+                case SUBSTRING         -> "Substring: from " + from + ", length " + length;
+                case REVERSE_SUBSTRING -> "Reverse substring: from " + from + ", length " + length;
+                case CASE              -> "Modify case: " + a;
+                case ENCODE, DECODE    -> a;
+                case HASH              -> "Hash: " + a;
+                case RAW               -> a;
+                case SKIP              -> "Skip if matches: " + a;
+                case EXTENSION         -> "Invoke extension: " + (a.isEmpty() ? "no processor" : a);
+                case BASE              -> "Replace placeholder [" + a + "] with base value";
+                case COLLABORATOR      -> "Replace placeholder [" + a + "] with collaborator payload";
             };
         }
     }
@@ -196,52 +207,69 @@ public class PayloadProcessor extends JPanel {
 
     // ---- running the chain --------------------------------------------------
 
+    /** Where a collaborator payload comes from; the suite sets this, and with none the rule leaves the payload alone. */
+    static java.util.function.Supplier<opensuite.oast.Collaborator> collaborator = () -> null;
+
     /** The processed payload, or null when a rule drops it. */
-    public String process(String payload) {
-        String s = payload;
-        for (Rule r : rules) {
-            if (!r.enabled) continue;
-            s = apply(r, s);
-            if (s == null) return null;
-        }
-        return encodeOn.isSelected() ? urlEncode(s, urlChars.getText()) : s;
+    public String process(String payload) { return process(payload, ""); }
+
+    /** As {@link #process(String)}, for a position whose own value in the request is {@code base}. */
+    public String process(String payload, String base) {
+        String s = processPlain(payload, base);
+        return s == null ? null : encodeOn.isSelected() ? urlEncode(s, urlChars.getText()) : s;
     }
 
     /** The payload after its rules but before the URL-encoding of the request; null when a rule drops it. */
-    public String processPlain(String payload) {
+    public String processPlain(String payload) { return processPlain(payload, ""); }
+
+    public String processPlain(String payload, String base) {
         String s = payload;
         for (Rule r : rules) {
             if (!r.enabled) continue;
-            s = apply(r, s);
+            s = apply(r, s, payload, base);
             if (s == null) return null;
         }
         return s;
     }
 
-    private static String apply(Rule r, String s) {
-        switch (r.kind) {
-            case CASE: {
-                int mode = java.util.Arrays.asList(CASE_OPTIONS).indexOf(r.a);
-                return applyCase(s, Math.max(0, mode));
-            }
-            case MATCH_REPLACE: {
-                if (r.a.isEmpty()) return s;
-                try {
-                    Matcher m = Pattern.compile(r.a).matcher(s);
-                    String with = Matcher.quoteReplacement(r.b);
-                    return r.all ? m.replaceAll(with) : m.replaceFirst(with);
-                } catch (Exception e) { return s; }
-            }
-            case PREFIX: return r.a + s;
-            case SUFFIX: return s + r.a;
-            case SKIP:   return skips(s, r.a) ? null : s;
-            case URL_ENCODE_ALL: return urlEncodeAll(s);
-            case URL_DECODE:     return urlDecode(s);
-            case BASE64_ENCODE:  return Base64.getEncoder().encodeToString(s.getBytes(StandardCharsets.ISO_8859_1));
-            case BASE64_DECODE:  return b64Decode(s);
-            case HASH:           return hash(s, r.a);
-            default: return s;
-        }
+    /** Whether a rule that is switched on works from the position's own value, so each position needs its own payloads. */
+    public boolean usesBase() {
+        for (Rule r : rules) if (r.enabled && r.kind == Kind.BASE) return true;
+        return false;
+    }
+
+    /**
+     * One rule applied to {@code s}. {@code raw} is the payload as it was
+     * before any rule, {@code base} the value the position holds in the request.
+     */
+    static String apply(Rule r, String s, String raw, String base) {
+        return switch (r.kind) {
+            case PREFIX -> r.a + s;
+            case SUFFIX -> s + r.a;
+            case MATCH_REPLACE -> PayloadRules.matchReplace(s, r.a, r.b);
+            case SUBSTRING -> PayloadRules.substring(s, r.from, r.length);
+            case REVERSE_SUBSTRING -> PayloadRules.reverseSubstring(s, r.from, r.length);
+            case CASE -> PayloadRules.modifyCase(s, r.a);
+            case ENCODE -> PayloadRules.encode(s, r.a);
+            case DECODE -> PayloadRules.decode(s, r.a);
+            case HASH -> PayloadRules.hash(s, r.a);
+            case RAW -> r.a.startsWith("Prepend") ? raw + s : s + raw;
+            case SKIP -> skips(s, r.a) ? null : s;
+            case EXTENSION -> s;   // no extension defines a processor to hand it to
+            case BASE -> r.a.isEmpty() ? s : s.replace(r.a, base == null ? "" : base);
+            case COLLABORATOR -> PayloadRules.replaceEach(s, r.a, () -> collaboratorPayload(r.location));
+        };
+    }
+
+    /** A fresh collaborator payload, starting the collaborator if it is not yet running; null when there is none to be had. */
+    private static String collaboratorPayload(boolean withLocation) {
+        opensuite.oast.Collaborator c = collaborator.get();
+        if (c == null) return null;
+        String host = c.payloadHost();
+        if (host == null) { c.start(); host = c.payloadHost(); }
+        if (host == null) return null;
+        int dot = host.indexOf('.');
+        return withLocation || dot < 0 ? host : host.substring(0, dot);
     }
 
     static String urlEncode(String s, String chars) {
@@ -252,24 +280,6 @@ public class PayloadProcessor extends JPanel {
             else out.append(c);
         }
         return out.toString();
-    }
-
-    private static String urlEncodeAll(String s) {
-        StringBuilder out = new StringBuilder(s.length() * 3);
-        for (byte b : s.getBytes(StandardCharsets.ISO_8859_1)) out.append('%').append(String.format("%02X", b & 0xFF));
-        return out.toString();
-    }
-
-    private static String hash(String s, String algorithm) {
-        try {
-            MessageDigest md = MessageDigest.getInstance(algorithm == null || algorithm.isEmpty() ? "MD5" : algorithm);
-            byte[] d = md.digest(s.getBytes(StandardCharsets.ISO_8859_1));
-            StringBuilder sb = new StringBuilder(d.length * 2);
-            for (byte b : d) sb.append(String.format("%02x", b));
-            return sb.toString();
-        } catch (Exception e) {
-            return s;
-        }
     }
 
     static boolean skips(String payload, String regex) {
@@ -320,69 +330,157 @@ public class PayloadProcessor extends JPanel {
         return out.toString();
     }
 
-    /** Add / edit one rule: pick the kind, then fill in what it needs. */
+    /**
+     * Add or edit one rule, laid out as the reference's window: a line of
+     * guidance beside a help mark, the rule type across the width, and under
+     * it only what that type needs.
+     */
     private static final class RuleDialog {
+        private static final String PICK = "Select rule type";
+
         static Rule show(Component parent, Rule existing) {
-            JComboBox<Kind> kind = Ui.combo(Kind.values());
-            JTextField a = Ui.field("");
-            JTextField b = Ui.field("");
-            JCheckBox all = Ui.check("Replace all", true);
-            JComboBox<String> caseCombo = Ui.combo(CASE_OPTIONS);
-            JComboBox<String> hashAlgo = Ui.combo(new String[]{"MD5", "SHA-1", "SHA-256", "SHA-384", "SHA-512"});
+            JComboBox<Object> kind = new JComboBox<>();
+            kind.setFont(Ui.PLAIN);
+            if (existing == null) kind.addItem(PICK);
+            for (Kind k : Kind.values()) kind.addItem(k);
+            kind.setMaximumRowCount(Kind.values().length + 1);   // the whole list at once, with no scrolling
+
+            // Every type has fields of its own, so nothing typed for one shows up in another.
+            JTextField prefix = Ui.field(""), suffix = Ui.field(""), match = Ui.field(""), replace = Ui.field(""),
+                    from = Ui.field("0"), length = Ui.field("0"), rfrom = Ui.field("0"), rlength = Ui.field("0"),
+                    skip = Ui.field(""), basePlaceholder = Ui.field("{base}"), collabPlaceholder = Ui.field("\\{domain\\}");
+            JComboBox<String> cases = Ui.combo(PayloadRules.CASES), encodings = Ui.combo(PayloadRules.ENCODINGS),
+                    decodings = Ui.combo(PayloadRules.DECODINGS), hashes = Ui.combo(PayloadRules.hashes()),
+                    raws = Ui.combo(PayloadRules.RAW), processors = Ui.combo(new String[]{"No processors defined"});
+            encodings.setMaximumRowCount(PayloadRules.ENCODINGS.length);
+            hashes.setMaximumRowCount(15);
+            JCheckBox location = Ui.check("", true);
+
             if (existing != null) {
                 kind.setSelectedItem(existing.kind);
-                a.setText(existing.a);
-                b.setText(existing.b);
-                all.setSelected(existing.all);
-                caseCombo.setSelectedItem(existing.a);
-                hashAlgo.setSelectedItem(existing.a);
+                switch (existing.kind) {
+                    case PREFIX -> prefix.setText(existing.a);
+                    case SUFFIX -> suffix.setText(existing.a);
+                    case MATCH_REPLACE -> { match.setText(existing.a); replace.setText(existing.b); }
+                    case SUBSTRING -> { from.setText("" + existing.from); length.setText("" + existing.length); }
+                    case REVERSE_SUBSTRING -> { rfrom.setText("" + existing.from); rlength.setText("" + existing.length); }
+                    case CASE -> cases.setSelectedItem(existing.a);
+                    case ENCODE -> encodings.setSelectedItem(existing.a);
+                    case DECODE -> decodings.setSelectedItem(existing.a);
+                    case HASH -> hashes.setSelectedItem(existing.a);
+                    case RAW -> raws.setSelectedItem(existing.a);
+                    case SKIP -> skip.setText(existing.a);
+                    case EXTENSION -> { }
+                    case BASE -> basePlaceholder.setText(existing.a);
+                    case COLLABORATOR -> { collabPlaceholder.setText(existing.a); location.setSelected(existing.location); }
+                }
             }
 
             JPanel fields = new JPanel(new CardLayout());
             fields.setOpaque(false);
-            fields.add(new JPanel(), "none");
-            fields.add(Ui.form("Case:", Ui.natural(caseCombo)), "case");
-            fields.add(Ui.form("Match regex:", a, "Replace with:", b, "", all), "replace");
-            fields.add(Ui.form("Text:", a), "text");
-            fields.add(Ui.form("Regex:", a), "regex");
-            fields.add(Ui.form("Algorithm:", Ui.natural(hashAlgo)), "hash");
+            fields.add(card(), PICK);
+            fields.add(card(row("Prefix:", prefix)), Kind.PREFIX.name());
+            fields.add(card(row("Suffix:", suffix)), Kind.SUFFIX.name());
+            fields.add(card(Ui.form("Match regex:", match, "Replace with:", replace)), Kind.MATCH_REPLACE.name());
+            fields.add(card(Ui.form("From:", from, "Length:", length)), Kind.SUBSTRING.name());
+            fields.add(card(Ui.form("From:", rfrom, "Length:", rlength)), Kind.REVERSE_SUBSTRING.name());
+            fields.add(card(cases), Kind.CASE.name());
+            fields.add(card(encodings), Kind.ENCODE.name());
+            fields.add(card(decodings), Kind.DECODE.name());
+            fields.add(card(hashes), Kind.HASH.name());
+            fields.add(card(raws), Kind.RAW.name());
+            fields.add(card(row("Match regex:", skip)), Kind.SKIP.name());
+            fields.add(card(row("Select processor:", processors)), Kind.EXTENSION.name());
+            fields.add(card(row("Placeholder to replace:", basePlaceholder)), Kind.BASE.name());
+            fields.add(card(Ui.form("Placeholder regex to replace:", collabPlaceholder,
+                    "Include Collaborator server location:", location)), Kind.COLLABORATOR.name());
 
+            JButton ok = Ui.button("OK", null), cancel = Ui.button("Cancel", null);
+            Dimension buttonSize = new Dimension(86, 26 + 2 * Ui.fontGrowth());
+            ok.setPreferredSize(buttonSize); cancel.setPreferredSize(buttonSize);
             Runnable showCard = () -> {
-                Kind k = (Kind) kind.getSelectedItem();
-                String card = switch (k == null ? Kind.CASE : k) {
-                    case CASE -> "case";
-                    case MATCH_REPLACE -> "replace";
-                    case PREFIX, SUFFIX -> "text";
-                    case SKIP -> "regex";
-                    case HASH -> "hash";
-                    default -> "none";
-                };
-                ((CardLayout) fields.getLayout()).show(fields, card);
+                Object k = kind.getSelectedItem();
+                ((CardLayout) fields.getLayout()).show(fields, k instanceof Kind kk ? kk.name() : PICK);
+                ok.setEnabled(k instanceof Kind);
             };
             kind.addActionListener(e -> showCard.run());
             showCard.run();
 
-            JPanel body = new JPanel(new BorderLayout(0, 8));
-            body.setOpaque(false);
-            body.add(Ui.form("Rule type:", Ui.natural(kind)), BorderLayout.NORTH);
-            body.add(fields, BorderLayout.CENTER);
+            JLabel help = new JLabel(opensuite.ui.Glyphs.help());
+            help.setVerticalAlignment(SwingConstants.TOP);
+            help.setBorder(Ui.pad(0, 0, 0, 10));
+            JPanel middle = new JPanel(new BorderLayout(0, 6));
+            middle.setOpaque(false);
+            middle.add(kind, BorderLayout.NORTH);
+            middle.add(fields, BorderLayout.CENTER);
+            JPanel top = new JPanel(new BorderLayout(0, 18));
+            top.setOpaque(false);
+            top.add(Ui.label("Enter the details of the payload processing rule."), BorderLayout.NORTH);
+            top.add(middle, BorderLayout.CENTER);
+            JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+            buttons.setOpaque(false);
+            buttons.add(ok); buttons.add(cancel);
+            JPanel body = new JPanel(new BorderLayout(0, 10));
+            body.setBackground(opensuite.ui.Theme.BG);
+            body.setBorder(Ui.pad(18, 16, 14, 10));
+            body.add(help, BorderLayout.WEST);
+            body.add(top, BorderLayout.CENTER);
+            body.add(buttons, BorderLayout.SOUTH);
 
-            int ok = JOptionPane.showConfirmDialog(parent, body,
-                    existing == null ? "Add payload processing rule" : "Edit payload processing rule",
-                    JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
-            if (ok != JOptionPane.OK_OPTION) return null;
+            JDialog d = new JDialog(SwingUtilities.getWindowAncestor(parent),
+                    existing == null ? "Add payload processing rule" : "Edit payload processing rule", Dialog.ModalityType.APPLICATION_MODAL);
+            d.setContentPane(body);
+            d.setSize(600 + 40 * Ui.fontGrowth(), 300 + 20 * Ui.fontGrowth());
+            d.setLocationRelativeTo(SwingUtilities.getWindowAncestor(parent));
+            boolean[] accepted = {false};
+            ok.addActionListener(e -> { accepted[0] = true; d.dispose(); });
+            cancel.addActionListener(e -> d.dispose());
+            d.getRootPane().setDefaultButton(ok);
+            d.getRootPane().registerKeyboardAction(e -> d.dispose(), KeyStroke.getKeyStroke("ESCAPE"), JComponent.WHEN_IN_FOCUSED_WINDOW);
+            d.setVisible(true);
+            if (!accepted[0] || !(kind.getSelectedItem() instanceof Kind k)) return null;
 
-            Kind k = (Kind) kind.getSelectedItem();
-            Rule r = new Rule(k == null ? Kind.CASE : k);
+            Rule r = new Rule(k);
             r.enabled = existing == null || existing.enabled;
-            r.b = b.getText();
-            r.all = all.isSelected();
-            r.a = switch (r.kind) {
-                case CASE -> String.valueOf(caseCombo.getSelectedItem());
-                case HASH -> String.valueOf(hashAlgo.getSelectedItem());
-                default -> a.getText();
-            };
+            switch (k) {
+                case PREFIX -> r.a = prefix.getText();
+                case SUFFIX -> r.a = suffix.getText();
+                case MATCH_REPLACE -> { r.a = match.getText(); r.b = replace.getText(); }
+                case SUBSTRING -> { r.from = number(from); r.length = number(length); }
+                case REVERSE_SUBSTRING -> { r.from = number(rfrom); r.length = number(rlength); }
+                case CASE -> r.a = String.valueOf(cases.getSelectedItem());
+                case ENCODE -> r.a = String.valueOf(encodings.getSelectedItem());
+                case DECODE -> r.a = String.valueOf(decodings.getSelectedItem());
+                case HASH -> r.a = String.valueOf(hashes.getSelectedItem());
+                case RAW -> r.a = String.valueOf(raws.getSelectedItem());
+                case SKIP -> r.a = skip.getText();
+                case EXTENSION -> { }
+                case BASE -> r.a = basePlaceholder.getText();
+                case COLLABORATOR -> { r.a = collabPlaceholder.getText(); r.location = location.isSelected(); }
+            }
             return r;
+        }
+
+        private static int number(JTextField f) {
+            try { return Math.max(0, Integer.parseInt(f.getText().strip())); }
+            catch (NumberFormatException e) { return 0; }
+        }
+
+        /** A label and its box on one line, the box taking the rest of the width. */
+        private static JPanel row(String label, JComponent box) {
+            JPanel p = new JPanel(new BorderLayout(5, 0));
+            p.setOpaque(false);
+            p.add(Ui.label(label), BorderLayout.WEST);
+            p.add(box, BorderLayout.CENTER);
+            return p;
+        }
+
+        /** What a rule type shows, kept to the top of the space under the type. */
+        private static JPanel card(JComponent... content) {
+            JPanel p = new JPanel(new BorderLayout());
+            p.setOpaque(false);
+            if (content.length > 0) p.add(content[0], BorderLayout.NORTH);
+            return p;
         }
     }
 }

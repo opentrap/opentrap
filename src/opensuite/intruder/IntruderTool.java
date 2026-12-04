@@ -533,10 +533,14 @@ public class IntruderTool implements ToolModule {
         List<String> base = originalValues(positions.markedText());
         for (PayloadSet s : sets) s.setBase(base);
         final List<List<String>> materialised = new ArrayList<>();
-        for (int k = 0; k < sets.size(); k++) {
-            List<String> p = sets.get(k).payloads();
+        PayloadProcessor.collaborator = ctx::collaborator;
+        // A sniper attack puts one set into every position in turn. Where a rule
+        // works from the position's own value, each position gets payloads of its own.
+        boolean perPosition = positions.attackType() == AttackType.SNIPER && sets.size() == 1 && sets.get(0).usesBase();
+        for (int k = 0; k < (perPosition ? positionCount : sets.size()); k++) {
+            List<String> p = sets.get(perPosition ? 0 : k).payloads(k < base.size() ? base.get(k) : "");
             materialised.add(p);
-            if (p.isEmpty()) errors.add("Payload position " + (k + 1) + ": The payload list is empty.");
+            if (p.isEmpty() && (!perPosition || k == 0)) errors.add("Payload position " + (k + 1) + ": The payload list is empty.");
         }
 
         final HttpService svc = target.service();
@@ -549,7 +553,8 @@ public class IntruderTool implements ToolModule {
         final ResponseGrep grep = options.responseGrep();
         // What each payload was before it was URL-encoded, for "Match against pre-URL-encoded payloads".
         java.util.Map<String, String> originals = new java.util.HashMap<>();
-        for (PayloadSet s : sets) originals.putAll(s.originals());
+        for (int k = 0; k < (perPosition ? positionCount : sets.size()); k++)
+            originals.putAll(sets.get(perPosition ? 0 : k).originals(k < base.size() ? base.get(k) : ""));
         grep.setOriginals(originals);
         String text = positions.markedText();
         final String marked = target.updateHostHeader() ? withHost(text, svc) : text;

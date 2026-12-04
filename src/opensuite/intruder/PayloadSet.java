@@ -100,21 +100,29 @@ public class PayloadSet extends JPanel {
     public int count() { return current().count(); }
 
     /** Each payload as it will be sent, against what it was before the request's URL-encoding, where the two differ. */
-    public java.util.Map<String, String> originals() {
+    public java.util.Map<String, String> originals() { return originals(""); }
+
+    public java.util.Map<String, String> originals(String base) {
         java.util.Map<String, String> out = new java.util.HashMap<>();
         for (String p : current().generate()) {
-            String sent = processor.process(p), plain = processor.processPlain(p);
+            String sent = processor.process(p, base), plain = processor.processPlain(p, base);
             if (sent != null && plain != null && !sent.equals(plain)) out.putIfAbsent(sent, plain);
         }
         return out;
     }
 
+    /** Whether the payloads depend on the value of the position they go into. */
+    public boolean usesBase() { return processor.usesBase(); }
+
     /** The processed payloads this set will contribute to an attack. */
-    public List<String> payloads() {
+    public List<String> payloads() { return payloads(""); }
+
+    /** The processed payloads for a position whose own value in the request is {@code base}. */
+    public List<String> payloads(String base) {
         List<String> raw = current().generate();
         java.util.List<String> out = new java.util.ArrayList<>(raw.size());
         for (String p : raw) {
-            String processed = processor.process(p);
+            String processed = processor.process(p, base);
             if (processed != null) out.add(processed); // null = a skip rule dropped it
         }
         return out;
