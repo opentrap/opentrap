@@ -1,0 +1,41 @@
+# Build the 64-bit Windows app, test it end to end, and keep the zip as a
+# workflow artifact.
+#
+# Run by hand only. It never touches a release: every released file is tested
+# by hand and uploaded by the maintainer. The program is not signed.
+
+name: Windows app
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  zip:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch the pinned JDK, scan engine and browser
+        run: ./fetch-jdk.sh && ./fetch-zap.sh && ./fetch-browser.sh
+
+      - name: Package OpenSuite.exe and the zip
+        run: ./package-windows.sh
+
+      - name: Test the app end to end
+        shell: pwsh
+        run: tools\smoke-test-windows.ps1
+
+      # Kept even when the test above fails, so the package can be looked at.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: opensuite-windows-x64
+          path: dist/opensuite-windows-x64.zip
+          retention-days: 14

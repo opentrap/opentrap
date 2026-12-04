@@ -56,7 +56,11 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 curl -fsSL -o "$TMP/jdk.$EXT" "$URL"
 check "$TMP/jdk.$EXT" "$SHA"
-if [ "$EXT" = zip ]; then unzip -q "$TMP/jdk.zip" -d "$TMP"; else tar -xzf "$TMP/jdk.tar.gz" -C "$TMP"; fi
+if [ "$EXT" = zip ]; then
+    # unzip where it is installed, else Windows' own unpacker
+    if command -v unzip >/dev/null 2>&1; then unzip -q "$TMP/jdk.zip" -d "$TMP"
+    else powershell -NoProfile -Command "\$ProgressPreference='SilentlyContinue'; Expand-Archive -Force '$(cygpath -w "$TMP/jdk.zip")' '$(cygpath -w "$TMP")'"; fi
+else tar -xzf "$TMP/jdk.tar.gz" -C "$TMP"; fi
 SRC="$(find "$TMP" -maxdepth 1 -type d -name 'jdk-*' | head -1)"
 [ -n "$SRC" ] || { echo "could not find the extracted JDK directory" >&2; exit 1; }
 # The macOS JDK is a bundle; its usual JAVA_HOME layout is under Contents/Home.

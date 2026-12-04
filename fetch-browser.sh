@@ -48,13 +48,20 @@ check() { # <file> <expected sha256>
     fi
 }
 
+unpack() { # <zip> <folder>: unzip where it is installed, else Windows' own unpacker
+    if command -v unzip >/dev/null 2>&1; then unzip -q "$1" -d "$2"
+    else powershell -NoProfile -Command "\$ProgressPreference='SilentlyContinue'; Expand-Archive -Force '$(cygpath -w "$1")' '$(cygpath -w "$2")'"; fi
+}
+
 echo "Installing pinned Chromium snapshot $REV (edit tools/versions to change)..."
 echo "Downloading Chromium..."
 curl -fSL -o "$TMP/chrome.zip" "$BASE/$REV/$NAME.zip"
 check "$TMP/chrome.zip" "$CHROME_SHA"
 echo "Extracting..."
 # unzip restores the symbolic links inside the macOS app bundle.
-unzip -q "$TMP/chrome.zip" -d "$TMP"
+unpack "$TMP/chrome.zip" "$TMP"
+# The Windows snapshot carries a test program a third of its size that nothing here runs.
+rm -f "$TMP/$NAME/interactive_ui_tests.exe"
 rm -rf "$DEST/chrome-linux" "$DEST/chrome-mac" "$DEST/chrome-win"
 mv -f "$TMP/$NAME" "$DEST/$NAME"
 chmod +x "$DEST/$NAME/$BIN" 2>/dev/null || true
@@ -68,7 +75,7 @@ echo "Bundled Chromium ready at $DEST/$NAME/$BIN"
 echo "Downloading matching chromedriver..."
 curl -fSL -o "$TMP/chromedriver.zip" "$BASE/$REV/$DRV.zip"
 check "$TMP/chromedriver.zip" "$DRIVER_SHA"
-unzip -q "$TMP/chromedriver.zip" -d "$TMP"
+unpack "$TMP/chromedriver.zip" "$TMP"
 # Flatten to browser/chromedriver, where EmbeddedBrowser.findDriver looks first.
 rm -rf "$DEST/chromedriver" "$DEST/chromedriver.exe" "$DEST/$DRV"
 mv -f "$TMP/$DRV/$DRVBIN" "$DEST/$DRVBIN"

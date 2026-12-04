@@ -42,6 +42,8 @@ echo
 # which a preferences root folder would not move.
 PREFS="$(mktemp -d)"
 trap 'rm -rf "$PREFS"' EXIT
+# Git Bash on Windows: Java is handed the folder's Windows name.
+if command -v cygpath >/dev/null 2>&1; then PREFS="$(cygpath -m "$PREFS")"; fi
 # Sizes follow the desktop font. The tests pin the smallest size, so that a
 # measured width means the same on every machine.
 # Temporary files the tests make go under the same folder, so a run leaves

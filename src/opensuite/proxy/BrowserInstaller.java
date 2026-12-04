@@ -91,6 +91,8 @@ public final class BrowserInstaller {
             Path chrome = out.resolve(b.name());
             if (!Files.isRegularFile(chrome.resolve(b.binary()))) throw new IOException("The download did not contain the browser.");
             Files.writeString(chrome.resolve("REVISION"), b.revision() + "\n");
+            // The Windows snapshot carries a test program a third of its size that nothing here runs.
+            Files.deleteIfExists(chrome.resolve("interactive_ui_tests.exe"));
             Path dest = browserDir.toPath().resolve(b.name());
             deleteTree(dest);
             Files.move(chrome, dest, StandardCopyOption.ATOMIC_MOVE);

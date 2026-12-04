@@ -101,6 +101,42 @@ Anyway. The Mac pins its own Chromium revision (`CHROMIUM_REVISION_MAC_ARM` in
 `tools/versions`), because snapshots are not built for every revision on every
 platform; bump it with the nearest `Mac_Arm` build to the Linux revision.
 
+### The Windows app
+
+The Windows package is not part of a release yet. Build it in Git Bash on
+64-bit Windows, or run the **Windows app** workflow
+(`.github/workflows/windows-app.yml`) by hand on GitHub: it fetches the pinned
+JDK, engine and browser, runs `./package-windows.sh`, runs
+`tools/smoke-test-windows.ps1` against the app (proxy over HTTP and HTTPS, a
+REST-started scan that must find a reflected XSS through the browser crawl, and
+no engine or browser left running once the app is killed), and keeps
+`opensuite-windows-x64.zip` as a workflow artifact. It never uploads to a
+release; download the artifact, test it by hand and attach it yourself.
+
+To build it locally on Windows, in Git Bash:
+
+```
+./fetch-jdk.sh && ./fetch-zap.sh && ./fetch-browser.sh   # the Windows JDK and Chromium
+./package-windows.sh                                      # -> dist/opensuite-windows-x64.zip
+powershell -ExecutionPolicy Bypass -File tools/smoke-test-windows.ps1   # optional; turns on the REST API in your settings
+```
+
+The zip holds one folder, `OpenSuite`, with `OpenSuite.exe`, its Java runtime,
+the release jar and the browser. Nothing is installed: it runs from wherever it
+is unpacked. The program is not signed, so Windows SmartScreen asks once before
+the first start (More info > Run anyway). Windows pins its own Chromium revision
+(`CHROMIUM_REVISION_WINDOWS` in `tools/versions`), like the Mac.
+
+Three things differ on Windows, each in one place in the code. There is no
+shell for the engine's watchdog script, so `opensuite.engine.EngineGuardian`, a
+small Java process, holds the lifeline instead and does the same clean-up. The
+browser cannot be handed a private pipe, so Open Suite speaks to it over the
+browser's own debugging socket, on this machine only, on a port the browser
+picks. And the CA key is kept to its owner through the file's access list.
+
+The icon, `icon/opensuite.ico`, is made from the PNGs in
+`src/opensuite/ui/icons/`; make it again if they change.
+
 ## Critical: AppImage portability (glibc)
 
 The AppImage must be built from the **portable Temurin JDK** in `jdk/`
@@ -276,7 +312,8 @@ box, and it is the release tag.
 ## Known limitations and scope
 
 - **Linux x86_64 and Apple Silicon macOS only.** The release is an x86_64 Linux
-  AppImage and an arm64 macOS disk image. There are no Windows, Intel Mac or Linux ARM builds. The code is
+  AppImage and an arm64 macOS disk image. The Windows package builds and passes its
+  tests but is not part of a release yet. There are no Intel Mac or Linux ARM builds. The code is
   portable Java, but the packaging, the bundled runtime and the browser are
   pinned per platform.
 - **The AppImage requires glibc 2.17 or newer** (see above), which covers
