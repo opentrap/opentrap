@@ -53,6 +53,17 @@ never disagree about what is open.
 ./package-appimage.sh    # builds the release jar, then the AppImage -> dist/opensuite-x86_64.appimage
 ```
 
+Before building, check that nothing bundled is out of date:
+
+```
+tools/check-updates.sh    # the scan engine, the vendored jars and the browser pins
+```
+
+The same check runs every Monday on GitHub (the **Bundled components**
+workflow) and fails when a library or the engine is behind, a browser pin has
+grown old, a jar in `lib/` does not match its pinned hash, or a lookup could
+not be made.
+
 Test the AppImage by hand, then publish:
 
 ```

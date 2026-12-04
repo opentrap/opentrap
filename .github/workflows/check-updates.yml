@@ -1,0 +1,25 @@
+# Once a week, check that everything Open Suite bundles is current: the scan
+# engine, the vendored jars, and the age of the browser pins. The run fails when
+# something is behind, when a jar in lib/ does not match its pinned hash, or
+# when a lookup could not be made, so a stale component is noticed instead of
+# found by someone else.
+#
+# It changes nothing. Updating is a maintainer job: see tools/versions.
+
+name: Bundled components
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"   # Mondays
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check bundled components for updates
+        run: tools/check-updates.sh --strict
