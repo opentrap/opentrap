@@ -105,9 +105,17 @@ if [ -z "${_JAVA_AWT_WM_NONREPARENTING+x}" ]; then
     esac
   done
 fi
-SCALE="$("$HERE/usr/bin/OpenSuite" --print-scale 2>/dev/null | tr -d '[:space:]')"
+# The scale is the one set by hand: OPENSUITE_SCALE, a sun.java2d.uiScale of
+# the caller's own in JAVA_TOOL_OPTIONS, or the one chosen in Settings > User
+# interface > Display > Scaling. With none of these nothing is set here, and
+# the display's own setting applies.
+case "${JAVA_TOOL_OPTIONS:-}" in
+  *sun.java2d.uiScale*) SCALE="" ;;
+  *) SCALE="${OPENSUITE_SCALE:-$("$HERE/usr/bin/OpenSuite" --print-scale 2>/dev/null | tr -d '[:space:]')}" ;;
+esac
 case "$SCALE" in
-  1.25|1.5|2|2.0|3|3.0) export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:+$JAVA_TOOL_OPTIONS }-Dsun.java2d.uiScale=$SCALE -Dopensuite.scaled=$SCALE" ;;
+  ''|*[!0-9.]*) ;;
+  *) export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:+$JAVA_TOOL_OPTIONS }-Dsun.java2d.uiScale=$SCALE -Dopensuite.scaled=$SCALE" ;;
 esac
 # Settings > Suite > Performance > Maximum memory usage: a custom limit is left
 # in this file as a number of megabytes. Without it, half of system memory.

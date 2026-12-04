@@ -20,8 +20,13 @@ public final class UiScale {
     public static final double MIN = 0.75, MAX = 3.0;
 
     /**
-     * The scale to use: the launch flag, else the saved preference, else a
-     * default detected from the screen.
+     * The scale to use: the launch flag, else the one chosen in Settings >
+     * User interface > Display > Scaling, else 1.0, which sets nothing and
+     * leaves the display's own setting to Java.
+     *
+     * <p>The application does not guess a scale from the size of the screen.
+     * It used to, and a wide screen that was not a dense one got an interface
+     * twice the size, with no way to say otherwise from outside.
      */
     public static double desired() {
         String flag = System.getProperty("opensuite.scale");
@@ -32,42 +37,11 @@ public final class UiScale {
             String saved = Preferences.userRoot().node(PREF_NODE).get(PREF_KEY, null);
             if (saved != null) return clamp(Double.parseDouble(saved));
         } catch (Exception ignored) {}
-        return detect();
+        return 1.0;
     }
 
-    /**
-     * A sensible scale for this display, used on first run.
-     *
-     * <p>Defaulting to 1.0 made the interface unusably small on a high-density
-     * screen, which is the common case now. Java cannot be relied on to tell us
-     * the display is high-density: on a 4K panel under X11 it frequently reports
-     * 96 DPI and a transform scale of 1.0, so there is nothing to key off except
-     * the pixel dimensions themselves.
-     *
-     * <p>Only the three scales the view menu offers are returned, so the menu
-     * always shows the current state accurately. A saved preference always
-     * overrides this, so choosing a scale once makes the choice stick.
-     */
-    public static double detect() {
-        // macOS scales for the display itself (Retina), and takes no fractional scale from Java.
-        if (opensuite.core.Os.MAC) return 1.0;
-        try {
-            java.awt.GraphicsConfiguration gc = java.awt.GraphicsEnvironment
-                    .getLocalGraphicsEnvironment().getDefaultScreenDevice()
-                    .getDefaultConfiguration();
-            // When the platform already scales for us, do not scale twice.
-            double already = gc.getDefaultTransform().getScaleX();
-            if (already >= 1.5) return 1.0;
-
-            java.awt.Rectangle b = gc.getBounds();
-            int w = b.width, h = b.height;
-            if (w >= 3200 || h >= 1800) return 2.0;    // 4K and above
-            if (w >= 2400 || h >= 1350) return 1.5;    // 2.5K class
-            return 1.0;
-        } catch (Exception e) {
-            return 1.0;   // headless or an unusual display: do not guess
-        }
-    }
+    /** Whether a scale was asked for, by the launch flag or in the settings; 1.0 asked for is still a choice. */
+    public static boolean chosen() { return System.getProperty("opensuite.scale") != null || hasSaved(); }
 
     /** Whether the JVM is already running with the scale applied. */
     public static boolean applied() {
@@ -77,12 +51,12 @@ public final class UiScale {
 
     static double clamp(double v) { return Math.max(MIN, Math.min(MAX, v)); }
 
-    /** Whether a scale has been chosen by hand, rather than left to the display. */
+    /** Whether a scale has been chosen by hand, rather than left to the system's setting. */
     public static boolean hasSaved() {
         try { return Preferences.userRoot().node(PREF_NODE).get(PREF_KEY, null) != null; } catch (Exception e) { return false; }
     }
 
-    /** Forget a scale chosen by hand, so the next start fits the display again. */
+    /** Forget a scale chosen by hand, so the next start follows the system's setting again. */
     public static void clearSaved() {
         try { Preferences p = Preferences.userRoot().node(PREF_NODE); p.remove(PREF_KEY); p.flush(); } catch (Exception ignored) {}
     }
@@ -133,7 +107,7 @@ public final class UiScale {
             if (opensuite.core.Os.WINDOWS && info.arguments().isEmpty() && !bareJava && args != null) java.util.Collections.addAll(cmd, args);
             ProcessBuilder pb = new ProcessBuilder(cmd).inheritIO();
             // On a Mac the scale is applied to the font size instead (Theme.baseFontSize).
-            String opts = (Math.abs(s - 1.0) > 0.001 && !opensuite.core.Os.MAC ? "-Dsun.java2d.uiScale=" + s + " " : "")
+            String opts = ((Math.abs(s - 1.0) > 0.001 || chosen()) && !opensuite.core.Os.MAC ? "-Dsun.java2d.uiScale=" + s + " " : "")
                     + "-Dopensuite.scaled=" + s;
             // The memory limit too, for a launcher that cannot read it itself (the macOS app).
             int mb = opensuite.core.Launch.memoryFileMb();

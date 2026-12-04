@@ -48,7 +48,8 @@ public class Main {
         // would tear down the AppImage mount and kill the app).
         for (String a : args) {
             if ("--print-scale".equals(a)) {
-                System.out.println(UiScale.desired());
+                // Nothing when no scale was chosen, so the launcher sets none.
+                System.out.println(UiScale.chosen() ? String.valueOf(UiScale.desired()) : "");
                 return;
             }
         }
@@ -81,7 +82,7 @@ public class Main {
         if (!UiScale.applied() && !opensuite.core.Os.MAC) {
             double want = UiScale.desired();
             Debug.log("scale not yet applied; desired=" + want);
-            if (Math.abs(want - 1.0) > 0.001) {
+            if (UiScale.chosen()) {
                 Debug.log("relaunching JVM with uiScale=" + want);
                 if (UiScale.relaunchWith(want, args)) {
                     Debug.log("relaunched child process; parent exiting");

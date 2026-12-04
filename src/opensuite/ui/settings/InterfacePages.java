@@ -242,7 +242,7 @@ public final class InterfacePages {
                 SettingsPage.line(22, opensuite.ui.Sections.caption("Font size:"), 5, fontSize), themeRow);
         if (existingDisplay != null) p.addSection(existingDisplay);
 
-        // A scale chosen by hand is what "configure" means here; left alone, the scale fits the display.
+        // A scale chosen by hand is what "configure" means here; left alone, the system's own setting applies.
         boolean byHand = opensuite.ui.UiScale.hasSaved();
         JCheckBox configure = Ui.check("Configure scaling settings", byHand);
         JCheckBox systemDpi = Ui.check("Use system DPI settings", false);
@@ -258,7 +258,7 @@ public final class InterfacePages {
         };
         enable.run();
         configure.addActionListener(e -> {
-            // Ticked, it starts from the display's own scale; unticked, nothing is chosen by hand any more.
+            // Ticked, it starts from the system's setting; unticked, nothing is chosen by hand any more.
             systemDpi.setSelected(configure.isSelected());
             opensuite.ui.UiScale.clearSaved();
             enable.run();

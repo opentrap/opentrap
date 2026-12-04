@@ -11,7 +11,7 @@
 #   OPENSUITE_SCALE=1.5 ./run.sh (or an environment variable)
 #
 # Set SCALE below if you want a fixed scale on every launch. Leaving it empty
-# is recommended: it lets detection and your view menu choice work.
+# is recommended: it lets your choice in the settings work.
 SCALE=""
 
 set -u
