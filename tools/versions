@@ -29,8 +29,8 @@ BROTLI_DEC_VERSION=0.1.2
 BROTLI_DEC_SHA256=615c0c3efef990d77831104475fba6a1f7971388691d4bad1471ad84101f6d52
 
 # OWASP ZAP engine (crawl + active scan backend, run headless)
-ZAP_VERSION=2.17.0
-ZAP_SHA256=0cb73b7f72d12c263fb61de304edb82a455d7aa4e1813c216c061765c306f5b7
+ZAP_VERSION=2.17.1
+ZAP_SHA256=2701b3e6b2df74d6c68af6aa3a1bbe0185eb3ba56c304fd48e921c4beefa5070
 
 # Extra ZAP add-ons not in the Core package, fetched from the ZAP marketplace so
 # the AJAX spider (JavaScript-rendered crawl) works. spiderAjax needs a newer
@@ -58,12 +58,12 @@ ZAP_ADDON_PSCANRULES_BETA_SHA256=a979f7cd5d8be10e0338b417e006ec1e2f6ec79101010d5
 # Temurin is built on an old glibc, so the AppImage runs on mainstream Linux.
 # The full release (not just the major) is pinned, plus the tarball's sha256,
 # so every machine fetches the same bytes.
-JDK_VERSION=25.0.5+8
-JDK_SHA256=68982529869257d0ee6b824ec5aa270ff8b118bb438670da0b97ebdab178d7fb
+JDK_VERSION=25.0.5.1+2
+JDK_SHA256=760f91b22c3efc9bd1b64ff950598231be82928cc807e30691a0e7a2995a62c0
 # The same release for 64-bit Windows, used to build the Windows package.
-JDK_SHA256_WINDOWS=636bdc13dc649ddc7d5921c5c7d23cca6e44fd19d662b45cc9c02135a6c96c42
+JDK_SHA256_WINDOWS=849d380ab0a64d9098e7d3a2de28beb73841c3b255c8284f019ccd8748c5eb5b
 # The same release for Apple Silicon macOS (aarch64), used to build the .app.
-JDK_SHA256_MAC_ARM=36dc14d797aaff6d89aab302cd053fdba6207dfdcf772052fa7b023a94b0e857
+JDK_SHA256_MAC_ARM=248353ea41be39d5d2c1c67c7ce0ae4d1668966aacd0c5308464bc1be42f677b
 
 # appimagetool packs the release AppImage. Pinned by version and hash because
 # the packaging script executes it.

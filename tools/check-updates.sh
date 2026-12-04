@@ -6,8 +6,8 @@
 # version and whether an update is available, so you can decide what to bump
 # in tools/versions. Run it before every release.
 #
-# With --strict it also fails (exit 1) when a library or the scan engine is
-# behind, when a browser pin has grown old, when a jar in lib/ does not match
+# With --strict it also fails (exit 1) when a library, the Java runtime or the
+# scan engine is behind, when a browser pin has grown old, when a jar in lib/ does not match
 # its pinned hash, or when a lookup failed: a check that could not look is not
 # a check that passed. The weekly workflow runs it that way.
 #
@@ -64,6 +64,11 @@ echo
 ZAP_LATEST=$(curl -fsS --max-time 20 https://api.github.com/repos/zaproxy/zaproxy/releases/latest 2>/dev/null \
     | grep -oE '"tag_name": *"[^"]*"' | head -1 | cut -d'"' -f4 | sed 's/^v//')
 check "zap-engine" "${ZAP_VERSION:-}" "$ZAP_LATEST"
+
+# The Java runtime every package carries: the newest Temurin release of the pinned major.
+JDK_LATEST=$(curl -fsS --max-time 20 "https://api.adoptium.net/v3/assets/latest/${JDK_VERSION%%.*}/hotspot?os=linux&architecture=x64&image_type=jdk" 2>/dev/null \
+    | grep -oE '"release_name": *"[^"]*"' | head -1 | cut -d'"' -f4 | sed 's/^jdk-//')
+check "java-runtime" "$JDK_VERSION" "$JDK_LATEST"
 
 # Chromium: the latest snapshot revision for each platform.
 browser "chromium" "$CHROMIUM_REVISION" "$(snapshot Linux_x64)"

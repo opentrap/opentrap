@@ -56,11 +56,11 @@ never disagree about what is open.
 Before building, check that nothing bundled is out of date:
 
 ```
-tools/check-updates.sh    # the scan engine, the vendored jars and the browser pins
+tools/check-updates.sh    # the scan engine, the Java runtime, the vendored jars and the browser pins
 ```
 
 The same check runs every Monday on GitHub (the **Bundled components**
-workflow) and fails when a library or the engine is behind, a browser pin has
+workflow) and fails when a library, the Java runtime or the engine is behind, a browser pin has
 grown old, a jar in `lib/` does not match its pinned hash, or a lookup could
 not be made.
 

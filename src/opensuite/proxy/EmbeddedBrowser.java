@@ -45,6 +45,15 @@ public final class EmbeddedBrowser {
 
     private static Process running;
 
+    /**
+     * Whether a program file is there to be run. Windows has no execute bit, and
+     * what Java asks instead is refused on some network and shared folders though
+     * the program starts from them, so there the file being present is the test.
+     */
+    static boolean runnable(File f) {
+        return opensuite.core.Os.WINDOWS ? f.isFile() : f.canExecute();
+    }
+
     /** The Chromium bundled in the product's browser/ folder, or null. */
     private static File bundledBrowser() {
         for (File root : productDirs()) {
@@ -55,7 +64,7 @@ public final class EmbeddedBrowser {
                 new File(root, "browser/chrome-win/chrome.exe"),     // Windows snapshot
                 new File(root, "browser/chrome"),
             };
-            for (File f : cands) if (f.canExecute()) return f;
+            for (File f : cands) if (runnable(f)) return f;
         }
         return null;
     }
@@ -65,8 +74,11 @@ public final class EmbeddedBrowser {
         java.util.List<File> dirs = new ArrayList<>();
         // Next to the running jar: <product>/dist/opensuite.jar -> <product>.
         try {
-            File jar = new File(EmbeddedBrowser.class.getProtectionDomain()
-                    .getCodeSource().getLocation().toURI());
+            // Through Path, not new File(URI): started from a network or shared folder
+            // the location names a server (file://server/share/...), which File refuses
+            // outright, and the browser beside the jar was then not found.
+            File jar = java.nio.file.Path.of(EmbeddedBrowser.class.getProtectionDomain()
+                    .getCodeSource().getLocation().toURI()).toFile();
             if (jar.isFile()) {
                 File d = jar.getParentFile();                 // dist/ or build/
                 if (d != null) dirs.add(d.getParentFile());   // product root
@@ -129,7 +141,7 @@ public final class EmbeddedBrowser {
                 new File(root, "browser/chrome-linux/chromedriver"),
                 new File(root, "browser/chrome-linux64/chromedriver"),
             };
-            for (File f : cands) if (f.canExecute()) return f.getAbsolutePath();
+            for (File f : cands) if (runnable(f)) return f.getAbsolutePath();
         }
         for (String c : new String[]{
                 "/usr/bin/chromedriver", "/usr/local/bin/chromedriver", "/opt/homebrew/bin/chromedriver",
@@ -227,7 +239,7 @@ public final class EmbeddedBrowser {
         File bundled = bundledBrowser();
         if (bundled != null) return bundled.getAbsolutePath();
         for (String c : systemBrowsers()) {
-            if (new File(c).canExecute()) return c;
+            if (runnable(new File(c))) return c;
         }
         if (opensuite.core.Os.WINDOWS) return null;   // no "which" there, and the places above are where it would be
         // Last resort: rely on PATH.
