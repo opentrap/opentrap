@@ -93,6 +93,10 @@ section.pad{padding:72px 0}
 .steps pre{background:var(--navy);color:#e6edf5;padding:14px 18px;border-radius:8px;overflow:auto;
   font-size:14.5px;margin:10px 0}
 .steps code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.steps pre.copy{position:relative;padding-right:92px;white-space:pre-wrap;overflow-wrap:anywhere}
+.steps pre.copy button{position:absolute;top:10px;right:10px;background:#2b3a55;color:#e6edf5;
+  border:1px solid #4a5a78;border-radius:6px;padding:5px 12px;font-size:13px;cursor:pointer}
+.steps pre.copy button:hover{background:#384a6b}
 .faq{max-width:820px;margin:0 auto}
 .faq .q{border-bottom:1px solid var(--line);padding:20px 0}
 .faq .q b{color:var(--navy);font-size:18px;display:block;margin-bottom:6px}
@@ -150,5 +154,14 @@ footer .fl{display:flex;gap:22px;flex-wrap:wrap}
   </div>
 </div></footer>
 
+<script>
+document.querySelectorAll('pre.copy button').forEach(function (b) {
+  b.addEventListener('click', function () {
+    navigator.clipboard.writeText(b.parentNode.querySelector('code').textContent).then(function () {
+      b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1500);
+    });
+  });
+});
+</script>
 </body>
 </html>

@@ -23,9 +23,7 @@
 Download and run it:
 
 ```sh
-wget https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-x86_64.appimage
-chmod +x opensuite-x86_64.appimage
-./opensuite-x86_64.appimage
+wget https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-x86_64.appimage && chmod +x opensuite-x86_64.appimage && ./opensuite-x86_64.appimage
 ```
 
 <div align="center">
@@ -225,12 +223,10 @@ first time you need to mark it runnable. The quickest way, no terminal needed:
 2. On the **Permissions** tab, tick **Allow executing file as a program**.
 3. Close, then **double-click** the file to launch Open Suite.
 
-Prefer the terminal? Three lines do the same:
+Prefer the terminal? One command does the same:
 
-```
-wget https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-x86_64.appimage
-chmod +x opensuite-x86_64.appimage
-./opensuite-x86_64.appimage
+```sh
+wget https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-x86_64.appimage && chmod +x opensuite-x86_64.appimage && ./opensuite-x86_64.appimage
 ```
 
 The download is complete: the Java runtime, the scan engine and the testing
