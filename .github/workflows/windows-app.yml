@@ -25,6 +25,9 @@ jobs:
   zip:
     runs-on: windows-latest
     timeout-minutes: 60
+    env:
+      # The app shows its version; for a release that is the release's name.
+      OPENSUITE_BUILD: ${{ inputs.release }}
     defaults:
       run:
         shell: bash

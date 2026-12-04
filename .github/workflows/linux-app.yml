@@ -1,0 +1,65 @@
+# Build the Linux AppImage, test it end to end, and keep it as a workflow
+# artifact.
+#
+# Run by hand only. Left as it is, it never touches a release. When the
+# maintainer names a release (a draft is fine) in the "release" box, the build
+# takes that name as its version and the tested file is attached to that
+# release, so nothing large is uploaded from the maintainer's own machine.
+# Nothing is attached if the test fails.
+
+name: Linux app
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Release tag to attach the file to (empty: keep it as a workflow artifact only)"
+        required: false
+        default: ""
+
+# Writing is needed only to attach the file to a release the maintainer named.
+permissions:
+  contents: write
+
+jobs:
+  appimage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      # The app shows its version; for a release that is the release's name.
+      OPENSUITE_BUILD: ${{ inputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch the pinned JDK, scan engine and browser
+        run: ./fetch-jdk.sh && ./fetch-zap.sh && ./fetch-browser.sh
+
+      - name: Package the AppImage
+        run: ./package-appimage.sh
+
+      # The app needs a display, and its browser needs the sandbox this
+      # runner image withholds from unprivileged programs.
+      - name: Test the app end to end
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          Xvfb :99 -screen 0 1920x1080x24 >/dev/null 2>&1 &
+          sleep 2
+          DISPLAY=:99 tools/smoke-test-linux.sh
+
+      # Kept even when the test above fails, so the package can be looked at.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: opensuite-linux-x86_64
+          path: dist/opensuite-x86_64.appimage
+          retention-days: 14
+          compression-level: 0
+
+      - name: Attach to the release
+        if: inputs.release != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ inputs.release }}
+        run: |
+          gh release upload "$RELEASE" dist/opensuite-x86_64.appimage --repo "$GITHUB_REPOSITORY" --clobber
+          sha256sum dist/opensuite-x86_64.appimage | tee -a "$GITHUB_STEP_SUMMARY"

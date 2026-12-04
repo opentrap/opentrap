@@ -25,6 +25,9 @@ jobs:
   dmg:
     runs-on: macos-15   # Apple Silicon
     timeout-minutes: 60
+    env:
+      # The app shows its version; for a release that is the release's name.
+      OPENSUITE_BUILD: ${{ inputs.release }}
     steps:
       - uses: actions/checkout@v4
 
