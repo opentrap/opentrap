@@ -47,7 +47,7 @@ java -cp build opensuite.ui.Unbuilt ROADMAP.md
 Commit the regenerated file with the change, so the repository and the interface
 never disagree about what is open.
 
-## Release (the AppImage is the only published artefact)
+## Release (the AppImage, and the macOS disk image beside it)
 
 ```
 ./package-appimage.sh    # builds the release jar, then the AppImage -> dist/opensuite-x86_64.appimage
@@ -73,14 +73,17 @@ Test the AppImage by hand, then publish:
 
 ### The macOS app
 
-The Mac disk image is not part of a release yet. Build it locally (below) or
+A release also carries the Mac disk image, `opensuite-macos-arm64.dmg`, attached
+by hand with `gh release upload <tag> opensuite-macos-arm64.dmg`, so
+`https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-macos-arm64.dmg`
+serves the newest one. Build it locally (below) or
 run the **macOS app** workflow (`.github/workflows/macos-app.yml`) by hand on
 GitHub: on an Apple Silicon runner it fetches the pinned JDK, engine and
 browser, runs `./package-macos.sh`, runs `tools/smoke-test-macos.sh` against the
 app (proxy over HTTP and HTTPS, a REST-started scan that must find a reflected
 XSS through the browser crawl, and no engine or browser left running once the
 app is killed), and keeps `opensuite-macos-arm64.dmg` as a workflow artifact. It
-never uploads to a release; test the image by hand and attach it yourself. Set
+never uploads to a release; download the artifact and attach it yourself. Set
 `OPENSUITE_BUILD` to the release tag when packaging, so the app carries the same
 build identifier as the AppImage.
 
@@ -273,8 +276,7 @@ box, and it is the release tag.
 ## Known limitations and scope
 
 - **Linux x86_64 and Apple Silicon macOS only.** The release is an x86_64 Linux
-  AppImage; an arm64 macOS disk image can be built (see above) but is not yet
-  published. There are no Windows, Intel Mac or Linux ARM builds. The code is
+  AppImage and an arm64 macOS disk image. There are no Windows, Intel Mac or Linux ARM builds. The code is
   portable Java, but the packaging, the bundled runtime and the browser are
   pinned per platform.
 - **The AppImage requires glibc 2.17 or newer** (see above), which covers
