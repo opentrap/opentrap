@@ -47,13 +47,12 @@ java -cp build opensuite.ui.Unbuilt ROADMAP.md
 Commit the regenerated file with the change, so the repository and the interface
 never disagree about what is open.
 
-## Release (the AppImage, with the macOS disk image and the Windows zip beside it)
+## Release (the AppImage, the macOS disk image and the Windows zip)
 
-```
-./package-appimage.sh    # builds the release jar, then the AppImage -> dist/opensuite-x86_64.appimage
-```
+All three files are built on GitHub from the pushed commit, so nothing large is
+uploaded from the maintainer's machine.
 
-Before building, check that nothing bundled is out of date:
+Before releasing, check that nothing bundled is out of date:
 
 ```
 tools/check-updates.sh    # engine and add-ons, Java runtime, vendored jars, browser pins
@@ -69,31 +68,34 @@ that often: pick the first snapshot at or after the stable release's branch
 position for each platform, record the archives' sha256 in `tools/versions`
 and in `BrowserInstaller.java`, and run the smoke tests.
 
-Test the AppImage by hand, then publish:
+Test a local build by hand (`./package-appimage.sh` makes
+`dist/opensuite-x86_64.appimage`), commit and push, then:
 
 ```
-./publish.sh <timestamp> <notes.md>
+./publish.sh <notes.md>               # drafts the release and starts the three builds
+./publish.sh --publish <timestamp>    # makes the draft public once all three files are attached
 ```
 
-- `<timestamp>` is the build **embedded in the AppImage**. `package-appimage.sh`
-  calls `release.sh`, which stamps a fresh `opensuite_<timestamp>.jar`, so the
-  timestamp to publish is the jar inside the AppImage, not an earlier one left in
-  `dist/`. Find it with:
-  `./dist/opensuite-x86_64.appimage --appimage-extract 'usr/lib/app/*'` then
-  `ls squashfs-root/usr/lib/app/`.
-- `publish.sh` creates the GitHub release, uploads the AppImage under the fixed
-  name `opensuite-x86_64.appimage`, marks it latest, and verifies that the
-  permanent link
-  `https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-x86_64.appimage`
-  resolves to the new tag.
+- The first command names the release by the time (`20261019-085441`), makes it
+  as a draft, and runs the **Linux app**, **macOS app** and **Windows app**
+  workflows with that name. Each fetches the pinned JDK, engine and browser,
+  packages its file with the release's name as the version the app shows, runs
+  its end-to-end test (`tools/smoke-test-linux.sh`, `-macos.sh`, `-windows.ps1`:
+  proxy over HTTP and HTTPS, a REST-started scan that must find a reflected XSS
+  through the browser crawl, and no engine or browser left running once the app
+  is killed) and attaches the file to the draft. A build that fails its test
+  attaches nothing; look at the failure and run that workflow again.
+- Each build prints its file's sha256 in its summary: put the three in the notes.
+- The second command refuses while a file is missing, makes the release public
+  and latest, and verifies that the permanent links
+  `https://github.com/scottsturrock/open-suite/releases/latest/download/<file>`
+  resolve to the new tag.
 
 ### The macOS app
 
-A release also carries the Mac disk image, `opensuite-macos-arm64.dmg`, attached
-by hand with `gh release upload <tag> opensuite-macos-arm64.dmg`, so
-`https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-macos-arm64.dmg`
-serves the newest one. Build it locally (below) or
-run the **macOS app** workflow (`.github/workflows/macos-app.yml`) by hand on
+A release carries the Mac disk image, `opensuite-macos-arm64.dmg`, built and
+attached by the release steps above. To build one outside a release, build it
+locally (below) or run the **macOS app** workflow (`.github/workflows/macos-app.yml`) by hand on
 GitHub: on an Apple Silicon runner it fetches the pinned JDK, engine and
 browser, runs `./package-macos.sh`, runs `tools/smoke-test-macos.sh` against the
 app (proxy over HTTP and HTTPS, a REST-started scan that must find a reflected
@@ -121,15 +123,8 @@ platform; bump it with the nearest `Mac_Arm` build to the Linux revision.
 
 ### The Windows app
 
-The Windows zip is attached to a release by hand, under the fixed name
-`opensuite-windows-x64.zip`, so its permanent link also serves the newest
-release:
-
-```
-gh release upload <timestamp> opensuite-windows-x64.zip --repo scottsturrock/open-suite
-```
-
-Build it in Git Bash on 64-bit Windows, or run the **Windows app** workflow
+The Windows zip, `opensuite-windows-x64.zip`, is built and attached by the
+release steps above. To build one outside a release, build it in Git Bash on 64-bit Windows, or run the **Windows app** workflow
 (`.github/workflows/windows-app.yml`) by hand on GitHub: it fetches the pinned
 JDK, engine and browser, runs `./package-windows.sh`, runs
 `tools/smoke-test-windows.ps1` against the app (proxy over HTTP and HTTPS, a
