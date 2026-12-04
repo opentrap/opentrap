@@ -38,6 +38,13 @@ public class MessageEditor extends JPanel {
     // freeze the interface. The plain, byte-exact text is still shown.
     private static final int MAX_DECORATE_CHARS = 512 * 1024;
 
+    /**
+     * A read-only Pretty view breaks lines longer than this into display lines.
+     * One minified line of hundreds of kilobytes would otherwise make Swing
+     * measure the paragraph quadratically and freeze the window.
+     */
+    private static final int MAX_DISPLAY_LINE_CHARS = 8 * 1024;
+
     /** A response editor at least this wide opens with its Inspector docked, as in the reference. */
     private static final int INSPECTOR_AUTO_OPEN_WIDTH = 820;
 
@@ -915,14 +922,19 @@ public class MessageEditor extends JPanel {
      * The text the Pretty view shows. A read-only message has its body
      * pretty-printed when Settings > Message editor > Pretty print by default
      * is on; an editable one is always shown as it is, because its Pretty view
-     * is edited and sent.
+     * is edited and sent. A read-only view breaks extremely long lines for
+     * display: the message bytes are untouched and Raw still shows them as they
+     * are, while Swing no longer has to measure one enormous paragraph.
      */
     private String prettyTextOf(HttpMessage m) {
         String text = textOf(m);
         if (editable || m == null) return text;
-        if (ctx != null && !ctx.settings().getBool("editor.display.prettyByDefault", true)) return text;
-        try { return PrettyPrint.message(text, m.contentType()); }
-        catch (RuntimeException | StackOverflowError e) { return text; }   // formatting is decoration only
+        String shown = text;
+        if (ctx == null || ctx.settings().getBool("editor.display.prettyByDefault", true)) {
+            try { shown = PrettyPrint.message(text, m.contentType()); }
+            catch (RuntimeException | StackOverflowError e) { shown = text; }   // formatting is decoration only
+        }
+        return PrettyPrint.wrapLongLines(shown, MAX_DISPLAY_LINE_CHARS);
     }
 
     /** The parts of the message a finding points at: marked in their own colour, apart from the search box. */
@@ -1212,14 +1224,26 @@ public class MessageEditor extends JPanel {
         updating = true;
         String text = textOf(message);
         String pretty = prettyTextOf(message);
-        prettyPane.setText(pretty);
-        // Lines the formatting added carry no number; the message's own lines keep theirs.
-        if (prettyGutter != null) prettyGutter.setNumbers(PrettyPrint.sourceLines(text, pretty));
-        applySyntax();
-        rawArea.setText(text);
+        // Fill only the view on screen. The other is filled when it is chosen,
+        // in onViewChanged: laying out a long body is expensive, and a hidden
+        // view is measured by the window validation all the same.
+        Component shown = views.getSelectedComponent();
+        if (shown == rawView) {
+            rawArea.setText(text);
+        } else if (shown == prettyView || shown == null) {
+            prettyPane.setText(pretty);
+            // Lines the formatting added carry no number; the message's own lines keep theirs.
+            if (prettyGutter != null) prettyGutter.setNumbers(PrettyPrint.sourceLines(text, pretty));
+            applySyntax();
+        }
         prettyPane.setCaretPosition(0);
         rawArea.setCaretPosition(0);
         updating = false;
+    }
+
+    /** The text with CRLF and lone CR turned into LF, as the editor stores it. */
+    private static String lf(String text) {
+        return text.replace("\r\n", "\n").replace('\r', '\n');
     }
 
     private void onEdit() {
@@ -1241,11 +1265,23 @@ public class MessageEditor extends JPanel {
 
     private void onViewChanged() {
         updating = true;
-        JTextComponent a = activeText();
-        String text = a == prettyPane ? prettyTextOf(message) : textOf(message);
-        if (a.getText().equals(text)) { updating = false; }
-        else { a.setText(text); a.setCaretPosition(0); updating = false; }
-        if (a == prettyPane) applySyntax();
+        Component selected = views.getSelectedComponent();
+        if (selected == prettyView) {
+            String text = prettyTextOf(message);
+            if (!prettyPane.getText().equals(lf(text))) {
+                prettyPane.setText(text);
+                prettyPane.setCaretPosition(0);
+            }
+            // Lines the formatting added carry no number; the message's own lines keep theirs.
+            if (prettyGutter != null) prettyGutter.setNumbers(PrettyPrint.sourceLines(textOf(message), text));
+            applySyntax();
+        } else if (selected == rawView) {
+            String text = textOf(message);
+            if (!rawArea.getText().equals(text)) {
+                rawArea.setText(text);
+                rawArea.setCaretPosition(0);
+            }
+        }
         updating = false;
         refreshViews();
         if (!marks.isEmpty()) highlightMatches(0);   // the marks follow the message into whichever view is shown
@@ -1309,13 +1345,13 @@ public class MessageEditor extends JPanel {
         String text;
         try { text = doc.getText(0, doc.getLength()); }
         catch (javax.swing.text.BadLocationException e) { return; }
+        // A very large body is shown plain: colouring it walks every character
+        // on the event thread and would freeze the interface.
+        if (text.length() > MAX_DECORATE_CHARS) return;
         SimpleAttributeSet plain = new SimpleAttributeSet();
         StyleConstants.setForeground(plain, Theme.CODE_TEXT);
         doc.setCharacterAttributes(0, text.length(), plain, true);
 
-        // A very large body is shown plain: colouring it walks every character
-        // on the event thread and would freeze the interface.
-        if (text.length() > MAX_DECORATE_CHARS) return;
         // Settings > Message editor > HTTP message display: colouring can be switched off for either kind of message.
         if (ctx != null && !ctx.settings().getBool((flags & REQUEST) != 0 ? "editor.display.highlightRequest" : "editor.display.highlightResponse", true)) return;
 
@@ -1966,8 +2002,10 @@ public class MessageEditor extends JPanel {
             JPanel f = Ui.form("Name:", name, "Value:", value);
             if (JOptionPane.showConfirmDialog(this, f, "Add", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION && !name.getText().isBlank()) {
                 String line = name.getText().strip() + ": " + value.getText();
-                rawArea.insert(line + "\n", Math.max(0, rawArea.getText().indexOf("\n") + 1));
+                // Show Raw first: it is filled from the message when it becomes
+                // the shown view, and the insert below must land in that text.
                 views.setSelectedComponent(rawView);
+                rawArea.insert(line + "\n", Math.max(0, rawArea.getText().indexOf("\n") + 1));
             }
         }
 
