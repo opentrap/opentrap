@@ -118,6 +118,13 @@ public final class RunTests {
         new opensuite.ui.EvidenceMarkTest().run();
         new opensuite.core.SuiteContextRegistryTest().run();
         new opensuite.extensions.ExtensionLoaderTest().run();
+        new opensuite.script.ScriptApiTest().run();
+        new opensuite.script.ScriptCompilerTest().run();
+        new opensuite.script.ScriptRunnerTest().run();
+        new opensuite.script.RequestDiffTest().run();
+        new opensuite.script.SamplesTest().run();
+        new opensuite.ui.CustomActionRunTest().run();
+        new opensuite.extensions.ScriptLibraryCheckTest().run();
 
         System.exit(Harness.report());
     }

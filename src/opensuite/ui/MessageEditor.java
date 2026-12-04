@@ -192,7 +192,7 @@ public class MessageEditor extends JPanel {
     private final JPanel flyout = new JPanel(new BorderLayout());
     private final JTextArea notesArea = new JTextArea();
     private VerticalTab inspectorBtn, notesBtn, actionsBtn;
-    private final CustomActionsPanel customActions = new CustomActionsPanel();
+    private final CustomActionsPanel customActions = new CustomActionsPanel(this);
 
     private final List<ActionProvider> providers = new ArrayList<>();
     private boolean updating;
@@ -885,6 +885,36 @@ public class MessageEditor extends JPanel {
     public HttpService service()  { return service; }
     public byte[] bytes()         { return message.raw(); }
 
+    /** The context this editor was given; null for a viewer not yet given one. */
+    SuiteContext context() { return ctx; }
+
+    /** The editor holding the request a custom action works on: the paired request editor, or this one. */
+    MessageEditor requestSource() { return paired != null ? paired : this; }
+
+    /**
+     * Show {@code m} as one change that a single undo takes back. A text view
+     * has its text replaced and the message takes {@code m}'s exact bytes;
+     * any other view simply shows {@code m}.
+     */
+    void replaceMessageUndoably(HttpMessage m) {
+        Component shown = views.getSelectedComponent();
+        if (!editable || !(shown == prettyView || shown == rawView || shown == null)) { setMessage(service, m); return; }
+        JTextComponent t = activeText();
+        updating = true;
+        try {
+            EditorKeys.asOneEdit(t, () -> {
+                t.setText(textOf(m));
+                // Colouring is recorded by the undo history too; done here, it is part of the same step.
+                if (t == prettyPane) applySyntax();
+            });
+        } finally {
+            updating = false;
+        }
+        t.setCaretPosition(0);
+        message = m.copy();
+        messageChanged();
+    }
+
     /**
      * The charset the message's text is shown in.
      *
@@ -1255,6 +1285,11 @@ public class MessageEditor extends JPanel {
         // Re-colour after the current document notification completes, to avoid
         // "mutate in notification" from changing attributes mid-edit.
         if (activeText() == prettyPane) SwingUtilities.invokeLater(this::reSyntax);
+        messageChanged();
+    }
+
+    /** Tell everything that follows the message that it has changed. */
+    private void messageChanged() {
         inspector.rebuild();
         for (Runnable r : messageListeners) r.run();
         updateSelectionLabel();

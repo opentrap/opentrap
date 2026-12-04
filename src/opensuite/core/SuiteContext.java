@@ -68,6 +68,7 @@ public class SuiteContext {
     // The out-of-band collaborator session, shared by the scanner's blind checks
     // and the collaborator tab so one registration and one poll loop serve both.
     private final opensuite.oast.Collaborator collaborator = new opensuite.oast.Collaborator(settings);
+    private final opensuite.script.ScriptEngine scripts = new opensuite.script.ScriptEngine();
     // Session handling: the cookie jar, macros and rules, shared by every tool
     // that sends through the HttpClient session hook.
     private final opensuite.session.SessionManager sessions = new opensuite.session.SessionManager(this);
@@ -156,6 +157,8 @@ public class SuiteContext {
     /** The log files of Settings > Project > Logging. */
     public TrafficLog trafficLog() { return trafficLog; }
     public opensuite.oast.Collaborator collaborator() { return collaborator; }
+    /** Compiles and runs the script library's scripts, one run at a time. */
+    public opensuite.script.ScriptEngine scripts() { return scripts; }
     public opensuite.session.SessionManager sessions() { return sessions; }
     public UpstreamProxyManager upstreamProxies() { return upstreamProxies; }
     public opensuite.organizer.OrganizerStore organizer() { return organizer; }

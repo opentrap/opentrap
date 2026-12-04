@@ -4,22 +4,49 @@ import javax.swing.*;
 import java.awt.*;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import opensuite.core.Debug;
+import opensuite.core.HttpMessage;
+import opensuite.core.HttpService;
+import opensuite.core.SuiteContext;
+import opensuite.script.RequestDiff;
+import opensuite.script.RunResult;
+import opensuite.script.Samples;
 
 /**
  * The "Custom actions" side panel of a message editor: scripts that act on
  * the shown request or response. Empty until some exist, with Add samples,
- * Load and New; populated, a list of the actions with Run beside each.
- * Actions are scripts of the custom-action function in the script library
- * (Extensions > Script library), so one place manages them.
+ * Load and New; populated, a list of the actions with Run, and the output of
+ * each run. Actions are scripts of the custom-action function in the script
+ * library (Extensions > Script library), so one place manages them.
+ *
+ * <p>An action runs on copies of the request being edited and the response
+ * beside it. A request it hands back replaces the edited one as a single
+ * undoable change. An action never sends anything.
  */
 public final class CustomActionsPanel extends JPanel {
 
     private static Path dir() { return Path.of(System.getProperty("user.home", "."), ".opensuite", "scripts", "custom-action"); }
 
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm:ss");
+
+    private final MessageEditor host;
     private final CardLayout cards = new CardLayout();
     private final DefaultListModel<String> model = new DefaultListModel<>();
+    private final JList<String> list = new JList<>(model);
+    private final JButton run = Ui.primaryButton("Run", "run the selected action on this message");
+    private final JTextArea output = new JTextArea(8, 20);
+    private String lastRun;
+    private AtomicBoolean stop;   // the run under way, or null
 
-    public CustomActionsPanel() {
+    /** @param host the editor this panel belongs to; actions work on its request source */
+    public CustomActionsPanel(MessageEditor host) {
+        this.host = host;
         setLayout(cards);
         setOpaque(false);
 
@@ -38,14 +65,8 @@ public final class CustomActionsPanel extends JPanel {
         load.addActionListener(e -> load());
         JButton neu = Ui.button("New", "Create a custom action");
         neu.setIcon(Glyphs.plus(14, Theme.ICON));
-        neu.addActionListener(e -> goToLibrary());
-        JLabel learn = new JLabel("<html><u>Learn more</u></html>");
-        learn.setFont(Ui.PLAIN);
-        learn.setForeground(new Color(0x1A, 0x5F, 0xB4));
-        learn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        learn.addMouseListener(new java.awt.event.MouseAdapter() {
-            @Override public void mouseClicked(java.awt.event.MouseEvent e) { Unbuilt.openProject(CustomActionsPanel.this); }
-        });
+        neu.addActionListener(e -> goToLibrary(null));
+        JComponent learn = CustomScopePanel.link("Learn more", () -> Unbuilt.openProject(CustomActionsPanel.this));
         for (JComponent c : new JComponent[]{icon, h, t, samples, Ui.row(load, neu), learn}) {
             c.setAlignmentX(Component.CENTER_ALIGNMENT);
             col.add(c);
@@ -56,59 +77,155 @@ public final class CustomActionsPanel extends JPanel {
         empty.add(col, new GridBagConstraints());
         add(empty, "empty");
 
-        JList<String> list = new JList<>(model);
         list.setFont(Ui.PLAIN);
         list.setFixedCellHeight(26);
-        JButton run = Ui.primaryButton("Run", "run the selected action on this message");
-        run.addActionListener(e -> {
-            String n = list.getSelectedValue();
-            // Nothing runs a saved action yet, so it does not say that one ran.
-            if (n != null) Unbuilt.MSG_CUSTOMACTION.showDialog(this);
-        });
+        run.addActionListener(e -> { if (stop != null) stop.set(true); else runSelected(); });
         JButton edit = Ui.button("Edit");
-        edit.addActionListener(e -> goToLibrary());
+        edit.addActionListener(e -> goToLibrary(list.getSelectedValue()));
         JButton more = Ui.button("Load");
         more.addActionListener(e -> load());
-        JPanel full = new JPanel(new BorderLayout(0, 6));
+
+        output.setEditable(false);
+        output.setFont(Ui.MONO);
+        output.setLineWrap(true);
+        JPanel links = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        links.setOpaque(false);
+        links.add(CustomScopePanel.link("edit script", () -> goToLibrary(lastRun)));
+        links.add(CustomScopePanel.link("clear", () -> output.setText("")));
+        JPanel outHead = new JPanel(new BorderLayout());
+        outHead.setOpaque(false);
+        outHead.add(Ui.bold("output"), BorderLayout.WEST);
+        outHead.add(links, BorderLayout.EAST);
+        JPanel out = new JPanel(new BorderLayout(0, 4));
+        out.setOpaque(false);
+        out.add(outHead, BorderLayout.NORTH);
+        out.add(Ui.scroll(output), BorderLayout.CENTER);
+
+        JPanel top = new JPanel(new BorderLayout(0, 6));
+        top.setOpaque(false);
+        top.add(Ui.scroll(list), BorderLayout.CENTER);
+        top.add(Ui.row(run, edit, more), BorderLayout.SOUTH);
+        JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, top, out);
+        split.setBorder(null);
+        split.setOpaque(false);
+        split.setResizeWeight(0.5);
+
+        JPanel full = new JPanel(new BorderLayout());
         full.setOpaque(false);
         full.setBorder(Ui.pad(8, 8, 8, 8));
-        full.add(Ui.scroll(list), BorderLayout.CENTER);
-        full.add(Ui.row(run, edit, more), BorderLayout.SOUTH);
+        full.add(split, BorderLayout.CENTER);
         add(full, "list");
         reload();
     }
 
+    /** The compiler loads in the background once the panel is first shown, so the first run is quick. */
+    @Override public void addNotify() {
+        super.addNotify();
+        if (host.context() != null) host.context().scripts().warmUp();
+    }
+
+    private void runSelected() {
+        if (list.getSelectedValue() == null && !model.isEmpty()) list.setSelectedIndex(0);
+        String name = list.getSelectedValue();
+        SuiteContext ctx = host.context();
+        if (name == null || ctx == null) return;
+        String source;
+        try {
+            source = Files.readString(dir().resolve(name + ".java"));
+        } catch (java.io.IOException e) {
+            append(name, List.of("  failed: the script could not be read: " + e.getMessage()));
+            return;
+        }
+        MessageEditor src = host.requestSource();
+        HttpService svc = src.service();
+        HttpMessage request = src.message().copy();
+        HttpMessage response = host != src && host.message().raw().length > 0 ? host.message().copy() : null;
+
+        AtomicBoolean thisRun = new AtomicBoolean();
+        stop = thisRun;
+        lastRun = name;
+        setRunning(true);
+        Thread t = new Thread(() -> {
+            RunResult r = ctx.scripts().runCustomAction(source, svc, request, response, CustomActionsPanel::toClipboard, thisRun);
+            SwingUtilities.invokeLater(() -> finish(name, request, r));
+        }, "opensuite-script-call");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    private void finish(String action, HttpMessage before, RunResult r) {
+        stop = null;
+        setRunning(false);
+        List<String> lines = new ArrayList<>();
+        for (String l : r.log()) lines.add("  " + l);
+        if (r.logCut()) lines.add("  [output cut at 1000 lines / 64 KB]");
+        if (r.status() != RunResult.Status.OK) {
+            String[] err = r.error().split("\n");
+            lines.add("  failed: " + err[0]);
+            for (int i = 1; i < err.length; i++) lines.add("          " + err[i]);
+        } else {
+            List<String> changes = r.newRequest() == null ? List.of() : RequestDiff.summarise(before, r.newRequest());
+            if (!changes.isEmpty()) {
+                host.requestSource().replaceMessageUndoably(r.newRequest());
+                lines.add("  request changed:");
+                for (String c : changes) lines.add("    " + c);
+            }
+            lines.add("  ok in " + r.millis() + " ms");
+        }
+        append(action, lines);
+    }
+
+    private void setRunning(boolean on) {
+        run.setText(on ? "Stop" : "Run");
+        run.setToolTipText(on ? "stop the action that is running" : "run the selected action on this message");
+    }
+
+    private void append(String action, List<String> lines) {
+        StringBuilder sb = new StringBuilder();
+        if (output.getDocument().getLength() > 0) sb.append('\n');
+        sb.append(LocalTime.now().format(TIME)).append("  ").append(action).append('\n');
+        for (String l : lines) sb.append(l).append('\n');
+        output.append(sb.toString());
+        output.setCaretPosition(output.getDocument().getLength());
+    }
+
+    private static void toClipboard(String text) {
+        SwingUtilities.invokeLater(() -> {
+            try {
+                MessageActions.clip(text);
+            } catch (RuntimeException e) {
+                Debug.error("custom action: the clipboard could not be set", e);
+            }
+        });
+    }
+
     private void reload() {
+        String selected = list.getSelectedValue();
         model.clear();
         if (Files.isDirectory(dir())) {
             try (var ds = Files.newDirectoryStream(dir(), "*.java")) {
                 for (Path p : ds) model.addElement(p.getFileName().toString().replaceAll("\\.java$", ""));
             } catch (java.io.IOException ignore) { }
         }
+        if (selected != null) list.setSelectedValue(selected, true);
         cards.show(this, model.isEmpty() ? "empty" : "list");
     }
 
     private void addSamples() {
         try {
             Files.createDirectories(dir());
-            write("Add a header", "// void action(HttpRequestResponse requestResponse, Utilities utilities)\n"
-                    + "requestResponse.request().withAddedHeader(\"X-Custom\", \"1\");\n");
-            write("Copy response body", "// void action(HttpRequestResponse requestResponse, Utilities utilities)\n"
-                    + "utilities.clipboard(requestResponse.response().body());\n");
-            write("Log status code", "// void action(HttpRequestResponse requestResponse, Utilities utilities)\n"
-                    + "utilities.log(\"Status: \" + requestResponse.response().statusCode());\n");
+            for (var e : Samples.CUSTOM_ACTIONS.entrySet()) {
+                Path f = dir().resolve(e.getKey() + ".java");
+                if (!Files.exists(f)) Files.writeString(f, e.getValue());
+            }
         } catch (java.io.IOException e) {
             JOptionPane.showMessageDialog(this, "Could not write the samples: " + e.getMessage(), "Add samples", JOptionPane.ERROR_MESSAGE);
         }
     }
 
-    private void write(String name, String body) throws java.io.IOException {
-        Path f = dir().resolve(name + ".java");
-        if (!Files.exists(f)) Files.writeString(f, body);
-    }
-
     private void load() {
         JFileChooser fc = new opensuite.ui.FileChooser();
+        fc.setDialogTitle("Load a script (scripts run with your permissions; load only code you trust)");
         if (fc.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
         try {
             Files.createDirectories(dir());
@@ -121,7 +238,9 @@ public final class CustomActionsPanel extends JPanel {
         reload();
     }
 
-    private void goToLibrary() {
+    /** Open the script library, on {@code script} when one is named. */
+    private void goToLibrary(String script) {
+        if (script != null && host.context() != null) { host.context().scripts().openInLibrary(script); return; }
         for (Frame f : Frame.getFrames()) if (f instanceof SuiteFrame sf) { sf.selectTool("extensions"); break; }
     }
 }

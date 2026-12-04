@@ -60,6 +60,8 @@ public final class ScriptLibraryPanel extends JPanel {
     private final JTextField nameField = Ui.field("");
     private final JComboBox<String> functionBox;
     private Script editing;
+    private final java.util.function.Function<String, List<String>> checker;   // null: no Check
+    private final JTextArea checkResult = Ui.note("");
     private final JButton edit, duplicate, export, delete;
 
     public static Path root() { return Path.of(System.getProperty("user.home", "."), ".opensuite", "scripts"); }
@@ -71,8 +73,15 @@ public final class ScriptLibraryPanel extends JPanel {
      * @param emptyTitle the empty-state headline on the right
      */
     public ScriptLibraryPanel(Function only, String title, String blurb, String emptyTitle, String emptyText) {
+        this(only, title, blurb, emptyTitle, emptyText, null);
+    }
+
+    /** @param checker the compile errors of a custom action's source, for Check */
+    public ScriptLibraryPanel(Function only, String title, String blurb, String emptyTitle, String emptyText,
+                              java.util.function.Function<String, List<String>> checker) {
         super(new BorderLayout(0, 8));
         this.only = only;
+        this.checker = checker;
         setOpaque(false);
         setBorder(Ui.pad(10, 12, 10, 12));
 
@@ -222,11 +231,16 @@ public final class ScriptLibraryPanel extends JPanel {
         functionBox.addActionListener(e -> sig.setText(Function.of(String.valueOf(functionBox.getSelectedItem())).signature));
         JButton save = Ui.primaryButton("Save", "Save the script to the library");
         JButton cancel = Ui.button("Cancel");
+        JButton check = Ui.button("Check", "compile the script and list its errors");
         save.addActionListener(e -> save());
         cancel.addActionListener(e -> { onSelect(); });
+        check.addActionListener(e -> checkInBackground(check));
+        functionBox.addActionListener(e -> check.setEnabled(checkable()));
+        check.setEnabled(checkable());
+        checkResult.setText("");
         JPanel bar = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 4));
         bar.setOpaque(false);
-        bar.add(cancel); bar.add(save);
+        bar.add(check); bar.add(cancel); bar.add(save);
 
         JPanel top = Ui.vbox(form, Box.createVerticalStrut(4), sig);
         top.setBorder(Ui.pad(0, 0, 6, 0));
@@ -235,7 +249,7 @@ public final class ScriptLibraryPanel extends JPanel {
         p.setBorder(Ui.pad(0, 8, 0, 0));
         p.add(top, BorderLayout.NORTH);
         p.add(Ui.scroll(editor), BorderLayout.CENTER);
-        p.add(bar, BorderLayout.SOUTH);
+        p.add(Ui.vbox(checkResult, bar), BorderLayout.SOUTH);
         right.add(p, BorderLayout.CENTER);
         right.revalidate();
         right.repaint();
@@ -246,6 +260,59 @@ public final class ScriptLibraryPanel extends JPanel {
     }
 
     // ---- actions ----
+
+    /**
+     * Show the script named {@code name}: this panel's tab is brought to the
+     * front, and the script is selected and opened in the editor.
+     */
+    public void reveal(String name) {
+        for (Container c = getParent(), child = this; c != null; child = c, c = c.getParent()) {
+            if (c instanceof JTabbedPane tabs) { tabs.setSelectedComponent(child); break; }
+        }
+        int row = rowOf(name);
+        if (row < 0) { reload(""); row = rowOf(name); }
+        if (row < 0) return;
+        table.setRowSelectionInterval(row, row);
+        table.scrollRectToVisible(table.getCellRect(row, 0, true));
+        onSelect();
+    }
+
+    private int rowOf(String name) {
+        for (int i = 0; i < scripts.size(); i++) {
+            Script s = scripts.get(i);
+            if (s.name().equals(name) && (only == null || s.function() == only)) return i;
+        }
+        return -1;
+    }
+
+    /** Check works on custom actions, when the panel was given a checker. */
+    private boolean checkable() {
+        return checker != null && Function.of(String.valueOf(functionBox.getSelectedItem())) == Function.CUSTOM_ACTION;
+    }
+
+    /** Compile the editor's text now and show the errors. */
+    List<String> checkNow() {
+        List<String> errors = checker.apply(editor.getText());
+        showCheck(errors);
+        return errors;
+    }
+
+    private void checkInBackground(JButton check) {
+        String text = editor.getText();
+        check.setEnabled(false);
+        checkResult.setText("checking...");
+        Thread t = new Thread(() -> {
+            List<String> errors = checker.apply(text);
+            SwingUtilities.invokeLater(() -> { showCheck(errors); check.setEnabled(checkable()); });
+        }, "opensuite-script-check");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    private void showCheck(List<String> errors) {
+        checkResult.setForeground(errors.isEmpty() ? Theme.MUTED : Ui.ERROR_RED);
+        checkResult.setText(errors.isEmpty() ? "no errors" : String.join("\n", errors));
+    }
 
     private Script selected() {
         int r = table.getSelectedRow();

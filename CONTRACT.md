@@ -171,6 +171,41 @@ OptionsPage.indent(component, px);
 ## opensuite.ui.ScopeEditor
 `new ScopeEditor(ctx, ctx.scope())` or any other Scope instance.
 
+## Scripts (opensuite.script.api)
+
+Scripts are Java method bodies kept under `~/.opensuite/scripts/<function>/<name>.java`
+and managed in Extensions > Script library. A custom action runs from Repeater's
+Custom actions panel with this signature; its body is the whole file:
+
+```java
+void action(HttpRequestResponse requestResponse, Utilities utilities)
+```
+
+```java
+HttpRequestResponse  request()  response() (null when none)  hasResponse()  setRequest(HttpRequest)
+HttpRequest          method() path() query() url() header(n) headers() body() bodyText() parameters() service()
+                     withHeader(n,v) withRemovedHeader(n) withBody(byte[]) withBody(String) withMethod(m) withPath(p)
+                                                     // each returns a new request; the original is never changed
+HttpResponse         statusCode() header(n) headers() body() bodyText() mimeType()
+Utilities            log(o) clipboard(s) bytes(s) concat(byte[]...) hex(b) base64Encode/Decode urlEncode/Decode
+                     sha256(b) md5(b) hmacSha256(key, data)   // hashes take and return bytes
+```
+
+- `body()` is the exact bytes; `bodyText()` and `withBody(String)` use the declared
+  charset, or UTF-8 when none is declared. Sign bytes, not text.
+- A request handed to `setRequest` replaces the one being edited only when the action
+  ends without an error, as one change that a single undo takes back. An action never
+  sends anything.
+- The script API, `java.util.*` and `java.nio.charset.*` are imported. Only
+  `opensuite.script.api` is a supported surface; the suite's other classes can change.
+- Runs happen one at a time on a thread of their own, with a 10 second limit; Run turns
+  into Stop while one is under way. A script that ignores interruption cannot be ended
+  and is left running until Open Suite restarts; with three of those, runs are refused.
+  A script that calls `System.exit`, `Runtime.exit` or `Runtime.halt` is refused when it is compiled.
+- Output is capped at 1,000 lines or 64 KB per run. Errors are reported at the script's
+  own line numbers.
+- Scripts run with the user's own permissions. There is no sandbox: load only code you trust.
+
 ## Rules
 - Package per tool: `opensuite.decoder`, `opensuite.comparer`, etc. One public class implementing `ToolModule`.
 - No `System.exit`, no static mutable singletons, no printing to stdout.

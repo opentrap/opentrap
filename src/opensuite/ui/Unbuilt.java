@@ -51,7 +51,6 @@ public final class Unbuilt {
     public static final Unbuilt EXT_STORE = of("OT-EXT-STORE", "Extensions > Store > Installing an add-on from inside the suite");
     public static final Unbuilt EXT_SCANCHECK = of("OT-EXT-SCANCHECK", "Extensions > Custom scan checks > Running saved checks during an audit");
     public static final Unbuilt EXT_SCRIPTS = of("OT-EXT-SCRIPTS", "Extensions > Script library > Running saved scripts from the tools");
-    public static final Unbuilt MSG_CUSTOMACTION = of("OT-MSG-CUSTOMACTION", "Message editor > Custom actions > Running an action on the shown message");
     public static final Unbuilt DECODER_BROTLI = of("OT-DECODER-BROTLI", "Decoder > Encoding as brotli");
 
 
