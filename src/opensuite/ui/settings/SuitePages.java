@@ -158,6 +158,59 @@ public final class SuitePages {
         return p;
     }
 
+    public static SettingsPage mcp(SuiteContext ctx) {
+        Settings s = ctx.settings();
+        SettingsPage p = new SettingsPage();
+        String def = opensuite.mcp.McpServer.DEFAULT_URL;
+        JLabel url = opensuite.ui.Sections.caption("Endpoint: " + ctx.mcp().endpoint());
+        JButton change = Ui.button("Change...");
+        JCheckBox running = SettingsPage.check(s, "mcp.running", false, "MCP server running");
+        JLabel state = opensuite.ui.Sections.caption("");
+        state.setForeground(opensuite.ui.Theme.ACCENT);
+        Runnable show = () -> SwingUtilities.invokeLater(() -> {
+            String problem = ctx.mcp().problem();
+            state.setText(problem.isEmpty() ? "" : "Could not start: " + problem);
+        });
+        running.addActionListener(e -> show.run());
+        change.addActionListener(e -> {
+            String v = JOptionPane.showInputDialog(change, "Endpoint URL (the address and port the MCP server listens on):", s.get("mcp.url", def));
+            if (v == null || v.isBlank()) return;
+            try {
+                java.net.URI u = java.net.URI.create(v.strip());
+                if (u.getHost() == null || !"http".equalsIgnoreCase(u.getScheme())) throw new IllegalArgumentException();
+            } catch (IllegalArgumentException ex) {
+                JOptionPane.showMessageDialog(change, "Enter the endpoint URL as http://address:port, for example " + def, "Endpoint URL", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+            s.set("mcp.url", v.strip());
+            url.setText("Endpoint: " + ctx.mcp().endpoint());
+            show.run();
+        });
+        JCheckBox noAuth = SettingsPage.check(s, "mcp.noAuth", false, "Allow access without a token (using this option is not secure)");
+        JTextField token = Ui.field(s.get("mcp.token", ""));
+        token.setEditable(false);
+        JButton copy = Ui.button("Copy");
+        copy.addActionListener(e -> Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new java.awt.datatransfer.StringSelection(token.getText()), null));
+        JButton regenerate = Ui.button("Regenerate");
+        regenerate.addActionListener(e -> {
+            s.set("mcp.token", opensuite.mcp.McpServer.newToken());
+            token.setText(s.get("mcp.token", ""));
+        });
+        JPanel block = p.block("MCP server", SettingsPage.Kind.USER,
+                "An AI client that speaks the Model Context Protocol (MCP) can drive the suite: read traffic and findings, send requests, open Repeater tabs. "
+              + "Everything a connected client can do is listed in its tool catalogue, and sends and history reads are approved here first. "
+              + "Keep the endpoint on the loopback address and require a token unless you have a reason not to.",
+                () -> { SettingsPage.clearPrefix(s, "mcp."); running.setSelected(false); },
+                opensuite.ui.Sections.text("Point the client's Streamable HTTP transport at: [endpoint]/mcp, with the token as an Authorization: Bearer header."),
+                opensuite.ui.Sections.gap(5),
+                SettingsPage.line(22, url, 20, change, 10, state),
+                running,
+                noAuth,
+                SettingsPage.line(22, opensuite.ui.Sections.caption("API token:"), 20, token, 6, copy, 4, regenerate));
+        block.setBorder(BorderFactory.createCompoundBorder(Ui.pad(4, 0, 0, 0), block.getBorder()));
+        return p;
+    }
+
     public static SettingsPage tempFiles(SuiteContext ctx) {
         Settings s = ctx.settings();
         SettingsPage p = new SettingsPage();

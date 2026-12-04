@@ -104,6 +104,7 @@ public final class SettingsDialog {
         out.add(new Page("User interface", "Display", () -> InterfacePages.display(ctx, null)));
         // Suite
         out.add(new Page("Suite", "REST API", () -> SuitePages.restApi(ctx)));
+        out.add(new Page("Suite", "MCP", () -> SuitePages.mcp(ctx)));
         out.add(new Page("Suite", "Updates", () -> SuitePages.updates(ctx)));
         out.add(new Page("Suite", "Performance", () -> SuitePages.performance(ctx)));
         out.add(new Page("Suite", "Temporary files location", () -> SuitePages.tempFiles(ctx)));

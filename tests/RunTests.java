@@ -108,6 +108,7 @@ public final class RunTests {
         new opensuite.core.HttpClientOptionsTest().run();
         new opensuite.core.TrafficLogTest().run();
         new opensuite.core.RestApiTest().run();
+        new opensuite.mcp.McpCoreTest().run();
         new opensuite.core.NetworkConfigTest().run();
         new opensuite.core.PlatformAuthTest().run();
         new opensuite.core.LaunchTest().run();

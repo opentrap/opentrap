@@ -153,6 +153,13 @@ public class SuiteContext {
     /** The service of Settings > Suite > REST API. */
     public RestApi restApi() { return restApi; }
 
+    /** The tools of Settings &gt; Suite &gt; MCP; register with {@link #mcpTools()} before the server starts. */
+    private final opensuite.mcp.McpRegistry mcpTools = new opensuite.mcp.McpRegistry();
+    private final opensuite.mcp.McpServer mcp = new opensuite.mcp.McpServer(this, new opensuite.mcp.McpRpc(mcpTools::all));
+
+    public opensuite.mcp.McpServer mcp() { return mcp; }
+    public opensuite.mcp.McpRegistry mcpTools() { return mcpTools; }
+
     /** The log files of Settings > Project > Logging. */
     public TrafficLog trafficLog() { return trafficLog; }
     public opensuite.oast.Collaborator collaborator() { return collaborator; }
