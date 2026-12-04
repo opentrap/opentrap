@@ -9,9 +9,9 @@ title: Open Suite
     <div class="sub">A free, open-source alternative to Burp Suite</div>
     <p class="lead">Capture, inspect, replay and tamper with the traffic between a browser and a web application, then crawl and audit it for real vulnerabilities. One self-contained download, no licence gate, powered by the OWASP ZAP engine.</p>
     <div class="cta">
-      <a class="btn btn-primary" href="https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-x86_64.appimage">&#8681;&nbsp; Download for Linux</a>
-      <a class="btn btn-primary" href="https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-macos-arm64.dmg">&#8681;&nbsp; Download for Mac (Apple Silicon)</a>
-      <a class="btn btn-primary" href="https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-windows-x64.zip">&#8681;&nbsp; Download for Windows</a>
+      <a class="btn btn-primary" href="https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-x86_64.appimage">{% include os-linux.html %}Download for Linux</a>
+      <a class="btn btn-primary" href="https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-macos-arm64.dmg">{% include os-mac.html %}Download for Mac (Apple Silicon)</a>
+      <a class="btn btn-primary" href="https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-windows-x64.zip">{% include os-windows.html %}Download for Windows</a>
       <a class="btn btn-ghost" href="https://github.com/scottsturrock/open-suite/releases/latest">Go straight to releases</a>
     </div>
   </div>
@@ -70,13 +70,13 @@ title: Open Suite
     <p>One file. No Java to install, no parts missing: the runtime, the scan engine and the testing browser are inside it and set themselves up on first use.</p>
   </div>
   <div class="steps">
-    <p style="text-align:center;margin-bottom:24px"><a class="btn btn-primary" href="https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-x86_64.appimage">&#8681;&nbsp; Download the latest AppImage</a></p>
+    <p style="text-align:center;margin-bottom:24px"><a class="btn btn-primary" href="https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-x86_64.appimage">{% include os-linux.html %}Download the latest AppImage</a></p>
     <p>Or download and run it from a terminal with one command:</p>
     <pre class="copy"><code>wget https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-x86_64.appimage &amp;&amp; chmod +x opensuite-x86_64.appimage &amp;&amp; ./opensuite-x86_64.appimage</code><button type="button" aria-label="Copy the command">Copy</button></pre>
     <p>You can also double-click the downloaded file in your file manager.</p>
-    <p style="text-align:center;margin:32px 0 24px"><a class="btn btn-primary" href="https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-macos-arm64.dmg">&#8681;&nbsp; Download for Mac (Apple Silicon)</a></p>
+    <p style="text-align:center;margin:32px 0 24px"><a class="btn btn-primary" href="https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-macos-arm64.dmg">{% include os-mac.html %}Download for Mac (Apple Silicon)</a></p>
     <p>On a Mac with Apple Silicon (macOS 12 or later), open the disk image and drag <b>Open Suite</b> to Applications. The app is not notarised by Apple, so the first start is refused once: open <b>System Settings &gt; Privacy &amp; Security</b>, click <b>Open Anyway</b> beside the note about Open Suite, and confirm. It starts normally from then on. The Mac version is new: if something does not work on your Mac, please <a href="https://github.com/scottsturrock/open-suite/issues">open an issue</a>.</p>
-    <p style="text-align:center;margin:32px 0 24px"><a class="btn btn-primary" href="https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-windows-x64.zip">&#8681;&nbsp; Download for Windows</a></p>
+    <p style="text-align:center;margin:32px 0 24px"><a class="btn btn-primary" href="https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-windows-x64.zip">{% include os-windows.html %}Download for Windows</a></p>
     <p>On 64-bit Windows 10 or 11, unpack the zip anywhere and run <b>OpenSuite.exe</b> in the <b>OpenSuite</b> folder. Nothing is installed. The program is not signed, so Windows asks once before the first start: click <b>More info</b>, then <b>Run anyway</b>. The Windows version is new: if something does not work on your machine, please <a href="https://github.com/scottsturrock/open-suite/issues">open an issue</a>.</p>
   </div>
 </div></section>
