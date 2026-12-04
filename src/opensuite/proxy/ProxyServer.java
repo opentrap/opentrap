@@ -148,6 +148,11 @@ public class ProxyServer {
     public ProxyServer(SuiteContext ctx, Path caDir) throws Exception {
         this.ctx = ctx;
         this.ca = new CertificateAuthority(caDir);
+        if (ca.setAside() != null) {
+            ctx.alert("proxy", "The CA store could not be read, so a new CA certificate was generated. Install the new"
+                    + " certificate in any browser or tool that trusted the old one. The unreadable store was kept as "
+                    + ca.setAside());
+        }
         requestRules.add(new ProxyRule(true, "or", "file extension", "does not match",
                 "(^gif$|^jpg$|^png$|^css$|^js$|^ico$|^svg$|^eot$|^woff$|^woff2$|^ttf$)"));
         requestRules.add(new ProxyRule(false, "or", "request", "contains parameters", ""));

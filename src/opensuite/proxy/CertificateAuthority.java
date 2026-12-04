@@ -69,13 +69,103 @@ public class CertificateAuthority {
     public CertificateAuthority(Path dir) throws Exception {
         Files.createDirectories(dir);
         this.storePath = dir.resolve("ca.p12");
-        if (Files.exists(storePath)) loadCa(); else generateCa();
+        if (!Files.exists(storePath)) generateCa();
+        else {
+            try { loadCa(); }
+            catch (Exception unreadable) {
+                // A store that cannot be read (replaced by some other file, cut
+                // short by a full disk) would otherwise stop the proxy for good.
+                // It is kept under another name, and a new authority takes its place.
+                Path aside = storePath.resolveSibling("ca.p12.unreadable-" + System.currentTimeMillis());
+                Files.move(storePath, aside, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                generateCa();
+                setAside = aside;
+            }
+        }
         // One leaf key pair is reused across hosts. Generating RSA keys is the
         // expensive part; reusing the key while varying the certificate keeps
         // first contact with a new host fast.
         KeyPairGenerator g = KeyPairGenerator.getInstance(KEY_ALG);
         g.initialize(LEAF_KEY_SIZE);
         this.leafKeyPair = g.generateKeyPair();
+    }
+
+    private Path setAside;
+
+    /** Where an unreadable store was moved at start, when a new authority had to replace it; null otherwise. */
+    public Path setAside() { return setAside; }
+
+    /** A CA certificate with its private key, read from files and checked, not yet in use. */
+    public record Pair(X509Certificate cert, PrivateKey key) {}
+
+    /** A certificate and its private key from two files, DER or PEM. */
+    public static Pair readFiles(Path certFile, Path keyFile) throws Exception {
+        X509Certificate cert;
+        try (InputStream in = Files.newInputStream(certFile)) {
+            cert = (X509Certificate) java.security.cert.CertificateFactory.getInstance("X.509").generateCertificate(in);
+        } catch (Exception e) {
+            throw new IOException("The certificate file is not an X.509 certificate.");
+        }
+        byte[] raw = Files.readAllBytes(keyFile);
+        String text = new String(raw, java.nio.charset.StandardCharsets.ISO_8859_1);
+        if (text.contains("-----BEGIN PRIVATE KEY-----")) {
+            raw = java.util.Base64.getMimeDecoder().decode(text.replaceAll("-----[A-Z ]+-----", ""));
+        }
+        PrivateKey key;
+        try { key = java.security.KeyFactory.getInstance(KEY_ALG).generatePrivate(new java.security.spec.PKCS8EncodedKeySpec(raw)); }
+        catch (Exception e) { throw new IOException("The key file is not an RSA private key in PKCS#8 format."); }
+        return checked(cert, key);
+    }
+
+    /** The certificate and private key in a PKCS#12 store. */
+    public static Pair readStore(Path store, char[] password) throws Exception {
+        KeyStore ks = KeyStore.getInstance("PKCS12");
+        try (InputStream in = Files.newInputStream(store)) { ks.load(in, password); }
+        catch (IOException e) {
+            throw new IOException(e.getCause() instanceof java.security.UnrecoverableKeyException
+                    ? "The password is wrong." : "The file is not a PKCS#12 keystore.");
+        }
+        for (String alias : java.util.Collections.list(ks.aliases())) {
+            if (!ks.isKeyEntry(alias)) continue;
+            if (ks.getCertificate(alias) instanceof X509Certificate cert && ks.getKey(alias, password) instanceof PrivateKey key) {
+                return checked(cert, key);
+            }
+        }
+        throw new IOException("The keystore holds no certificate with a private key.");
+    }
+
+    /** Refuse what this proxy could not sign with: a key of another kind, a key of another certificate, a certificate that is no authority. */
+    private static Pair checked(X509Certificate cert, PrivateKey key) throws Exception {
+        if (!(key instanceof java.security.interfaces.RSAPrivateKey rsa)
+                || !(cert.getPublicKey() instanceof java.security.interfaces.RSAPublicKey pub)) {
+            throw new IOException("Only an RSA certificate and key can be used.");
+        }
+        if (!rsa.getModulus().equals(pub.getModulus())) throw new IOException("The private key does not belong to the certificate.");
+        if (cert.getBasicConstraints() < 0) throw new IOException("The certificate is not a CA certificate.");
+        return new Pair(cert, key);
+    }
+
+    /** Take a checked certificate and key as this installation's authority, from now on. */
+    public synchronized void adopt(Pair pair) throws Exception {
+        X509Certificate oldCert = caCert; PrivateKey oldKey = caKey;
+        caCert = pair.cert(); caKey = pair.key();
+        try { saveCa(); }
+        catch (Exception e) { caCert = oldCert; caKey = oldKey; throw e; }
+        cache.clear();
+        cacheOrder.clear();
+    }
+
+    /** The CA's private key, PKCS#8 DER. */
+    public byte[] caKeyDer() { return caKey.getEncoded(); }
+
+    /** The CA certificate and private key as a PKCS#12 store locked with the given password. */
+    public byte[] storeBytes(char[] password) throws Exception {
+        KeyStore ks = KeyStore.getInstance("PKCS12");
+        ks.load(null, password);
+        ks.setKeyEntry("cacert", caKey, password, new Certificate[]{caCert});
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        ks.store(out, password);
+        return out.toByteArray();
     }
 
     public X509Certificate caCertificate() { return caCert; }
@@ -126,10 +216,14 @@ public class CertificateAuthority {
         KeyStore ks = KeyStore.getInstance("PKCS12");
         ks.load(null, PASSWORD);
         ks.setKeyEntry("ca", caKey, PASSWORD, new Certificate[]{caCert});
-        try (OutputStream out = Files.newOutputStream(storePath,
+        // Written beside the store and moved over it: a write that fails part way leaves the old store whole.
+        Path fresh = storePath.resolveSibling("ca.p12.new");
+        try (OutputStream out = Files.newOutputStream(fresh,
                 StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING)) {
             ks.store(out, PASSWORD);
         }
+        ownerOnly(fresh);
+        Files.move(fresh, storePath, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         ownerOnly(storePath);
     }
 

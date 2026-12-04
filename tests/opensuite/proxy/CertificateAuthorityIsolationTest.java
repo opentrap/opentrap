@@ -108,5 +108,65 @@ public final class CertificateAuthorityIsolationTest {
                 Expect.isTrue(after.getKey("ca", now) != null, "and is locked the new way from then on");
             } finally { delete(dir); }
         });
+
+        check("a store that cannot be read is set aside and the proxy still gets an authority", () -> {
+            Path dir = Files.createTempDirectory("ca-broken");
+            try {
+                CertificateAuthority first = new CertificateAuthority(dir);
+                // What the old import did: a plain certificate copied over the store.
+                Files.write(dir.resolve("ca.p12"), first.caCertificateDer());
+                CertificateAuthority second = new CertificateAuthority(dir);
+                Expect.isTrue(second.setAside() != null && Files.exists(second.setAside()), "the unreadable file is kept under another name");
+                Expect.isFalse(keyFingerprint(first).equals(keyFingerprint(second)), "a new authority was made");
+                CertificateAuthority third = new CertificateAuthority(dir);
+                Expect.isTrue(third.setAside() == null, "the next start reads the new store");
+                Expect.equal(keyFingerprint(third), keyFingerprint(second), "and keeps that authority");
+            } finally { delete(dir); }
+        });
+
+        check("a certificate and key exported from one installation are imported into another", () -> {
+            Path a = Files.createTempDirectory("ca-from"), b = Files.createTempDirectory("ca-to");
+            try {
+                CertificateAuthority from = new CertificateAuthority(a), to = new CertificateAuthority(b);
+                Path cert = a.resolve("c.der"), key = a.resolve("k.der"), store = a.resolve("s.p12");
+                Files.write(cert, from.caCertificateDer());
+                Files.write(key, from.caKeyDer());
+                to.adopt(CertificateAuthority.readFiles(cert, key));
+                Expect.equal(keyFingerprint(to), keyFingerprint(from), "DER certificate and key");
+                Expect.equal(keyFingerprint(new CertificateAuthority(b)), keyFingerprint(from), "kept at the next start");
+
+                Files.write(store, from.storeBytes("secret".toCharArray()));
+                Path c = Files.createTempDirectory("ca-to2");
+                try {
+                    CertificateAuthority other = new CertificateAuthority(c);
+                    other.adopt(CertificateAuthority.readStore(store, "secret".toCharArray()));
+                    Expect.equal(keyFingerprint(other), keyFingerprint(from), "PKCS#12 keystore");
+                    Expect.isTrue(other.contextFor("example.com") != null, "and it signs for a host");
+                } finally { delete(c); }
+            } finally { delete(a); delete(b); }
+        });
+
+        check("a wrong file is refused and the authority in use stays", () -> {
+            Path a = Files.createTempDirectory("ca-x"), b = Files.createTempDirectory("ca-y");
+            try {
+                CertificateAuthority mine = new CertificateAuthority(a), theirs = new CertificateAuthority(b);
+                String before = keyFingerprint(mine);
+                Path cert = a.resolve("c.der"), key = a.resolve("k.der"), store = a.resolve("s.p12");
+                Files.write(cert, theirs.caCertificateDer());
+                Files.write(key, mine.caKeyDer());
+                Files.write(store, theirs.storeBytes("secret".toCharArray()));
+                String[] said = new String[4];
+                try { CertificateAuthority.readStore(cert, "x".toCharArray()); } catch (Exception e) { said[0] = e.getMessage(); }
+                try { CertificateAuthority.readFiles(cert, key); } catch (Exception e) { said[1] = e.getMessage(); }
+                try { CertificateAuthority.readStore(store, "wrong".toCharArray()); } catch (Exception e) { said[2] = e.getMessage(); }
+                try { CertificateAuthority.readFiles(key, cert); } catch (Exception e) { said[3] = e.getMessage(); }
+                Expect.equal(said[0], "The file is not a PKCS#12 keystore.", "a certificate given as a keystore");
+                Expect.equal(said[1], "The private key does not belong to the certificate.", "a key of another certificate");
+                Expect.equal(said[2], "The password is wrong.", "a wrong password");
+                Expect.equal(said[3], "The certificate file is not an X.509 certificate.", "the two files the wrong way round");
+                Expect.equal(keyFingerprint(new CertificateAuthority(a)), before, "the store on disk is untouched");
+            } finally { delete(a); delete(b); }
+        });
+
     }
 }
