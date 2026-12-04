@@ -11,6 +11,8 @@ import java.util.List;
  * The list of recently used project files, shown in the startup screen's "Open
  * existing project" table. Persisted as a small tab-separated file under
  * {@code ~/.opensuite}, most-recent first, so reopening a project is one click.
+ * A backslash, tab, carriage return or newline inside a name or a path is
+ * written escaped, so a path holding one stays one field on one line.
  */
 public final class RecentProjects {
 
@@ -34,7 +36,7 @@ public final class RecentProjects {
                 String[] f = line.split("\t", 3);
                 if (f.length < 3) continue;
                 try {
-                    File file = new File(f[1]);
+                    File file = new File(unescape(f[1]));
                     // Skip projects whose file has been deleted or moved. The
                     // name shown is always the file's own name, whatever an
                     // older entry recorded.
@@ -63,12 +65,44 @@ public final class RecentProjects {
             Files.createDirectories(p.getParent());
             StringBuilder b = new StringBuilder();
             for (Entry e : list) {
-                b.append(e.name()).append('\t')
-                 .append(e.file().getAbsolutePath()).append('\t')
+                b.append(escape(e.name())).append('\t')
+                 .append(escape(e.file().getAbsolutePath())).append('\t')
                  .append(e.lastAccessed()).append('\n');
             }
             Files.writeString(p, b.toString(), StandardCharsets.UTF_8);
         } catch (Exception ignored) {}
+    }
+
+    static String escape(String s) {
+        StringBuilder b = new StringBuilder(s.length() + 8);
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            switch (c) {
+                case '\\' -> b.append("\\\\");
+                case '\t' -> b.append("\\t");
+                case '\r' -> b.append("\\r");
+                case '\n' -> b.append("\\n");
+                default -> b.append(c);
+            }
+        }
+        return b.toString();
+    }
+
+    static String unescape(String s) {
+        StringBuilder b = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c != '\\' || i + 1 == s.length()) { b.append(c); continue; }
+            char n = s.charAt(++i);
+            switch (n) {
+                case '\\' -> b.append('\\');
+                case 't' -> b.append('\t');
+                case 'r' -> b.append('\r');
+                case 'n' -> b.append('\n');
+                default -> b.append(c).append(n);
+            }
+        }
+        return b.toString();
     }
 
     public static String baseName(File f) {
