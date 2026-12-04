@@ -86,6 +86,80 @@ public class RowTree extends JTree {
         super.setCellRenderer(r);
     }
 
+    private boolean connectors;
+
+    /**
+     * Join each row to the one it belongs under, as the reference's site map
+     * does: a thin line down from the parent, a stub across to each child, a
+     * dot where a top-level row sits on the line and a small ring in place of
+     * the handle on a row with nothing under it. Rows are 27px with these.
+     */
+    public void setConnectors(boolean on) {
+        connectors = on;
+        setRowHeight(on ? 27 : 24);
+        if (getUI() instanceof BasicTreeUI ui) { ui.setLeftChildIndent(on ? 13 : 11); ui.setRightChildIndent(on ? 14 : 11); }
+        repaint();
+    }
+
+    /** Where a row's handle is centred: where its arrow is, or where one would be. */
+    private int handleX(Rectangle rowBounds) {
+        return rowBounds.x - (getUI() instanceof BasicTreeUI ui ? ui.getRightChildIndent() : 11) + 1;
+    }
+
+    private void paintConnectors(Graphics2D g) {
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+        g.setStroke(new BasicStroke(1f));
+        Rectangle clip = g.getClipBounds();
+        int topDepth = isRootVisible() ? 1 : 2;
+        for (int row = 0; row < getRowCount(); row++) {
+            javax.swing.tree.TreePath path = getPathForRow(row);
+            Rectangle r = getRowBounds(row);
+            if (path == null || r == null) continue;
+            double cy = r.y + r.height / 2.0;
+            int hx = handleX(r);
+            boolean top = path.getPathCount() <= topDepth;
+            int trunk;   // the line this row hangs from
+            if (top) trunk = hx - 12;
+            else {
+                Rectangle pr = getPathBounds(path.getParentPath());
+                trunk = pr == null ? hx - 12 : handleX(pr) - 12;
+            }
+            // The line carries on down to the next row at this level, if the parent has one.
+            Object parent = path.getParentPath() == null ? null : path.getParentPath().getLastPathComponent();
+            boolean lastChild = parent == null
+                    || getModel().getIndexOfChild(parent, path.getLastPathComponent()) == getModel().getChildCount(parent) - 1;
+            if (clip != null && (r.y > clip.y + clip.height + 2000 || r.y + r.height < clip.y - 2000)) continue;
+            g.setColor(Theme.SURFACE_3);
+            if (!top) {
+                Rectangle pr = getPathBounds(path.getParentPath());
+                double from = pr == null ? r.y : pr.y + pr.height / 2.0 + 4;
+                // Each child draws the piece of the line from the row above it at this level.
+                g.draw(new java.awt.geom.Line2D.Double(trunk + 0.5, Math.max(from, previousSiblingY(path, r, from)), trunk + 0.5, cy));
+                boolean leaf = getModel().isLeaf(path.getLastPathComponent());
+                g.draw(new java.awt.geom.Line2D.Double(trunk + 0.5, cy, hx - (leaf ? 4 : 7), cy));
+                if (leaf) {
+                    g.setColor(Theme.MUTED);
+                    g.draw(new java.awt.geom.Ellipse2D.Double(hx - 3, cy - 3, 6, 6));
+                }
+            } else {
+                boolean selected = isRowSelected(row);
+                g.setColor(selected ? Theme.CONTROL : Theme.MUTED);
+                java.awt.geom.Ellipse2D dot = new java.awt.geom.Ellipse2D.Double(trunk - 2.5, cy - 3, 6, 6);
+                if (selected) g.fill(dot); else g.draw(dot);
+            }
+        }
+    }
+
+    /** The middle of the row before this one under the same parent, or {@code otherwise} for a first child. */
+    private double previousSiblingY(javax.swing.tree.TreePath path, Rectangle r, double otherwise) {
+        Object parent = path.getParentPath().getLastPathComponent();
+        int i = getModel().getIndexOfChild(parent, path.getLastPathComponent());
+        if (i <= 0) return otherwise;
+        Rectangle b = getPathBounds(path.getParentPath().pathByAddingChild(getModel().getChild(parent, i - 1)));
+        return b == null ? otherwise : b.y + b.height / 2.0 + (getModel().isLeaf(getModel().getChild(parent, i - 1)) ? 3 : 0);
+    }
+
     @Override protected void paintComponent(Graphics g) {
         Graphics2D g2 = (Graphics2D) g.create();
         g2.setColor(getBackground());
@@ -97,6 +171,7 @@ public class RowTree extends JTree {
             Rectangle r = getRowBounds(row);
             if (r != null) g2.fill(new RoundRectangle2D.Float(bandLeft, r.y, getWidth() - bandLeft - bandRight, r.height, 10, 10));
         }
+        if (connectors) paintConnectors(g2);
         g2.dispose();
         super.paintComponent(g);
     }

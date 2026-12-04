@@ -27,6 +27,7 @@ public final class MessagePair extends JPanel {
     public MessagePair(MessageEditor req, MessageEditor resp) {
         this.req = req;
         this.resp = resp;
+        req.setRelatedResponse(resp::message);
         setLayout(cards);
         split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, req, resp);
         split.setBorder(null);

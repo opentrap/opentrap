@@ -315,6 +315,7 @@ public class TargetTool implements ToolModule {
         tree = new opensuite.ui.RowTree(treeModel);
         tree.setRootVisible(false);
         tree.setShowsRootHandles(true);
+        ((opensuite.ui.RowTree) tree).setConnectors(true);
         // Hosts carry a padlock (closed for https, open and red for http) and
         // are labelled by host and port, the scheme being what the padlock
         // says; folders and requests get flat icons. Out-of-scope nodes are
@@ -375,8 +376,40 @@ public class TargetTool implements ToolModule {
         new opensuite.proxy.HistoryContextMenu(ctx, itemsTable, itemsModel::at, null).install();
 
         itemsFilter.scope = ctx.scope();
-        JScrollPane contents = Ui.scroll(itemsTable);
-        contents.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.BORDER));
+        JScrollPane contentsTable = Ui.scroll(itemsTable);
+        contentsTable.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.BORDER));
+        // "Contents", with a search of the rows and the table's layout menu, as the reference heads the table.
+        JTextField contentsSearch = Ui.searchField(22);
+        contentsSearch.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            private void go() {
+                String term = contentsSearch.getText().strip();
+                javax.swing.table.TableRowSorter<javax.swing.table.TableModel> sorter;
+                if (itemsTable.getRowSorter() instanceof javax.swing.table.TableRowSorter<?> have) {
+                    @SuppressWarnings("unchecked") javax.swing.table.TableRowSorter<javax.swing.table.TableModel> s = (javax.swing.table.TableRowSorter<javax.swing.table.TableModel>) have;
+                    sorter = s;
+                } else {
+                    sorter = new opensuite.ui.NumberSorter<>(itemsTable.getModel());
+                    itemsTable.setRowSorter(sorter);
+                }
+                sorter.setRowFilter(term.isEmpty() ? null : RowFilter.regexFilter("(?i)" + java.util.regex.Pattern.quote(term)));
+            }
+            @Override public void insertUpdate(javax.swing.event.DocumentEvent e) { go(); }
+            @Override public void removeUpdate(javax.swing.event.DocumentEvent e) { go(); }
+            @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { go(); }
+        });
+        JButton contentsMenu = opensuite.ui.Glyphs.menuButton("Table layout", () -> opensuite.ui.TableLayoutMenu.build(itemsTable));
+        JPanel contentsTools = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        contentsTools.setOpaque(false);
+        contentsTools.add(contentsSearch); contentsTools.add(contentsMenu);
+        JPanel contentsHead = new JPanel(new BorderLayout());
+        contentsHead.setOpaque(false);
+        contentsHead.setBorder(Ui.pad(5, 10, 5, 6));
+        contentsHead.add(Ui.bold("Contents"), BorderLayout.WEST);
+        contentsHead.add(contentsTools, BorderLayout.EAST);
+        JPanel contents = new JPanel(new BorderLayout());
+        contents.setOpaque(false);
+        contents.add(contentsHead, BorderLayout.NORTH);
+        contents.add(contentsTable, BorderLayout.CENTER);
 
         opensuite.ui.MessagePair detail = new opensuite.ui.MessagePair(reqView, respView);
         this.pair = detail;

@@ -23,6 +23,33 @@ public final class EditorMenuTest {
     public void run() {
         Harness.suite("editor menu");
 
+        Harness.test("a request shown beside a response offers what is done with the response, and the marked items carry icons", () -> {
+            List<String>[] got = new List[2];
+            boolean[] icons = new boolean[2];
+            try {
+                javax.swing.SwingUtilities.invokeAndWait(() -> {
+                    HttpService svc = new HttpService("a.test", 443, true);
+                    MessageEditor req = new MessageEditor(null, MessageEditor.REQUEST, true);
+                    MessageEditor resp = new MessageEditor(null, MessageEditor.RESPONSE, false);
+                    new MessagePair(req, resp);
+                    req.setMessage(svc, new HttpMessage(Bytes.bytes("GET /p HTTP/1.1\r\nHost: a.test\r\n\r\n")));
+                    got[0] = labels(req.buildMenu());
+                    resp.setMessage(svc, new HttpMessage(Bytes.bytes("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n")));
+                    JPopupMenu menu = req.buildMenu();
+                    got[1] = labels(menu);
+                    for (java.awt.Component c : menu.getComponents()) {
+                        if (!(c instanceof JMenuItem mi)) continue;
+                        if (mi.getText().equals("Save item")) icons[0] = mi.getIcon() != null;
+                        if (mi.getText().equals("Request in browser")) icons[1] = mi.getIcon() != null;
+                    }
+                });
+            } catch (Exception e) { throw new RuntimeException(e); }
+            Expect.isTrue(!got[0].contains("Open response in browser") && !got[0].contains("Copy links in response"), "nothing for a response before there is one");
+            Expect.isTrue(got[1].contains("Open response in browser") && got[1].contains("Copy links in response"), "the response items once there is one");
+            Expect.isTrue(icons[0], "Save item carries an icon");
+            Expect.isTrue(!icons[1], "Request in browser carries none");
+        });
+
         Harness.test("an editable request has the reference's editing and saving items, in its order", () -> {
             List<String>[] got = new List[1];
             try {

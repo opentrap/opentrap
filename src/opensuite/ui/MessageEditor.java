@@ -2113,7 +2113,10 @@ public class MessageEditor extends JPanel {
         boolean haveMessage = message != null && message.raw().length > 0;
         boolean isRequest = haveMessage && message.isRequest();
         HttpMessage req = !haveMessage ? relatedRequest : isRequest ? message : relatedRequest;
-        HttpMessage resp = haveMessage && !isRequest ? message : null;
+        // A request pane offers what is done with the response too, once its pair holds one.
+        HttpMessage paired = relatedResponse == null ? null : relatedResponse.get();
+        HttpMessage resp = haveMessage && !isRequest ? message
+                : paired != null && paired.raw().length > 0 && !paired.isRequest() ? paired : null;
         int mask = Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
 
         // Scan.
@@ -2268,6 +2271,11 @@ public class MessageEditor extends JPanel {
             menu.addSeparator();
             for (ActionProvider p : providers) p.contribute(menu);
         }
+        for (Component c : menu.getComponents()) {
+            if (c instanceof JMenuItem mi && !(c instanceof JMenu) && MENU_ICONS.containsKey(mi.getText())) {
+                mi.setIcon(MENU_ICONS.get(mi.getText()).apply(15, Theme.ICON));
+            }
+        }
         return menu;
     }
 
@@ -2397,8 +2405,30 @@ public class MessageEditor extends JPanel {
     private void openResponseInBrowser() {
         MessageActions.openResponseInBrowser(this, ctx, service,
                 relatedRequest != null ? relatedRequest : (message.isRequest() ? message : null),
-                message.isRequest() ? null : message);
+                message.isRequest() ? (relatedResponse == null ? null : relatedResponse.get()) : message);
     }
+
+    /** The items the reference's menu marks with an icon, and the icon each carries. */
+    private static final java.util.Map<String, java.util.function.BiFunction<Integer, Color, Icon>> MENU_ICONS = java.util.Map.ofEntries(
+            java.util.Map.entry("Insert Collaborator payload", Glyphs::ringPlus),
+            java.util.Map.entry("Change request method", Glyphs::swap),
+            java.util.Map.entry("Cut", Glyphs::scissors),
+            java.util.Map.entry("Paste host / URL as request", Glyphs::clipboard),
+            java.util.Map.entry("Copy", Glyphs::copy),
+            java.util.Map.entry("Copy prettified", Glyphs::copy),
+            java.util.Map.entry("Save selected text to file", Glyphs::save),
+            java.util.Map.entry("Paste", Glyphs::clipboard),
+            java.util.Map.entry("Paste text from file", Glyphs::clipboard),
+            java.util.Map.entry("Save entire history", Glyphs::save),
+            java.util.Map.entry("Copy URL", Glyphs::copy),
+            java.util.Map.entry("Copy as curl command (bash)", Glyphs::copy),
+            java.util.Map.entry("Copy links in response", Glyphs::copy),
+            java.util.Map.entry("Save item", Glyphs::save));
+
+    private java.util.function.Supplier<HttpMessage> relatedResponse;
+
+    /** The response this request pane is shown beside, so its menu can offer what is done with a response. */
+    public void setRelatedResponse(java.util.function.Supplier<HttpMessage> response) { relatedResponse = response; }
 
     private String asCurl() {
         StringBuilder b = new StringBuilder("curl -i -s -k ");
