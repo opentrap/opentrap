@@ -35,9 +35,11 @@ trap 'rm -rf "$tmp"' EXIT
 echo "Downloading $URL ..."
 curl -L --fail -o "$tmp/zap.zip" "$URL"
 check "$tmp/zap.zip" "$ZAP_SHA256"
-# unzip is not on every machine; Python's own unpacker does the same job.
+# unzip is not on every machine; Windows' or Python's own unpacker does the same job.
 if command -v unzip >/dev/null 2>&1; then
     unzip -q "$tmp/zap.zip" -d "$tmp"
+elif command -v cygpath >/dev/null 2>&1; then
+    powershell -NoProfile -Command "\$ProgressPreference='SilentlyContinue'; Expand-Archive -Force '$(cygpath -w "$tmp/zap.zip")' '$(cygpath -w "$tmp")'"
 else
     python3 -m zipfile -e "$tmp/zap.zip" "$tmp"
 fi

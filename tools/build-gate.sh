@@ -17,8 +17,10 @@ SRC="$DIR/engine-addon"
 if [ -f "$OUT" ] && [ -z "$(find "$SRC" -newer "$OUT" -type f | head -1)" ]; then exit 0; fi
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 # The engine's own libraries sit beside its jar; the add-on is compiled against both.
-case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) S=';' ;; *) S=':' ;; esac
-"$JAVAC" --release 17 -nowarn -d "$tmp" -cp "$ZAP${S}$DEST/lib/*" $(find "$SRC" -name '*.java')
+# On Windows Java is handed Windows names: Git Bash does not translate a list joined with ';'.
+CPZAP="$ZAP"; CPLIB="$DEST/lib"
+case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) S=';'; CPZAP="$(cygpath -m "$ZAP")"; CPLIB="$(cygpath -m "$DEST/lib")" ;; *) S=':' ;; esac
+"$JAVAC" --release 17 -nowarn -d "$tmp" -cp "$CPZAP${S}$CPLIB/*" $(find "$SRC" -name '*.java')
 sed "s/@VERSION@/${OPENSUITE_GATE_VERSION}/" "$SRC/ZapAddOn.xml" > "$tmp/ZapAddOn.xml"
 rm -f "$DEST"/plugin/opensuitegate-*.zap
 "$JAR" cfM "$OUT" -C "$tmp" .
