@@ -126,7 +126,7 @@ public class ResultsWindow extends JFrame {
         table.getColumnModel().getColumn(7).setCellRenderer(flag);
         table.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
         table.setColumnSelectionAllowed(false);
-        table.setAutoCreateRowSorter(true);
+        table.setRowSorter(new opensuite.ui.NumberSorter<>(table.getModel()));
         // Newest first, so the latest result is on the top row while an attack runs.
         table.getRowSorter().setSortKeys(List.of(new javax.swing.RowSorter.SortKey(0, javax.swing.SortOrder.DESCENDING)));
         table.getTableHeader().setToolTipText("Click a column header to sort by that column");

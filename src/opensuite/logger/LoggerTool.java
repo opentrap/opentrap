@@ -50,7 +50,7 @@ public class LoggerTool implements ToolModule {
         // #, time, tool, method, host, path, query, params, status, length, timer, comment
         Ui.proportionalWidths(table, 92, 222, 111, 87, 222, 223, 222, 155, 133, 88, 222, 167);   // the reference's proportions
         Ui.centerCells(table);
-        TableRowSorter<Model> sorter = new TableRowSorter<>(model);
+        TableRowSorter<Model> sorter = new opensuite.ui.NumberSorter<>(model);
         table.setRowSorter(sorter);
         // Newest first, so the most recent entry stays at the top of the table.
         sorter.setSortKeys(java.util.List.of(new RowSorter.SortKey(0, SortOrder.DESCENDING)));

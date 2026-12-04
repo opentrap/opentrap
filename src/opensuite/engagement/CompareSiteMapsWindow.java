@@ -61,7 +61,7 @@ public class CompareSiteMapsWindow extends JFrame {
 
         Ui.styleTable(table);
         Ui.distributeWidths(table, 60, 360, 70, 55, 70, 55, 130);
-        table.setAutoCreateRowSorter(true);
+        table.setRowSorter(new opensuite.ui.NumberSorter<>(table.getModel()));
         table.getSelectionModel().addListSelectionListener(e -> { if (!e.getValueIsAdjusting()) showSelected(); });
         table.setDefaultRenderer(Object.class, new ConcernRenderer());
 

@@ -24,10 +24,17 @@ public final class LiveViewTest {
     public void run() {
         Harness.suite("Live crawl view");
 
-        Harness.test("the Audit items counts sort as numbers", () -> {
+        Harness.test("a table's counts sort as numbers", () -> {
             List<Object> col = new ArrayList<>(List.of(10, 2, "", 1, 16));
-            col.sort(DashboardTool.NUMBERS_THEN_TEXT);
+            col.sort(opensuite.ui.NumberSorter.NATURAL);
             Expect.equal(col.toString(), "[, 1, 2, 10, 16]", "a blank first, then 1, 2, 10: not 1, 10, 16, 2");
+            List<Object> text = new ArrayList<>(List.of("200", "abc", "99", "1000"));
+            text.sort(opensuite.ui.NumberSorter.NATURAL);
+            Expect.equal(text.toString(), "[99, 200, 1000, abc]", "numbers written as text too, and text after them");
+            javax.swing.table.DefaultTableModel m = new javax.swing.table.DefaultTableModel(new Object[][] {{10}, {2}, {1}}, new Object[] {"#"});
+            opensuite.ui.NumberSorter<javax.swing.table.DefaultTableModel> sorter = new opensuite.ui.NumberSorter<>(m);
+            sorter.setSortKeys(List.of(new javax.swing.RowSorter.SortKey(0, javax.swing.SortOrder.ASCENDING)));
+            Expect.equal(m.getValueAt(sorter.convertRowIndexToModel(1), 0), 2, "an undeclared column in a real sorter: 2 is second, not 10");
         });
 
         Harness.test("a scan knows the addresses it refuses", () -> {

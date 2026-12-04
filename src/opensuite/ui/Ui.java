@@ -779,7 +779,7 @@ public final class Ui {
     public static void newestFirst(JTable t, int numberColumn) {
         javax.swing.RowSorter<? extends javax.swing.table.TableModel> rs = t.getRowSorter();
         if (rs == null) {
-            rs = new javax.swing.table.TableRowSorter<>(t.getModel());
+            rs = new opensuite.ui.NumberSorter<>(t.getModel());
             t.setRowSorter(rs);
         }
         rs.setSortKeys(java.util.List.of(

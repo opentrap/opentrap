@@ -565,7 +565,7 @@ public class ProxyTool implements ToolModule {
                 for (int i = 0; i < at13.length; i++) table.getColumnModel().getColumn(i).setPreferredWidth(at13[i]);
             }
             Ui.centerCells(table);
-            TableRowSorter<HistoryModel> sorter = new TableRowSorter<>(model);
+            TableRowSorter<HistoryModel> sorter = new opensuite.ui.NumberSorter<>(model);
             table.setRowSorter(sorter);
             // Newest first, so the latest request is on the top row without scrolling; a click on
             // the # header reverses it.

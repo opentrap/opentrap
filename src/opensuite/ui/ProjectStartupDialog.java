@@ -240,7 +240,7 @@ public final class ProjectStartupDialog extends JDialog {
         recentsTable.getColumnModel().getColumn(2).setCellRenderer(new javax.swing.table.DefaultTableCellRenderer() {
             @Override protected void setValue(Object v) { setText(v instanceof java.util.Date d ? fmt.format(d) : ""); }
         });
-        recentsTable.setAutoCreateRowSorter(true);
+        recentsTable.setRowSorter(new opensuite.ui.NumberSorter<>(recentsTable.getModel()));
         recentsTable.getRowSorter().setSortKeys(List.of(new RowSorter.SortKey(2, SortOrder.DESCENDING)));
         recentsTable.getSelectionModel().addListSelectionListener(ev -> {
             if (ev.getValueIsAdjusting()) return;

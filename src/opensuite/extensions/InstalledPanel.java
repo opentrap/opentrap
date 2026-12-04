@@ -119,7 +119,7 @@ public final class InstalledPanel extends JPanel {
         JLabel blurb = Ui.label("Extensions let you customise Open Suite's behaviour using your own or third-party code.");
         blurb.setForeground(Theme.TEXT);
         JTextField find = Ui.searchField(18);
-        javax.swing.table.TableRowSorter<DefaultTableModel> sorter = new javax.swing.table.TableRowSorter<>(model);
+        javax.swing.table.TableRowSorter<DefaultTableModel> sorter = new opensuite.ui.NumberSorter<>(model);
         table.setRowSorter(sorter);
         find.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
             void go() {

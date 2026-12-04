@@ -66,7 +66,7 @@ public class IssueDefinitionsPanel extends JPanel {
         Ui.styleTable(table);
         Ui.exactWidths(table, 307, 100, 101);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        javax.swing.table.TableRowSorter<Model> sorter = new javax.swing.table.TableRowSorter<>(model);
+        javax.swing.table.TableRowSorter<Model> sorter = new opensuite.ui.NumberSorter<>(model);
         // Severities sort by weight and type indexes by number, not as text.
         sorter.setComparator(1, java.util.Comparator.comparingInt(IssueDefinitionsPanel::weight));
         sorter.setComparator(2, java.util.Comparator.comparingLong(IssueDefinitionsPanel::number));

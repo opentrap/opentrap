@@ -89,7 +89,7 @@ public class CollaboratorTool implements ToolModule {
             }
         };
         Ui.styleTable(table);
-        sorter = new javax.swing.table.TableRowSorter<>(model);
+        sorter = new opensuite.ui.NumberSorter<>(model);
         table.setRowSorter(sorter);
         Ui.newestFirst(table, 0);
         Ui.distributeWidths(table, 40, 150, 70, 380, 160, 160);

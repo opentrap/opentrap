@@ -58,7 +58,7 @@ public class FindWindow extends JFrame {
 
         Ui.styleTable(table);
         Ui.distributeWidths(table, 200, 60, 420, 60, 60);
-        table.setAutoCreateRowSorter(true);
+        table.setRowSorter(new opensuite.ui.NumberSorter<>(table.getModel()));
         table.getSelectionModel().addListSelectionListener(e -> { if (!e.getValueIsAdjusting()) showSelected(); });
 
         detail.setEditable(false);

@@ -57,7 +57,7 @@ public class ScannerTool implements ToolModule {
         table = new JTable(model);
         Ui.styleTable(table);
         table.setRowHeight(Math.max(table.getRowHeight(), 20));
-        sorter = new TableRowSorter<>(model);
+        sorter = new opensuite.ui.NumberSorter<>(model);
         table.setRowSorter(sorter);
 
         table.getColumnModel().getColumn(0).setCellEditor(new DefaultCellEditor(new JCheckBox()));

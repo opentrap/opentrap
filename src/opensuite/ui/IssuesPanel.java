@@ -59,7 +59,7 @@ public final class IssuesPanel extends JPanel {
         JButton filter = Ui.filterButton();
         filter.setText("Filter: Showing all issues");
         JTextField search = Ui.searchField(16);
-        javax.swing.table.TableRowSorter<AbstractTableModel> sorter = new javax.swing.table.TableRowSorter<>(model);
+        javax.swing.table.TableRowSorter<AbstractTableModel> sorter = new opensuite.ui.NumberSorter<>(model);
         table.setRowSorter(sorter);
         search.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
             private void go() { String q = search.getText().strip(); sorter.setRowFilter(q.isEmpty() ? null : RowFilter.regexFilter("(?i)" + java.util.regex.Pattern.quote(q))); }

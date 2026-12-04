@@ -73,7 +73,7 @@ public class AnalysisWindow extends JFrame {
         JTable t = new JTable(m);
         Ui.styleTable(t);
         Ui.distributeWidths(t, widths);
-        t.setAutoCreateRowSorter(true);
+        t.setRowSorter(new opensuite.ui.NumberSorter<>(t.getModel()));
         return Ui.scroll(t);
     }
 

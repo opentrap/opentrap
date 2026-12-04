@@ -580,7 +580,7 @@ public class DashboardTool implements ToolModule {
         Ui.styleTable(scanLogTable);
         Ui.distributeWidths(scanLogTable, 48, 95, 60, 70, 170, 200, 150, 60, 70);
         lightHeader(scanLogTable);
-        scanLogTable.setRowSorter(new javax.swing.table.TableRowSorter<>(scanLogModel));
+        scanLogTable.setRowSorter(new opensuite.ui.NumberSorter<>(scanLogModel));
         Ui.newestFirst(scanLogTable, 0);
         // The same right-click menu the proxy history has: send to Repeater,
         // Intruder, add to scope, copy URL. No delete: the scan owns this log.
@@ -655,7 +655,7 @@ public class DashboardTool implements ToolModule {
         // ---- left card: what a crawl added to the site map, or an audit's worst findings ----
         summaryTable = new JTable(summaryModel);
         Ui.styleTable(summaryTable);
-        summaryTable.setAutoCreateRowSorter(true);
+        summaryTable.setRowSorter(new opensuite.ui.NumberSorter<>(summaryTable.getModel()));
         Ui.distributeWidths(summaryTable, 260, 230, 170);
         summaryIssueIconColumn(summaryTable, 0);   // glyph icon before the issue type
 
@@ -1288,7 +1288,7 @@ public class DashboardTool implements ToolModule {
         Ui.styleTable(eventTable);
         Ui.distributeWidths(eventTable, 150, 70, 90, 600);
         lightHeader(eventTable);
-        javax.swing.table.TableRowSorter<javax.swing.table.DefaultTableModel> sorter = new javax.swing.table.TableRowSorter<>(eventModel);
+        javax.swing.table.TableRowSorter<javax.swing.table.DefaultTableModel> sorter = new opensuite.ui.NumberSorter<>(eventModel);
         eventTable.setRowSorter(sorter);
         // A row shows when its type's button is pressed in and it holds the searched text.
         Runnable go = () -> {
@@ -1380,7 +1380,7 @@ public class DashboardTool implements ToolModule {
         // Severity column stays plain dark text: the glyph carries the colour.
 
         javax.swing.table.TableRowSorter<AuditLogModel> sorter =
-                new javax.swing.table.TableRowSorter<>(auditLogModel);
+                new opensuite.ui.NumberSorter<>(auditLogModel);
         auditLogTable.setRowSorter(sorter);
         Ui.newestFirst(auditLogTable, 0);
 
@@ -1770,11 +1770,8 @@ public class DashboardTool implements ToolModule {
         auditBaseRequest = newEditor(MessageEditor.REQUEST);
         JTextField search = Ui.field("");
         search.putClientProperty("JTextField.placeholderText", "Search");
-        javax.swing.table.TableRowSorter<AuditItemsModel> sorter = new javax.swing.table.TableRowSorter<>(auditItemsModel);
+        javax.swing.table.TableRowSorter<AuditItemsModel> sorter = new opensuite.ui.NumberSorter<>(auditItemsModel);
         auditItemsSorter = sorter;
-        // The counts are numbers, and blank where there is none yet: compared as
-        // text, 10 came before 2.
-        for (int c : new int[] {0, AuditItemsModel.ISSUES, 6, 7, 8}) sorter.setComparator(c, NUMBERS_THEN_TEXT);
         auditItemsTable.setRowSorter(sorter);
         search.getDocument().addDocumentListener(new DocumentListener() {
             private void go() {
@@ -1868,14 +1865,6 @@ public class DashboardTool implements ToolModule {
      * <p>Requests, errors and times come from the audit requests sent to the
      * address itself.
      */
-    /** Numbers in number order, a blank before any number, anything else as text. */
-    static final java.util.Comparator<Object> NUMBERS_THEN_TEXT = (a, b) -> {
-        boolean na = a instanceof Number, nb = b instanceof Number;
-        if (na && nb) return Double.compare(((Number) a).doubleValue(), ((Number) b).doubleValue());
-        if (na != nb) return na ? 1 : -1;
-        return String.valueOf(a).compareTo(String.valueOf(b));
-    };
-
     private final class AuditItemsModel extends AbstractTableModel {
         private static final int STATUS = 3, RULES = 4, ISSUES = 5;
         private final String[] cols = {"#", "Host", "URL", "Status", "Progress",
@@ -2049,7 +2038,7 @@ public class DashboardTool implements ToolModule {
         Ui.styleTable(table);
         Ui.distributeWidths(table, 48, 95, 60, 70, 170, 200, 150, 60, 70);
         lightHeader(table);
-        taskLogSorter = new javax.swing.table.TableRowSorter<>(scanLogModel);
+        taskLogSorter = new opensuite.ui.NumberSorter<>(scanLogModel);
         table.setRowSorter(taskLogSorter);
         Ui.newestFirst(table, 0);
         MessageEditor req = newEditor(MessageEditor.REQUEST);
