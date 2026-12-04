@@ -64,7 +64,7 @@ EOF
 "$JAVA" "$WORK/Prefs.java"
 
 # A project on the command line skips the startup dialog.
-"$APP/Contents/MacOS/OpenSuite" "$WORK/smoke.osuite" >"$WORK/app.log" 2>&1 &
+"$APP/Contents/MacOS/OpenSuite" "$WORK/smoke.burp" >"$WORK/app.log" 2>&1 &
 APP_PID=$!
 REST=http://127.0.0.1:1337/v0.1
 for _ in $(seq 1 90); do curl -fs "$REST/" >/dev/null 2>&1 && break; sleep 2; done

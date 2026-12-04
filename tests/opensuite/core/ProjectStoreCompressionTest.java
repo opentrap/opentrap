@@ -17,7 +17,7 @@ public final class ProjectStoreCompressionTest {
 
         Path dir = Files.createTempDirectory("ostest");
         try {
-            Path file = dir.resolve("p.osuite");
+            Path file = dir.resolve("p.burp");
             byte[] page = ("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n" + "<p>the same paragraph again</p>\n".repeat(2000)).getBytes();
             byte[] small = "GET / HTTP/1.1\r\n\r\n".getBytes();
             byte[] snap = ("settings " + "issue text ".repeat(5000)).getBytes();

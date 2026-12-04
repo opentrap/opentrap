@@ -317,7 +317,7 @@ public final class ProjectStartupDialog extends JDialog {
                 }
                 if (fc.showSaveDialog(this) == JFileChooser.APPROVE_OPTION) {
                     File f = fc.getSelectedFile();
-                    if (!f.getName().contains(".")) f = new File(f.getParentFile(), f.getName() + ".osuite");
+                    if (!f.getName().contains(".")) f = new File(f.getParentFile(), f.getName() + StateIO.EXT);
                     newOnDisk.setSelected(true);
                     newFile.setText(f.getAbsolutePath());
                 }
@@ -335,16 +335,16 @@ public final class ProjectStartupDialog extends JDialog {
         return row;
     }
 
-    /** The default project name, shown with its .osuite extension so the user sees the full filename. */
+    /** The default project name, shown with its .burp extension so the user sees the full filename. */
     private static String defaultProjectName() {
         return StateIO.defaultProjectFileName();
     }
 
     /**
      * The on-disk file name derived from the Name field. The Name already shows
-     * the .osuite extension, so this mirrors it exactly (just making the characters
+     * the .burp extension, so this mirrors it exactly (just making the characters
      * filesystem-safe) rather than re-appending an extension, which would double
-     * it up to ".osuit.osuite" as the user edits.
+     * it up to ".proj.burp" as the user edits.
      */
     private String projectFileName() {
         String n = newName.getText().trim();

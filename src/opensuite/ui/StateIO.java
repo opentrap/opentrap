@@ -13,16 +13,18 @@ import java.util.zip.ZipInputStream;
 public final class StateIO {
     private StateIO() {}
 
-    /** Project file extension. */
-    public static final String EXT = ".osuite";
+    /** Project file extension, the same one Burp Suite uses for its project files. */
+    public static final String EXT = ".burp";
+    /** The extension project files had before; they still open. */
+    public static final String OLD_EXT = ".osuite";
     /** The extension project files had before the suite was renamed; they still open. */
-    public static final String OLD_EXT = ".otrap";
+    public static final String OLDER_EXT = ".otrap";
 
-    /** Whether a file name is a project file's, under the present extension or the old one. */
+    /** Whether a file name is a project file's, under the present extension or an older one. */
     public static boolean isProjectName(String name) {
         if (name == null) return false;
         String n = name.toLowerCase();
-        return n.endsWith(EXT) || n.endsWith(OLD_EXT);
+        return n.endsWith(EXT) || n.endsWith(OLD_EXT) || n.endsWith(OLDER_EXT);
     }
 
     /** A timestamped default project name, matching the startup dialog. */

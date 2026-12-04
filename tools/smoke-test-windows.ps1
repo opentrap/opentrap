@@ -83,7 +83,7 @@ public class Prefs { public static void main(String[] a) throws Exception {
 & $Java "$Work\Prefs.java"
 
 # A project on the command line skips the startup dialog.
-Start-Process "$App\OpenSuite.exe" -ArgumentList "`"$Work\smoke.osuite`"" -RedirectStandardOutput "$Work\app.log" -RedirectStandardError "$Work\app.err"
+Start-Process "$App\OpenSuite.exe" -ArgumentList "`"$Work\smoke.burp`"" -RedirectStandardOutput "$Work\app.log" -RedirectStandardError "$Work\app.err"
 $Rest = 'http://127.0.0.1:1337/v0.1'
 $up = $false
 foreach ($i in 1..90) { if ((Code @("$Rest/")) -eq '200') { $up = $true; break }; Start-Sleep -Seconds 2 }

@@ -174,7 +174,7 @@ public class Main {
                 Debug.log("main window is visible");
             };
 
-            // A project path on the command line (as a .osuite file association
+            // A project path on the command line (as a .burp file association
             // passes when one is double-clicked) opens or creates that project
             // directly, skipping the startup dialog.
             java.io.File argProject = projectArg(launchArgs);

@@ -53,7 +53,7 @@ public final class ProjectFileTest {
     }
 
     private static File tmp() throws Exception {
-        File f = Files.createTempFile("opensuite-projfile", ".osuite").toFile();
+        File f = Files.createTempFile("opensuite-projfile", ".burp").toFile();
         f.delete();   // bindNew/open create it fresh
         f.deleteOnExit();   // and the test run leaves nothing behind
         return f;
@@ -494,9 +494,10 @@ public final class ProjectFileTest {
                     badBlock.delete();
                 }
 
-                Expect.isTrue(StateIO.isProjectName("a.osuite") && StateIO.isProjectName("OLD.OTRAP")
-                        && !StateIO.isProjectName("a.txt"), "both extensions are project files");
-                Expect.isTrue(StateIO.defaultProjectFileName().endsWith(".osuite"), "new projects take the new extension");
+                Expect.isTrue(StateIO.isProjectName("p.burp") && StateIO.isProjectName("a.osuite")
+                        && StateIO.isProjectName("OLD.OTRAP") && !StateIO.isProjectName("a.txt"),
+                        "the new and both older extensions are project files");
+                Expect.isTrue(StateIO.defaultProjectFileName().endsWith(".burp"), "new projects take the new extension");
             } catch (AssertionError ae) {
                 throw ae;
             } catch (Exception e) {

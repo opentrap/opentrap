@@ -601,7 +601,7 @@ public final class ExtensionLoaderTest {
 
     /** An empty project file path for {@code rig}; the store creates the file. */
     private static Path projectFile(Rig rig) throws IOException {
-        Path file = Files.createTempFile("opensuite-ext-state", ".osuite");
+        Path file = Files.createTempFile("opensuite-ext-state", ".burp");
         rig.files.add(file.toFile());
         Files.delete(file);
         return file;
