@@ -92,19 +92,26 @@ public final class ScanWizardTest {
             }
         });
 
-        check("every spinner keeps its own editor", () -> {
-            // A spinner whose editor has been emptied throws on setValue, and
-            // the failure surfaces far from the cause.
+        check("a number box left empty means no limit, and a configuration goes in and comes back", () -> {
+            javax.swing.JTextField f = new javax.swing.JTextField("");
+            Expect.equal(ScanConfigPanel.intOf(f, 0), 0, "empty");
+            f.setText(" 150 ");
+            Expect.equal(ScanConfigPanel.intOf(f, 0), 150, "a number");
+            f.setText("abc");
+            Expect.equal(ScanConfigPanel.intOf(f, 7), 7, "not a number");
             ScanConfigPanel panel = new ScanConfigPanel(ScanConfigPanel.Mode.CRAWL_AND_AUDIT);
-            int checked = 0;
-            for (JSpinner s : spinnersIn(panel)) {
-                javax.swing.JComponent ed = (javax.swing.JComponent) s.getEditor();
-                Expect.isTrue(ed.getComponentCount() > 0,
-                        "a spinner was left with an empty editor");
-                s.setValue(s.getValue());   // the operation that used to throw
-                checked++;
+            for (String name : new String[]{"Lightweight", "Fast", "Balanced", "Deep"}) {
+                opensuite.engine.ScanConfig c = opensuite.engine.ScanConfig.preset(name);
+                panel.apply(c);
+                opensuite.engine.ScanConfig back = panel.config();
+                Expect.equal(back.crawlDepth(), c.crawlDepth(), name + ": crawl depth");
+                Expect.equal(back.crawlDurationMin(), c.crawlDurationMin(), name + ": crawl time");
+                Expect.equal(back.scanDurationMin(), c.scanDurationMin(), name + ": scan time");
+                Expect.equal(back.injectableMask(), c.injectableMask(), name + ": insertion points");
+                Expect.equal(back.rpcMask(), c.rpcMask(), name + ": body formats");
+                Expect.equal(back.ajaxSpider(), c.ajaxSpider(), name + ": browser");
+                Expect.equal(back.attackStrength().equals("INSANE") ? "HIGH" : back.attackStrength(), c.attackStrength().equals("INSANE") ? "HIGH" : c.attackStrength(), name + ": audit speed");
             }
-            Expect.isTrue(checked > 0, "the panel has spinners to check");
         });
 
         check("the wizard itself can be constructed", () -> {

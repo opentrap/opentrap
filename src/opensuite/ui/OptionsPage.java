@@ -124,7 +124,11 @@ public class OptionsPage extends JPanel {
         p.add(control);
         if (suffix != null && !suffix.isEmpty()) {
             p.add(Box.createHorizontalStrut(5));
-            p.add(Ui.label(suffix));
+            // The unit after a box is written as given ("seconds"), not started with a capital.
+            JLabel unit = new JLabel(suffix);
+            unit.setFont(Ui.PLAIN);
+            unit.setForeground(Theme.TEXT);
+            p.add(unit);
         }
         p.putClientProperty(ROW_LABEL, l);
         return p;
