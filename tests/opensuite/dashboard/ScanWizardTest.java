@@ -137,12 +137,21 @@ public final class ScanWizardTest {
             Expect.equal(re.typeId(), -1, "an XML attribute is matched anywhere");
             Expect.isTrue(java.util.regex.Pattern.matches(re.regex(), "xmlns:soap"), "an expression matches");
 
-            opensuite.engine.ScanConfig.Options lim = new opensuite.engine.ScanConfig.Options(true, true, true, false, "", -1, -1, 100, 500, null);
+            opensuite.engine.ScanConfig.Options lim = new opensuite.engine.ScanConfig.Options(true, true, true, false, "", -1, -1, 100, 500, null, false, 0);
             Expect.isTrue(opensuite.engine.ZapScanner.crawlCap(lim, 99, 499) == null, "inside both limits");
             Expect.isTrue(opensuite.engine.ZapScanner.crawlCap(lim, 100, 0).contains("100 unique locations"), "at the locations limit");
             Expect.isTrue(opensuite.engine.ZapScanner.crawlCap(lim, 5, 500).contains("500 requests"), "at the requests limit");
             Expect.isTrue(opensuite.engine.ZapScanner.crawlCap(opensuite.engine.ScanConfig.Options.DEFAULT, 99999, 99999) == null, "no limits set");
 
+            Expect.equal(opensuite.engine.ZapScanner.globalTimeoutSecs(120_000, 120_000), 120, "the settings' own");
+            Expect.equal(opensuite.engine.ZapScanner.globalTimeoutSecs(15_000, 30_000), 30, "the longer of the two");
+            Expect.equal(opensuite.engine.ZapScanner.globalTimeoutSecs(Integer.MAX_VALUE, 30_000), 0, "no limit in the settings is no limit");
+            Expect.equal(o.sitemapMax(), 1000, "site map limit of a custom configuration");
+            Expect.isTrue(!o.graphqlCommon(), "common GraphQL endpoints are not tried unless ticked");
+            java.util.List<String> locs = opensuite.engine.ZapScanner.sitemapLocations(
+                    "<urlset><url><loc> http://a.test/one?a=1&amp;b=2 </loc></url><url><loc><![CDATA[http://a.test/two]]></loc></url><url><LOC>http://a.test/three</LOC></url></urlset>");
+            Expect.equal(locs, java.util.List.of("http://a.test/one?a=1&b=2", "http://a.test/two", "http://a.test/three"), "the addresses of a site map, in order");
+            Expect.isTrue(opensuite.engine.ZapScanner.sitemapLocations("not a map").isEmpty(), "nothing from what is not one");
             Expect.isTrue(opensuite.engine.ZapScanner.asksForWsdl("http://a.test/soap/calc?wsdl"), "the usual form");
             Expect.isTrue(opensuite.engine.ZapScanner.asksForWsdl("http://a.test/Service.svc?singleWsdl"), "the single-file form");
             Expect.isTrue(opensuite.engine.ZapScanner.asksForWsdl("http://a.test/s?x=1&WSDL"), "whatever its case, among other parameters");

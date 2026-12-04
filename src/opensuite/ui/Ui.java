@@ -19,7 +19,8 @@ public final class Ui {
     public static final Color ACCENT      = Theme.ACCENT;
     public static final Color PANEL_BG    = Theme.SURFACE;
     public static final Color GRID        = Theme.BORDER;
-    public static final Color ERROR_RED   = new Color(0xCC, 0x00, 0x00);
+    /** Red for a warning in text: a lighter one on the dark theme, where the usual red cannot be read. */
+    public static final Color ERROR_RED   = Theme.dark ? new Color(0xFF, 0x6B, 0x68) : new Color(0xCC, 0x00, 0x00);
     public static final Color ZEBRA       = Theme.ACCENT_FAINT;
     public static final Color SELECTION   = Theme.ACCENT_LIGHT;
 

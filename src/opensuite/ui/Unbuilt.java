@@ -56,7 +56,6 @@ public final class Unbuilt {
     // The custom scan configuration: every entry is a greyed control on that one page. Each names
     // the page in the list on its left, then the section or the control.
     private static final String SCAN = "Scan configuration > ";
-    public static final Unbuilt SCAN_GRAPHQL_COMMON = of("OT-SCAN-GRAPHQL-COMMON", SCAN + "API crawling > Test common GraphQL endpoints");
     public static final Unbuilt SCAN_API_SWITCHES = of("OT-SCAN-API-SWITCHES", SCAN + "API crawling > Switching API definitions, SOAP WSDL and GraphQL introspection off");
     public static final Unbuilt SCAN_CRAWL_STRATEGY = of("OT-SCAN-CRAWL-STRATEGY", SCAN + "Crawl behaviour > Crawl strategy, and Crawl speed under View advanced settings");
     public static final Unbuilt SCAN_CRAWL_TIMEOUTS = of("OT-SCAN-CRAWL-TIMEOUTS", SCAN + "Crawl behaviour > Handling repeated timeouts during crawl");
@@ -66,7 +65,7 @@ public final class Unbuilt {
     public static final Unbuilt SCAN_AUDIT_TIMEOUTS = of("OT-SCAN-AUDIT-TIMEOUTS", SCAN + "Audit behaviour > Handling repeated timeouts during audit");
     public static final Unbuilt SCAN_POINTS_NESTED = of("OT-SCAN-POINTS-NESTED", SCAN + "Insertion points strategy > Nested insertion points");
     public static final Unbuilt SCAN_LOGIN = of("OT-SCAN-LOGIN", SCAN + "Login behaviour > Authenticated crawl only, and Testing login functions");
-    public static final Unbuilt SCAN_DISCOVERY_LIMITS = of("OT-SCAN-DISCOVERY-LIMITS", SCAN + "Discovery logic > Maximum items to request from site map, and Maximum hidden links to follow");
+    public static final Unbuilt SCAN_DISCOVERY_LIMITS = of("OT-SCAN-DISCOVERY-LIMITS", SCAN + "Discovery logic > Maximum hidden links to follow");
     public static final Unbuilt SCAN_POINTS_NAME = of("OT-SCAN-POINTS-NAME", SCAN + "Insertion points strategy > Set insertion point types > Parameter name");
     public static final Unbuilt SCAN_AUDIT_STRATEGY = of("OT-SCAN-AUDIT-STRATEGY", SCAN + "Audit behaviour > Audit strategy (the four tick boxes), and Issue noise reduction");
     public static final Unbuilt SCAN_POINTS_FREQUENT = of("OT-SCAN-POINTS-FREQUENT", SCAN + "Insertion points strategy > Handling frequent insertion points");

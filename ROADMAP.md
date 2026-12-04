@@ -27,7 +27,6 @@ All of these are on one page: Dashboard > New scan > Scan configuration, with Cu
 
 | Feature | Reference |
 |---|---|
-| API crawling > Test common GraphQL endpoints | `OT-SCAN-GRAPHQL-COMMON` |
 | API crawling > Switching API definitions, SOAP WSDL and GraphQL introspection off | `OT-SCAN-API-SWITCHES` |
 | Crawl behaviour > Crawl strategy, and Crawl speed under View advanced settings | `OT-SCAN-CRAWL-STRATEGY` |
 | Crawl behaviour > Handling repeated timeouts during crawl | `OT-SCAN-CRAWL-TIMEOUTS` |
@@ -37,7 +36,7 @@ All of these are on one page: Dashboard > New scan > Scan configuration, with Cu
 | Audit behaviour > Handling repeated timeouts during audit | `OT-SCAN-AUDIT-TIMEOUTS` |
 | Insertion points strategy > Nested insertion points | `OT-SCAN-POINTS-NESTED` |
 | Login behaviour > Authenticated crawl only, and Testing login functions | `OT-SCAN-LOGIN` |
-| Discovery logic > Maximum items to request from site map, and Maximum hidden links to follow | `OT-SCAN-DISCOVERY-LIMITS` |
+| Discovery logic > Maximum hidden links to follow | `OT-SCAN-DISCOVERY-LIMITS` |
 | Insertion points strategy > Set insertion point types > Parameter name | `OT-SCAN-POINTS-NAME` |
 | Audit behaviour > Audit strategy (the four tick boxes), and Issue noise reduction | `OT-SCAN-AUDIT-STRATEGY` |
 | Insertion points strategy > Handling frequent insertion points | `OT-SCAN-POINTS-FREQUENT` |
@@ -46,4 +45,4 @@ All of these are on one page: Dashboard > New scan > Scan configuration, with Cu
 | Discovery logic > Click all pointer clickable elements, and Application uses fragments for routing | `OT-SCAN-CLICKS` |
 | JavaScript analysis > Static analysis, missing site resources and the two time limits | `OT-SCAN-JAVASCRIPT` |
 
-23 open items.
+22 open items.

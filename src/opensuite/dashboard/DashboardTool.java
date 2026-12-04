@@ -840,8 +840,10 @@ public class DashboardTool implements ToolModule {
         sp.setBorder(BorderFactory.createLineBorder(Ui.GRID));
         sp.getVerticalScrollBar().setUnitIncrement(16);
         t.setFillsViewportHeight(true);
-        t.setBackground(Theme.BG);
-        sp.getViewport().setBackground(Theme.BG);
+        // On the dark theme the page's own grey is the stripe colour, so the table stands on the darker ground and its rows alternate.
+        Color ground = Theme.dark ? Theme.CONTENT : Theme.BG;
+        t.setBackground(ground);
+        sp.getViewport().setBackground(ground);
         return sp;
     }
 

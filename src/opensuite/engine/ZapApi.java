@@ -327,6 +327,22 @@ public final class ZapApi {
         call("ajaxSpider", "action", "setOptionLogoutAvoidance", p("Boolean", String.valueOf(on)));
     }
 
+    /** Ask the address for its GraphQL schema and request what it describes; false when it is not such an endpoint. */
+    public boolean importGraphql(String endpoint) {
+        try { checked(call("graphql", "action", "importUrl", p("endurl", endpoint))); return true; }
+        catch (Exception e) { return false; }
+    }
+
+    /** Fetch the address through the engine, so it is recorded with the site, and give the body of a 200 answer ("" for any other). */
+    public String fetchBody(String url) throws Exception {
+        List<JsonValue> got = arr(call("core", "action", "accessUrl", p("url", url, "followRedirects", "true")), "accessUrl");
+        if (got.isEmpty()) return "";
+        JsonValue last = got.get(got.size() - 1);
+        String head = str(last, "responseHeader");
+        String body = str(last, "responseBody");
+        return head != null && head.matches("(?s)HTTP/\\S+ 200\\b.*") && body != null ? body : "";
+    }
+
     /** Read the WSDL at the address and request each operation it describes; they join the site's addresses. */
     public void importWsdl(String url) throws Exception {
         call("soap", "action", "importUrl", p("url", url));

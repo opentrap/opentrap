@@ -360,9 +360,10 @@ public final class ZapScanner {
             api.setSpiderMaxDuration(cfg.crawlDurationMin());
             api.setSpiderProcessForms(cfg.submitForms());
             ScanConfig.Options o = cfg.more();
-            api.setSpiderSources(o.robots(), o.sitemap(), o.hiddenLinks());
+            // A site map with a limit is read here, not by the engine, which takes all of one.
+            api.setSpiderSources(o.robots(), o.sitemap() && o.sitemapMax() <= 0, o.hiddenLinks());
             api.setUserAgent(o.userAgent());
-            api.setTimeoutSecs(o.crawlTimeoutSecs());
+            api.setTimeoutSecs(timeoutFor(o.crawlTimeoutSecs()));
         } catch (Exception ignore) { /* use the engine defaults */ }
 
         // Everything the engine does in this job stays inside the suite scope.
@@ -392,6 +393,7 @@ public final class ZapScanner {
             if (!several) {
                 // A scan of one site that cannot start has nothing else to do: the failure is the scan's.
                 api.accessUrl(seed.url());
+                readSitemap(site, cfg.more(), crawlTask);
                 // 0 = no per-node child limit: crawl every in-scope link within the
                 // depth budget, instead of stopping after 20 links per page.
                 c.sid = api.spiderScan(seed.url(), 0, scopeContext);
@@ -406,6 +408,7 @@ public final class ZapScanner {
                 try {
                     api.accessUrl(seed.url());
                     if (crawlTask.cancelled()) { c.error = "Stopped"; return; }
+                    readSitemap(site, cfg.more(), crawlTask);
                     String sid = api.spiderScan(seed.url(), 0, scopeContext);
                     if (sid == null || sid.isBlank()) { c.error = "The engine did not start the crawl"; return; }
                     c.began = c.lastNew = System.currentTimeMillis();
@@ -499,6 +502,7 @@ public final class ZapScanner {
                     if (cut != null) crawlTask.log(several ? label(c.seed) + ": " + cut : cut);
                     try { for (String u : api.spiderOutOfScope(id)) noteSkipped(u); } catch (Exception ignore) { /* the list is then shorter */ }
                     readWsdls(site, crawlTask);
+                    if (cfg.more().graphqlCommon()) tryGraphql(site, crawlTask);
                     if (several && c.lastLoc <= 0) {
                         // Nothing came back from it at all: there is nothing to crawl further or to audit.
                         crawlTask.log("No page could be fetched from " + label(c.seed) + ": it is left out of the rest of the scan");
@@ -811,7 +815,7 @@ public final class ZapScanner {
     private void applyAuditOptions(ScanConfig cfg) throws Exception {
         ScanConfig.Options o = cfg.more();
         api.setUserAgent(o.userAgent());
-        api.setTimeoutSecs(o.auditTimeoutSecs());
+        api.setTimeoutSecs(timeoutFor(o.auditTimeoutSecs()));
         api.setSkippedParams(o.skips());
     }
 
@@ -832,6 +836,70 @@ public final class ZapScanner {
         return false;
     }
 
+    /** Where a GraphQL endpoint usually is. */
+    static final String[] GRAPHQL_PATHS = {"/graphql", "/api/graphql", "/v1/graphql", "/v2/graphql", "/api/v1/graphql",
+            "/graphql/v1", "/graphiql", "/query", "/api/query", "/graphql.php", "/graphql/console", "/gql", "/api/gql"};
+
+    /** After a site's crawl: the usual GraphQL addresses are asked for a schema, whether or not a page links to them. */
+    private void tryGraphql(String site, ScanTask task) {
+        String base = site.endsWith("/") ? site.substring(0, site.length() - 1) : site;
+        for (String path : GRAPHQL_PATHS) {
+            if (task.cancelled()) return;
+            if (api.importGraphql(base + path)) task.log("Found a GraphQL endpoint at " + base + path + " and requested what its schema describes");
+        }
+    }
+
+    /** The addresses a site map lists, in its order: the {@code loc} of each entry. */
+    public static java.util.List<String> sitemapLocations(String xml) {
+        java.util.List<String> out = new ArrayList<>();
+        if (xml == null) return out;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?is)<loc>\\s*(?:<!\\[CDATA\\[)?\\s*(.*?)\\s*(?:\\]\\]>)?\\s*</loc>").matcher(xml);
+        while (m.find()) {
+            String u = m.group(1).replace("&amp;", "&").replace("&apos;", "'").replace("&quot;", "\"").replace("&lt;", "<").replace("&gt;", ">");
+            if (!u.isBlank()) out.add(u);
+        }
+        return out;
+    }
+
+    /**
+     * Before a site's crawl, when the configuration limits what is taken from a site map: the map is
+     * fetched here, a map of maps is followed one level, and the first addresses of the site, up to the
+     * limit, are requested. The crawl that follows starts from them as well as from the scan's address.
+     */
+    private void readSitemap(String site, ScanConfig.Options o, ScanTask task) {
+        if (!o.sitemap() || o.sitemapMax() <= 0) return;
+        String base = site.endsWith("/") ? site.substring(0, site.length() - 1) : site;
+        try {
+            String xml = api.fetchBody(base + "/sitemap.xml");
+            java.util.List<String> listed = sitemapLocations(xml);
+            if (xml.toLowerCase(java.util.Locale.ROOT).contains("<sitemapindex")) {
+                java.util.List<String> maps = listed;
+                listed = new ArrayList<>();
+                for (int i = 0; i < maps.size() && i < 10 && listed.size() < o.sitemapMax(); i++) {
+                    if (task.cancelled()) return;
+                    if (!maps.get(i).startsWith(base + "/")) continue;
+                    listed.addAll(sitemapLocations(api.fetchBody(maps.get(i))));
+                    try { api.deleteSiteNode(maps.get(i)); } catch (Exception ignore) { /* as above */ }
+                }
+            }
+            // The crawl starts from everything recorded for the site, and would read all of a map it found there.
+            try { api.deleteSiteNode(base + "/sitemap.xml"); } catch (Exception ignore) { /* not recorded: nothing to take out */ }
+            java.util.Set<String> taken = new java.util.LinkedHashSet<>();
+            for (String u : listed) {
+                if (taken.size() >= o.sitemapMax()) break;
+                if (u.startsWith(base + "/") || u.equals(base)) taken.add(u);
+            }
+            for (String u : taken) {
+                if (task.cancelled()) return;
+                try { api.accessUrl(u); } catch (Exception ignore) { /* one address that does not answer */ }
+            }
+            if (!listed.isEmpty())
+                task.log("Site map of " + base + ": requested " + taken.size() + " of the " + listed.size() + " addresses it lists (limit " + o.sitemapMax() + ")");
+        } catch (Exception e) {
+            task.log("The site map of " + base + " could not be read: " + e.getMessage());
+        }
+    }
+
     /** After a site's crawl: each WSDL it found by such an address is read, and its operations requested. */
     private void readWsdls(String site, ScanTask task) {
         java.util.List<String> found;
@@ -847,6 +915,17 @@ public final class ZapScanner {
                 task.log("The service description at " + u + " could not be read: " + e.getMessage());
             }
         }
+    }
+
+    /** A scan's timeout in seconds: its own when it sets one (0 is none), else the one in Settings > Network > Connections > Timeouts. */
+    private static int timeoutFor(int own) {
+        return own >= 0 ? own : globalTimeoutSecs(opensuite.core.HttpClient.defaultConnectTimeoutMs, opensuite.core.HttpClient.defaultReadTimeoutMs);
+    }
+
+    /** The engine has one timeout where the settings have two: the longer is taken, and 0 when either is without limit. */
+    public static int globalTimeoutSecs(int connectMs, int readMs) {
+        if (connectMs == Integer.MAX_VALUE || readMs == Integer.MAX_VALUE) return 0;
+        return Math.max(1, (int) Math.ceil(Math.max(connectMs, readMs) / 1000.0));
     }
 
     /** What to say when a crawl has reached a limit of its configuration, or null while it is inside them. */

@@ -33,7 +33,7 @@ public final class ScanConfigStoreTest {
             Harness.test("the options of a custom configuration are saved with it", () -> {
                 ScanConfig.Options o = new ScanConfig.Options(false, true, false, true, "Probe/1.0 (test)", 0, 45, 1500, 20000,
                         java.util.List.of(new ScanConfig.Skip("Cookie", "Is", "asp.net_sessionid", false),
-                                new ScanConfig.Skip("XML attribute", "Matches regex", "xmlns.*", true)));
+                                new ScanConfig.Skip("XML attribute", "Matches regex", "xmlns.*", true)), true, 250);
                 save("With options", ScanConfig.preset("Fast").with(o));
                 Expect.equal(load("With options").more(), o, "every option, and both lists of parameters");
                 save("Plain", ScanConfig.preset("Fast"));

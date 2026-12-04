@@ -91,9 +91,11 @@ public record ScanConfig(
             int auditTimeoutSecs,
             int maxLocations,        // stop a site's crawl at this many unique locations
             int maxRequests,         // stop a site's crawl at this many requests
-            java.util.List<Skip> skips
+            java.util.List<Skip> skips,
+            boolean graphqlCommon,   // ask the usual GraphQL addresses of each site for a schema
+            int sitemapMax           // take at most this many addresses from a site map (0 = all of them)
     ) {
-        public static final Options DEFAULT = new Options(true, true, true, false, "", -1, -1, 0, 0, null);
+        public static final Options DEFAULT = new Options(true, true, true, false, "", -1, -1, 0, 0, null, false, 0);
         public Options {
             if (userAgent == null) userAgent = "";
             if (skips != null) skips = java.util.List.copyOf(skips);

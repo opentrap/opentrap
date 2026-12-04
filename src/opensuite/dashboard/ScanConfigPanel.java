@@ -51,7 +51,7 @@ public final class ScanConfigPanel extends JPanel {
     // ---- Crawl behaviour
     private final JTextField maxDepth = num("4", 126);
     private final JComboBox<String> crawlStrategy = Ui.combo(new String[]{"Fastest", "Faster", "Normal", "More complete", "Most complete"});
-    private final JLabel strategyNote = Ui.label("");
+    private final JTextArea strategyNote = opensuite.ui.Sections.fill(opensuite.ui.Sections.text(""));
     private final JTextField maxCrawlMin = num("150", 74);
     private final JTextField maxLocations = num("1500", 74);
     private final JTextField maxRequests = num("", 74);
@@ -252,8 +252,8 @@ public final class ScanConfigPanel extends JPanel {
         // What the scan engine cannot do yet stays on the page, greyed, so the page keeps its shape.
         notYet(crawlStrategy, crawlSpeed, crawlTimeouts, crawlTimeoutPct, crawlAuthFailures, crawlRetries,
                 authenticatedOnly, selfRegister, triggerFailures,
-                apiDefinitions, apiWsdl, apiGraphql, apiGraphqlCommon,
-                fetchOutOfScope, resourceTimeout, sitemapItems, hiddenLinkCount, clickPointer, fragments,
+                apiDefinitions, apiWsdl, apiGraphql,
+                fetchOutOfScope, resourceTimeout, hiddenLinkCount, clickPointer, fragments,
                 skipIneffective, maintainSession, followRedirects, parallelPhases, consolidatePassive,
                 failChecks, failPoints, failItems, failPct, followUpPasses,
                 jsStatic, jsMissing, jsOutOfScope, jsDynamicSecs, jsStaticSecs,
@@ -359,7 +359,7 @@ public final class ScanConfigPanel extends JPanel {
                 Ui.note("Choose a strategy and crawl depth to balance crawl coverage and speed based on your application's structure."),
                 row(depthLabel, maxDepth, plain("steps from start URL")),
                 row(strategyLabel, crawlStrategy),
-                OptionsPage.indent(strategyNote, depthLabel.getPreferredSize().width + 5),
+                strategyNote,
                 Box.createVerticalStrut(4),
                 row(advanced),
                 para("We recommend that you only change the advanced settings when an application needs it."));
@@ -439,6 +439,7 @@ public final class ScanConfigPanel extends JPanel {
                 c = Ui.label("Application uses fragments for routing");
         b.setPreferredSize(a.getPreferredSize());
         c.setPreferredSize(new Dimension(a.getPreferredSize().width + 21, c.getPreferredSize().height));
+        requestSitemap.addItemListener(e -> sitemapItems.setEnabled(requestSitemap.isSelected()));
         p.section("Discovery logic",
                 Ui.note("Configure how Open Suite discovers and interacts with different types of content when crawling your site."),
                 submitForms, requestRobots, requestSitemap,
@@ -577,7 +578,7 @@ public final class ScanConfigPanel extends JPanel {
     static ScanConfig customDefaults() {
         ScanConfig b = ScanConfig.preset("Balanced");
         return new ScanConfig("Custom", 4, 150, true, true, 0, 10, 0, "MEDIUM", "MEDIUM", b.injectableMask(), b.rpcMask(), 0, 0,
-                new ScanConfig.Options(true, true, true, true, "", -1, -1, 1500, 0, null));
+                new ScanConfig.Options(true, true, true, true, "", -1, -1, 1500, 0, null, false, 1000));
     }
 
     /**
@@ -636,6 +637,8 @@ public final class ScanConfigPanel extends JPanel {
         requestTimeout.setText(o.auditTimeoutSecs() < 0 ? "" : String.valueOf(o.auditTimeoutSecs()));
         put(maxLocations, o.maxLocations(), true);
         put(maxRequests, o.maxRequests(), true);
+        apiGraphqlCommon.setSelected(o.graphqlCommon());
+        put(sitemapItems, o.sitemapMax(), true);
         if (o.skips() != null) {
             List<SkipRule> some = new ArrayList<>(), all = new ArrayList<>();
             for (ScanConfig.Skip s : o.skips())
@@ -658,7 +661,8 @@ public final class ScanConfigPanel extends JPanel {
                 requestRobots.isSelected(), requestSitemap.isSelected(), hiddenLinks.isSelected(), clickAll.isSelected(),
                 customAgent.isSelected() ? userAgent.getText().strip() : "",
                 timeoutOf(crawlConnectSecs, crawlRequestSecs), timeoutOf(connectTimeout, requestTimeout),
-                intOf(maxLocations, 0), intOf(maxRequests, 0), skips);
+                intOf(maxLocations, 0), intOf(maxRequests, 0), skips,
+                apiGraphqlCommon.isSelected(), intOf(sitemapItems, 0));
     }
 
     /** The engine configuration the controls describe. */
