@@ -15,16 +15,10 @@ This file is generated from the registry in `src/opensuite/ui/Unbuilt.java`, whi
 | Custom scan checks > Running saved checks during an audit | `OT-EXT-SCANCHECK` |
 | Script library > Running saved scripts from the tools | `OT-EXT-SCRIPTS` |
 
-## Message editor
-
-| Feature | Reference |
-|---|---|
-| Custom actions > Running an action on the shown message | `OT-MSG-CUSTOMACTION` |
-
 ## Decoder
 
 | Feature | Reference |
 |---|---|
 | Encoding as brotli | `OT-DECODER-BROTLI` |
 
-6 open items.
+5 open items.
