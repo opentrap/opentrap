@@ -451,6 +451,7 @@ public class SuiteFrame extends JFrame implements ToolHost {
         addItem(project, "Rename", e -> renameProject());
         addItem(project, "Save copy", e -> saveProjectCopy());
         addItem(project, "Import project file", e -> StateIO.restoreDialog(ctx, this));
+        addItem(project, "Import from Burp...", e -> BurpImport.importDialog(ctx, this));
         project.addSeparator();
         addItem(project, "Project size", e -> ProjectSizeDialog.show(this, ctx));
         menuBar.add(project);

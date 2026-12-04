@@ -88,6 +88,7 @@ public final class RunTests {
         new opensuite.ui.ProjectTasksTest().run();
         new opensuite.ui.ProjectSlimTest().run();
         new opensuite.ui.ProjectFileTest().run();
+        new opensuite.ui.BurpImportTest().run();
         new opensuite.ui.FormStateTest().run();
         new opensuite.ui.HotkeysTest().run();
         new opensuite.ui.ProjectTrustTest().run();
