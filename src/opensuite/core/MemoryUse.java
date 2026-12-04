@@ -61,7 +61,8 @@ public final class MemoryUse {
     }
 
     static Reading read() {
-        if (!java.nio.file.Files.isDirectory(Path.of("/proc"))) psSizes = ps();
+        // By system, not by whether /proc is there: on Windows that name is a folder anyone can make.
+        if (Os.MAC || Os.WINDOWS || !java.nio.file.Files.isDirectory(Path.of("/proc"))) psSizes = ps();
         Runtime rt = Runtime.getRuntime();
         long heap = rt.totalMemory() - rt.freeMemory();
         ProcessHandle me = ProcessHandle.current();
