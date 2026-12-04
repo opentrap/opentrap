@@ -1227,14 +1227,17 @@ public class MessageEditor extends JPanel {
         // Fill only the view on screen. The other is filled when it is chosen,
         // in onViewChanged: laying out a long body is expensive, and a hidden
         // view is measured by the window validation all the same.
+        // Under any view but Pretty (Raw, Hex, Render, an extension's own) the
+        // Raw text is what copy, search and the selection actions read, so it
+        // is the one kept current there.
         Component shown = views.getSelectedComponent();
-        if (shown == rawView) {
-            rawArea.setText(text);
-        } else if (shown == prettyView || shown == null) {
+        if (shown == prettyView || shown == null) {
             prettyPane.setText(pretty);
             // Lines the formatting added carry no number; the message's own lines keep theirs.
             if (prettyGutter != null) prettyGutter.setNumbers(PrettyPrint.sourceLines(text, pretty));
             applySyntax();
+        } else {
+            rawArea.setText(text);
         }
         prettyPane.setCaretPosition(0);
         rawArea.setCaretPosition(0);
