@@ -4,8 +4,8 @@
 # Run this only after the AppImage in dist/ has been tested by hand.
 #
 # This publishes the AppImage, which carries the Java runtime and the scan
-# engine. The macOS disk image is attached to the release by hand afterwards
-# (see MAINTAINING.md). Nothing is ever shipped with parts missing, so the jar
+# engine. The macOS disk image and the Windows zip are attached to the release
+# by hand afterwards (see MAINTAINING.md). Nothing is ever shipped with parts missing, so the jar
 # is not published. The asset keeps a fixed name, so the permanent link
 #   https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-x86_64.appimage
 # always serves the newest release. The version is the release tag, and the

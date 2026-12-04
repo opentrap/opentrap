@@ -11,6 +11,7 @@ title: Open Suite
     <div class="cta">
       <a class="btn btn-primary" href="https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-x86_64.appimage">&#8681;&nbsp; Download for Linux</a>
       <a class="btn btn-primary" href="https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-macos-arm64.dmg">&#8681;&nbsp; Download for Mac (Apple Silicon)</a>
+      <a class="btn btn-primary" href="https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-windows-x64.zip">&#8681;&nbsp; Download for Windows</a>
       <a class="btn btn-ghost" href="https://github.com/scottsturrock/open-suite/releases/latest">Go straight to releases</a>
     </div>
   </div>
@@ -45,7 +46,7 @@ title: Open Suite
       <li><span class="ic">{% include check.html %}</span><span><b>Scan configurations that fit the job</b>Pick a tier from Lightweight to Deep, or build a Custom scan with full control over crawl depth, attack strength and which inputs are tested.</span></li>
       <li><span class="ic">{% include check.html %}</span><span><b>Scope that keeps the noise out</b>Add a host or path to scope from the site map and the proxy offers to stop recording everything else. Filters on the site map and the history hide out-of-scope, not-found and static content, and a scan crawls and attacks only what the scope covers.</span></li>
       <li><span class="ic">{% include check.html %}</span><span><b>Newest first, everywhere</b>Every history in the suite, from the proxy and the Logger to Intruder results and Collaborator interactions, lists the latest entry at the top.</span></li>
-      <li><span class="ic">{% include check.html %}</span><span><b>One self-contained file</b>Every release is a single Linux AppImage with its own runtime, the scan engine and the testing browser built in. Download it, run it, scan.</span></li>
+      <li><span class="ic">{% include check.html %}</span><span><b>One self-contained file</b>Every release is one download per system (a Linux AppImage, a Mac disk image, a Windows zip) with its own runtime, the scan engine and the testing browser built in. Download it, run it, scan.</span></li>
       <li><span class="ic">{% include check.html %}</span><span><b>Open and hackable</b>Licensed under the GNU AGPL v3.0, so it stays open, with no licence gate on its core capabilities.</span></li>
       <li><span class="ic">{% include check.html %}</span><span><b>Built in the open</b>A <a href="https://github.com/scottsturrock/open-suite/blob/main/ROADMAP.md">public roadmap</a> with a reference code for every unbuilt feature, mirrored inside the app, and every contribution merged with full credit. No AI features, by design.</span></li>
     </ul>
@@ -79,6 +80,8 @@ title: Open Suite
     <p>You can also double-click the downloaded file in your file manager.</p>
     <p style="text-align:center;margin:32px 0 24px"><a class="btn btn-primary" href="https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-macos-arm64.dmg">&#8681;&nbsp; Download for Mac (Apple Silicon)</a></p>
     <p>On a Mac with Apple Silicon (macOS 12 or later), open the disk image and drag <b>Open Suite</b> to Applications. The app is not notarised by Apple, so the first start is refused once: open <b>System Settings &gt; Privacy &amp; Security</b>, click <b>Open Anyway</b> beside the note about Open Suite, and confirm. It starts normally from then on. The Mac version is new: if something does not work on your Mac, please <a href="https://github.com/scottsturrock/open-suite/issues">open an issue</a>.</p>
+    <p style="text-align:center;margin:32px 0 24px"><a class="btn btn-primary" href="https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-windows-x64.zip">&#8681;&nbsp; Download for Windows</a></p>
+    <p>On 64-bit Windows 10 or 11, unpack the zip anywhere and run <b>OpenSuite.exe</b> in the <b>OpenSuite</b> folder. Nothing is installed. The program is not signed, so Windows asks once before the first start: click <b>More info</b>, then <b>Run anyway</b>. The Windows version is new: if something does not work on your machine, please <a href="https://github.com/scottsturrock/open-suite/issues">open an issue</a>.</p>
   </div>
 </div></section>
 
@@ -87,7 +90,7 @@ title: Open Suite
   <div class="faq">
     <div class="q"><b>Is there a free, open-source alternative to Burp Suite?</b><span>Yes. Open Suite offers the intercepting-proxy workflow Burp users know, with Proxy, Repeater, Intruder, Collaborator, Sequencer, Decoder and Comparer, under the AGPL-3.0 with no paid tier.</span></div>
     <div class="q"><b>How does Open Suite relate to OWASP ZAP?</b><span>It uses the OWASP ZAP engine for crawling and scanning and puts a familiar, recognisable interface on top: ZAP's detection in a proxy-first workspace.</span></div>
-    <div class="q"><b>Which platforms does it run on?</b><span>A single self-contained Linux AppImage today, with the Java runtime and the scan engine inside the file.</span></div>
+    <div class="q"><b>Which platforms does it run on?</b><span>Linux (one AppImage), Apple Silicon Macs (a disk image) and 64-bit Windows (a zip). Each download is self-contained, with the Java runtime, the scan engine and the testing browser inside.</span></div>
     <div class="q"><b>How big do project files get?</b><span>Small for what they hold. The crawl, your own traffic and every finding are kept in full; the audit's thousands of probe requests are kept as headers only, so a scan-heavy project is roughly a tenth of the size. Project &gt; Project size shows where the bytes go, Save copy writes a smaller copy with in-scope items only, and Settings &gt; Project can keep every probe body if you want it.</span></div>
     <div class="q"><b>Is it really free?</b><span>Yes, released under the GNU AGPL v3.0, with every capability open and nothing reserved for a paid edition.</span></div>
     <div class="q"><b>How do I contribute, and what is still to build?</b><span>The <a href="https://github.com/scottsturrock/open-suite/blob/main/ROADMAP.md">roadmap</a> lists every feature laid out in the interface but not implemented yet, each with a reference code. Pick one, open a pull request, and it is merged with full credit. See <a href="https://github.com/scottsturrock/open-suite/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>.</span></div>

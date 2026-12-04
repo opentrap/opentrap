@@ -47,7 +47,7 @@ java -cp build opensuite.ui.Unbuilt ROADMAP.md
 Commit the regenerated file with the change, so the repository and the interface
 never disagree about what is open.
 
-## Release (the AppImage, and the macOS disk image beside it)
+## Release (the AppImage, with the macOS disk image and the Windows zip beside it)
 
 ```
 ./package-appimage.sh    # builds the release jar, then the AppImage -> dist/opensuite-x86_64.appimage
@@ -82,8 +82,10 @@ GitHub: on an Apple Silicon runner it fetches the pinned JDK, engine and
 browser, runs `./package-macos.sh`, runs `tools/smoke-test-macos.sh` against the
 app (proxy over HTTP and HTTPS, a REST-started scan that must find a reflected
 XSS through the browser crawl, and no engine or browser left running once the
-app is killed), and keeps `opensuite-macos-arm64.dmg` as a workflow artifact. It
-never uploads to a release; download the artifact and attach it yourself. Set
+app is killed), and keeps `opensuite-macos-arm64.dmg` as a workflow artifact. Left
+as it is, it never touches a release: download the artifact and attach it
+yourself. Or name a release in the workflow's "release" box (a draft is fine)
+and the tested image is attached to it straight from the runner. Set
 `OPENSUITE_BUILD` to the release tag when packaging, so the app carries the same
 build identifier as the AppImage.
 
@@ -103,15 +105,24 @@ platform; bump it with the nearest `Mac_Arm` build to the Linux revision.
 
 ### The Windows app
 
-The Windows package is not part of a release yet. Build it in Git Bash on
-64-bit Windows, or run the **Windows app** workflow
+The Windows zip is attached to a release by hand, under the fixed name
+`opensuite-windows-x64.zip`, so its permanent link also serves the newest
+release:
+
+```
+gh release upload <timestamp> opensuite-windows-x64.zip --repo scottsturrock/open-suite
+```
+
+Build it in Git Bash on 64-bit Windows, or run the **Windows app** workflow
 (`.github/workflows/windows-app.yml`) by hand on GitHub: it fetches the pinned
 JDK, engine and browser, runs `./package-windows.sh`, runs
 `tools/smoke-test-windows.ps1` against the app (proxy over HTTP and HTTPS, a
 REST-started scan that must find a reflected XSS through the browser crawl, and
 no engine or browser left running once the app is killed), and keeps
-`opensuite-windows-x64.zip` as a workflow artifact. It never uploads to a
-release; download the artifact, test it by hand and attach it yourself.
+`opensuite-windows-x64.zip` as a workflow artifact. Left as it is, it never
+touches a release: download the artifact, test it by hand and attach it
+yourself. Or name a release in the workflow's "release" box (a draft is fine)
+and the tested zip is attached to it straight from the runner.
 
 To build it locally on Windows, in Git Bash:
 
@@ -311,9 +322,8 @@ box, and it is the release tag.
 
 ## Known limitations and scope
 
-- **Linux x86_64 and Apple Silicon macOS only.** The release is an x86_64 Linux
-  AppImage and an arm64 macOS disk image. The Windows package builds and passes its
-  tests but is not part of a release yet. There are no Intel Mac or Linux ARM builds. The code is
+- **Linux x86_64, Apple Silicon macOS and 64-bit Windows only.** The release is an x86_64 Linux
+  AppImage, an arm64 macOS disk image and an x64 Windows zip. There are no Intel Mac or Linux ARM builds. The code is
   portable Java, but the packaging, the bundled runtime and the browser are
   pinned per platform.
 - **The AppImage requires glibc 2.17 or newer** (see above), which covers
