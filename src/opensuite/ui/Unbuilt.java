@@ -53,6 +53,37 @@ public final class Unbuilt {
     public static final Unbuilt EXT_SCRIPTS = of("OT-EXT-SCRIPTS", "Extensions > Script library > Running saved scripts from the tools");
     public static final Unbuilt DECODER_BROTLI = of("OT-DECODER-BROTLI", "Decoder > Encoding as brotli");
 
+    // The custom scan configuration: every entry is a greyed control on that one page. Each names
+    // the page in the list on its left, then the section or the control.
+    private static final String SCAN = "Scan configuration > ";
+    public static final Unbuilt SCAN_GRAPHQL_COMMON = of("OT-SCAN-GRAPHQL-COMMON", SCAN + "API crawling > Test common GraphQL endpoints");
+    public static final Unbuilt SCAN_API_SWITCHES = of("OT-SCAN-API-SWITCHES", SCAN + "API crawling > Switching API definitions, SOAP WSDL and GraphQL introspection off");
+    public static final Unbuilt SCAN_CRAWL_STRATEGY = of("OT-SCAN-CRAWL-STRATEGY", SCAN + "Crawl behaviour > Crawl strategy, and Crawl speed under View advanced settings");
+    public static final Unbuilt SCAN_CRAWL_TIMEOUTS = of("OT-SCAN-CRAWL-TIMEOUTS", SCAN + "Crawl behaviour > Handling repeated timeouts during crawl");
+    public static final Unbuilt SCAN_POINTS_ARRAY = of("OT-SCAN-POINTS-ARRAY", SCAN + "Insertion points strategy > Array insertion points");
+    public static final Unbuilt SCAN_POINTS_LIMIT = of("OT-SCAN-POINTS-LIMIT", SCAN + "Insertion points strategy > Insertion point limits");
+    public static final Unbuilt SCAN_CHECKS = of("OT-SCAN-CHECKS", SCAN + "Scan checks > Applying the ticked checks to this scan only");
+    public static final Unbuilt SCAN_AUDIT_TIMEOUTS = of("OT-SCAN-AUDIT-TIMEOUTS", SCAN + "Audit behaviour > Handling repeated timeouts during audit");
+    public static final Unbuilt SCAN_POINTS_NESTED = of("OT-SCAN-POINTS-NESTED", SCAN + "Insertion points strategy > Nested insertion points");
+    public static final Unbuilt SCAN_LOGIN = of("OT-SCAN-LOGIN", SCAN + "Login behaviour > Authenticated crawl only, and Testing login functions");
+    public static final Unbuilt SCAN_DISCOVERY_LIMITS = of("OT-SCAN-DISCOVERY-LIMITS", SCAN + "Discovery logic > Maximum items to request from site map, and Maximum hidden links to follow");
+    public static final Unbuilt SCAN_POINTS_NAME = of("OT-SCAN-POINTS-NAME", SCAN + "Insertion points strategy > Set insertion point types > Parameter name");
+    public static final Unbuilt SCAN_AUDIT_STRATEGY = of("OT-SCAN-AUDIT-STRATEGY", SCAN + "Audit behaviour > Audit strategy (the four tick boxes), and Issue noise reduction");
+    public static final Unbuilt SCAN_POINTS_FREQUENT = of("OT-SCAN-POINTS-FREQUENT", SCAN + "Insertion points strategy > Handling frequent insertion points");
+    public static final Unbuilt SCAN_POINTS_RELOCATE = of("OT-SCAN-POINTS-RELOCATE", SCAN + "Insertion points strategy > Payload relocation rules");
+    public static final Unbuilt SCAN_BROWSER = of("OT-SCAN-BROWSER", SCAN + "Browser behaviour > Out-of-scope resources, and Read timeout for site resources");
+    public static final Unbuilt SCAN_CLICKS = of("OT-SCAN-CLICKS", SCAN + "Discovery logic > Click all pointer clickable elements, and Application uses fragments for routing");
+    public static final Unbuilt SCAN_JAVASCRIPT = of("OT-SCAN-JAVASCRIPT", SCAN + "JavaScript analysis > Static analysis, missing site resources and the two time limits");
+
+    /** Where a whole group is found, said once under its heading on the roadmap; null for a group that needs none. */
+    public static String where(String group) {
+        return "Scan configuration".equals(group)
+                ? "All of these are on one page: Dashboard > New scan > Scan configuration, with Custom chosen in the list. "
+                  + "Each entry names the page in the list on the left, then the section. The controls are there but greyed out. "
+                  + "In the code the page is `src/opensuite/dashboard/ScanConfigPanel.java`, and its `notYet(...)` call lists the greyed controls."
+                : null;
+    }
+
 
     public String code()     { return code; }
     public String location() { return location; }
@@ -97,7 +128,9 @@ public final class Unbuilt {
             String g = u.location.contains(" > ") ? u.group() : "Suite";
             if (!g.equals(group)) {
                 group = g;
-                b.append("\n## ").append(g).append("\n\n| Feature | Reference |\n|---|---|\n");
+                b.append("\n## ").append(g).append("\n\n");
+                if (where(g) != null) b.append(where(g)).append("\n\n");
+                b.append("| Feature | Reference |\n|---|---|\n");
             }
             b.append("| ").append(u.feature()).append(" | `").append(u.code).append("` |\n");
         }
