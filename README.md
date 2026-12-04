@@ -23,7 +23,10 @@
 Download and run it:
 
 ```sh
-wget https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-x86_64.appimage && chmod +x opensuite-x86_64.appimage && ./opensuite-x86_64.appimage
+f=opensuite-x86_64.appimage \
+  && wget https://github.com/scottsturrock/open-suite/releases/latest/download/$f \
+  && chmod +x $f \
+  && ./$f
 ```
 
 <div align="center">
@@ -226,7 +229,10 @@ first time you need to mark it runnable. The quickest way, no terminal needed:
 Prefer the terminal? One command does the same:
 
 ```sh
-wget https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-x86_64.appimage && chmod +x opensuite-x86_64.appimage && ./opensuite-x86_64.appimage
+f=opensuite-x86_64.appimage \
+  && wget https://github.com/scottsturrock/open-suite/releases/latest/download/$f \
+  && chmod +x $f \
+  && ./$f
 ```
 
 The download is complete: the Java runtime, the scan engine and the testing

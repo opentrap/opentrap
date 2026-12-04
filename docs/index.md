@@ -72,7 +72,10 @@ title: Open Suite
   <div class="steps">
     <p style="text-align:center;margin-bottom:24px"><a class="btn btn-primary" href="https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-x86_64.appimage">{% include os-linux.html %}Download the latest AppImage</a></p>
     <p>Or download and run it from a terminal with one command:</p>
-    <pre class="copy"><code>wget https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-x86_64.appimage &amp;&amp; chmod +x opensuite-x86_64.appimage &amp;&amp; ./opensuite-x86_64.appimage</code><button type="button" aria-label="Copy the command">Copy</button></pre>
+    <pre class="copy"><code>f=opensuite-x86_64.appimage \
+  &amp;&amp; wget https://github.com/scottsturrock/open-suite/releases/latest/download/$f \
+  &amp;&amp; chmod +x $f \
+  &amp;&amp; ./$f</code><button type="button" aria-label="Copy the command">Copy</button></pre>
     <p>You can also double-click the downloaded file in your file manager.</p>
     <p style="text-align:center;margin:32px 0 24px"><a class="btn btn-primary" href="https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-macos-arm64.dmg">{% include os-mac.html %}Download for Mac (Apple Silicon)</a></p>
     <p>On a Mac with Apple Silicon (macOS 12 or later), open the disk image and drag <b>Open Suite</b> to Applications. The app is not notarised by Apple, so the first start is refused once: open <b>System Settings &gt; Privacy &amp; Security</b>, click <b>Open Anyway</b> beside the note about Open Suite, and confirm. It starts normally from then on. The Mac version is new: if something does not work on your Mac, please <a href="https://github.com/scottsturrock/open-suite/issues">open an issue</a>.</p>
