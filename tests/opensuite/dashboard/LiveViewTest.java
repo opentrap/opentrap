@@ -24,6 +24,12 @@ public final class LiveViewTest {
     public void run() {
         Harness.suite("Live crawl view");
 
+        Harness.test("the Audit items counts sort as numbers", () -> {
+            List<Object> col = new ArrayList<>(List.of(10, 2, "", 1, 16));
+            col.sort(DashboardTool.NUMBERS_THEN_TEXT);
+            Expect.equal(col.toString(), "[, 1, 2, 10, 16]", "a blank first, then 1, 2, 10: not 1, 10, 16, 2");
+        });
+
         Harness.test("a scan knows the addresses it refuses", () -> {
             ScanTask t = new ScanTask(ScanTask.Type.LIVE_ACTIVE, "Crawl of 127.0.0.1", "Crawl");
             Expect.isFalse(t.refuses("https://owasp.org/"), "nothing is refused before the limits are known");

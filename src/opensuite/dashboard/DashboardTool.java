@@ -1772,6 +1772,9 @@ public class DashboardTool implements ToolModule {
         search.putClientProperty("JTextField.placeholderText", "Search");
         javax.swing.table.TableRowSorter<AuditItemsModel> sorter = new javax.swing.table.TableRowSorter<>(auditItemsModel);
         auditItemsSorter = sorter;
+        // The counts are numbers, and blank where there is none yet: compared as
+        // text, 10 came before 2.
+        for (int c : new int[] {0, AuditItemsModel.ISSUES, 6, 7, 8}) sorter.setComparator(c, NUMBERS_THEN_TEXT);
         auditItemsTable.setRowSorter(sorter);
         search.getDocument().addDocumentListener(new DocumentListener() {
             private void go() {
@@ -1865,6 +1868,14 @@ public class DashboardTool implements ToolModule {
      * <p>Requests, errors and times come from the audit requests sent to the
      * address itself.
      */
+    /** Numbers in number order, a blank before any number, anything else as text. */
+    static final java.util.Comparator<Object> NUMBERS_THEN_TEXT = (a, b) -> {
+        boolean na = a instanceof Number, nb = b instanceof Number;
+        if (na && nb) return Double.compare(((Number) a).doubleValue(), ((Number) b).doubleValue());
+        if (na != nb) return na ? 1 : -1;
+        return String.valueOf(a).compareTo(String.valueOf(b));
+    };
+
     private final class AuditItemsModel extends AbstractTableModel {
         private static final int STATUS = 3, RULES = 4, ISSUES = 5;
         private final String[] cols = {"#", "Host", "URL", "Status", "Progress",
