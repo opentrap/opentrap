@@ -71,7 +71,19 @@ for _ in $(seq 1 90); do curl -fs "$REST/" >/dev/null 2>&1 && break; sleep 2; do
 curl -fs "$REST/" >/dev/null || { cat "$WORK/app.log"; fail "the app did not start its REST API"; }
 ok "app started (pid $APP_PID)"
 
-[ "$(curl -s -o /dev/null -w '%{http_code}' -x http://127.0.0.1:8080 http://127.0.0.1:8765/)" = 200 ] || fail "HTTP through the proxy"
+# The REST API answers before the window is built, and the proxy listener
+# starts with the window, so wait for it rather than assume it is there.
+via=""
+for _ in $(seq 1 60); do
+    via="$(curl -s -o /dev/null -w '%{http_code}' -x http://127.0.0.1:8080 http://127.0.0.1:8765/ || true)"
+    [ "$via" = 200 ] && break
+    sleep 1
+done
+if [ "$via" != 200 ]; then
+    echo "--- the app's own output"; cat "$WORK/app.log" || true
+    echo "--- listening ports"; lsof -nP -iTCP -sTCP:LISTEN 2>/dev/null || true
+    fail "HTTP through the proxy (last answer: ${via:-none})"
+fi
 ok "HTTP through the proxy"
 curl -fs -x http://127.0.0.1:8080 http://opensuite/cert/der -o "$WORK/ca.der"
 openssl x509 -inform der -in "$WORK/ca.der" -out "$WORK/ca.pem"

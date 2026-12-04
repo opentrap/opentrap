@@ -29,7 +29,9 @@ jobs:
       - name: Test the app end to end
         run: tools/smoke-test-macos.sh
 
+      # Kept even when the test above fails, so the image can be looked at.
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: opensuite-macos-arm64
           path: dist/opensuite-macos-arm64.dmg
