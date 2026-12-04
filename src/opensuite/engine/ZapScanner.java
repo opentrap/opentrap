@@ -935,6 +935,9 @@ public final class ZapScanner {
                 api.setAjaxMaxCrawlDepth(cfg.ajaxMaxDepth());
                 api.setAjaxMaxCrawlStates(cfg.ajaxMaxStates());
             } catch (Exception ignore) { /* use the engine defaults */ }
+            // A crawl that was just stopped (a deleted scan, a time limit) is still
+            // closing its browsers, and the engine refuses another until it has.
+            awaitAjaxIdle();
             crawlTask.log("Starting AJAX crawl (headless Chromium, executes JavaScript)...");
             ctx.taskChanged(crawlTask);
             // Bound to the scope context like the traditional crawl.
@@ -998,10 +1001,28 @@ public final class ZapScanner {
             // Always stop the AJAX spider so ZAP releases its headless browsers,
             // even if the crawl was interrupted or threw.
             try { api.ajaxSpiderStop(); } catch (Exception ignore) { }
+            // The turn is given up only once the engine has let go of the crawl:
+            // the scan waiting for it would be refused, and told its crawl did not run.
+            awaitAjaxIdle();
             ScanGate.running(crawlTask.number, null);
             AJAX_TURN.unlock();
         }
         ctx.taskChanged(crawlTask);
+    }
+
+    /** How long a stopped browser crawl is given to close its browsers. */
+    static final long AJAX_STOP_MS = 60_000;
+
+    /** Wait, within a limit, until the engine reports no browser crawl running. */
+    private void awaitAjaxIdle() {
+        long until = System.currentTimeMillis() + AJAX_STOP_MS;
+        try {
+            while (System.currentTimeMillis() < until && "running".equalsIgnoreCase(api.ajaxSpiderStatus())) Thread.sleep(250);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (Exception e) {
+            // the engine is not answering: nothing to wait for
+        }
     }
 
     /** A ZAP control call (stop/pause/resume) whose failure must never abort the
