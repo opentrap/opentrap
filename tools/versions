@@ -54,6 +54,15 @@ ZAP_ADDON_COMMONLIB_SHA256=f09eb7f64708be0781f7b443462d0fad33c272ccb115f0760522e
 ZAP_ADDON_ASCANRULES_BETA_SHA256=8bd739299cdcec606a69630e6635dc473b3c26d2eb24b26e70a94f8b774a367c
 ZAP_ADDON_PSCANRULES_BETA_SHA256=a979f7cd5d8be10e0338b417e006ec1e2f6ec79101010d570ddb5199892e921b
 
+# Crawling APIs: the add-ons that read an API definition (OpenAPI), a SOAP WSDL
+# and a GraphQL schema, so a scan reaches what no page links to.
+ZAP_ADDON_OPENAPI=58
+ZAP_ADDON_SOAP=32
+ZAP_ADDON_GRAPHQL=0.35.0
+ZAP_ADDON_OPENAPI_SHA256=42356d818f994d3e19a2b892cebf9c058bd59ef372137411a1bacd8b4d19424b
+ZAP_ADDON_SOAP_SHA256=e7767272723a9ffee7e4cddb65d1b4941da756a380cc4c8db5ccb6012badf9fd
+ZAP_ADDON_GRAPHQL_SHA256=7bbf1607228556063825964ac842863a97f01b21fbe11013e94f8fe80aa935e6
+
 # Portable JDK used to compile Open Suite and build the AppImage runtime.
 # Temurin is built on an old glibc, so the AppImage runs on mainstream Linux.
 # The full release (not just the major) is pinned, plus the tarball's sha256,

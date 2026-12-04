@@ -92,6 +92,9 @@ addon replacer "$ZAP_ADDON_REPLACER"
 addon scripts "$ZAP_ADDON_SCRIPTS"
 addon zest "$ZAP_ADDON_ZEST"
 addon authhelper "$ZAP_ADDON_AUTHHELPER"
+addon openapi "$ZAP_ADDON_OPENAPI"
+addon soap "$ZAP_ADDON_SOAP"
+addon graphql "$ZAP_ADDON_GRAPHQL"
 
 # Chromium: each platform's pin against the stable release.
 browser "chromium" "$CHROMIUM_REVISION" Linux

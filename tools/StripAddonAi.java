@@ -6,9 +6,10 @@ import java.util.regex.Pattern;
 import java.util.zip.*;
 
 /**
- * Removes the AI-assisted login from the engine's authentication add-on.
+ * Removes the AI-assisted part from an engine add-on: the AI-assisted login of
+ * the authentication add-on, and the AI import of the API definitions add-on.
  *
- * Open Suite ships no AI features. The add-on that logs a scan in carries an
+ * Open Suite ships no AI features. Each of these add-ons carries an
  * optional one; switching it off is not enough for networks where such code is
  * not allowed at all, so it is taken out of the file: its classes, the window
  * that offers it, its help pages, its messages, and its entry and change notes in
@@ -17,7 +18,7 @@ import java.util.zip.*;
  * Run as: java tools/StripAddonAi.java <add-on file>
  */
 public class StripAddonAi {
-    static final Pattern LEFT = Pattern.compile("authhelper/llm|addon/llm|AiAssist|AiAuth|[Ll]lm\\b|LLM|\\bAI\\b");
+    static final Pattern LEFT = Pattern.compile("authhelper/llm|openapi/llm|addon/llm|AiAssist|AiAuth|[Ll]lm\\b|LLM|\\bAI\\b");
 
     public static void main(String[] args) throws Exception {
         Path file = Path.of(args[0]);
@@ -41,22 +42,25 @@ public class StripAddonAi {
         List<String> left = new ArrayList<>();
         try (ZipInputStream in = new ZipInputStream(Files.newInputStream(out))) {
             for (ZipEntry e; (e = in.getNextEntry()) != null; ) {
+                // Only the add-on's own files are read: a library it carries has "AI" as a country code.
+                if (e.getName().contains("/") && !e.getName().startsWith("org/zaproxy/")) continue;
                 String text = new String(in.readAllBytes(), StandardCharsets.ISO_8859_1);
                 if (LEFT.matcher(e.getName()).find() || LEFT.matcher(text).find()) left.add(e.getName());
             }
         }
         if (!left.isEmpty()) {
             Files.deleteIfExists(out);
-            System.err.println("AI-assisted login is still referenced in " + file.getFileName() + ": " + left);
+            System.err.println("An AI-assisted part is still referenced in " + file.getFileName() + ": " + left);
             System.exit(1);
         }
         Files.move(out, file, StandardCopyOption.REPLACE_EXISTING);
-        System.out.println("Removed the AI-assisted login from " + file.getFileName() + " (" + dropped + " files)");
+        System.out.println("Removed the AI-assisted part from " + file.getFileName() + " (" + dropped + " files)");
     }
 
     static boolean drop(String n) {
         String base = n.substring(n.lastIndexOf('/') + 1);
         return n.contains("/authhelper/llm/")
+                || n.contains("/openapi/llm/")
                 || base.startsWith("AiAssisted")
                 || base.startsWith("AuthTestDialog")      // the window that offers it; never shown, the engine has no windows
                 || n.contains("/resources/help");         // help pages for that window
@@ -68,6 +72,7 @@ public class StripAddonAi {
         int c0 = xml.indexOf("<changes>"), c1 = xml.indexOf("</changes>");
         if (c0 >= 0 && c1 > c0) xml = xml.substring(0, c0 + "<changes>".length()) + xml.substring(c1);
         int at = xml.indexOf("authhelper.llm.ExtensionAuthhelperLlm");
+        if (at < 0) at = xml.indexOf("openapi.llm.ExtensionOpenApiLlm");
         if (at < 0) return xml;
         int start = xml.lastIndexOf("<extension", at);
         int end = xml.indexOf("</extension>", at) + "</extension>".length();

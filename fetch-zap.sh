@@ -89,12 +89,18 @@ fetch_addon replacer        "${ZAP_ADDON_REPLACER}"        release "${ZAP_ADDON_
 fetch_addon scripts         "${ZAP_ADDON_SCRIPTS}"         release "${ZAP_ADDON_SCRIPTS_SHA256}"
 fetch_addon zest            "${ZAP_ADDON_ZEST}"            beta    "${ZAP_ADDON_ZEST_SHA256}"
 fetch_addon authhelper      "${ZAP_ADDON_AUTHHELPER}"      beta    "${ZAP_ADDON_AUTHHELPER_SHA256}"
+# Crawling APIs: definitions, SOAP and GraphQL.
+fetch_addon openapi         "${ZAP_ADDON_OPENAPI}"         beta    "${ZAP_ADDON_OPENAPI_SHA256}"
+fetch_addon soap            "${ZAP_ADDON_SOAP}"            beta    "${ZAP_ADDON_SOAP_SHA256}"
+fetch_addon graphql         "${ZAP_ADDON_GRAPHQL}"         alpha   "${ZAP_ADDON_GRAPHQL_SHA256}"
 # Open Suite ships no AI features. The authentication add-on carries an optional
 # AI-assisted login; it is taken out of the file altogether, not just left off,
 # and the step fails if any of it is still there.
 JAVA_BIN="java"
 [ -x "$DIR/jdk/bin/java" ] && JAVA_BIN="$DIR/jdk/bin/java"
 "$JAVA_BIN" "$DIR/tools/StripAddonAi.java" "$DEST"/plugin/authhelper-*.zap
+# The API definitions add-on carries an optional AI import: taken out the same way.
+"$JAVA_BIN" "$DIR/tools/StripAddonAi.java" "$DEST"/plugin/openapi-*.zap
 
 JAR="$(ls "$DEST"/zap-*.jar 2>/dev/null | head -1)"
 [ -n "$JAR" ] || { echo "No zap jar after unpack" >&2; exit 1; }
