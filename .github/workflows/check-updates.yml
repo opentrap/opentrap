@@ -1,8 +1,9 @@
 # Once a week, check that everything Open Suite bundles is current: the scan
-# engine, the vendored jars, and the age of the browser pins. The run fails when
-# something is behind, when a jar in lib/ does not match its pinned hash, or
-# when a lookup could not be made, so a stale component is noticed instead of
-# found by someone else.
+# engine and its add-ons, the Java runtime, the vendored jars, and the browser
+# against the stable browser release. The run fails when something is behind,
+# when a jar in lib/ does not match its pinned hash, or when a lookup could not
+# be made, and it opens an issue saying what, so a stale component is noticed
+# here instead of found by someone else.
 #
 # It changes nothing. Updating is a maintainer job: see tools/versions.
 
@@ -15,11 +16,35 @@ on:
 
 permissions:
   contents: read
+  issues: write
 
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - name: Check bundled components for updates
-        run: tools/check-updates.sh --strict
+        run: tools/check-updates.sh --strict 2>&1 | tee report.txt
+
+      # One issue, kept open until the components are updated: a later failing
+      # run adds its report to it rather than open another.
+      - name: Open or update the issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: Bundled components need updating
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          {
+            echo "The weekly check found bundled components that are behind, or could not look one up."
+            echo
+            echo '```'
+            cat report.txt
+            echo '```'
+            echo
+            echo "To update: \`tools/versions\`, then the matching fetch script. Run: $RUN_URL"
+          } > body.md
+          number="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$TITLE\" in:title" --json number --jq '.[0].number // empty')"
+          if [ -n "$number" ]; then gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body-file body.md
+          else gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body-file body.md; fi

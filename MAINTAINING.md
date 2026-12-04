@@ -56,13 +56,18 @@ never disagree about what is open.
 Before building, check that nothing bundled is out of date:
 
 ```
-tools/check-updates.sh    # the scan engine, the Java runtime, the vendored jars and the browser pins
+tools/check-updates.sh    # engine and add-ons, Java runtime, vendored jars, browser pins
 ```
 
 The same check runs every Monday on GitHub (the **Bundled components**
-workflow) and fails when a library, the Java runtime or the engine is behind, a browser pin has
-grown old, a jar in `lib/` does not match its pinned hash, or a lookup could
-not be made.
+workflow). It fails, and opens an issue saying what it found, when the engine,
+one of its add-ons, the Java runtime or a library is behind, when a browser pin
+is older than the stable browser release, when a jar in `lib/` does not match
+its pinned hash, or when a lookup could not be made. A new stable browser
+comes out about every four weeks, so expect the browser pins to need moving
+that often: pick the first snapshot at or after the stable release's branch
+position for each platform, record the archives' sha256 in `tools/versions`
+and in `BrowserInstaller.java`, and run the smoke tests.
 
 Test the AppImage by hand, then publish:
 

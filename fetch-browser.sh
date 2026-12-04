@@ -48,9 +48,29 @@ check() { # <file> <expected sha256>
     fi
 }
 
-unpack() { # <zip> <folder>: unzip where it is installed, else Windows' own unpacker
+unpack() { # <zip> <folder>: unzip where it is installed, else Windows' or Python's own unpacker
     if command -v unzip >/dev/null 2>&1; then unzip -q "$1" -d "$2"
-    else powershell -NoProfile -Command "\$ProgressPreference='SilentlyContinue'; Expand-Archive -Force '$(cygpath -w "$1")' '$(cygpath -w "$2")'"; fi
+    elif command -v powershell >/dev/null 2>&1; then
+        powershell -NoProfile -Command "\$ProgressPreference='SilentlyContinue'; Expand-Archive -Force '$(cygpath -w "$1")' '$(cygpath -w "$2")'"
+    else
+        # Python's unpacker alone drops what the browser needs: which files are
+        # programs, and the symbolic links inside the macOS app bundle.
+        python3 -I - "$1" "$2" <<'PY'
+import os, stat, sys, zipfile
+src, dest = sys.argv[1], os.path.realpath(sys.argv[2])
+with zipfile.ZipFile(src) as z:
+    for i in z.infolist():
+        out = os.path.realpath(os.path.join(dest, i.filename))
+        if out != dest and not out.startswith(dest + os.sep): sys.exit("unsafe path in archive: " + i.filename)
+        mode = i.external_attr >> 16
+        if stat.S_ISLNK(mode):
+            os.makedirs(os.path.dirname(out), exist_ok=True)
+            os.symlink(z.read(i).decode(), os.path.join(dest, i.filename))
+            continue
+        z.extract(i, dest)
+        if mode and not i.is_dir(): os.chmod(out, stat.S_IMODE(mode))
+PY
+    fi
 }
 
 echo "Installing pinned Chromium snapshot $REV (edit tools/versions to change)..."

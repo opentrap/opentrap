@@ -4,21 +4,21 @@
 # check-updates.sh compares versions against upstream. Bump a version and its
 # hash together as part of a release, then re-run the matching fetch script.
 
-CHROMIUM_REVISION=1725220
+CHROMIUM_REVISION=1739897
 # Google's snapshot storage publishes no sha256, so these are the hashes of the
 # pinned revision's archives, recorded when they were fetched. fetch-browser.sh
 # refuses an archive that does not match.
-CHROMIUM_CHROME_SHA256=b33932ab6f6cfbc6b8c666cb6812ebd3090f3a39776d9444e3164ae7e0e07c17
-CHROMIUM_DRIVER_SHA256=7cd2d78d706d76fb62de981d0d8d7590bc039fdbac46847520cf4d41427aaec3
+CHROMIUM_CHROME_SHA256=1e91cc79f03fdc3ee88ec41d83916363486f54196cf7d5dffedad4b6574537fa
+CHROMIUM_DRIVER_SHA256=322d5da8574828f52e6f975ed20a5cb5d8835dcc4667207585f95a8e22525e5c
 # Apple Silicon macOS. Snapshots are not built for every revision on every
 # platform, so the Mac has its own pin: the nearest Mac_Arm build to the Linux one.
-CHROMIUM_REVISION_MAC_ARM=1725225
-CHROMIUM_CHROME_SHA256_MAC_ARM=1554022336d5c62833e6ec935f6479d3462d2cdca9d3ef6418c3bde550858e0c
-CHROMIUM_DRIVER_SHA256_MAC_ARM=7d4c4c73848c3d1b0548efbdc8e84e1da5553cc57ddc56707f7418c199e1c862
+CHROMIUM_REVISION_MAC_ARM=1739876
+CHROMIUM_CHROME_SHA256_MAC_ARM=7e3ba9bc8065d2f4616727fcacc47c6e48dea6f682cb9e6f62a655e826811880
+CHROMIUM_DRIVER_SHA256_MAC_ARM=bb7594fe4904987d5216d3ffb184d18085d5815e1c7df8eb498b1fadb9778d7e
 # 64-bit Windows, with its own pin for the same reason: the nearest Win_x64 build.
-CHROMIUM_REVISION_WINDOWS=1725210
-CHROMIUM_CHROME_SHA256_WINDOWS=50d73f42706ff545305613f5c08600c2918ffed443ba3276dca60ff5691f6a9f
-CHROMIUM_DRIVER_SHA256_WINDOWS=7efb01bf3352b5fd59a88a980cfd8cdf6ec94c95c9e20ba2ff28536e2022005d
+CHROMIUM_REVISION_WINDOWS=1739871
+CHROMIUM_CHROME_SHA256_WINDOWS=1f64ba54679753406996d4f67de232fe9eb0f9ded142a172ed66791cdb37895e
+CHROMIUM_DRIVER_SHA256_WINDOWS=640c74be989045ffc147b029831890cc8c5078376d04be5243dbf4e72f897444
 # The jars vendored in lib/, as published on Maven Central. tools/check-updates.sh
 # checks the files in lib/ against these hashes as well as for newer versions.
 BOUNCYCASTLE_VERSION=1.87
@@ -36,22 +36,22 @@ ZAP_SHA256=2701b3e6b2df74d6c68af6aa3a1bbe0185eb3ba56c304fd48e921c4beefa5070
 # the AJAX spider (JavaScript-rendered crawl) works. spiderAjax needs a newer
 # commonlib than Core ships, so commonlib is upgraded too. Keep these compatible
 # with ZAP_VERSION (see the ZapVersions-2.17 manifest).
-ZAP_ADDON_SELENIUM=15.59.0
+ZAP_ADDON_SELENIUM=15.62.0
 ZAP_ADDON_SPIDERAJAX=23.33.0
-ZAP_ADDON_COMMONLIB=1.44.0
+ZAP_ADDON_COMMONLIB=1.45.0
 
 # Beta scan-rule packs (not in Core): many more active and passive checks than
 # the release packs alone. Beta rules are widely used and reasonably stable; alpha is
 # deliberately not bundled (experimental, noisier).
-ZAP_ADDON_ASCANRULES_BETA=67
+ZAP_ADDON_ASCANRULES_BETA=68
 ZAP_ADDON_PSCANRULES_BETA=50
 
 # sha256 of each add-on above, in the same order: selenium, spiderAjax,
 # commonlib, ascanrulesBeta, pscanrulesBeta.
-ZAP_ADDON_SELENIUM_SHA256=213bb9b008c134aa748ef3f1f7e38c2aa17a603701c4e54b05970d78e633e854
+ZAP_ADDON_SELENIUM_SHA256=24d06ad871bbdeced48dfbd561cb8179fbad3dccc86e33d149748bec0da4b7ab
 ZAP_ADDON_SPIDERAJAX_SHA256=38ce8c3d68fe460a17762af40d22cd43f5dc6a5cab5d7538801c8057e30198c6
-ZAP_ADDON_COMMONLIB_SHA256=6450205e07248c20e9c8de185268cf1cd571f3cec7f7c0e5d10178b2126834f9
-ZAP_ADDON_ASCANRULES_BETA_SHA256=81e84d592b1f7ad803470bcc8d8b659d4f7e21370546a482b606207e57a7db69
+ZAP_ADDON_COMMONLIB_SHA256=f09eb7f64708be0781f7b443462d0fad33c272ccb115f0760522e00472750dfc
+ZAP_ADDON_ASCANRULES_BETA_SHA256=8bd739299cdcec606a69630e6635dc473b3c26d2eb24b26e70a94f8b774a367c
 ZAP_ADDON_PSCANRULES_BETA_SHA256=a979f7cd5d8be10e0338b417e006ec1e2f6ec79101010d570ddb5199892e921b
 
 # Portable JDK used to compile Open Suite and build the AppImage runtime.

@@ -27,17 +27,17 @@ import java.util.zip.ZipInputStream;
 public final class BrowserInstaller {
 
     /** Pinned in step with tools/versions; a test holds the two together. */
-    static final String REVISION = "1725220";
-    static final String CHROME_SHA256 = "b33932ab6f6cfbc6b8c666cb6812ebd3090f3a39776d9444e3164ae7e0e07c17";
-    static final String DRIVER_SHA256 = "7cd2d78d706d76fb62de981d0d8d7590bc039fdbac46847520cf4d41427aaec3";
+    static final String REVISION = "1739897";
+    static final String CHROME_SHA256 = "1e91cc79f03fdc3ee88ec41d83916363486f54196cf7d5dffedad4b6574537fa";
+    static final String DRIVER_SHA256 = "322d5da8574828f52e6f975ed20a5cb5d8835dcc4667207585f95a8e22525e5c";
     /** The Apple Silicon build: its own revision, since snapshots are not made for every revision on every platform. */
-    static final String MAC_REVISION = "1725225";
-    static final String MAC_CHROME_SHA256 = "1554022336d5c62833e6ec935f6479d3462d2cdca9d3ef6418c3bde550858e0c";
-    static final String MAC_DRIVER_SHA256 = "7d4c4c73848c3d1b0548efbdc8e84e1da5553cc57ddc56707f7418c199e1c862";
+    static final String MAC_REVISION = "1739876";
+    static final String MAC_CHROME_SHA256 = "7e3ba9bc8065d2f4616727fcacc47c6e48dea6f682cb9e6f62a655e826811880";
+    static final String MAC_DRIVER_SHA256 = "bb7594fe4904987d5216d3ffb184d18085d5815e1c7df8eb498b1fadb9778d7e";
     /** The 64-bit Windows build, likewise the nearest revision that was built for it. */
-    static final String WIN_REVISION = "1725210";
-    static final String WIN_CHROME_SHA256 = "50d73f42706ff545305613f5c08600c2918ffed443ba3276dca60ff5691f6a9f";
-    static final String WIN_DRIVER_SHA256 = "7efb01bf3352b5fd59a88a980cfd8cdf6ec94c95c9e20ba2ff28536e2022005d";
+    static final String WIN_REVISION = "1739871";
+    static final String WIN_CHROME_SHA256 = "1f64ba54679753406996d4f67de232fe9eb0f9ded142a172ed66791cdb37895e";
+    static final String WIN_DRIVER_SHA256 = "640c74be989045ffc147b029831890cc8c5078376d04be5243dbf4e72f897444";
     private static final String SNAPSHOTS = "https://commondatastorage.googleapis.com/chromium-browser-snapshots/";
 
     /** One platform's snapshot: where it is, what it is called, and its checksums. */
