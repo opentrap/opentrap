@@ -214,6 +214,8 @@ public final class Ui {
     public static JLabel bold(String text) {
         JLabel l = new JLabel(sentence(text));
         l.setFont(BOLD);
+        // Headings are white on the dark theme, a step brighter than the text under them.
+        if (Theme.dark) l.setForeground(Theme.TAB_TEXT_ON);
         return l;
     }
 

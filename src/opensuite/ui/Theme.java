@@ -134,45 +134,45 @@ public final class Theme {
     public static void configure(boolean darkMode) {
         dark = darkMode;
         if (darkMode) {
-            // Neutral dark greys, cards a step lighter than the page, and the
-            // same orange accent as the light theme, so the brand reads the
-            // same in both.
-            BG           = new Color(0x25, 0x25, 0x25);
-            CONTENT      = new Color(0x25, 0x25, 0x25);
-            DISABLED_TEXT = new Color(0x8A, 0x8A, 0x8A);
-            SURFACE      = new Color(0x2C, 0x2C, 0x2C);
-            SURFACE_2    = new Color(0x3A, 0x3A, 0x3A);
-            SURFACE_3    = new Color(0x4A, 0x4A, 0x4A);
-            BORDER       = new Color(0x40, 0x40, 0x40);
-            TEXT         = new Color(0xDE, 0xDE, 0xDE);
-            MUTED        = new Color(0x9C, 0x9C, 0x9C);
-            ACCENT       = new Color(0xDB, 0x61, 0x2F);
-            ACCENT_DARK  = new Color(0xC0, 0x4E, 0x20);
-            ACCENT_LIGHT = new Color(0x2F, 0x3E, 0x55);
-            ACCENT_FAINT = new Color(0x2B, 0x2B, 0x2B);
-            CARD         = new Color(0x30, 0x30, 0x30);
-            HEADER       = new Color(0x3A, 0x3A, 0x3A);
-            ICON         = new Color(0xB4, 0xB4, 0xB4);
-            TOGGLE_OFF   = new Color(0x55, 0x5A, 0x62);
-            SCROLL_THUMB       = new Color(0x4E, 0x54, 0x5C);
-            SCROLL_THUMB_HOVER = new Color(0x62, 0x69, 0x72);
-            OK           = new Color(0x5C, 0xC4, 0x6E);
-            HIGHLIGHT    = new Color(0x7A, 0x60, 0x00);
-            CODE_NAME    = new Color(0x8F, 0xA8, 0xFF);
-            CODE_START   = new Color(0xFF, 0x8A, 0x80);
-            CODE_KEY     = new Color(0xE8, 0x95, 0x4A);
-            CODE_STRING  = new Color(0xE0, 0xC0, 0x6E);
-            CODE_NUMBER  = new Color(0x7F, 0xB8, 0xE8);
-            HEX_OFFSET   = new Color(0x7A, 0x7A, 0x7A);
-            HEX_ASCII    = new Color(0x8F, 0xB0, 0xE0);
-            DIFF_DELETED  = new Color(0x6B, 0x2B, 0x2B);
-            DIFF_ADDED    = new Color(0x2B, 0x5B, 0x2B);
-            DIFF_MODIFIED = new Color(0x2B, 0x45, 0x66);
-            CONTROL       = new Color(0x55, 0x93, 0xD0);
-            CONTROL_TINT  = new Color(0x1E, 0x2A, 0x36);
-            SEGMENT_OFF   = new Color(0x3A, 0x3A, 0x3A);
-            TAB_TEXT      = new Color(0xCF, 0xCF, 0xCF);
-            TAB_TEXT_ON   = new Color(0xFF, 0xFF, 0xFF);
+            // The reference's dark theme, each colour as measured from it: a
+            // blue-grey page, darker tables and editors, lighter headers and
+            // buttons, a steel-blue selection, and the same orange accent.
+            BG                 = new Color(0x32, 0x33, 0x34);
+            CONTENT            = new Color(0x2B, 0x2B, 0x2B);
+            DISABLED_TEXT      = new Color(0x7D, 0x7F, 0x81);
+            SURFACE            = new Color(0x42, 0x42, 0x44);
+            SURFACE_2          = new Color(0x4A, 0x4A, 0x4D);
+            SURFACE_3          = new Color(0x52, 0x52, 0x55);
+            BORDER             = new Color(0x52, 0x52, 0x55);
+            TEXT               = new Color(0xC5, 0xC7, 0xC8);
+            MUTED              = new Color(0x9E, 0xA0, 0xA1);
+            ACCENT             = new Color(0xDB, 0x61, 0x2F);
+            ACCENT_DARK        = new Color(0xC0, 0x4E, 0x20);
+            ACCENT_LIGHT       = new Color(0x2C, 0x51, 0x75);
+            ACCENT_FAINT       = new Color(0x33, 0x33, 0x33);
+            CARD               = new Color(0x32, 0x33, 0x34);
+            HEADER             = new Color(0x42, 0x42, 0x44);
+            ICON               = new Color(0xC5, 0xC7, 0xC8);
+            TOGGLE_OFF         = new Color(0x52, 0x52, 0x55);
+            SCROLL_THUMB       = new Color(0x52, 0x52, 0x55);
+            SCROLL_THUMB_HOVER = new Color(0x6A, 0x6A, 0x6C);
+            OK                 = new Color(0x5C, 0xC4, 0x6E);
+            HIGHLIGHT          = new Color(0x7A, 0x60, 0x00);
+            CODE_NAME          = new Color(0xD1, 0xE8, 0xF9);
+            CODE_START         = new Color(0xD1, 0xE8, 0xF9);
+            CODE_KEY           = new Color(0xBB, 0xCD, 0xFF);
+            CODE_STRING        = new Color(0xE9, 0xC0, 0x63);
+            CODE_NUMBER        = new Color(0xA5, 0xC3, 0x5B);
+            HEX_OFFSET         = new Color(0xA0, 0xA0, 0xA0);
+            HEX_ASCII          = new Color(0xBB, 0xCD, 0xFF);
+            DIFF_DELETED       = new Color(0x6B, 0x2B, 0x2B);
+            DIFF_ADDED         = new Color(0x2B, 0x5B, 0x2B);
+            DIFF_MODIFIED      = new Color(0x2B, 0x45, 0x66);
+            CONTROL            = new Color(0x26, 0x64, 0x9D);
+            CONTROL_TINT       = new Color(0x32, 0x39, 0x45);
+            SEGMENT_OFF        = new Color(0x52, 0x52, 0x55);
+            TAB_TEXT           = new Color(0xC5, 0xC7, 0xC8);
+            TAB_TEXT_ON        = new Color(0xFF, 0xFF, 0xFF);
         } else {
             BG           = new Color(0xFB, 0xFB, 0xFB);
             CONTENT      = new Color(0xFF, 0xFF, 0xFF);
@@ -211,17 +211,17 @@ public final class Theme {
             TAB_TEXT      = new Color(0x2B, 0x2B, 0x2B);
             TAB_TEXT_ON   = new Color(0x00, 0x00, 0x00);
         }
-        CODE_TEXT     = darkMode ? new Color(0xDE, 0xDE, 0xDE) : new Color(0x14, 0x14, 0x14);
-        CODE_PARAM    = darkMode ? new Color(0x7F, 0xB0, 0xFF) : new Color(0x00, 0x00, 0xC0);
-        CODE_VALUE    = darkMode ? new Color(0xFF, 0x8A, 0x80) : new Color(0xA0, 0x10, 0x10);
-        CODE_TAG      = darkMode ? new Color(0xE0, 0x8C, 0xF0) : new Color(0xB0, 0x00, 0xC0);
-        CODE_COMMENT  = darkMode ? new Color(0x7F, 0xCC, 0x7F) : new Color(0x00, 0x5A, 0x00);
-        CURRENT_LINE  = darkMode ? new Color(0x30, 0x30, 0x30) : new Color(0xF0, 0xF0, 0xF0);
-        FIELD         = darkMode ? new Color(0x2B, 0x2B, 0x2B) : new Color(0xFB, 0xFB, 0xFB);
-        FIELD_BORDER  = darkMode ? new Color(0x55, 0x55, 0x55) : new Color(0xC9, 0xC9, 0xC9);
-        FIELD_BG      = darkMode ? CONTENT : new Color(0xFB, 0xFB, 0xFB);
-        BUTTON_BORDER = darkMode ? new Color(0x4A, 0x4A, 0x4A) : new Color(0xDF, 0xDF, 0xDF);
-        CHROME        = darkMode ? new Color(0x2B, 0x2B, 0x2B) : new Color(0xFB, 0xFB, 0xFB);
+        CODE_TEXT     = darkMode ? new Color(0xBA, 0xBA, 0xBA) : new Color(0x14, 0x14, 0x14);
+        CODE_PARAM    = darkMode ? new Color(0xBB, 0xCD, 0xFF) : new Color(0x00, 0x00, 0xC0);
+        CODE_VALUE    = darkMode ? new Color(0xA5, 0xC3, 0x5B) : new Color(0xA0, 0x10, 0x10);
+        CODE_TAG      = darkMode ? new Color(0xBB, 0xCD, 0xFF) : new Color(0xB0, 0x00, 0xC0);
+        CODE_COMMENT  = darkMode ? new Color(0x9E, 0xA0, 0xA1) : new Color(0x00, 0x5A, 0x00);
+        CURRENT_LINE  = darkMode ? new Color(0x35, 0x38, 0x3A) : new Color(0xF0, 0xF0, 0xF0);
+        FIELD         = darkMode ? new Color(0x32, 0x33, 0x34) : new Color(0xFB, 0xFB, 0xFB);
+        FIELD_BORDER  = darkMode ? new Color(0x6A, 0x6A, 0x6C) : new Color(0xC9, 0xC9, 0xC9);
+        FIELD_BG      = darkMode ? new Color(0x32, 0x33, 0x34) : new Color(0xFB, 0xFB, 0xFB);
+        BUTTON_BORDER = darkMode ? new Color(0x42, 0x42, 0x44) : new Color(0xDF, 0xDF, 0xDF);
+        CHROME        = darkMode ? new Color(0x32, 0x33, 0x34) : new Color(0xFB, 0xFB, 0xFB);
     }
 
     /** The reference's default interface font size. */
