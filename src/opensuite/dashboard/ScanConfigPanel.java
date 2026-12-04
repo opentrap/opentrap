@@ -139,6 +139,10 @@ public final class ScanConfigPanel extends JPanel {
         // Header row: Save / Load on the right, preset combo beneath the note.
         JButton save = Ui.button("Save", "Save this configuration to the library");
         JButton load = Ui.button("Load", "Load a configuration from the library");
+        save.setIcon(Glyphs.save(15, Theme.ICON));
+        load.setIcon(Glyphs.download(15, Theme.ICON));
+        save.setIconTextGap(8);
+        load.setIconTextGap(8);
         save.addActionListener(e -> save());
         load.addActionListener(e -> load());
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
@@ -147,8 +151,19 @@ public final class ScanConfigPanel extends JPanel {
 
         preset.setFont(Ui.PLAIN);
         preset.setRenderer(new PresetRenderer());
-        preset.setMaximumRowCount(6);
-        preset.setPreferredSize(new Dimension(Ui.em(580), 44));   // wide enough for the longest description
+        preset.setMaximumRowCount(PRESETS.size());   // every choice shows at once, with no scroll bar
+        preset.setPreferredSize(new Dimension(Ui.em(300), 28 + 2 * Ui.fontGrowth()));   // one line closed; it takes the page's width
+        // All five show at once, so the list has no scroll bar to draw.
+        preset.addPopupMenuListener(new javax.swing.event.PopupMenuListener() {
+            @Override public void popupMenuWillBecomeVisible(javax.swing.event.PopupMenuEvent e) {
+                if (preset.getAccessibleContext().getAccessibleChild(0) instanceof javax.swing.plaf.basic.ComboPopup popup
+                        && SwingUtilities.getAncestorOfClass(JScrollPane.class, popup.getList()) instanceof JScrollPane scroll) {
+                    scroll.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_NEVER);
+                }
+            }
+            @Override public void popupMenuWillBecomeInvisible(javax.swing.event.PopupMenuEvent e) { }
+            @Override public void popupMenuCanceled(javax.swing.event.PopupMenuEvent e) { }
+        });
         preset.addActionListener(e -> onPreset());
 
         JPanel top = new JPanel(new BorderLayout(0, 6));
@@ -157,12 +172,13 @@ public final class ScanConfigPanel extends JPanel {
         head.setOpaque(false);
         head.add(Ui.note(mode == Mode.PASSIVE_CRAWL
                 ? "Select how the live passive crawl adds items to the site map."
-                : "Select the scan configuration you want to run. Choose Custom to adjust every setting."), BorderLayout.CENTER);
+                : "Select the type of scan configuration you want to run, or load an existing configuration. You can adjust the configuration as needed."), BorderLayout.CENTER);
         head.add(actions, BorderLayout.EAST);
         top.add(head, BorderLayout.NORTH);
-        JPanel presetRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        JPanel presetRow = new JPanel(new BorderLayout());
         presetRow.setOpaque(false);
-        presetRow.add(preset);
+        presetRow.setBorder(Ui.pad(8, 0, 0, 0));
+        presetRow.add(preset, BorderLayout.CENTER);
         if (mode != Mode.PASSIVE_CRAWL) top.add(presetRow, BorderLayout.CENTER);
         add(top, BorderLayout.NORTH);
 
@@ -503,29 +519,56 @@ public final class ScanConfigPanel extends JPanel {
         }
     }
 
-    /** Icon + title + grey description, both in the list and in the closed combo. */
+    /**
+     * A configuration to choose. In the open list each is its own icon, its
+     * name in bold and a line saying what it is for, with a rule under it;
+     * the closed box shows the name alone on one line.
+     */
     private static final class PresetRenderer extends JPanel implements ListCellRenderer<Preset> {
         private final JLabel title = Ui.bold("");
         private final JLabel desc = Ui.label("");
         private final JLabel icon = new JLabel();
+        private final JLabel closed = Ui.label("");
+        private final JPanel open = new JPanel(new BorderLayout(12, 0));
         PresetRenderer() {
-            super(new BorderLayout(8, 0));
-            setBorder(Ui.pad(4, 6, 4, 6));
-            JPanel text = new JPanel(new GridLayout(2, 1));
+            super(new BorderLayout());
+            JPanel text = new JPanel(new GridLayout(2, 1, 0, 6));
             text.setOpaque(false);
-            desc.setForeground(Theme.MUTED);
             text.add(title); text.add(desc);
-            add(icon, BorderLayout.WEST);
-            add(text, BorderLayout.CENTER);
+            icon.setVerticalAlignment(SwingConstants.TOP);
+            icon.setBorder(Ui.pad(1, 0, 0, 0));
+            open.setOpaque(false);
+            open.add(icon, BorderLayout.WEST);
+            open.add(text, BorderLayout.CENTER);
+            setOpaque(true);
         }
         @Override public Component getListCellRendererComponent(JList<? extends Preset> list, Preset v, int i, boolean sel, boolean focus) {
-            title.setText(v == null ? "Select a scan configuration" : v.name());
-            desc.setText(v == null ? "Choose a preset, or Custom to adjust every setting." : v.description());
-            icon.setIcon(v == null ? null : Glyphs.bolt(16, sel ? Color.WHITE : Ui.ACCENT));
-            setBackground(sel && v != null ? Ui.SELECTION : Theme.BG);
-            setOpaque(true);
-            title.setForeground(v == null ? Theme.MUTED : Theme.TEXT);
-            desc.setForeground(Theme.MUTED);
+            removeAll();
+            if (i < 0) {
+                // The closed box.
+                closed.setText(v == null ? "Select a scan configuration" : v.name());
+                closed.setForeground(Theme.TEXT);
+                setBorder(Ui.pad(0, 2, 0, 2));
+                setBackground(Theme.CARD);
+                add(closed, BorderLayout.CENTER);
+                return this;
+            }
+            title.setText(v.name());
+            desc.setText(v.description());
+            title.setForeground(Theme.TEXT);
+            desc.setForeground(Theme.TEXT);
+            icon.setIcon(switch (v.name()) {
+                case "Lightweight" -> Glyphs.lightweight(18, Theme.TEXT);
+                case "Fast" -> Glyphs.fast(18, Theme.TEXT);
+                case "Balanced" -> Glyphs.balanced(18, Theme.TEXT);
+                case "Deep" -> Glyphs.deep(18, Theme.TEXT);
+                default -> Glyphs.sliders(18, Theme.TEXT);
+            });
+            boolean last = i == list.getModel().getSize() - 1;
+            setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createMatteBorder(0, 0, last ? 0 : 1, 0, Ui.GRID), Ui.pad(16, 14, 16, 14)));
+            setBackground(sel ? Theme.CONTROL_TINT : Theme.CARD);
+            add(open, BorderLayout.CENTER);
             return this;
         }
     }

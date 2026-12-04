@@ -63,8 +63,7 @@ public class NewScanWizard extends JDialog {
 
         content.add(buildScanType(), "Scan type");
         content.add(buildScanDetails(ctx), "Scan details");
-        content.add(stepPanel("Scan configuration",
-                "Select the type of scan configuration you want to run. You can adjust it as needed.", webConfig), "Scan configuration");
+        content.add(stepPanel("Scan configuration", null, webConfig), "Scan configuration");
         webConfig.requireChoice();
         apiConfig.requireChoice();
         login = new ApplicationLoginPanel(ctx, this::targetUrls);
@@ -72,17 +71,17 @@ public class NewScanWizard extends JDialog {
         content.add(stepPanel("Resource pool", "Specify the resources the scan may use.", resourcePool), "Resource pool");
         content.add(stepPanel("API definition", "Upload the definition of the API to scan.", apiDefinition), "API definition");
         content.add(stepPanel("API details", "Endpoints included in the scan.", apiDetails), "API details");
-        content.add(stepPanel("Scan configuration ",
-                "Select the audit configuration for the API scan.", apiConfig), "API configuration");
+        content.add(stepPanel("Scan configuration ", null, apiConfig), "API configuration");
         apiDefinition.onChange(() -> apiDetails.show(apiDefinition.endpoints(), apiDefinition.source(), apiDefinition.baseUrl()));
 
         railPanel.setLayout(new BoxLayout(railPanel, BoxLayout.Y_AXIS));
-        railPanel.setBackground(Theme.SURFACE);
-        railPanel.setBorder(BorderFactory.createMatteBorder(0, 0, 0, 1, Ui.GRID));
+        // The step list is a narrow white column with a line down its right side, as the reference's.
+        railPanel.setBackground(Theme.CARD);
         JPanel railWrap = new JPanel(new BorderLayout());
         railWrap.add(railPanel, BorderLayout.NORTH);
-        railWrap.setBackground(Theme.SURFACE);
-        railWrap.setPreferredSize(new Dimension(152 + 8 * Ui.fontGrowth(), 10));
+        railWrap.setBackground(Theme.CARD);
+        railWrap.setBorder(BorderFactory.createMatteBorder(0, 0, 0, 1, Ui.GRID));
+        railWrap.setPreferredSize(new Dimension(RAIL_WIDTH + 8 * Ui.fontGrowth(), 10));
         buildRail();
 
         setLayout(new BorderLayout());
@@ -147,17 +146,17 @@ public class NewScanWizard extends JDialog {
         for (int i = 0; i < steps.length; i++) {
             final int idx = i;
             JToggleButton b = new JToggleButton(
-                    "<html><div style='text-align:center'>" + steps[i].replace(" ", "<br>") + "</div></html>");
+                    "<html><div style='text-align:center'>" + railLabel(steps[i]) + "</div></html>");
             b.setFont(Ui.PLAIN);
             b.setFocusable(false);
             b.setContentAreaFilled(false);
             b.setOpaque(true);
-            b.setBackground(Theme.SURFACE);
+            b.setBackground(Theme.CARD);
             b.setHorizontalTextPosition(SwingConstants.CENTER);
             b.setVerticalTextPosition(SwingConstants.BOTTOM);
-            b.setBorder(Ui.pad(12, 14, 12, 14));
+            b.setBorder(Ui.pad(12, 4, 12, 4));
             b.setAlignmentX(Component.CENTER_ALIGNMENT);
-            b.setMaximumSize(new Dimension(150, 80));
+            b.setMaximumSize(new Dimension(Integer.MAX_VALUE, 80 + 6 * Ui.fontGrowth()));
             b.addActionListener(e -> selectStep(idx));
             g.add(b);
             rail[i] = b;
@@ -188,7 +187,7 @@ public class NewScanWizard extends JDialog {
         for (int k = 0; k < rail.length; k++) {
             boolean on = k == step;
             rail[k].setSelected(on);
-            rail[k].setBackground(on ? Ui.ACCENT : Theme.SURFACE);
+            rail[k].setBackground(on ? Theme.CONTROL : Theme.CARD);
             rail[k].setForeground(on ? Color.WHITE : Theme.TEXT);
             rail[k].setIcon(railIcon(icons[k], on ? Color.WHITE : Theme.MUTED));
         }
@@ -203,44 +202,72 @@ public class NewScanWizard extends JDialog {
     private JComponent buildScanType() {
         ButtonGroup g = new ButtonGroup();
         g.add(typeCrawlAudit); g.add(typeCrawl); g.add(typeApiOnly);
-        JPanel cardsRow = new JPanel(new GridLayout(1, 3, 16, 0));
+        JPanel cardsRow = new JPanel(new GridLayout(1, 3, 10, 0));
         cardsRow.setOpaque(false);
         cardsRow.add(typeCard(typeCrawlAudit, "Crawl and audit",
-                "Maps the attack surface and identifies vulnerabilities. Scans the web application and any detected APIs."));
+                "Maps the attack surface and identifies vulnerabilities. Scans the web application and any detected APIs"));
         cardsRow.add(typeCard(typeCrawl, "Crawl",
-                "Maps the attack surface of the web application and any detected APIs."));
+                "Maps the attack surface of the web application and any detected APIs"));
         cardsRow.add(typeCard(typeApiOnly, "API-only scan",
-                "Offers additional configuration options. Scans the endpoints of an uploaded API definition."));
+                "Offers additional configuration options"));
         JPanel wrap = new JPanel(new BorderLayout());
         wrap.setOpaque(false);
         wrap.add(cardsRow, BorderLayout.NORTH);
-        return stepPanel("Scan type", "Select the type of scan to run.", wrap);
+        return stepPanel("Scan type", "Select the type of scan you'd like to run.", wrap);
     }
 
+    private static final int RAIL_WIDTH = 112;
+
+    /** A step's name as the list shows it: on one line when short, else broken after its first word. */
+    static String railLabel(String step) {
+        String t = step.strip();
+        int sp = t.indexOf(' ');
+        return sp < 0 || t.length() <= 12 ? t : t.substring(0, sp) + "<br>" + t.substring(sp + 1);
+    }
+
+    /**
+     * One scan type to choose: a rounded grey card with its dot to the left of
+     * its name and description. The chosen card is white with a thin blue
+     * line around it, as the reference draws it.
+     */
     private JComponent typeCard(JRadioButton radio, String title, String desc) {
-        JPanel card = new JPanel(new BorderLayout(0, 6));
-        card.setBackground(Theme.BG);
-        card.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(Ui.GRID), Ui.pad(14, 14, 14, 14)));
-        JPanel head = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        head.setOpaque(false);
+        JPanel card = new JPanel(new BorderLayout(14, 0)) {
+            @Override protected void paintComponent(Graphics g0) {
+                Graphics2D g = (Graphics2D) g0.create();
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+                boolean on = radio.isSelected();
+                g.setColor(on ? Theme.CARD : Theme.SURFACE);
+                g.fill(new java.awt.geom.RoundRectangle2D.Double(0.5, 0.5, getWidth() - 1, getHeight() - 1, 12, 12));
+                if (on) {
+                    g.setColor(Theme.CONTROL);
+                    g.draw(new java.awt.geom.RoundRectangle2D.Double(0.5, 0.5, getWidth() - 1, getHeight() - 1, 12, 12));
+                }
+                g.dispose();
+            }
+        };
+        card.setOpaque(false);
+        card.setBorder(Ui.pad(26, 24, 16, 22));
         radio.setOpaque(false);
-        head.add(radio);
-        head.add(Ui.bold(title));
-        card.add(head, BorderLayout.NORTH);
-        card.add(Ui.note(desc), BorderLayout.CENTER);
-        card.setPreferredSize(new Dimension(230, 110));
+        JPanel dot = new JPanel(new GridBagLayout());
+        dot.setOpaque(false);
+        dot.add(radio);
+        JTextArea text = Ui.note(desc);
+        text.setForeground(Theme.TEXT);
+        JPanel words = new JPanel(new BorderLayout(0, 12));
+        words.setOpaque(false);
+        JLabel name = Ui.bold(title);
+        name.setFont(name.getFont().deriveFont(name.getFont().getSize2D() + 1f));
+        words.add(name, BorderLayout.NORTH);
+        words.add(text, BorderLayout.CENTER);
+        card.add(dot, BorderLayout.WEST);
+        card.add(words, BorderLayout.CENTER);
+        card.setPreferredSize(new Dimension(230, 146 + 10 * Ui.fontGrowth()));
         Ui.wholeCardSelects(card, radio);
-        radio.addActionListener(e -> { onTypeChosen(); typeCards.forEach(Runnable::run); });
-        // The chosen card is outlined, so the choice reads from the card and not only from its dot.
-        Runnable look = () -> card.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(radio.isSelected() ? Ui.ACCENT : Ui.GRID, radio.isSelected() ? 2 : 1),
-                radio.isSelected() ? Ui.pad(13, 13, 13, 13) : Ui.pad(14, 14, 14, 14)));
-        typeCards.add(look);
-        radio.addItemListener(e -> typeCards.forEach(Runnable::run));
+        radio.addActionListener(e -> onTypeChosen());
+        radio.addItemListener(e -> card.repaint());
         return card;
     }
-
-    private final java.util.List<Runnable> typeCards = new java.util.ArrayList<>();
 
     /** A scan type was chosen: show its steps and enable Scan. */
     private void onTypeChosen() {
@@ -420,7 +447,7 @@ public class NewScanWizard extends JDialog {
         JPanel titles = new JPanel(new BorderLayout());
         titles.setOpaque(false);
         titles.add(Ui.heading(title), BorderLayout.NORTH);
-        titles.add(Ui.note(subtitle), BorderLayout.CENTER);
+        if (subtitle != null) titles.add(Ui.note(subtitle), BorderLayout.CENTER);
         p.add(titles, BorderLayout.NORTH);
         p.add(body, BorderLayout.CENTER);
         return p;

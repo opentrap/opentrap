@@ -246,6 +246,134 @@ public final class Glyphs {
         });
     }
 
+    // ---- scan configurations ----
+
+    /** Speed lines running into a clock: the quickest scan. */
+    public static Icon lightweight(int size, Color c) {
+        return make(size, c, (g, s) -> {
+            g.draw(new Ellipse2D.Double(s * 0.42, s * 0.22, s * 0.5, s * 0.5));
+            g.draw(new Line2D.Double(s * 0.67, s * 0.34, s * 0.67, s * 0.48));
+            g.draw(new Line2D.Double(s * 0.67, s * 0.48, s * 0.77, s * 0.54));
+            g.draw(new Line2D.Double(s * 0.06, s * 0.3, s * 0.3, s * 0.3));
+            g.draw(new Line2D.Double(s * 0.12, s * 0.47, s * 0.3, s * 0.47));
+            g.draw(new Line2D.Double(s * 0.06, s * 0.64, s * 0.3, s * 0.64));
+        });
+    }
+
+    /** Two triangles pointing right: fast forward. */
+    public static Icon fast(int size, Color c) {
+        return make(size, c, (g, s) -> {
+            for (double x : new double[]{0.08, 0.5}) {
+                Path2D p = new Path2D.Double();
+                p.moveTo(s * x, s * 0.24); p.lineTo(s * (x + 0.4), s * 0.5); p.lineTo(s * x, s * 0.76); p.closePath();
+                g.draw(p);
+            }
+        });
+    }
+
+    /** A pair of scales: balanced. */
+    public static Icon balanced(int size, Color c) {
+        return make(size, c, (g, s) -> {
+            g.draw(new Line2D.Double(s * 0.5, s * 0.12, s * 0.5, s * 0.86));
+            g.draw(new Line2D.Double(s * 0.32, s * 0.86, s * 0.68, s * 0.86));
+            g.draw(new Line2D.Double(s * 0.14, s * 0.26, s * 0.86, s * 0.26));
+            for (double x : new double[]{0.2, 0.8}) {
+                g.draw(new Line2D.Double(s * x, s * 0.26, s * (x - 0.14), s * 0.56));
+                g.draw(new Line2D.Double(s * x, s * 0.26, s * (x + 0.14), s * 0.56));
+                g.draw(new java.awt.geom.Arc2D.Double(s * (x - 0.14), s * 0.44, s * 0.28, s * 0.24, 180, 180, java.awt.geom.Arc2D.OPEN));
+            }
+        });
+    }
+
+    /** A line sinking below the surface: deep. */
+    public static Icon deep(int size, Color c) {
+        return make(size, c, (g, s) -> {
+            g.draw(new Line2D.Double(s * 0.5, s * 0.1, s * 0.5, s * 0.34));
+            g.draw(new Line2D.Double(s * 0.38, s * 0.24, s * 0.5, s * 0.36));
+            g.draw(new Line2D.Double(s * 0.62, s * 0.24, s * 0.5, s * 0.36));
+            g.draw(new java.awt.geom.Arc2D.Double(s * 0.1, s * 0.2, s * 0.8, s * 0.56, 200, 140, java.awt.geom.Arc2D.OPEN));
+            g.draw(new Line2D.Double(s * 0.1, s * 0.9, s * 0.9, s * 0.9));
+        });
+    }
+
+    /** Three sliders: settings set by hand. */
+    public static Icon sliders(int size, Color c) {
+        return make(size, c, (g, s) -> {
+            double[] xs = {0.2, 0.5, 0.8}, knobs = {0.62, 0.34, 0.56};
+            for (int i = 0; i < 3; i++) {
+                g.draw(new Line2D.Double(s * xs[i], s * 0.1, s * xs[i], s * 0.9));
+                g.draw(new Line2D.Double(s * (xs[i] - 0.11), s * knobs[i], s * (xs[i] + 0.11), s * knobs[i]));
+            }
+        });
+    }
+
+    // ---- files and the clipboard ----
+
+    /** A disk: save. */
+    public static Icon save(int size, Color c) {
+        return make(size, c, (g, s) -> {
+            Path2D p = new Path2D.Double();
+            p.moveTo(s * 0.14, s * 0.14); p.lineTo(s * 0.7, s * 0.14); p.lineTo(s * 0.86, s * 0.3);
+            p.lineTo(s * 0.86, s * 0.86); p.lineTo(s * 0.14, s * 0.86); p.closePath();
+            g.draw(p);
+            g.draw(new java.awt.geom.Rectangle2D.Double(s * 0.3, s * 0.54, s * 0.4, s * 0.32));
+            g.draw(new Line2D.Double(s * 0.32, s * 0.14, s * 0.32, s * 0.34));
+            g.draw(new Line2D.Double(s * 0.32, s * 0.34, s * 0.62, s * 0.34));
+            g.draw(new Line2D.Double(s * 0.62, s * 0.34, s * 0.62, s * 0.14));
+        });
+    }
+
+    /** An arrow coming down into a tray: load. */
+    public static Icon download(int size, Color c) {
+        return make(size, c, (g, s) -> {
+            g.draw(new Line2D.Double(s * 0.5, s * 0.1, s * 0.5, s * 0.6));
+            g.draw(new Line2D.Double(s * 0.3, s * 0.42, s * 0.5, s * 0.62));
+            g.draw(new Line2D.Double(s * 0.7, s * 0.42, s * 0.5, s * 0.62));
+            g.draw(new Path2D.Double() {{
+                moveTo(s * 0.12, s * 0.62); lineTo(s * 0.12, s * 0.86); lineTo(s * 0.88, s * 0.86); lineTo(s * 0.88, s * 0.62);
+            }});
+        });
+    }
+
+    /** Scissors: cut. */
+    public static Icon scissors(int size, Color c) {
+        return make(size, c, (g, s) -> {
+            g.draw(new Ellipse2D.Double(s * 0.1, s * 0.14, s * 0.24, s * 0.24));
+            g.draw(new Ellipse2D.Double(s * 0.1, s * 0.62, s * 0.24, s * 0.24));
+            g.draw(new Line2D.Double(s * 0.31, s * 0.33, s * 0.9, s * 0.8));
+            g.draw(new Line2D.Double(s * 0.31, s * 0.67, s * 0.9, s * 0.2));
+        });
+    }
+
+    /** A clipboard: paste. */
+    public static Icon clipboard(int size, Color c) {
+        return make(size, c, (g, s) -> {
+            g.draw(new java.awt.geom.RoundRectangle2D.Double(s * 0.18, s * 0.2, s * 0.64, s * 0.7, s * 0.12, s * 0.12));
+            g.draw(new java.awt.geom.RoundRectangle2D.Double(s * 0.34, s * 0.1, s * 0.32, s * 0.2, s * 0.1, s * 0.1));
+        });
+    }
+
+    /** Two arrows chasing each other round: change, swap. */
+    public static Icon swap(int size, Color c) {
+        return make(size, c, (g, s) -> {
+            g.draw(new java.awt.geom.Arc2D.Double(s * 0.14, s * 0.14, s * 0.72, s * 0.72, 30, 150, java.awt.geom.Arc2D.OPEN));
+            g.draw(new java.awt.geom.Arc2D.Double(s * 0.14, s * 0.14, s * 0.72, s * 0.72, 210, 150, java.awt.geom.Arc2D.OPEN));
+            g.draw(new Line2D.Double(s * 0.14, s * 0.5, s * 0.06, s * 0.3));
+            g.draw(new Line2D.Double(s * 0.14, s * 0.5, s * 0.32, s * 0.38));
+            g.draw(new Line2D.Double(s * 0.86, s * 0.5, s * 0.94, s * 0.7));
+            g.draw(new Line2D.Double(s * 0.86, s * 0.5, s * 0.68, s * 0.62));
+        });
+    }
+
+    /** A ring with a plus in it: add a payload. */
+    public static Icon ringPlus(int size, Color c) {
+        return make(size, c, (g, s) -> {
+            g.draw(new Ellipse2D.Double(s * 0.1, s * 0.1, s * 0.8, s * 0.8));
+            g.draw(new Line2D.Double(s * 0.5, s * 0.3, s * 0.5, s * 0.7));
+            g.draw(new Line2D.Double(s * 0.3, s * 0.5, s * 0.7, s * 0.5));
+        });
+    }
+
     /** A lightning bolt: the suite accent mark used for custom actions. */
     public static Icon bolt(int size, Color c) {
         return make(size, c, (g, s) -> {
