@@ -1,18 +1,19 @@
 #!/usr/bin/env bash
-# End-to-end check of a built AppImage on Linux, as the release workflow
-# runs it: the app starts with a new project, the proxy carries HTTP and HTTPS,
-# a scan through the REST API crawls with the browser and finds a reflected XSS
-# in a small local target, and when the app is killed the engine and every
-# browser it started go with it.
+# End-to-end check of Open Suite on Linux (AppImage or installed /usr/bin/opensuite):
+# the app starts with a new project, the proxy carries HTTP and HTTPS, a scan
+# through the REST API crawls with the browser and finds a reflected XSS in a
+# small local target, and when the app is killed the engine and every browser it
+# started go with it.
 #
 # It turns on the REST API (loopback, no key) in this user's settings, so it is
 # meant for a throwaway machine such as a CI runner. It needs a display: the
 # workflow gives it a virtual one. Usage:
-#   tools/smoke-test-linux.sh [path/to/opensuite-x86_64.appimage]
+#   tools/smoke-test-linux.sh [path/to/opensuite-x86_64.appimage|/usr/bin/opensuite]
 set -euo pipefail
 DIR="$(cd "$(dirname "$0")/.." && pwd)"
 APP="${1:-$DIR/dist/opensuite-x86_64.appimage}"
 JAVA="$DIR/jdk/bin/java"
+[ -x "$JAVA" ] || JAVA="/opt/opensuite/lib/runtime/bin/java"
 # A CI runner has no FUSE: the AppImage unpacks itself and runs from there.
 export APPIMAGE_EXTRACT_AND_RUN=1
 WORK="$(mktemp -d)"
@@ -24,7 +25,7 @@ cleanup() {
 }
 trap cleanup EXIT
 # The app itself, not the AppImage's own small starter in front of it.
-app_pids() { pgrep -f 'usr/bin/OpenSuite' || true; }
+app_pids() { pgrep -f 'usr/bin/OpenSuite|/opt/opensuite/bin/OpenSuite' || true; }
 # On a failure: what the scan said of itself, what the target was asked for, and what the engine logged about its browser.
 report() {
     echo "--- the scan"; curl -s "http://127.0.0.1:1337/v0.1/scan/1" 2>/dev/null || true; echo
@@ -38,9 +39,11 @@ report() {
 fail() { echo "FAIL: $*" >&2; report >&2 || true; exit 1; }
 ok() { echo "ok   $*"; }
 
-[ -x "$APP" ] || fail "no AppImage at $APP"
-[ -x "$JAVA" ] || fail "no JDK at $DIR/jdk (run ./fetch-jdk.sh)"
-"$APP" --appimage-version >/dev/null 2>&1 || true
+[ -x "$APP" ] || fail "no launcher at $APP"
+[ -x "$JAVA" ] || fail "no JDK at $DIR/jdk or /opt/opensuite/lib/runtime (run ./fetch-jdk.sh)"
+case "$APP" in
+    *.appimage|*.AppImage) "$APP" --appimage-version >/dev/null 2>&1 || true ;;
+esac
 
 # A target with a reflected parameter and a link only JavaScript creates.
 cat > "$WORK/target.py" <<'EOF'
@@ -125,7 +128,7 @@ ENGINE="$(pgrep -f "$HOME/.opensuite/engine/zap-" || true)"
 [ -n "$(app_pids)" ] || fail "no app process found"
 app_pids | xargs -r kill -9; APP_PID=""
 for _ in $(seq 1 30); do
-    left="$(pgrep -f "$HOME/.opensuite/engine/zap-|usr/lib/browser/" || true)"
+    left="$(pgrep -f "$HOME/.opensuite/engine/zap-|usr/lib/browser/|/opt/opensuite/lib/browser/" || true)"
     [ -z "$left" ] && break
     sleep 1
 done

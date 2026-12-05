@@ -1,0 +1,199 @@
+# Build and verify native Linux DEB and RPM packages in clean distro containers.
+name: Linux packages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - package-appimage.sh
+      - package-deb.sh
+      - package-rpm.sh
+      - release.sh
+      - fetch-*.sh
+      - icon/**
+      - src/opensuite/ui/icons/**
+      - LICENSE
+      - tools/build-gate.sh
+      - tools/stage-linux-app.sh
+      - tools/opensuite.spec
+      - tools/smoke-test-linux.sh
+      - tools/versions
+      - .github/workflows/linux-packages.yml
+  pull_request:
+    paths:
+      - package-appimage.sh
+      - package-deb.sh
+      - package-rpm.sh
+      - release.sh
+      - fetch-*.sh
+      - icon/**
+      - src/opensuite/ui/icons/**
+      - LICENSE
+      - tools/build-gate.sh
+      - tools/stage-linux-app.sh
+      - tools/opensuite.spec
+      - tools/smoke-test-linux.sh
+      - tools/versions
+      - .github/workflows/linux-packages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-packages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Fetch the pinned JDK, scan engine and browser
+        run: ./fetch-jdk.sh && ./fetch-zap.sh && ./fetch-browser.sh
+
+      - name: Build and smoke-test AppImage (verifies shared staging)
+        run: |
+          ./package-appimage.sh
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          Xvfb :99 -screen 0 1920x1080x24 >/dev/null 2>&1 &
+          sleep 2
+          DISPLAY=:99 tools/smoke-test-linux.sh
+
+      - name: Build DEB package
+        run: |
+          ./package-deb.sh
+          dpkg-deb --info dist/opensuite-amd64.deb
+          dpkg-deb --contents dist/opensuite-amd64.deb | head -n 40
+
+      - name: Build RPM package in Fedora 41 container
+        run: |
+          docker run --rm -v "$PWD:/work" -w /work fedora:41 bash -euo pipefail -c '
+            dnf install -y -q rpm-build tar gzip findutils binutils sed
+            ./package-rpm.sh
+            rpm -qpi dist/opensuite-x86_64.rpm
+            rpm -qpR dist/opensuite-x86_64.rpm
+          '
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: opensuite-linux-packages
+          path: |
+            dist/opensuite-amd64.deb
+            dist/opensuite-x86_64.rpm
+          retention-days: 14
+          compression-level: 0
+
+  test-deb:
+    needs: build-packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [ubuntu:24.04, debian:bookworm]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: opensuite-linux-packages
+          path: dist
+
+      - name: Test DEB install, desktop entry, unprivileged smoke test, upgrade and removal
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          docker run --rm \
+            --security-opt apparmor=unconfined \
+            --security-opt seccomp=unconfined \
+            --shm-size=1g \
+            -v "$PWD:/work" -w /work "${{ matrix.image }}" bash -euo pipefail -c '
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update -qq
+              apt-get install -y -qq --no-install-recommends ca-certificates curl openssl python3 procps xvfb desktop-file-utils
+              apt-get install -y -qq /work/dist/opensuite-amd64.deb
+              dpkg -s opensuite
+              dpkg --verify opensuite
+              desktop-file-validate /usr/share/applications/opensuite.desktop
+              test -f /usr/share/icons/hicolor/scalable/apps/opensuite.svg
+              test -f /usr/share/icons/hicolor/256x256/apps/opensuite.png
+              test -z "$(find /opt/opensuite /usr/bin/opensuite -perm /6000)"
+
+              useradd -m testuser
+              su -s /bin/bash testuser -c "
+                set -euo pipefail
+                mkdir -p ~/.opensuite
+                printf keep-me > ~/.opensuite/keep-marker
+                /usr/bin/opensuite --print-scale >/dev/null
+                Xvfb :99 -screen 0 1920x1080x24 >/dev/null 2>&1 &
+                XPID=\$!
+                trap \"kill \$XPID 2>/dev/null || true\" EXIT
+                sleep 2
+                DISPLAY=:99 /work/tools/smoke-test-linux.sh /usr/bin/opensuite
+                test \"\$(cat ~/.opensuite/keep-marker)\" = keep-me
+              "
+
+              dpkg -i /work/dist/opensuite-amd64.deb
+              test "$(cat /home/testuser/.opensuite/keep-marker)" = keep-me
+
+              apt-get remove -y -qq opensuite
+              test ! -e /opt/opensuite
+              test ! -e /usr/bin/opensuite
+              test "$(cat /home/testuser/.opensuite/keep-marker)" = keep-me
+
+              apt-get purge -y -qq opensuite
+              test "$(cat /home/testuser/.opensuite/keep-marker)" = keep-me
+            '
+
+  test-rpm:
+    needs: build-packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: opensuite-linux-packages
+          path: dist
+
+      - name: Test RPM install, desktop entry, unprivileged smoke test, upgrade and removal in Fedora 41
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          docker run --rm \
+            --security-opt apparmor=unconfined \
+            --security-opt seccomp=unconfined \
+            --shm-size=1g \
+            -v "$PWD:/work" -w /work fedora:41 bash -euo pipefail -c '
+              dnf install -y -q curl openssl python3 procps-ng xorg-x11-server-Xvfb desktop-file-utils shadow-utils
+              dnf install -y -q /work/dist/opensuite-x86_64.rpm
+              rpm -qi opensuite
+              rpm -V opensuite
+              desktop-file-validate /usr/share/applications/opensuite.desktop
+              test -f /usr/share/icons/hicolor/scalable/apps/opensuite.svg
+              test -f /usr/share/icons/hicolor/256x256/apps/opensuite.png
+              test -z "$(find /opt/opensuite /usr/bin/opensuite -perm /6000)"
+
+              useradd -m testuser
+              su -s /bin/bash testuser -c "
+                set -euo pipefail
+                mkdir -p ~/.opensuite
+                printf keep-me > ~/.opensuite/keep-marker
+                /usr/bin/opensuite --print-scale >/dev/null
+                Xvfb :99 -screen 0 1920x1080x24 >/dev/null 2>&1 &
+                XPID=\$!
+                trap \"kill \$XPID 2>/dev/null || true\" EXIT
+                sleep 2
+                DISPLAY=:99 /work/tools/smoke-test-linux.sh /usr/bin/opensuite
+                test \"\$(cat ~/.opensuite/keep-marker)\" = keep-me
+              "
+
+              dnf reinstall -y -q /work/dist/opensuite-x86_64.rpm
+              test "$(cat /home/testuser/.opensuite/keep-marker)" = keep-me
+
+              dnf remove -y -q opensuite
+              test ! -e /opt/opensuite
+              test ! -e /usr/bin/opensuite
+              test "$(cat /home/testuser/.opensuite/keep-marker)" = keep-me
+            '
