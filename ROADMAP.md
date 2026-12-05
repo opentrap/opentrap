@@ -21,6 +21,19 @@ This file is generated from the registry in `src/opensuite/ui/Unbuilt.java`, whi
 |---|---|
 | Encoding as brotli | `OT-DECODER-BROTLI` |
 
+## Android device
+
+Planned, and not in the interface yet: an Android device inside Open Suite, for testing mobile apps without a phone. It runs the standard Android Emulator with its free rootable images, and comes up already set to send its traffic through the proxy.
+
+| Feature | Reference |
+|---|---|
+| Proxy certificates that Android 17 accepts (Certificate Transparency, issue 46) | `OT-ANDROID-CT` |
+| A tab showing the device's screen, used with the mouse and keyboard | `OT-ANDROID-TAB` |
+| A library of Android versions, fetched on first use, with saved states to roll back to | `OT-ANDROID-LIBRARY` |
+| The device started with the proxy set and the CA in its system store | `OT-ANDROID-PROXY` |
+| Frida on the device, with a script that skips emulator and root checks | `OT-ANDROID-FRIDA` |
+| A root shell on the device in a tab, and installing an APK by dropping it | `OT-ANDROID-SHELL` |
+
 ## Scan configuration
 
 All of these are on one page: Dashboard > New scan > Scan configuration, with Custom chosen in the list. Each entry names the page in the list on the left, then the section. The controls are there but greyed out. In the code the page is `src/opensuite/dashboard/ScanConfigPanel.java`, and its `notYet(...)` call lists the greyed controls.
@@ -45,4 +58,4 @@ All of these are on one page: Dashboard > New scan > Scan configuration, with Cu
 | Discovery logic > Click all pointer clickable elements, and Application uses fragments for routing | `OT-SCAN-CLICKS` |
 | JavaScript analysis > Static analysis, missing site resources and the two time limits | `OT-SCAN-JAVASCRIPT` |
 
-22 open items.
+28 open items.
