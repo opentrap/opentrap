@@ -1,0 +1,23 @@
+<header class="site-header">
+  <nav class="nav" aria-label="Primary">
+    <div class="wrap nav-inner">
+      <a class="brand" href="{{ site.baseurl }}/" aria-label="Open Suite home">
+        <img src="{{ site.baseurl }}/images/opensuite.svg" alt="" aria-hidden="true" width="28" height="28">
+        <span>Open Suite</span>
+      </a>
+
+      <button id="nav-toggle" class="nav-toggle" type="button" aria-expanded="false" aria-controls="primary-nav" aria-label="Open navigation menu">
+        <span class="nav-bars" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span class="nav-toggle-text">Menu</span>
+      </button>
+
+      <div id="primary-nav" class="nav-links">
+        <a href="{{ site.baseurl }}/"{% if page.url == '/' %} aria-current="page"{% endif %}>Home</a>
+        <a href="{{ site.baseurl }}/docs/"{% if page.url == '/docs/' %} aria-current="page"{% elsif page.url contains '/docs/' %} aria-current="true"{% endif %}>Docs</a>
+        <a href="{{ site.baseurl }}/search/"{% if page.url == '/search/' %} aria-current="page"{% endif %}>Search</a>
+        <a href="https://github.com/scottsturrock/open-suite">GitHub</a>
+        <a class="btn btn-primary nav-cta" href="{{ site.baseurl }}/download/"{% if page.url == '/download/' %} aria-current="page"{% endif %}>Download</a>
+      </div>
+    </div>
+  </nav>
+</header>

@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 700" width="1100" height="700" role="img" aria-labelledby="title desc">
+  <title id="title">Shared context and one-way traffic</title>
+  <desc id="desc">The intercepting proxy records each exchange into the message store held by SuiteContext. Store listeners update the site map, logger and dashboard. The scanner drives the ZAP engine over the loopback REST API and maps its alerts into the shared issue list. Scope and settings live in the context.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#6b7c93"/>
+    </marker>
+  </defs>
+  <rect x="1" y="1" width="1098" height="698" rx="14" fill="#fbfcfe" stroke="#ccd5e0" stroke-width="1.5"/>
+  <text x="40" y="50" font-family="Arial, Helvetica, sans-serif" font-size="24" font-weight="bold" fill="#1b2a3a">Shared context and one-way traffic</text>
+  <text x="40" y="74" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#52657c">The proxy records. Listeners update views. Scans return findings through the same hub.</text>
+
+  <rect x="580" y="100" width="240" height="50" rx="9" fill="#f4f7fb" stroke="#6b7c93" stroke-width="1.4"/>
+  <text x="700" y="121" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#1b2a3a">Settings dialog</text>
+  <text x="700" y="139" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#52657c">scope and settings</text>
+  <path d="M 700 150 L 700 168" fill="none" stroke="#6b7c93" stroke-width="1.6" marker-end="url(#arrow)"/>
+
+  <rect x="40" y="190" width="200" height="80" rx="10" fill="#f4f7fb" stroke="#6b7c93" stroke-width="1.5"/>
+  <text x="58" y="220" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="bold" fill="#1b2a3a">Proxy</text>
+  <text x="58" y="243" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">intercepting proxy</text>
+  <text x="58" y="261" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">HTTP and WebSocket</text>
+
+  <rect x="300" y="190" width="210" height="80" rx="10" fill="#f4f7fb" stroke="#6b7c93" stroke-width="1.5"/>
+  <text x="318" y="220" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#1b2a3a">MessageStore</text>
+  <text x="318" y="243" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">ctx.store()</text>
+  <text x="318" y="261" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">one LogEntry per exchange</text>
+
+  <rect x="580" y="170" width="240" height="190" rx="12" fill="#e6eef7" stroke="#3f5b78" stroke-width="2"/>
+  <text x="600" y="202" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="bold" fill="#1b2a3a">SuiteContext</text>
+  <text x="600" y="230" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#1b2a3a">scope, settings, listeners</text>
+  <text x="600" y="254" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#1b2a3a">issues, tasks, sinks</text>
+  <text x="600" y="278" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#1b2a3a">change stamp, sessions</text>
+  <text x="600" y="314" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">the one hub all tools share</text>
+
+  <rect x="880" y="140" width="180" height="62" rx="9" fill="#f4f7fb" stroke="#6b7c93" stroke-width="1.4"/>
+  <text x="970" y="178" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#1b2a3a">Site map</text>
+  <rect x="880" y="230" width="180" height="62" rx="9" fill="#f4f7fb" stroke="#6b7c93" stroke-width="1.4"/>
+  <text x="970" y="268" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#1b2a3a">Logger</text>
+  <rect x="880" y="320" width="180" height="62" rx="9" fill="#f4f7fb" stroke="#6b7c93" stroke-width="1.4"/>
+  <text x="970" y="358" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#1b2a3a">Dashboard</text>
+
+  <path d="M 240 230 L 296 230" fill="none" stroke="#6b7c93" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="268" y="220" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="11" fill="#52657c">record()</text>
+
+  <path d="M 510 219 L 876 171" fill="none" stroke="#6b7c93" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <path d="M 510 230 L 876 261" fill="none" stroke="#6b7c93" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <path d="M 510 241 L 876 351" fill="none" stroke="#6b7c93" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="735" y="300" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#52657c">store listeners</text>
+
+  <rect x="40" y="450" width="200" height="80" rx="10" fill="#f4f7fb" stroke="#6b7c93" stroke-width="1.5"/>
+  <text x="58" y="480" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="bold" fill="#1b2a3a">Scanner tool</text>
+  <text x="58" y="503" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">ZapScanner bridge</text>
+  <text x="58" y="521" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">scope bound to the task</text>
+
+  <rect x="300" y="450" width="210" height="80" rx="10" fill="#fdf0ea" stroke="#c47a55" stroke-width="1.5"/>
+  <text x="318" y="480" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#1b2a3a">OWASP ZAP engine</text>
+  <text x="318" y="503" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">headless engine process</text>
+  <text x="318" y="521" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">crawl and audit</text>
+
+  <path d="M 240 490 L 296 490" fill="none" stroke="#6b7c93" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="268" y="480" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="11" fill="#52657c">REST</text>
+  <path d="M 510 470 L 696 360" fill="none" stroke="#6b7c93" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="606" y="402" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#52657c">alerts mapped to Issue</text>
+  <path d="M 820 350 L 876 352" fill="none" stroke="#6b7c93" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+  <text x="848" y="342" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="11" fill="#52657c">issues</text>
+
+  <text x="40" y="585" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#52657c">Traffic flows one way: proxy to store to listeners. A view does not write into another view.</text>
+  <text x="40" y="610" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#52657c">The engine does the detecting; the bridge translates its findings into Open Suite issues.</text>
+</svg>

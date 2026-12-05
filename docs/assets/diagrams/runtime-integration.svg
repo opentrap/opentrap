@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 700" width="1100" height="700" role="img" aria-labelledby="title desc">
+  <title id="title">Runtime integration</title>
+  <desc id="desc">The bundled JDK runs the Open Suite Swing application. The scan engine runs as a separate headless JVM with the Open Suite gate add-on and is driven through a REST API on loopback. Chromium runs with an isolated profile, sends all traffic through the proxy and trusts the Open Suite CA for TLS interception.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#6b7c93"/>
+    </marker>
+  </defs>
+  <rect x="1" y="1" width="1098" height="698" rx="14" fill="#fbfcfe" stroke="#ccd5e0" stroke-width="1.5"/>
+  <text x="40" y="50" font-family="Arial, Helvetica, sans-serif" font-size="24" font-weight="bold" fill="#1b2a3a">Runtime integration</text>
+  <text x="40" y="74" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#52657c">Three processes, one loopback API and one test certificate authority</text>
+
+  <rect x="40" y="150" width="300" height="170" rx="12" fill="#f4f7fb" stroke="#6b7c93" stroke-width="1.6"/>
+  <text x="60" y="182" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#1b2a3a">Bundled JDK</text>
+  <text x="60" y="208" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="bold" fill="#1b2a3a">Open Suite JVM</text>
+  <text x="60" y="234" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">Main, SuiteFrame, SuiteContext</text>
+  <text x="60" y="258" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">Swing UI and proxy listener</text>
+  <text x="60" y="284" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">one process for the app</text>
+
+  <rect x="400" y="150" width="300" height="170" rx="12" fill="#fdf0ea" stroke="#c47a55" stroke-width="1.6"/>
+  <text x="420" y="182" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#1b2a3a">OWASP ZAP engine</text>
+  <text x="420" y="208" font-family="Arial, Helvetica, sans-serif" font-size="14" fill="#1b2a3a">separate headless JVM</text>
+  <text x="420" y="234" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">daemon on 127.0.0.1</text>
+  <text x="420" y="258" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">Open Suite gate add-on</text>
+  <text x="420" y="284" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">random API key</text>
+
+  <rect x="760" y="150" width="300" height="170" rx="12" fill="#fdf0ea" stroke="#c47a55" stroke-width="1.6"/>
+  <text x="780" y="182" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#1b2a3a">Chromium</text>
+  <text x="780" y="208" font-family="Arial, Helvetica, sans-serif" font-size="14" fill="#1b2a3a">isolated browser profile</text>
+  <text x="780" y="234" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">all traffic through the proxy</text>
+  <text x="780" y="258" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">trusts the Open Suite CA</text>
+  <text x="780" y="284" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">headless for the AJAX crawl</text>
+
+  <path d="M 340 205 L 396 205" fill="none" stroke="#6b7c93" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="368" y="195" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="11" fill="#52657c">starts</text>
+  <path d="M 700 225 L 756 225" fill="none" stroke="#6b7c93" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="728" y="215" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="11" fill="#52657c">AJAX spider</text>
+
+  <rect x="40" y="390" width="300" height="90" rx="10" fill="#f4f7fb" stroke="#6b7c93" stroke-width="1.5"/>
+  <text x="58" y="420" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#1b2a3a">Proxy listener</text>
+  <text x="58" y="443" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">HTTP and HTTPS intercept</text>
+  <text x="58" y="463" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">CA-signed leaf certificates</text>
+
+  <rect x="400" y="390" width="300" height="90" rx="10" fill="#f4f7fb" stroke="#6b7c93" stroke-width="1.5"/>
+  <text x="418" y="420" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#1b2a3a">REST API on loopback</text>
+  <text x="418" y="443" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">spider and active scan</text>
+  <text x="418" y="463" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">JSON over a private port</text>
+
+  <rect x="760" y="390" width="300" height="90" rx="10" fill="#f4f7fb" stroke="#6b7c93" stroke-width="1.5"/>
+  <text x="778" y="420" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#1b2a3a">Open Suite CA</text>
+  <text x="778" y="443" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">ca.p12 under ~/.opensuite/ca</text>
+  <text x="778" y="463" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">SPKI trust for Chromium</text>
+
+  <path d="M 190 320 L 190 388" fill="none" stroke="#6b7c93" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="202" y="360" font-family="Arial, Helvetica, sans-serif" font-size="11" fill="#52657c">traffic in</text>
+  <path d="M 300 320 L 300 370 L 420 370 L 420 388" fill="none" stroke="#6b7c93" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="360" y="362" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="11" fill="#52657c">REST client</text>
+  <path d="M 550 388 L 550 322" fill="none" stroke="#6b7c93" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="562" y="362" font-family="Arial, Helvetica, sans-serif" font-size="11" fill="#52657c">drives scans</text>
+  <path d="M 990 388 L 990 322" fill="none" stroke="#6b7c93" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="1002" y="362" font-family="Arial, Helvetica, sans-serif" font-size="11" fill="#52657c">CA trust</text>
+
+  <path d="M 1060 240 L 1080 240 L 1080 495 L 240 495 L 240 482" fill="none" stroke="#6b7c93" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="600" y="514" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#52657c">Chromium traffic goes through the proxy</text>
+  <path d="M 910 480 L 910 545 L 190 545 L 190 482" fill="none" stroke="#6b7c93" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+  <text x="550" y="563" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#52657c">the CA issues per-host certificates for TLS interception</text>
+
+  <text x="40" y="612" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#52657c">The engine is extracted once to ~/.opensuite/engine; a watchdog kills the engine tree when Open Suite exits.</text>
+  <text x="40" y="636" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#52657c">The browser needs no certificate install: it trusts only leaves under this CA through the SPKI list.</text>
+</svg>

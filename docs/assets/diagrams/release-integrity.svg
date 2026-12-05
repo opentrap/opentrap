@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 740" width="1100" height="740" role="img" aria-labelledby="title desc">
+  <title id="title">Release integrity and provenance</title>
+  <desc id="desc">Built artifacts are accompanied by checksums for integrity, a CycloneDX SBOM for inventory, and a build provenance attestation. A draft release carries the assets and evidence a release provides, and users verify downloads from official links. An independent rebuild and byte comparison is shown as a dashed arrow because byte-for-byte reproduction is not claimed.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#6b7c93"/>
+    </marker>
+  </defs>
+  <rect x="1" y="1" width="1098" height="738" rx="14" fill="#fbfcfe" stroke="#ccd5e0" stroke-width="1.5"/>
+  <text x="40" y="50" font-family="Arial, Helvetica, sans-serif" font-size="24" font-weight="bold" fill="#1b2a3a">Release integrity and provenance</text>
+  <text x="40" y="74" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#52657c">Different evidence proves different things. Use what the release actually provides.</text>
+
+  <rect x="40" y="110" width="1020" height="66" rx="10" fill="#e6eef7" stroke="#3f5b78" stroke-width="1.6"/>
+  <text x="58" y="138" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="bold" fill="#1b2a3a">Built artifacts</text>
+  <text x="58" y="160" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">AppImage, macOS disk image and Windows zip under fixed asset names</text>
+
+  <rect x="40" y="210" width="320" height="110" rx="10" fill="#f4f7fb" stroke="#6b7c93" stroke-width="1.5"/>
+  <text x="58" y="240" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#1b2a3a">Asset digest / SHA256SUMS</text>
+  <text x="58" y="264" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="bold" fill="#a85232">INTEGRITY</text>
+  <text x="58" y="288" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#1b2a3a">the bytes match a published digest</text>
+  <text x="58" y="310" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#52657c">GitHub digests today; SHA256SUMS if attached</text>
+
+  <rect x="390" y="210" width="320" height="110" rx="10" fill="#ffffff" stroke="#9aa9bb" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text x="408" y="240" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#1b2a3a">CycloneDX SBOM (optional)</text>
+  <text x="408" y="264" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="bold" fill="#52657c">INVENTORY</text>
+  <text x="408" y="288" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#1b2a3a">lists the named components</text>
+  <text x="408" y="310" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#52657c">when attached; does not prove who built it</text>
+
+  <rect x="760" y="210" width="300" height="110" rx="10" fill="#ffffff" stroke="#9aa9bb" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text x="778" y="240" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#1b2a3a">Provenance attestation (optional)</text>
+  <text x="778" y="264" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="bold" fill="#a85232">PROVENANCE</text>
+  <text x="778" y="288" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#1b2a3a">ties an asset to a workflow and source</text>
+  <text x="778" y="310" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#52657c">when attached; not a digest match</text>
+
+  <path d="M 200 176 L 200 206" fill="none" stroke="#6b7c93" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <path d="M 550 176 L 550 206" fill="none" stroke="#9aa9bb" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+  <path d="M 910 176 L 910 206" fill="none" stroke="#9aa9bb" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+
+  <rect x="40" y="350" width="1020" height="70" rx="10" fill="#f4f7fb" stroke="#6b7c93" stroke-width="1.5"/>
+  <text x="58" y="380" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#1b2a3a">Draft release</text>
+  <text x="58" y="404" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">assets, GitHub asset digests, and any checksum, SBOM or attestation files the release includes</text>
+
+  <path d="M 200 320 L 200 346" fill="none" stroke="#6b7c93" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <path d="M 550 320 L 550 346" fill="none" stroke="#6b7c93" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <path d="M 910 320 L 910 346" fill="none" stroke="#6b7c93" stroke-width="1.6" marker-end="url(#arrow)"/>
+
+  <rect x="40" y="450" width="320" height="110" rx="10" fill="#f4f7fb" stroke="#6b7c93" stroke-width="1.5"/>
+  <text x="58" y="480" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#1b2a3a">User download</text>
+  <text x="58" y="506" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#1b2a3a">official releases only</text>
+  <text x="58" y="530" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#52657c">check which tag latest resolves to</text>
+
+  <rect x="390" y="450" width="320" height="110" rx="10" fill="#f4f7fb" stroke="#6b7c93" stroke-width="1.5"/>
+  <text x="408" y="480" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#1b2a3a">Verify bytes</text>
+  <text x="408" y="506" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#1b2a3a">sha256sum -c SHA256SUMS</text>
+  <text x="408" y="530" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#52657c">or certutil / Get-FileHash</text>
+
+  <rect x="760" y="450" width="300" height="110" rx="10" fill="#f4f7fb" stroke="#6b7c93" stroke-width="1.5"/>
+  <text x="778" y="480" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#1b2a3a">Verify origin</text>
+  <text x="778" y="506" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#1b2a3a">gh attestation verify</text>
+  <text x="778" y="530" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#52657c">jq over the SBOM components</text>
+
+  <path d="M 200 420 L 200 446" fill="none" stroke="#6b7c93" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <path d="M 550 420 L 550 446" fill="none" stroke="#6b7c93" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <path d="M 910 420 L 910 446" fill="none" stroke="#6b7c93" stroke-width="1.6" marker-end="url(#arrow)"/>
+
+  <rect x="760" y="600" width="300" height="70" rx="10" fill="#ffffff" stroke="#9aa9bb" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text x="778" y="628" font-family="Arial, Helvetica, sans-serif" font-size="13.5" font-weight="bold" fill="#1b2a3a">Independent rebuild</text>
+  <text x="778" y="651" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#52657c">byte comparison, not claimed here</text>
+
+  <path d="M 1060 635 L 1080 635 L 1080 143 L 1062 143" fill="none" stroke="#9aa9bb" stroke-width="1.6" stroke-dasharray="6 5" marker-end="url(#arrow)"/>
+  <text x="912" y="590" text-anchor="end" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#52657c">dashed: independent comparison</text>
+
+  <text x="40" y="695" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">Checksums prove integrity; attestations describe provenance. Neither is an authenticity signature.</text>
+  <text x="40" y="719" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">The build pins its tools and hashes, but byte-for-byte reproduction of a release is not claimed.</text>
+</svg>

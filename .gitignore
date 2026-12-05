@@ -16,6 +16,8 @@
 
 # Editor / OS noise
 *.class
+*.pyc
+__pycache__/
 *.bak
 *.orig
 *.tmp
@@ -31,6 +33,11 @@
 
 # AppImage build scratch
 /AppDir/
+
+# Jekyll build cache for the GitHub Pages site in docs/
+/docs/.jekyll-cache/
+/docs/.jekyll-metadata
+/_site/
 
 # Portable JDK (large; fetched on demand by fetch-jdk.sh)
 /jdk/
