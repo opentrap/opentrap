@@ -207,6 +207,26 @@ public class DecoderTool implements ToolModule {
         };
     }
 
+    /** How strongly a transform's colour shows on the pane it was applied to, out of 255. */
+    private static final int TINT_STRENGTH = 60;
+
+    /**
+     * The background of a pane the named transform was applied to: the transform's colour laid
+     * lightly over the pane's own ground, or the ground itself when the transform has no colour.
+     * Always one solid colour. A see-through background on a text area is painted over what is
+     * already on screen, so the text smeared and the tint grew stronger each time the pane scrolled.
+     */
+    static Color paneColour(String opName, Color ground) {
+        Color c = opColour(opName);
+        if (c == null) return ground;
+        return new Color(mix(c.getRed(), ground.getRed()), mix(c.getGreen(), ground.getGreen()),
+                mix(c.getBlue(), ground.getBlue()));
+    }
+
+    private static int mix(int over, int under) {
+        return Math.round((over * TINT_STRENGTH + under * (255 - TINT_STRENGTH)) / 255f);
+    }
+
     /** Dropdown rows tinted by their transform's colour. */
     private static final class OpRenderer extends DefaultListCellRenderer {
         @Override public Component getListCellRendererComponent(JList<?> list, Object v, int i, boolean sel, boolean f) {
@@ -346,8 +366,12 @@ public class DecoderTool implements ToolModule {
             apply(this, kind, name);
             // The combo returns to its prompt; the colour of the pane below says what was applied.
             reset(combo);
-            Color c = opColour(name);
-            if (c != null) area.setBackground(new Color(c.getRed(), c.getGreen(), c.getBlue(), 60));
+            showOpColour();
+        }
+
+        /** Tint the pane for the transform now applied to it, or clear the tint when it has no colour. */
+        private void showOpColour() {
+            area.setBackground(paneColour(opName, opensuite.ui.Theme.CONTENT));
         }
 
         private void smartDecode() {
@@ -361,6 +385,7 @@ public class DecoderTool implements ToolModule {
             reset(encode);
             reset(hash);
             apply(this, Transforms.DECODE, guess);
+            showOpColour();
         }
 
         void showError(String message) {

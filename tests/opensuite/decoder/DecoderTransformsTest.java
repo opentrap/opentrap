@@ -32,6 +32,26 @@ public final class DecoderTransformsTest {
             Expect.isTrue(Arrays.equals(data, dec("deflate", enc("deflate", data))), "deflate");
         });
 
+        Harness.test("a transform tints its pane with a solid colour", () -> {
+            java.awt.Color white = new java.awt.Color(0xFF, 0xFF, 0xFF), dark = new java.awt.Color(0x2B, 0x2B, 0x2B);
+            for (java.awt.Color ground : new java.awt.Color[] { white, dark }) {
+                for (String op : new String[] { "URL", "HTML", "Base64", "ASCII hex", "Hex", "Octal", "Binary", "Gzip" }) {
+                    java.awt.Color c = DecoderTool.paneColour(op, ground);
+                    // A see-through background smears when the pane scrolls.
+                    Expect.equal(c.getAlpha(), 255, op + " alpha");
+                    Expect.isTrue(!c.equals(ground), op + " is tinted");
+                }
+            }
+            // The same shade the old see-through colour gave: base64 yellow at 60/255 over white.
+            Expect.equal(DecoderTool.paneColour("Base64", white), new java.awt.Color(0xF5, 0xF1, 0xC3), "base64 over white");
+        });
+
+        Harness.test("a transform with no colour leaves the pane on its own ground", () -> {
+            java.awt.Color ground = new java.awt.Color(0x2B, 0x2B, 0x2B);
+            Expect.equal(DecoderTool.paneColour("SHA-256", ground), ground, "hash");
+            Expect.equal(DecoderTool.paneColour(null, ground), ground, "none");
+        });
+
         Harness.test("smart-decode recognises gzip by its magic number", () -> {
             byte[] gz = enc("gzip", Bytes.bytes("some compressible text text text"));
             Expect.equal(Transforms.guess(gz), " gzip", "guess gzip");
