@@ -1,0 +1,53 @@
+# Build the Jekyll site with the pinned Ruby toolchain, then validate the
+# output with the standard-library checker. The built site is uploaded even
+# when a check fails so the output can be inspected from the run.
+
+name: Website
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - docs/**
+      - tools/build-search-index.py
+      - tools/check-site.py
+      - .github/workflows/website.yml
+  pull_request:
+    paths:
+      - docs/**
+      - tools/build-search-index.py
+      - tools/check-site.py
+      - .github/workflows/website.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
+        with:
+          ruby-version: '3.3'
+      - name: Install Jekyll
+        run: gem install jekyll -v 4.4.1 --no-document
+      - name: Check search index is current
+        run: python3 tools/build-search-index.py --check
+      - name: Build site
+        run: jekyll build --source docs --destination _site
+      - name: Check site
+        run: python3 tools/check-site.py --source docs --site _site --baseurl /open-suite
+      - name: Upload built site
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: site
+          path: _site
+          retention-days: 7

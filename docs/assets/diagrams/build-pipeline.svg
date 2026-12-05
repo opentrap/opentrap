@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 880" width="1100" height="880" role="img" aria-labelledby="title desc">
+  <title id="title">Build and release pipeline</title>
+  <desc id="desc">Pinned versions in tools/versions drive the fetch scripts for the JDK, ZAP engine and gate add-on, and Chromium. check-updates and CI report problems. release.sh builds a self-contained jar with the engine embedded. Platform package scripts build the AppImage, macOS disk image and Windows zip; smoke tests precede a draft release. The maintainer runs publish.sh, and permanent latest/download links serve the newest release.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#6b7c93"/>
+    </marker>
+  </defs>
+  <rect x="1" y="1" width="1098" height="878" rx="14" fill="#fbfcfe" stroke="#ccd5e0" stroke-width="1.5"/>
+  <text x="40" y="50" font-family="Arial, Helvetica, sans-serif" font-size="24" font-weight="bold" fill="#1b2a3a">Build and release pipeline</text>
+  <text x="40" y="74" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#52657c">Pinned tools in, self-contained packages out; publishing is a separate maintainer step</text>
+
+  <rect x="40" y="110" width="430" height="70" rx="10" fill="#f4f7fb" stroke="#6b7c93" stroke-width="1.5"/>
+  <text x="58" y="140" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#1b2a3a">Source + tools/versions pins</text>
+  <text x="58" y="164" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">JDK, ZAP, browser and library versions with sha256</text>
+
+  <rect x="540" y="110" width="520" height="70" rx="10" fill="#f4f7fb" stroke="#6b7c93" stroke-width="1.5"/>
+  <text x="558" y="140" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#1b2a3a">check-updates.sh and CI</text>
+  <text x="558" y="164" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">weekly strict report; build and test on Linux, macOS and Windows</text>
+
+  <path d="M 540 145 L 476 145" fill="none" stroke="#6b7c93" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+  <text x="508" y="136" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="11" fill="#52657c">report only</text>
+
+  <rect x="40" y="220" width="320" height="80" rx="10" fill="#f4f7fb" stroke="#6b7c93" stroke-width="1.5"/>
+  <text x="58" y="250" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#1b2a3a">fetch-jdk.sh</text>
+  <text x="58" y="274" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">portable Temurin JDK</text>
+
+  <rect x="390" y="220" width="320" height="80" rx="10" fill="#f4f7fb" stroke="#6b7c93" stroke-width="1.5"/>
+  <text x="408" y="250" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#1b2a3a">fetch-zap.sh + build-gate.sh</text>
+  <text x="408" y="274" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">engine and Open Suite gate add-on</text>
+
+  <rect x="760" y="220" width="300" height="80" rx="10" fill="#f4f7fb" stroke="#6b7c93" stroke-width="1.5"/>
+  <text x="778" y="250" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#1b2a3a">fetch-browser.sh</text>
+  <text x="778" y="274" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">Chromium and chromedriver</text>
+
+  <path d="M 255 180 L 200 216" fill="none" stroke="#6b7c93" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <path d="M 255 180 L 550 216" fill="none" stroke="#6b7c93" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <path d="M 255 180 L 910 216" fill="none" stroke="#6b7c93" stroke-width="1.6" marker-end="url(#arrow)"/>
+
+  <rect x="40" y="340" width="1020" height="80" rx="10" fill="#e6eef7" stroke="#3f5b78" stroke-width="1.8"/>
+  <text x="60" y="370" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="bold" fill="#1b2a3a">release.sh</text>
+  <text x="60" y="398" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#1b2a3a">self-contained jar: engine.zip embedded, extracted on first use; UTC build id in the manifest; browser not embedded</text>
+
+  <path d="M 200 300 L 200 336" fill="none" stroke="#6b7c93" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <path d="M 550 300 L 550 336" fill="none" stroke="#6b7c93" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <path d="M 910 300 L 910 336" fill="none" stroke="#6b7c93" stroke-width="1.6" marker-end="url(#arrow)"/>
+
+  <rect x="40" y="460" width="320" height="90" rx="10" fill="#f4f7fb" stroke="#6b7c93" stroke-width="1.5"/>
+  <text x="58" y="490" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#1b2a3a">package-appimage.sh</text>
+  <text x="58" y="514" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">AppImage with bundled JDK</text>
+
+  <rect x="390" y="460" width="320" height="90" rx="10" fill="#f4f7fb" stroke="#6b7c93" stroke-width="1.5"/>
+  <text x="408" y="490" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#1b2a3a">package-macos.sh</text>
+  <text x="408" y="514" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">Apple Silicon disk image</text>
+
+  <rect x="760" y="460" width="300" height="90" rx="10" fill="#f4f7fb" stroke="#6b7c93" stroke-width="1.5"/>
+  <text x="778" y="490" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#1b2a3a">package-windows.sh</text>
+  <text x="778" y="514" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">Windows zip</text>
+
+  <path d="M 200 420 L 200 456" fill="none" stroke="#6b7c93" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <path d="M 550 420 L 550 456" fill="none" stroke="#6b7c93" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <path d="M 910 420 L 910 456" fill="none" stroke="#6b7c93" stroke-width="1.6" marker-end="url(#arrow)"/>
+
+  <rect x="40" y="580" width="1020" height="70" rx="10" fill="#f4f7fb" stroke="#6b7c93" stroke-width="1.5"/>
+  <text x="58" y="610" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#1b2a3a">Smoke tests</text>
+  <text x="58" y="634" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">proxy over HTTP and HTTPS, a REST-started crawl and scan, and no engine or browser left running</text>
+
+  <path d="M 200 550 L 200 576" fill="none" stroke="#6b7c93" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <path d="M 550 550 L 550 576" fill="none" stroke="#6b7c93" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <path d="M 910 550 L 910 576" fill="none" stroke="#6b7c93" stroke-width="1.6" marker-end="url(#arrow)"/>
+
+  <rect x="40" y="680" width="480" height="70" rx="10" fill="#f4f7fb" stroke="#6b7c93" stroke-width="1.5"/>
+  <text x="58" y="710" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#1b2a3a">Draft release</text>
+  <text x="58" y="734" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">tag is the UTC build id; assets and release notes</text>
+
+  <rect x="560" y="680" width="500" height="70" rx="10" fill="#e6eef7" stroke="#3f5b78" stroke-width="1.6"/>
+  <text x="578" y="710" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#1b2a3a">publish.sh, run by the maintainer</text>
+  <text x="578" y="734" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">drafts release, dispatches builds; --publish marks latest</text>
+
+  <path d="M 250 650 L 250 676" fill="none" stroke="#6b7c93" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <path d="M 520 715 L 556 715" fill="none" stroke="#6b7c93" stroke-width="1.6" marker-end="url(#arrow)"/>
+
+  <text x="40" y="795" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#52657c">Permanent links: /releases/latest/download/opensuite-x86_64.appimage, opensuite-macos-arm64.dmg, opensuite-windows-x64.zip</text>
+  <text x="40" y="820" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#52657c">The jar is not published. All three platform packages are built, smoke-tested and attached on GitHub.</text>
+  <text x="40" y="845" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#52657c">The testing browser is bundled by the platform packages, or downloaded on first use.</text>
+</svg>

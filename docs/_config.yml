@@ -1,11 +1,23 @@
 # GitHub Pages configuration.
 #
 # Enable Pages in the repo settings with "Deploy from a branch", source
-# "main" / "/docs". The landing page is docs/index.md, rendered through the
-# custom layout in docs/_layouts/default.html, so the whole look lives in the
-# repo with nothing to keep in sync by hand. The README stays the
-# developer-facing document in the repo root.
+# "main" / "/docs". Every page uses the custom layout in
+# docs/_layouts/default.html, so the look lives in the repository with nothing
+# to keep in sync by hand. The README stays the developer-facing document in
+# the repo root and is not served by Pages.
+#
+# "pretty" gives each page a clean URL (/open-suite/download/ rather than
+# /open-suite/download.html) and keeps links stable when a file is renamed.
 title: Open Suite
 description: A free, open-source alternative to Burp Suite - an intercepting proxy and web application security testing suite with Repeater, Intruder and Collaborator, powered by the OWASP ZAP engine.
 url: https://scottsturrock.github.io
 baseurl: /open-suite
+permalink: pretty
+markdown: kramdown
+
+# The search page and the generated index are built by Jekyll, so nothing needs
+# a server. Assets are copied through as static files.
+include:
+  - assets
+exclude:
+  - README.md

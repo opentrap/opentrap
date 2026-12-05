@@ -1,97 +1,136 @@
 ---
 layout: default
 title: Open Suite
+description: A free, open-source alternative to Burp Suite - an intercepting proxy and web application security testing suite with Repeater, Intruder and Collaborator, powered by the OWASP ZAP engine.
 ---
 
-<section class="hero"><div class="wrap">
-  <div class="htext">
-    <h1>Open Suite</h1>
-    <div class="sub">A free, open-source alternative to Burp Suite</div>
-    <p class="lead">Capture, inspect, replay and tamper with the traffic between a browser and a web application, then crawl and audit it for real vulnerabilities. One self-contained download, no licence gate, powered by the OWASP ZAP engine.</p>
-    <div class="cta">
-      <a class="btn btn-primary" href="https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-x86_64.appimage">{% include os-linux.html %}Download for Linux</a>
-      <a class="btn btn-primary" href="https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-macos-arm64.dmg">{% include os-mac.html %}Download for Mac (Apple Silicon)</a>
-      <a class="btn btn-primary" href="https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-windows-x64.zip">{% include os-windows.html %}Download for Windows</a>
-      <a class="btn btn-ghost" href="https://github.com/scottsturrock/open-suite/releases/latest">Go straight to releases</a>
+<section class="hero">
+  <div class="wrap hero-inner">
+    <div>
+      <p class="sub">Free and open-source web security testing</p>
+      <h1>Open Suite</h1>
+      <p class="lead">An intercepting proxy and a complete web application security workspace. Capture traffic, explore a site, replay requests and run a crawl-and-audit scan, all in one window and all under the AGPL.</p>
+      <div class="cta">
+        <a class="btn btn-primary" href="{{ site.baseurl }}/download/">Download Open Suite</a>
+        <a class="btn btn-ghost" href="{{ site.baseurl }}/docs/getting-started/">Get started</a>
+        <a class="btn btn-ghost" href="https://github.com/scottsturrock/open-suite">View on GitHub</a>
+      </div>
+      <p class="hero-note">One self-contained download per system. Java, the OWASP ZAP engine and the testing browser are bundled inside.</p>
+    </div>
+    <div class="hshot">
+      <a href="{{ site.baseurl }}/images/dashboard.png">
+        <img src="{{ site.baseurl }}/images/dashboard.png" alt="Open Suite dashboard showing a finished crawl, a running audit and a table of findings" width="1920" height="1080">
+      </a>
     </div>
   </div>
-  <div class="hshot">
-    <a class="shot" href="images/dashboard.png"><img src="images/dashboard.png" alt="Open Suite dashboard with a crawl and audit finished and the live table of the most serious vulnerabilities found"></a>
-  </div>
-</div></section>
+</section>
 
-<section class="osband" id="software-freedom"><div class="wrap">
-  <div class="os-head">
+<section class="osband" id="software-freedom">
+  <div class="wrap">
     <h2>Free and open source</h2>
-    <p>Open Suite is free and open source software, released under the GNU AGPL v3.0 with no licence gate on anything. We stand with the organisations that make free and open source software possible - if Open Suite is useful to you, consider supporting them.</p>
+    <p>Open Suite is released under the GNU AGPL v3.0. There is no paid tier and no feature gate, and the tools you use are the tools anyone can read and improve.</p>
+    <div class="os-logos">
+      <a href="https://www.fsf.org/"><img src="{{ site.baseurl }}/images/orgs/fsf.png" alt="Free Software Foundation" loading="lazy"></a>
+      <a href="https://www.opensource.org/"><img src="{{ site.baseurl }}/images/orgs/osi.svg" alt="Open Source Initiative" loading="lazy"></a>
+      <a href="https://sfconservancy.org/"><img src="{{ site.baseurl }}/images/orgs/sfc.svg" alt="Software Freedom Conservancy" loading="lazy"></a>
+      <a href="https://www.fsfe.org/"><img src="{{ site.baseurl }}/images/orgs/fsfe.svg" alt="Free Software Foundation Europe" loading="lazy"></a>
+      <a href="https://www.eff.org/"><img src="{{ site.baseurl }}/images/orgs/eff.svg" alt="Electronic Frontier Foundation" loading="lazy"></a>
+    </div>
   </div>
-  <div class="os-logos">
-    <a href="https://www.fsf.org/" title="Free Software Foundation"><img src="images/orgs/fsf.png" alt="Free Software Foundation"></a>
-    <a href="https://opensource.org/" title="Open Source Initiative"><img src="images/orgs/osi.svg" alt="Open Source Initiative"></a>
-    <a href="https://sfconservancy.org/" title="Software Freedom Conservancy"><img src="images/orgs/sfc.svg" alt="Software Freedom Conservancy"></a>
-    <a href="https://fsfe.org/" title="Free Software Foundation Europe"><img src="images/orgs/fsfe.svg" alt="Free Software Foundation Europe"></a>
-    <a href="https://www.eff.org/" title="Electronic Frontier Foundation"><img src="images/orgs/eff.svg" alt="Electronic Frontier Foundation"></a>
-  </div>
-</div></section>
+</section>
 
-<section class="band" id="features"><div class="wrap">
-  <h2>Everything in one window</h2>
-  <p class="lead">A proxy-first workspace with the whole toolset one click away, built around a detection engine that holds up.</p>
-  <div class="grid">
-    <a class="shot" href="images/target.png"><img src="images/target.png" alt="Open Suite Target tab: site map, request list and the issues found with a full advisory beside them"></a>
-    <ul class="checks">
-      <li><span class="ic">{% include check.html %}</span><span><b>A complete proxy-first suite</b>Intercept, HTTP history, repeater, intruder, sequencer, decoder, comparer, an out-of-band collaborator and a full traffic logger.</span></li>
-      <li><span class="ic">{% include check.html %}</span><span><b>Scanning that holds up</b>Crawl and audit for real vulnerabilities on the proven OWASP ZAP engine, with findings in a clear issue view and the evidence highlighted.</span></li>
-      <li><span class="ic">{% include check.html %}</span><span><b>Guided from the start</b>Open or create a project at launch, then drive crawl-and-audit scans through a step-by-step wizard.</span></li>
-      <li><span class="ic">{% include check.html %}</span><span><b>Scan configurations that fit the job</b>Pick a tier from Lightweight to Deep, or build a Custom scan with full control over crawl depth, attack strength and which inputs are tested.</span></li>
-      <li><span class="ic">{% include check.html %}</span><span><b>Scope that keeps the noise out</b>Add a host or path to scope from the site map and the proxy offers to stop recording everything else. Filters on the site map and the history hide out-of-scope, not-found and static content, and a scan crawls and attacks only what the scope covers.</span></li>
-      <li><span class="ic">{% include check.html %}</span><span><b>Newest first, everywhere</b>Every history in the suite, from the proxy and the Logger to Intruder results and Collaborator interactions, lists the latest entry at the top.</span></li>
-      <li><span class="ic">{% include check.html %}</span><span><b>One self-contained file</b>Every release is one download per system (a Linux AppImage, a Mac disk image, a Windows zip) with its own runtime, the scan engine and the testing browser built in. Download it, run it, scan.</span></li>
-      <li><span class="ic">{% include check.html %}</span><span><b>Open and hackable</b>Licensed under the GNU AGPL v3.0, so it stays open, with no licence gate on its core capabilities.</span></li>
-      <li><span class="ic">{% include check.html %}</span><span><b>Built in the open</b>A <a href="https://github.com/scottsturrock/open-suite/blob/main/ROADMAP.md">public roadmap</a> with a reference code for every unbuilt feature, mirrored inside the app, and every contribution merged with full credit. No AI features, by design.</span></li>
-    </ul>
+<section class="band" id="features">
+  <div class="wrap">
+    <h2>Everything in one window</h2>
+    <p class="intro">A proxy-first workflow with the tools around it, so a request you just intercepted is a request you can scan, replay, fuzz or compare without changing applications.</p>
+    <div class="grid">
+      <div class="shot">
+        <a href="{{ site.baseurl }}/images/target.png">
+          <img src="{{ site.baseurl }}/images/target.png" alt="Open Suite target tab with a site map tree and the scope controls" width="1920" height="1080" loading="lazy">
+        </a>
+      </div>
+      <ul class="checks">
+        <li>{% include check.html %}<div><strong>A complete proxy-first suite.</strong><span>Intercept, inspect, replay, fuzz and log HTTP and WebSocket traffic.</span></div></li>
+        <li>{% include check.html %}<div><strong>Scanning on the OWASP ZAP engine.</strong><span>Crawl and audit with a widely trusted detection engine, from a guided wizard.</span></div></li>
+        <li>{% include check.html %}<div><strong>Guided from the first launch.</strong><span>Open or create a project, then drive a scan through a step-by-step configuration.</span></div></li>
+        <li>{% include check.html %}<div><strong>Scan tiers that fit the job.</strong><span>Pick Lightweight, Fast, Balanced or Deep, or build a Custom scan with full control over depth and strength.</span></div></li>
+        <li>{% include check.html %}<div><strong>Scope that keeps the noise out.</strong><span>Add hosts and paths to scope, and let every tool and the scan engine obey it.</span></div></li>
+        <li>{% include check.html %}<div><strong>Newest first, everywhere.</strong><span>History, logger, intruder results and collaborator interactions show what just happened at the top.</span></div></li>
+        <li>{% include check.html %}<div><strong>One self-contained file.</strong><span>Every release carries its own Java runtime, scan engine and testing browser.</span></div></li>
+        <li>{% include check.html %}<div><strong>Open and hackable.</strong><span>AGPL v3.0, with a documented tool contract and Java extensions loaded from a jar.</span></div></li>
+        <li>{% include check.html %}<div><strong>Built in the open.</strong><span>A public <a href="https://github.com/scottsturrock/open-suite/blob/main/ROADMAP.md">roadmap</a> and contributions credited in the repository. No AI features, by design.</span></div></li>
+      </ul>
+    </div>
   </div>
-</div></section>
+</section>
 
-<section class="pad" id="screenshots"><div class="wrap">
-  <div class="section-head">
-    <h2>See it in action</h2>
-    <p>A few views of the workspace. Click any screenshot for the full-size image.</p>
+<section class="pad" id="screenshots">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>See it in action</h2>
+      <p>The same workspace follows a request from the proxy to the site map, the logger and the findings list.</p>
+    </div>
+    <div class="gallery">
+      <a class="card" href="{{ site.baseurl }}/images/target.png">
+        <img src="{{ site.baseurl }}/images/target.png" alt="Site map tree with filtered hosts and issue counts" width="1920" height="1080" loading="lazy">
+        <span class="cap"><b>Target</b><span>The site map, filters and suite-wide scope that keeps every tool and scan bounded.</span></span>
+      </a>
+      <a class="card" href="{{ site.baseurl }}/images/logger.png">
+        <img src="{{ site.baseurl }}/images/logger.png" alt="Logger table listing requests made by the application and the scan engine" width="1920" height="1080" loading="lazy">
+        <span class="cap"><b>Logger</b><span>Every request Open Suite and the scan engine make, newest first and tagged by tool.</span></span>
+      </a>
+    </div>
   </div>
-  <div class="gallery">
-    <a class="card" href="images/target.png"><img src="images/target.png" alt="Target tab: site map with a padlock per host, request list and issues with a full advisory"><div class="cap"><b>Target</b><span>Site map with a padlock per host and out-of-scope hosts greyed, every request in the middle, every issue on the right with its advisory, request and response beside it.</span></div></a>
-    <a class="card" href="images/logger.png"><img src="images/logger.png" alt="Logger tab with a filterable table of every request"><div class="cap"><b>Logger</b><span>A complete, filterable record of every request Open Suite and the scan engine make, newest first and tagged by the tool that sent it. Nothing happens behind your back.</span></div></a>
-  </div>
-</div></section>
+</section>
 
-<section class="pad soft" id="get-started"><div class="wrap">
-  <div class="section-head">
-    <h2>Get started</h2>
-    <p>One file. No Java to install, no parts missing: the runtime, the scan engine and the testing browser are inside it and set themselves up on first use.</p>
-  </div>
-  <div class="steps">
-    <p style="text-align:center;margin-bottom:24px"><a class="btn btn-primary" href="https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-x86_64.appimage">{% include os-linux.html %}Download the latest AppImage</a></p>
-    <p>Or download and run it from a terminal with one command:</p>
-    <pre class="copy"><code>f=opensuite-x86_64.appimage \
+<section class="pad soft" id="get-started">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>Get started in minutes</h2>
+      <p>Pick your system, download the one file and run it. There is nothing to install and no separate runtime to fetch.</p>
+    </div>
+    <div class="download-grid">
+      <div class="tile">
+        <h3>{% include os-linux.html %} Linux</h3>
+        <p class="meta">64-bit x86, glibc 2.17 or newer. One AppImage.</p>
+        <a class="btn btn-primary" href="{{ site.baseurl }}/download/#linux">Linux download</a>
+      </div>
+      <div class="tile">
+        <h3>{% include os-mac.html %} macOS</h3>
+        <p class="meta">Apple Silicon, macOS 12 or later. Disk image (.dmg).</p>
+        <a class="btn btn-primary" href="{{ site.baseurl }}/download/#macos">macOS download</a>
+      </div>
+      <div class="tile">
+        <h3>{% include os-windows.html %} Windows</h3>
+        <p class="meta">64-bit Windows 10 or 11. Portable ZIP.</p>
+        <a class="btn btn-primary" href="{{ site.baseurl }}/download/#windows">Windows download</a>
+      </div>
+    </div>
+    <div class="steps">
+      <h3>From the terminal (Linux AppImage)</h3>
+      <p>Fetch and start the latest Linux AppImage with one command. The permanent link always serves the newest release.</p>
+      <pre class="copy"><code>f=opensuite-x86_64.appimage \
   &amp;&amp; wget https://github.com/scottsturrock/open-suite/releases/latest/download/$f \
   &amp;&amp; chmod +x $f \
   &amp;&amp; ./$f</code><button type="button" aria-label="Copy the command">Copy</button></pre>
-    <p>You can also double-click the downloaded file in your file manager.</p>
-    <p style="text-align:center;margin:32px 0 24px"><a class="btn btn-primary" href="https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-macos-arm64.dmg">{% include os-mac.html %}Download for Mac (Apple Silicon)</a></p>
-    <p>On a Mac with Apple Silicon (macOS 12 or later), open the disk image and drag <b>Open Suite</b> to Applications. The app is not notarised by Apple, so the first start is refused once: open <b>System Settings &gt; Privacy &amp; Security</b>, click <b>Open Anyway</b> beside the note about Open Suite, and confirm. It starts normally from then on. The Mac version is new: if something does not work on your Mac, please <a href="https://github.com/scottsturrock/open-suite/issues">open an issue</a>.</p>
-    <p style="text-align:center;margin:32px 0 24px"><a class="btn btn-primary" href="https://github.com/scottsturrock/open-suite/releases/latest/download/opensuite-windows-x64.zip">{% include os-windows.html %}Download for Windows</a></p>
-    <p>On 64-bit Windows 10 or 11, unpack the zip anywhere and run <b>OpenSuite.exe</b> in the <b>OpenSuite</b> folder. Nothing is installed. The program is not signed, so Windows asks once before the first start: click <b>More info</b>, then <b>Run anyway</b>. The Windows version is new: if something does not work on your machine, please <a href="https://github.com/scottsturrock/open-suite/issues">open an issue</a>.</p>
+      <p class="hero-note">Prefer step-by-step instructions? Read <a href="{{ site.baseurl }}/docs/getting-started/">getting started</a> or the <a href="{{ site.baseurl }}/download/">downloads and verification guide</a>.</p>
+    </div>
   </div>
-</div></section>
+</section>
 
-<section class="pad"><div class="wrap">
-  <div class="section-head"><h2>Frequently asked</h2></div>
-  <div class="faq">
-    <div class="q"><b>Is there a free, open-source alternative to Burp Suite?</b><span>Yes. Open Suite offers the intercepting-proxy workflow Burp users know, with Proxy, Repeater, Intruder, Collaborator, Sequencer, Decoder and Comparer, under the AGPL-3.0 with no paid tier.</span></div>
-    <div class="q"><b>How does Open Suite relate to OWASP ZAP?</b><span>It uses the OWASP ZAP engine for crawling and scanning and puts a familiar, recognisable interface on top: ZAP's detection in a proxy-first workspace.</span></div>
-    <div class="q"><b>Which platforms does it run on?</b><span>Linux (one AppImage), Apple Silicon Macs (a disk image) and 64-bit Windows (a zip). Each download is self-contained, with the Java runtime, the scan engine and the testing browser inside.</span></div>
-    <div class="q"><b>How big do project files get?</b><span>Small for what they hold. The crawl, your own traffic and every finding are kept in full; the audit's thousands of probe requests are kept as headers only, so a scan-heavy project is roughly a tenth of the size. Project &gt; Project size shows where the bytes go, Save copy writes a smaller copy with in-scope items only, and Settings &gt; Project can keep every probe body if you want it.</span></div>
-    <div class="q"><b>Is it really free?</b><span>Yes, released under the GNU AGPL v3.0, with every capability open and nothing reserved for a paid edition.</span></div>
-    <div class="q"><b>How do I contribute, and what is still to build?</b><span>The <a href="https://github.com/scottsturrock/open-suite/blob/main/ROADMAP.md">roadmap</a> lists every feature laid out in the interface but not implemented yet, each with a reference code. Pick one, open a pull request, and it is merged with full credit. See <a href="https://github.com/scottsturrock/open-suite/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>.</span></div>
+<section class="pad" id="faq">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>Frequently asked</h2>
+      <p>Short answers to the questions people ask most. The <a href="{{ site.baseurl }}/docs/faq/">full FAQ</a> goes into more detail.</p>
+    </div>
+    <div class="faq">
+      <details><summary>Is there a free, open-source alternative to Burp Suite?</summary><p>Yes. Open Suite offers the intercepting-proxy workflow with Proxy, Repeater, Intruder, Collaborator, Sequencer, Decoder and Comparer, under the AGPL v3.0 with no paid tier.</p></details>
+      <details><summary>How is this different from OWASP ZAP?</summary><p>Open Suite uses the ZAP engine for crawling and scanning and puts a proxy-first, Burp-style interface on top of it. All detection comes from ZAP.</p></details>
+      <details><summary>Which platforms are supported?</summary><p>64-bit Linux through an AppImage, Apple Silicon macOS through a disk image, and 64-bit Windows through a portable zip. Each bundles its own runtime, engine and browser. There are no Linux ARM64, Intel Mac or 32-bit builds yet.</p></details>
+      <details><summary>Does anything need installing?</summary><p>No. Java, the scan engine and the testing browser are inside each download. On macOS you drag the app to Applications; on Windows you unpack the zip and run OpenSuite.exe.</p></details>
+      <details><summary>Is it really free?</summary><p>Yes. Open Suite is released under the GNU AGPL v3.0. Every capability is open, with nothing reserved for a paid edition.</p></details>
+      <details><summary>How can I contribute?</summary><p>Changes come in as pull requests from a fork. Read <a href="https://github.com/scottsturrock/open-suite/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a> and pick an item from the <a href="https://github.com/scottsturrock/open-suite/blob/main/ROADMAP.md">public roadmap</a>.</p></details>
+    </div>
   </div>
-</div></section>
+</section>

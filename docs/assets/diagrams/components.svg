@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 720" width="1100" height="720" role="img" aria-labelledby="title desc">
+  <title id="title">Open Suite components</title>
+  <desc id="desc">The Swing shell creates one SuiteContext. Each tool is a ToolModule that contributes tabs; tools reach shared state through the context, not through each other. A single Settings dialog edits settings held by the context.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#6b7c93"/>
+    </marker>
+  </defs>
+  <rect x="1" y="1" width="1098" height="718" rx="14" fill="#fbfcfe" stroke="#ccd5e0" stroke-width="1.5"/>
+  <text x="40" y="50" font-family="Arial, Helvetica, sans-serif" font-size="24" font-weight="bold" fill="#1b2a3a">Open Suite components</text>
+  <text x="40" y="74" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#52657c">One shared context, many independent tools</text>
+
+  <rect x="40" y="105" width="300" height="92" rx="10" fill="#f4f7fb" stroke="#6b7c93" stroke-width="1.5"/>
+  <text x="58" y="134" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="bold" fill="#1b2a3a">Swing shell</text>
+  <text x="58" y="158" font-family="Arial, Helvetica, sans-serif" font-size="14" fill="#1b2a3a">Main / SuiteFrame</text>
+  <text x="58" y="179" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">Bootstrap.registerTools</text>
+
+  <rect x="760" y="105" width="300" height="92" rx="10" fill="#f4f7fb" stroke="#6b7c93" stroke-width="1.5"/>
+  <text x="778" y="134" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="bold" fill="#1b2a3a">Settings dialog</text>
+  <text x="778" y="158" font-family="Arial, Helvetica, sans-serif" font-size="14" fill="#1b2a3a">one window, every tool's settings</text>
+  <text x="778" y="179" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">gear in the top bar, or a tool link</text>
+
+  <rect x="350" y="255" width="400" height="160" rx="12" fill="#e6eef7" stroke="#3f5b78" stroke-width="2"/>
+  <text x="374" y="290" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="bold" fill="#1b2a3a">SuiteContext (hub)</text>
+  <text x="374" y="318" font-family="Arial, Helvetica, sans-serif" font-size="14" fill="#1b2a3a">store, scope, settings, issues, tasks</text>
+  <text x="374" y="342" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#1b2a3a">sinks, listeners, session, collaborator</text>
+  <text x="374" y="374" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#52657c">Tools talk through it, not to each other.</text>
+
+  <path d="M 190 197 L 420 255" fill="none" stroke="#6b7c93" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="292" y="223" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#52657c">creates ctx</text>
+  <path d="M 910 197 L 690 255" fill="none" stroke="#6b7c93" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="818" y="223" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#52657c">settings</text>
+  <path d="M 340 150 L 752 150" fill="none" stroke="#6b7c93" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+  <text x="546" y="141" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#52657c">opens</text>
+
+  <rect x="40" y="460" width="1020" height="215" rx="12" fill="#ffffff" stroke="#ccd5e0" stroke-width="1.5"/>
+  <text x="58" y="485" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#1b2a3a">ToolModule tabs, in tab order (14 registered; Scanner lives under Settings)</text>
+
+  <g fill="#f4f7fb" stroke="#6b7c93" stroke-width="1.4">
+    <rect x="58" y="500" width="188" height="44" rx="8"/>
+    <rect x="257" y="500" width="188" height="44" rx="8"/>
+    <rect x="456" y="500" width="188" height="44" rx="8"/>
+    <rect x="655" y="500" width="188" height="44" rx="8"/>
+    <rect x="854" y="500" width="188" height="44" rx="8"/>
+    <rect x="58" y="552" width="188" height="44" rx="8"/>
+    <rect x="257" y="552" width="188" height="44" rx="8"/>
+    <rect x="456" y="552" width="188" height="44" rx="8"/>
+    <rect x="655" y="552" width="188" height="44" rx="8"/>
+    <rect x="854" y="552" width="188" height="44" rx="8"/>
+    <rect x="58" y="604" width="188" height="44" rx="8"/>
+    <rect x="257" y="604" width="188" height="44" rx="8"/>
+    <rect x="456" y="604" width="188" height="44" rx="8"/>
+  </g>
+  <g font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#1b2a3a" text-anchor="middle">
+    <text x="152" y="527">Dashboard</text>
+    <text x="351" y="527">Target</text>
+    <text x="550" y="527">Proxy</text>
+    <text x="749" y="527">Intruder</text>
+    <text x="948" y="527">Repeater</text>
+    <text x="152" y="579">Collaborator</text>
+    <text x="351" y="579">Sequencer</text>
+    <text x="550" y="579">Decoder</text>
+    <text x="749" y="579">Comparer</text>
+    <text x="948" y="579">Logger</text>
+    <text x="152" y="631">Organizer</text>
+    <text x="351" y="631">Extensions</text>
+    <text x="550" y="631">Discover</text>
+  </g>
+  <rect x="655" y="604" width="387" height="44" rx="8" fill="#ffffff" stroke="#9aa9bb" stroke-width="1.4" stroke-dasharray="5 4"/>
+  <text x="848" y="631" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">Scanner checks in Settings; +1 class to add a tool</text>
+
+  <path d="M 480 460 L 480 415" fill="none" stroke="#6b7c93" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="470" y="442" text-anchor="end" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#52657c">init(ctx), tabs()</text>
+  <path d="M 640 415 L 640 460" fill="none" stroke="#6b7c93" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="650" y="442" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#52657c">shared state</text>
+
+  <text x="58" y="667" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#52657c">Right-click "send to" routes through ctx.sendTo; no tool calls another tool directly.</text>
+</svg>
