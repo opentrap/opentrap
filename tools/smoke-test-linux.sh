@@ -125,7 +125,7 @@ ENGINE="$(pgrep -f "$HOME/.opensuite/engine/zap-" || true)"
 [ -n "$(app_pids)" ] || fail "no app process found"
 app_pids | xargs -r kill -9; APP_PID=""
 for _ in $(seq 1 30); do
-    left="$(pgrep -f "$HOME/.opensuite/engine/zap-|usr/lib/app/browser/" || true)"
+    left="$(pgrep -f "$HOME/.opensuite/engine/zap-|usr/lib/browser/" || true)"
     [ -z "$left" ] && break
     sleep 1
 done
